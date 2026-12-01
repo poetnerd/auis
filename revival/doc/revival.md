@@ -1212,6 +1212,22 @@ branch. The filter now hands back a real file every time: the file
 itself when it has no CRLF, which is nearly always, or a temporary
 file holding the normalized text.
 
+**Space at the end of a message (2026-12-01).** In messages, space
+pages through a message and goes on to the next once the whole body
+has been seen. On HTML mail it sometimes took an extra press onto a
+blank page first. The end test asked ATK whether the document's last
+position was on screen, and two things defeated it. The body ends in a
+newline, which puts that position on an empty line that is laid out
+only when there is room for it; and a body that is one tall table,
+paged to its end, stops with its bottom at the window's full height,
+five pixels below the margin the test allows. Two fixes built on
+guesses failed in testing; a trace of the textview's line table on
+each press showed both causes at once, and that a line's recorded y
+is already its position on screen. Messages now measures how far the
+body's last line of content reaches below the window: nothing left
+goes on, less than a window scrolls exactly that far, so the last page
+ends at the bottom, and more pages as before.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

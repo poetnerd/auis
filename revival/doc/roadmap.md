@@ -1161,6 +1161,23 @@ being front-loaded here.
         frame kept, GIF disposal (how each frame replaces the last)
         handled, and a timer in the image view to cycle them.
 
+  21. `<space>` at the end of an HTML message. **RESOLVED 2026-12-01**,
+      wdc-confirmed on every RenderSamples message. Space shows more,
+      or goes to the next message once the whole body has been seen;
+      on HTML mail it went on only if the last page had scrolled past
+      the end, and a page landing exactly at the bottom took one more,
+      blank, press. Two causes, both in the end test
+      (`textview_Visible(len)`): an HTML body ends in a newline, so its
+      end sits on an empty line laid out only if there is room; and a
+      body that is one tall table, paged to its end, stops with its
+      bottom at the window's full height, below the border margin that
+      test allows. `captions_ShowMore` now measures how far the line
+      holding the body's last non-newline character extends below the
+      window (`BodyPixelsBelow`): 0 goes on, less than a window scrolls
+      exactly that far so the end lands at the bottom (the Economist's
+      last page no longer stops halfway up), more pages as before.
+      Messages only; ez keeps ATK's paging.
+
   Known limitations we're living with (not todo items; the reasoning
   is in the design doc's "Open questions"):
   - Non-Latin scripts render as `?`: the text model is 8-bit Latin-1;
