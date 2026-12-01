@@ -2655,3 +2655,13 @@ or struct changes, so existing objects stay compatible, but
 builds (`htmlatk.c` sets the flag): `make install` in
 `src/atk/support`, then rebuild `src/atk/text` and relink `runapp`,
 or a full `make World`.
+
+### 2026-11-30: `crlffilter.h` returns a seekable stream
+
+`src/atk/support/crlffilter.h` (trunk, 2026-08-17) normalized CRLF
+through a `funopen()` stream with no seek function, which made
+`image__Read`'s `fseek` back over its data fail: every `.ez` with an
+image inset failed to load. `crlffilter_fopen` now returns the file
+itself when it holds no CRLF, else an anonymous `tmpfile()` with the
+normalized text; both are ordinary seekable, descriptor-backed
+streams. Rebuild `src/atk/support` and relink `runapp`.

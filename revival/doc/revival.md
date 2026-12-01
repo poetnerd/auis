@@ -1199,6 +1199,19 @@ content asked the content's width by offering it effectively
 unlimited room, which an aligned cell answered by echoing back, so
 the Track package button filled the page.
 
+**A fix that broke every image (2026-11-30).** Trunk's filter for
+`.ez` files saved with PC line endings (2026-08-17) wrapped each file
+ez opened in a stream that turned CRLF into LF as it read. The stream
+had no way to seek, and nothing warned that it couldn't.
+`image__Read` copies an image's data to a temporary file, then seeks
+back to parse it; the seek failed quietly, the parser found itself at
+`\enddata`, and every document with an image inset failed to load,
+with a cascade of mismatched-`\enddata` warnings after it. It
+surfaced in the first ez test after merging trunk into the `html`
+branch. The filter now hands back a real file every time: the file
+itself when it has no CRLF, which is nearly always, or a temporary
+file holding the normalized text.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
