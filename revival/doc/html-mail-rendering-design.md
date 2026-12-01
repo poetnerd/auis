@@ -1446,6 +1446,18 @@ already once did.
   revisiting a message free after the first open. Not implemented
   because nothing yet has made refetch-on-reopen actually annoying in
   practice — worth revisiting if that changes.
+- **Paging lands approximately (accepted 2026-11-30).** Scrolling
+  positions are character counts, and a tall table row is one
+  "character" holding hundreds of pixels; the table peeling makes the
+  steps small enough in practice. An exact model would mean reworking
+  `textview`'s positioning, shared by every ATK app, for a cosmetic
+  gain.
+- **The link-hover cursor is per view, not per link (accepted
+  2026-11-30).** A table cell's `htmllinkview` posts the cursor over
+  its whole bounds if any run in it is a link, and links in the main
+  message body get no cursor. Exact coverage would hook `DrawBar()` in
+  core `drawtxtv.c` to post one cursor per line segment of each link
+  run; the gain is small for a change to code every ATK app shares.
 - Whether `font` element support is worth the complexity given `style`
   attribute parsing already covers `color`/weight — possibly `font`
   can be implemented as sugar over the same style-property path

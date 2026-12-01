@@ -397,7 +397,8 @@ being front-loaded here.
        class name against `"lset"`, zero signature change). `lset.ch`
        gained a matching `noseam` field (`\V7`) that `htmlatk.c` sets
        alongside `nobar` at both of its split-building sites.
-  3. Paging isn't pixel-accurate — landing positions are approximate,
+  3. **Known limitation, living with it** (2026-11-30; see the list
+     after item 20). Paging isn't pixel-accurate — landing positions are approximate,
      not exact. Distinct from the forward-paging double-count bug
      fixed 2026-09-13 (`porting-assessment.md` item r.) — this is the
      underlying character-count-based positioning model's residual
@@ -414,7 +415,9 @@ being front-loaded here.
      header-row cosmetic issues: a link sits too high above its divider bar, that
      link uses the wrong font/weight, and the divider bar is top-
      rather than vertically-centered against its icon row.
-  5. Hovering a link posts a distinctive cursor (`Cursor_Gunsight`,
+  5. **Known limitation, living with it** for the remaining imprecision
+     below (2026-11-30; see the list after item 20). Hovering a link
+     posts a distinctive cursor (`Cursor_Gunsight`,
      the same one hyplink's pushbutton view uses) for table-cell links
      — both image-wrapped and plain-text — fixed 2026-09-16 using
      `im_PostCursor`/`RetractCursor` (`im.c`/`xim.c`), the same idiom
@@ -1141,13 +1144,22 @@ being front-loaded here.
       or the fetch) before deciding between fixing that and real
       animation, which ATK images can't do today.
 
-  Structural gaps, not bugs to fix — logged in the design doc's "Open
-  questions" rather than here since they're undecided direction, not
-  todo items: non-Latin scripts (need a real Unicode text model), SVG
-  image support, no embedded image can render truly invisibly (PNG
-  transparency is flattened onto one background color at decode time,
-  not composited), image cache isn't persistent across reopens,
-  whether `font`-element support is worth its own code path.
+  Known limitations we're living with (not todo items; the reasoning
+  is in the design doc's "Open questions"):
+  - Non-Latin scripts render as `?`: the text model is 8-bit Latin-1;
+    a fix needs a real Unicode text model.
+  - SVG images aren't supported.
+  - No embedded image is truly transparent: PNG/GIF transparency is
+    flattened onto one background color at decode time, not
+    composited.
+  - The image cache isn't persistent across reopens.
+  - Paging lands approximately, not pixel-exactly (item 3): positions
+    are character-count based, mitigated by the table peeling.
+  - The link-hover cursor covers a whole table cell, not just the link
+    within it, and main-body text links get none (item 5): exact
+    coverage needs a hook in core `drawtxtv.c`.
+  - Undecided, not a limitation as such: whether `font`-element
+    support is worth its own code path.
   With core rendering done and verified, the open question is whether
   to keep hardening on the `html` branch or merge it back into `trunk`
   at its current, already-useful state (the `andrew-6.4` precedent) and
