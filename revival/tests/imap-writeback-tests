@@ -129,6 +129,7 @@ HARNESS_SUBJECT_MARKERS = (
     "GATE3-W5-APPEND-",                    # imap-sync-tests W5 draft
     "GATE3-W6-FLAGS-",                     # imap-sync-tests W6
     "GATE3-W6-APPEND-",                    # imap-sync-tests W6 draft (+ its manual re-append)
+    "IMAP-SYNC-TESTS-INCREMENTAL-",        # imap-sync-tests case 3
     "IMAP-PROTOCOL-TESTS-WRITEBACK-CASE",  # imap-protocol-tests case 11
 )
 

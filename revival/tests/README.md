@@ -11,8 +11,9 @@ server or folder. Everything comes from the environment (no defaults):
 ```
 export AUIS_TEST_ADDRESS=you@example.com      # your own test mailbox
 export AUIS_TEST_IMAP_HOST=imap.example.com   # IMAP suites
-export AUIS_TEST_SMTP_HOST=smtp.example.com   # smtp-protocol-tests, imap-sync-tests case 3
+export AUIS_TEST_SMTP_HOST=smtp.example.com   # smtp-protocol-tests
 export AUIS_TEST_FOLDER=Scratch/AUISTests     # IMAP folder the write cases use
+export AUIS_TEST_READ_FOLDER=Revival/SyncSamples  # imap-sync-tests' read-only cases
 ```
 
 Credentials come from `~/.netrc`, with the machine name equal to the
@@ -22,7 +23,7 @@ host you give (`machine imap.example.com`, `machine smtp.example.com`).
 |---|---|
 | `smtp-protocol-tests` | `AUIS_TEST_ADDRESS` (or a recipient argument), `AUIS_TEST_SMTP_HOST` |
 | `imap-protocol-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER` |
-| `imap-sync-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_SMTP_HOST`, `AUIS_TEST_FOLDER` |
+| `imap-sync-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER`; `AUIS_TEST_READ_FOLDER` for cases 1, 2, 4a, 5, 6 |
 | `imap-writeback-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER` |
 
 If any variable a suite needs is unset, empty, or whitespace-only, the
@@ -153,17 +154,23 @@ revival/tests/imap-protocol-tests
 full acceptance suite (see `revival/doc/claude-history/imap-sync-prompt.md`), packaged
 as a durable regression test. It builds `imaptest.test` (used only as
 an independent, cross-checking client -- never to drive imapsync
-itself), `imapsync` (`src/ams/msclients/imapsync`), and
-`smtptest.test`, then exercises all six spec cases against a fresh
-`mktemp -d` scratch mspath root, INBOX only (cases W2/W3/W4/W7, added
-for the writeback milestone's Gate 2, and W5/W6, added for Gate 3,
-follow further down against a second, separate scratch root and
-mailbox):
+itself) and `imapsync` (`src/ams/msclients/imapsync`), then exercises
+the six spec cases. It sends no mail and makes no SMTP connection.
+
+Cases 1, 2, 4a, 5 and 6 mirror `AUIS_TEST_READ_FOLDER` into a fresh
+`mktemp -d` scratch mspath root and never write to that folder (only
+EXAMINE and FETCH reach it). It should be a small folder set aside for
+the purpose: a handful of messages, at least one read and one unread,
+at least one with a plain-ASCII Subject. `INBOX` works too, but case 1
+then mirrors the whole INBOX and case 5 re-mirrors it, which takes tens
+of minutes. With the variable unset these five cases skip and the rest
+still run. Cases 3 and 4b need a message to arrive, so they append one
+to `AUIS_TEST_FOLDER` under the W-cases' preflight and cleanup rules
+(below).
 
 1. Fresh mirror: message count matches EXAMINE's EXISTS (checked
-   independently via `imaptest.test examine`, never hardcoded); a
-   message with subject/body containing `STAGE-3-CUI-TEST` (left by
-   `smtp-protocol-tests`/`smtp-send-test`'s live sends) is spot-checked
+   independently via `imaptest.test examine`, never hardcoded); one
+   message (the first with a plain-ASCII Subject) is spot-checked
    for a present caption, a readable body file, and an id matching the
    documented synthesized format (`IMAP` + 14 base32hex characters --
    see the case-insensitive-filesystem note below).
@@ -173,14 +180,17 @@ mailbox):
    window (checked via an independent EXAMINE on each side of the
    re-run) -- a live mailbox can grow between case 1 and this re-run,
    and that is new mail, not an idempotency violation.
-3. Incremental sync: sends one marker message to self via the committed
-   SMTP path (`smtptest.test`, to the `AUIS_TEST_ADDRESS` mailbox only), then re-runs
-   imapsync with bounded polling (tolerant of delivery delay) until
-   exactly one new message appears and it is the marker.
-4. Flags mapping: the newly-arrived marker has `AMS_ATT_UNSEEN` set
-   locally; an old, server-seen message does not (checked by decoding
-   `.MS_MsgDir` snapshot bytes directly, independent of imapsync's own
-   code).
+3. Incremental sync: mirrors `AUIS_TEST_FOLDER` into its own scratch
+   root, appends one marker message (`IMAP-SYNC-TESTS-INCREMENTAL-`
+   subject) via `imap_Append`, then re-runs imapsync until exactly one
+   new message appears and it is the marker.
+4. Flags mapping, checked by decoding `.MS_MsgDir` snapshot bytes
+   directly, independent of imapsync's own code. 4a: for up to 25
+   messages of the read folder, the local `AMS_ATT_UNSEEN` bit is the
+   inverse of the server's `\Seen` flag (fetched read-only with
+   `imaptest.test fetchflags`); skipped unless both read and unread
+   messages are present. 4b: case 3's newly arrived marker has
+   `AMS_ATT_UNSEEN` set.
 5. UIDVALIDITY change drill: corrupts the state file's `uidvalidity`,
    re-runs, and checks for a loud full re-mirror and a correct final
    state. A single message's body fetch or append can legitimately fail
@@ -188,16 +198,15 @@ mailbox):
    FETCH); imapsync treats that as a per-message warn-and-skip rather
    than a whole-folder failure, so this case still expects exit 0.
 6. cui browse: with mspath extended to the scratch root via a scratch
-   `PROFILES` file (never the real `~/preferences`), cui lists INBOX and
-   displays the marker's caption and body. Uses `headers INBOX since
-   <date>` (bracketing the marker's own `Date:` header, not a fixed
-   value) rather than a bare `headers INBOX`, since cui numbers messages
+   `PROFILES` file (never the real `~/preferences`), cui lists the read
+   folder and displays case 1's spot-check message. Uses `headers
+   <folder> since <date>` (a day before the message's own `Date:`)
+   rather than a bare `headers <folder>`, since cui numbers messages
    by session-local display order, not mailbox position -- a bare
-   `headers` would bury the marker's number thousands of messages deep
-   in a live INBOX this size.
+   `headers` would bury the message's number thousands deep if the
+   read folder is a large one such as INBOX.
 
-Because case 1 mirrors the *entire* live INBOX and case 5 re-mirrors it
-again from scratch, this suite can take many minutes to run. Skips
+Skips
 cleanly (rather than failing) when `~/.netrc` has no usable stanza for
 `AUIS_TEST_IMAP_HOST`. The real `~/.IMAP/fastmail` mirror root is
 never touched -- only the scratch root, removed on exit unless
@@ -213,9 +222,9 @@ milestone's Gate 1 testing (see `imap_sync.c`'s `synth_id()` comment).
 Cases W2/W3/W4/W7 (added for the writeback milestone's Gate 2) exercise
 `imap_sync.c`'s `replay_folder()` -- flags replay, purge replay, the
 25-purge safety valve, and the stale-UIDVALIDITY skip -- against their
-own fresh scratch root and mailbox, entirely separate from cases 1-6's
-INBOX mirror above (own tempdir, own `imapsync` run, no dependency on
-the long INBOX pass having completed first):
+own fresh scratch root and mailbox, entirely separate from the
+read-only cases' mirror above (own tempdir, own `imapsync` run, no
+dependency on the read-only pass having completed first):
 
 * **W2 flags round-trip**: appends a test message into
   `AUIS_TEST_FOLDER` via `imap_Append`, mirrors it, fabricates a
@@ -290,10 +299,11 @@ one real fixture message each needs:
   (the one documented accepted exposure, not more, not zero); and the
   run completes cleanly (journal gone, cursor zeroed).
 
-ALL destructive traffic in W2/W3/W4/W5/W6/W7 -- `STORE`/`EXPUNGE`/
+ALL destructive traffic in 3/4b and W2-W7 -- `STORE`/`EXPUNGE`/
 `APPEND`/`CREATE`, and every `imapsync`/`cui` invocation that might
 touch the mailbox -- is confined to `AUIS_TEST_FOLDER`, created if
-absent; `INBOX` is never written to. Before the first W-case write,
+absent; neither `INBOX` nor `AUIS_TEST_READ_FOLDER` is ever written
+to. Before the first write,
 a preflight lists the folder (a read-only `imapsync` mirror into a
 throwaway root: with no journal there, `imapsync` only EXAMINEs and
 FETCHes) and refuses all W-cases, changing nothing, if any message
@@ -309,10 +319,10 @@ explicit UID list. The `cui` draft sessions answer `yes` to `cui`'s
 "Are you sure the host ... really exists" / "Proceed with mail
 composition anyway" prompts only when those prompts actually appear.
 
-Every case needs all four variables (`AUIS_TEST_ADDRESS` is case 3's
-only recipient and the From:/To: of every appended or drafted
-message; `AUIS_TEST_SMTP_HOST` carries case 3's send); without them the
-whole suite skips (it has no offline case) and makes no connection.
+Every case needs `AUIS_TEST_ADDRESS` (the From:/To: of every appended
+or drafted message), `AUIS_TEST_IMAP_HOST` and `AUIS_TEST_FOLDER`;
+without them the whole suite skips (it has no offline case) and makes
+no connection. Cases 1, 2, 4a, 5, 6 also need `AUIS_TEST_READ_FOLDER`.
 
 ```
 revival/tests/imap-sync-tests

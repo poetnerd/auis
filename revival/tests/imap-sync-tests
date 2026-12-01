@@ -9,48 +9,54 @@ Usage:
 Live against the IMAP account named by AUIS_TEST_IMAP_HOST via the
 committed netrc_Lookup and ~/.netrc (machine = that host), exactly as
 imap-protocol-tests and smtp-protocol-tests do.
-Strictly read-only against the mailbox from imapsync's own side: it only
-ever issues EXAMINE/UID SEARCH/UID FETCH (FLAGS INTERNALDATE ENVELOPE)/
-UID FETCH BODY.PEEK[] -- no STORE/APPEND/CREATE/DELETE/EXPUNGE reaches
-the wire from imapsync. Case 3 sends one real message via the committed
-SMTP path (smtptest.test) to the AUIS_TEST_ADDRESS mailbox only, as
-the spec prescribes for the incremental-sync case.
+Cases 1, 2, 4a, 5 and 6 mirror AUIS_TEST_READ_FOLDER and are strictly
+read-only against it: imapsync only ever issues EXAMINE/UID SEARCH/UID
+FETCH (FLAGS INTERNALDATE ENVELOPE)/UID FETCH BODY.PEEK[] there, and
+the harness's own checks use EXAMINE and FETCH FLAGS. Nothing is ever
+written to that folder. Cases 3 and 4b (incremental sync, new-message
+flags) need a message to arrive, so they APPEND one marker message to
+AUIS_TEST_FOLDER, the W-cases' scratch folder, under the same preflight
+and cleanup rules as the W-cases. No mail is sent; this suite makes no
+SMTP connection.
 
-All six cases run against one fresh `mktemp -d` scratch mspath root
-(cases 3-6 build on the mirror cases 1-2 already produced) -- the real
-`~/.IMAP/fastmail` is never touched, and the real `~/preferences` is
-never touched (case 6 uses its own scratch PROFILES file). The scratch
-root is removed on exit unless the environment variable
-IMAPSYNC_KEEP_SCRATCH is set (useful for inspecting a failure by hand).
+The read-only cases run against one fresh `mktemp -d` scratch mspath
+root (cases 2, 4a, 5, 6 build on case 1's mirror); case 3 mirrors
+AUIS_TEST_FOLDER into another. The real `~/.IMAP/fastmail` is never
+touched, and the real `~/preferences` is never touched (case 6 uses its
+own scratch PROFILES file). Scratch roots are removed on exit unless
+the environment variable IMAPSYNC_KEEP_SCRATCH is set (useful for
+inspecting a failure by hand).
 
-Case 1 mirrors the *entire* real INBOX (several thousand messages as of
-this writing) and case 5's UIDVALIDITY drill re-mirrors it again from
-scratch, so this suite can take a long time (tens of minutes) to run
-live.
+AUIS_TEST_READ_FOLDER should be a small folder you set aside for this:
+a handful of messages, at least one read and at least one unread, and
+at least one with a plain-ASCII Subject (case 6 browses it in cui).
+Setting it to INBOX works, but case 1 then mirrors the whole INBOX and
+case 5 re-mirrors it, which can take tens of minutes.
 
 Configuration (no defaults; every case is skipped, with one message
-listing what is missing, unless all four are set to non-blank values;
-with any unset this suite makes no network connection at all):
+listing what is missing, unless the first three are set to non-blank
+values; with any of them unset this suite makes no network connection
+at all):
 
-    AUIS_TEST_ADDRESS    your own test mailbox address: the only
-                         recipient of case 3's real send and the From:/To:
-                         of every message appended or drafted here
-    AUIS_TEST_IMAP_HOST  the IMAP server (~/.netrc machine = this host)
-    AUIS_TEST_SMTP_HOST  the SMTP server for case 3's send (smtphost in a
-                         scratch PROFILES; ~/.netrc machine = this host,
-                         smtpsub.c:377)
-    AUIS_TEST_FOLDER     the IMAP folder the W-cases write to. It MUST be
-                         a dedicated scratch folder holding no real mail.
+    AUIS_TEST_ADDRESS     your own test mailbox address: the From:/To:
+                          of every message appended or drafted here
+    AUIS_TEST_IMAP_HOST   the IMAP server (~/.netrc machine = this host)
+    AUIS_TEST_FOLDER      the IMAP folder cases 3/4b and the W-cases
+                          write to. It MUST be a dedicated scratch folder
+                          holding no real mail.
+    AUIS_TEST_READ_FOLDER the folder the read-only cases mirror (see
+                          above). Unset: cases 1, 2, 4a, 5, 6 are skipped
+                          and the rest still run.
 
 Limits from C code this suite does not change, reported as skip
 reasons: imapsync connects only to imap.fastmail.com
 (src/ams/msclients/imapsync/imap_sync.c:214-216, no override), so every
 case here needs AUIS_TEST_IMAP_HOST=imap.fastmail.com; and imaptest.test's
 write subcommands accept only "Revival/WritebackTest"
-(src/overhead/mail/lib/imaptest.c:400), so the W-cases need
-AUIS_TEST_FOLDER=Revival/WritebackTest.
+(src/overhead/mail/lib/imaptest.c:400), so cases 3/4b and the W-cases
+need AUIS_TEST_FOLDER=Revival/WritebackTest.
 
-The W-cases never empty a folder: before any write, preflight_folder()
+Cases 3/4b and the W-cases never empty a folder: before any write, preflight_folder()
 lists AUIS_TEST_FOLDER (a read-only imapsync mirror into a throwaway
 root) and refuses to run the W-cases, touching nothing, if any message's
 Subject lacks one of HARNESS_SUBJECT_MARKERS; harness leftovers from
@@ -61,13 +67,14 @@ exact UID set (UID STORE \\Deleted + UID EXPUNGE) -- never a range.
 Cases W2/W3/W4/W7 (added for the writeback milestone's Gate 2) exercise
 imap_sync.c's replay_folder() -- flags replay, purge replay, the
 25-purge safety valve, and the stale-UIDVALIDITY skip -- against their
-own fresh scratch root and mailbox, entirely separate from cases 1-6's
-INBOX mirror above (own tempdir, own imapsync run, no dependency on the
-long INBOX pass having completed). ALL destructive traffic in these
+own fresh scratch root and mailbox, entirely separate from the
+read-only cases' mirror above (own tempdir, own imapsync run, no
+dependency on the read-only pass having completed). ALL destructive
+traffic in these
 cases -- STORE/EXPUNGE/APPEND/CREATE, and every imapsync invocation
 that might replay a journal -- is confined to one dedicated mailbox,
-WRITE_MAILBOX (AUIS_TEST_FOLDER), created if absent; INBOX is never
-written to anywhere in this suite. This is enforced twice,
+WRITE_MAILBOX (AUIS_TEST_FOLDER), created if absent; neither INBOX
+nor AUIS_TEST_READ_FOLDER is ever written to anywhere in this suite. This is enforced twice,
 independently: imaptest.c's own guard_mailbox() refuses at the C level
 for the create/storeflags/expunge/append subcommands regardless of
 caller, and this file's own run_imapsync_wb()/imaptest_wb() wrappers
@@ -115,12 +122,9 @@ IMAPSYNCDIR = os.path.join(REPO_ROOT, "src", "ams", "msclients", "imapsync")
 IMAPSYNC = os.path.join(IMAPSYNCDIR, "imapsync")
 MAILLIB = os.path.join(REPO_ROOT, "src", "overhead", "mail", "lib")
 IMAPTEST = os.path.join(MAILLIB, "imaptest.test")
-SMTPTEST = os.path.join(MAILLIB, "smtptest.test")
 CUI = os.path.join(REPO_ROOT, "build", "bin", "cui")
 
 PORT = "993"
-MAILBOX = "INBOX"
-SUBJECT_MARKER = "STAGE-3-CUI-TEST"
 
 
 def _env(name):
@@ -129,20 +133,29 @@ def _env(name):
 
 
 # Live configuration, all from the environment -- no defaults. See the
-# module docstring. HOST doubles as the ~/.netrc machine name; the SMTP
-# path looks up ~/.netrc machine = SMTP_HOST itself.
+# module docstring. HOST doubles as the ~/.netrc machine name.
 TEST_ADDRESS = _env("AUIS_TEST_ADDRESS")
 HOST = _env("AUIS_TEST_IMAP_HOST")
 MACHINE = HOST
-SMTP_HOST = _env("AUIS_TEST_SMTP_HOST")
-SMTP_PORT = "465"
 
 REQUIRED_VARS = (
     ("AUIS_TEST_ADDRESS", "you@example.com"),
     ("AUIS_TEST_IMAP_HOST", "imap.example.com"),
-    ("AUIS_TEST_SMTP_HOST", "smtp.example.com"),
     ("AUIS_TEST_FOLDER", "Scratch/AUISTests"),
 )
+
+# The folder the read-only cases (1, 2, 4a, 5, 6) mirror; optional --
+# unset skips just those cases. Never written to.
+MAILBOX = _env("AUIS_TEST_READ_FOLDER")
+READ_FOLDER_HELP = (
+    "Read-only cases 1, 2, 4a, 5, 6 skipped; to run them, set\n"
+    "    export AUIS_TEST_READ_FOLDER=Revival/SyncSamples\n"
+    "to a small folder you set aside for this: a handful of messages, at least one\n"
+    "read and one unread, at least one with a plain-ASCII Subject. Nothing is ever\n"
+    "written to it. (INBOX works too, but takes tens of minutes.)")
+
+# Subject prefix of case 3's appended marker message.
+INCREMENTAL_MARKER = "IMAP-SYNC-TESTS-INCREMENTAL-"
 
 # Values hard-coded in C that this suite cannot override.
 IMAPSYNC_ONLY_HOST = "imap.fastmail.com"   # imap_sync.c:214 DEFAULT_HOST / :216 DEFAULT_NETRC_MACHINE
@@ -165,6 +178,7 @@ HARNESS_SUBJECT_MARKERS = (
     "GATE3-W5-APPEND-",                    # imap-sync-tests W5 draft
     "GATE3-W6-FLAGS-",                     # imap-sync-tests W6
     "GATE3-W6-APPEND-",                    # imap-sync-tests W6 draft (+ its manual re-append)
+    "IMAP-SYNC-TESTS-INCREMENTAL-",        # imap-sync-tests case 3
     "IMAP-PROTOCOL-TESTS-WRITEBACK-CASE",  # imap-protocol-tests case 11
 )
 
@@ -321,20 +335,6 @@ def count_body_files(root):
     return len(body_files(root))
 
 
-def find_marker_files(root, needle=SUBJECT_MARKER):
-    d = folder_dir(root)
-    found = []
-    for name in body_files(root):
-        path = os.path.join(d, name)
-        try:
-            with open(path, "rb") as f:
-                if needle.encode() in f.read():
-                    found.append(path)
-        except OSError:
-            continue
-    return found
-
-
 # ---- direct .MS_MsgDir snapshot decoding (read-only; independent of
 # cui/CUI_ so case 4's flag check isn't just re-trusting imapsync's own
 # apply_flags code path through a second layer of itself) ----
@@ -363,7 +363,10 @@ def _has_attr(attrbytes, bitno):
 def read_snapshots(root):
     """Returns {id: {"caption": str, "unseen": bool, "replied": bool,
     "deleted": bool}} decoded directly from .MS_MsgDir."""
-    path = msgdir_path(root)
+    return _read_snapshots_file(msgdir_path(root))
+
+
+def _read_snapshots_file(path):
     out = {}
     with open(path, "rb") as f:
         data = f.read()
@@ -817,58 +820,26 @@ def create_local_draft_via_cui(root, folder, subject, body):
     return ok, why, "".join(transcript)
 
 
-# ---- case 3: send a marker via the committed SMTP path, poll-sync ----
+# ---- case 3: append a marker to WRITE_MAILBOX, poll-sync ----
 
-def build_smtptest():
-    build(MAILLIB, "smtptest.test", SMTPTEST)
-
-
-def send_marker(tmpdir, tag):
-    """Sends a plaintext marker message to TEST_ADDRESS via the
-    committed SMTP dropoff path, using a scratch PROFILES (smtphost =
-    AUIS_TEST_SMTP_HOST only -- smtpnetrc left unset so it falls through
-    to the real ~/.netrc, looked up as machine = smtphost by
-    smtpsub.c:377, exactly as smtp-protocol-tests' live cases do). Returns
-    the exact subject line sent, for later matching."""
-    subject = f"{SUBJECT_MARKER} incremental probe {tag}"
-    msgfile = os.path.join(tmpdir, "marker.txt")
-    profile = os.path.join(tmpdir, "profile_smtp")
-    date = time.strftime("%a, %d %b %Y %H:%M:%S %z")
-    with open(msgfile, "w", newline="\n") as f:
-        f.write(
-            f"From: {TEST_ADDRESS}\n"
-            f"To: {TEST_ADDRESS}\n"
-            f"Subject: {subject}\n"
-            f"Date: {date}\n"
-            f"\n"
-            f"imap-sync-tests incremental-sync probe message.\n"
-            f"Marker: {SUBJECT_MARKER}\n"
-            f"Tag: {tag}\n"
-        )
-    with open(profile, "w", newline="\n") as f:
-        f.write(f"smtphost: {SMTP_HOST}\nsmtpport: {SMTP_PORT}\n")
-
-    env = dict(os.environ)
-    env["PROFILES"] = profile
-    r = subprocess.run([SMTPTEST, msgfile, TEST_ADDRESS], capture_output=True, text=True,
-                        env=env, timeout=60)
-    ok = r.returncode == 0 and "D_OK" in r.stdout
-    return ok, subject, r.stdout + r.stderr
-
-
-def poll_sync_for_subject(root, subject, attempts=18, interval=10):
-    """Re-runs imapsync against root repeatedly until a body file
-    containing `subject` shows up, tolerant of delivery delay. Returns
-    (found_path_or_None, last_run_result)."""
+def poll_sync_for_subject_wb(root, subject, attempts=6, interval=5):
+    """Re-runs imapsync on WRITE_MAILBOX until a body file containing
+    `subject` shows up (an APPEND is visible at once, so this rarely
+    needs a second try). Returns (found_path_or_None, last_run_result)."""
     last = None
     for attempt in range(1, attempts + 1):
-        last = run_imapsync(root)
-        hits = find_marker_files(root, subject)
+        last = run_imapsync_wb(root, WRITE_MAILBOX)
+        hits = find_marker_files_for(root, WRITE_MAILBOX, subject)
         if hits:
             return hits[0], last
         note(f"poll {attempt}/{attempts}: marker not synced yet, waiting {interval}s")
         time.sleep(interval)
     return None, last
+
+
+def read_snapshots_for(root, folder):
+    """read_snapshots() for an arbitrary mirrored folder."""
+    return _read_snapshots_file(os.path.join(folder_dir_for(root, folder), ".MS_MsgDir"))
 
 
 # ---- case 6: cui browse, pty-driven (pattern from revival/tools/smtp-send-test) ----
@@ -1043,11 +1014,11 @@ def since_cutoff_for_marker(raw_body_text, fallback_days=30):
     return cutoff.strftime("%d-%b-%Y")
 
 
-def cui_browse_check(root, marker_subject, since_date, timeout=30.0):
+def cui_browse_check(root, subject, since_date, timeout=30.0):
     """Points cui's mspath at the scratch mirror via a scratch PROFILES
-    file (never ~/preferences), lists INBOX, and reads the marker
-    message. Returns (listed_ok, subject_in_headers, subject_in_body,
-    transcript).
+    file (never ~/preferences), lists the read folder, and reads the
+    message whose Subject is `subject` (plain ASCII). Returns (listed_ok,
+    subject_in_headers, subject_in_body, transcript).
 
     Uses "headers <dir> since <date>" rather than a bare "headers
     <dir>": cui assigns each message its session-local display number
@@ -1088,12 +1059,14 @@ def cui_browse_check(root, marker_subject, since_date, timeout=30.0):
             if headers_text.rstrip().endswith("CUI> "):
                 break
         transcript.append(headers_text)
-        subject_in_headers = marker_subject[:26] in headers_text or SUBJECT_MARKER in headers_text
+        # The listing shows a truncated caption, so match its start only.
+        needle = subject[:20]
+        subject_in_headers = needle in headers_text
 
-        # Find the message number next to the marker line.
+        # Find the message number next to the message's line.
         msgnum = None
         for line in headers_text.splitlines():
-            if SUBJECT_MARKER in line:
+            if needle in line:
                 m = re.match(r"\s*(\d+)\s", line)
                 if m:
                     msgnum = m.group(1)
@@ -1102,10 +1075,9 @@ def cui_browse_check(root, marker_subject, since_date, timeout=30.0):
         subject_in_body = False
         if msgnum is not None:
             sess.send(f"type {msgnum}\n")
-            # Real delivered mail (including our own self-sent marker,
-            # once Fastmail's LMTP delivery attaches its usual ARC/DKIM/
-            # spam-score headers) can run many pager screens before the
-            # marker text scrolls into view -- poll in short bursts, page
+            # Real delivered mail (with the ARC/DKIM/spam-score headers
+            # delivery attaches) can run many pager screens before the
+            # Subject line scrolls into view -- poll in short bursts, page
             # on every "-- More --" seen, and give this one message a
             # generous overall budget (independent of the per-prompt
             # `timeout` used elsewhere in this session).
@@ -1115,7 +1087,7 @@ def cui_browse_check(root, marker_subject, since_date, timeout=30.0):
             while time.time() < body_deadline:
                 chunk = sess.collect(t=1)
                 body_text += chunk.decode(errors="replace")
-                if SUBJECT_MARKER in body_text:
+                if subject in body_text:
                     break
                 # One space per "-- More --" screen seen so far -- counting
                 # cumulative occurrences (rather than testing only the
@@ -1130,7 +1102,7 @@ def cui_browse_check(root, marker_subject, since_date, timeout=30.0):
                 if body_text.rstrip().endswith("CUI> "):
                     break
             transcript.append(body_text)
-            subject_in_body = SUBJECT_MARKER in body_text
+            subject_in_body = subject in body_text
 
         sess.send("quit\n")
         transcript.append(sess.collect(t=2).decode(errors="replace"))
@@ -1143,63 +1115,69 @@ class _WBlockRefused(Exception):
     """Raised inside the W-case block when preflight refuses the folder."""
 
 
-def main():
-    if len(sys.argv) > 1:
-        sys.exit("usage: imap-sync-tests")
+def pick_spot_message(root):
+    """One mirrored message for cases 1b and 6: (path, id, subject), the
+    first by id whose decoded Subject is plain ASCII, 8-60 characters
+    (so it survives cui's caption truncation and isn't wrapped);
+    subject is "" if no message qualifies. None if the mirror is empty."""
+    d = folder_dir(root)
+    names = sorted(body_files(root))
+    if not names:
+        return None
+    for name in names:
+        subj = " ".join(read_subject(os.path.join(d, name)).split())
+        if 8 <= len(subj) <= 60 and subj.isascii() and subj.isprintable():
+            return os.path.join(d, name), name[1:], subj
+    return os.path.join(d, names[0]), names[0][1:], ""
 
-    INBOX_CASES = ("1 fresh mirror of INBOX", "2 idempotent re-run", "3 incremental sync",
-                   "4 flags mapping", "5 UIDVALIDITY change drill", "6 cui browse")
-    W_CASES = ("W2 flags round-trip", "W3 purge round-trip", "W4 safety valve",
-               "W7 stale-journal drill", "W5 append round-trip", "W6 crash resume")
 
-    def skip_all(why, banner):
-        note(banner)
-        for n in INBOX_CASES + W_CASES:
-            skip(n, why)
-        note("")
-        note(f"{len(PASS)} passed, {len(FAIL)} failed, {len(SKIP)} skipped")
-        sys.exit(0)
+def check_read_folder_flags(root, limit=25):
+    """Case 4a: for up to `limit` mirrored messages, compares the local
+    AMS_ATT_UNSEEN bit with the server's \\Seen flag, fetched read-only
+    (imaptest.test fetchflags, which EXAMINEs). Returns (mismatches,
+    n_seen, n_unseen, n_checked, problems)."""
+    snaps = read_snapshots(root)
+    mismatches, problems = [], []
+    n_seen = n_unseen = n_checked = 0
+    for ident in sorted(snaps)[:limit]:
+        dec = decode_synth_id(ident)
+        if dec is None:
+            problems.append(f"{ident}: not an imapsync id")
+            continue
+        _, uid = dec
+        _, kv = imaptest_readonly("fetchflags", MAILBOX, uid)
+        if kv.get("FOUND") != "yes":
+            problems.append(f"{ident} (uid {uid}): fetchflags found nothing ({kv})")
+            continue
+        n_checked += 1
+        server_seen = "\\Seen" in kv.get("FLAGS", "")
+        if server_seen:
+            n_seen += 1
+        else:
+            n_unseen += 1
+        if snaps[ident]["unseen"] == server_seen:
+            mismatches.append(f"uid {uid}: server Seen={server_seen} local UNSEEN={snaps[ident]['unseen']}")
+    return mismatches, n_seen, n_unseen, n_checked, problems
 
-    # The variable gate comes first, before any build or live call: with
-    # any of them unset, nothing here touches the network.
-    missing, help_text = missing_vars_message()
-    if missing:
-        note(help_text)
-        skip_all("not set: " + ", ".join(missing),
-                 "--- skipping all cases (this suite has no offline case) ---")
 
-    if HOST != IMAPSYNC_ONLY_HOST:
-        note(f"Live-account cases skipped: AUIS_TEST_IMAP_HOST={HOST!r}, but imapsync connects "
-             f"only to {IMAPSYNC_ONLY_HOST!r} (src/ams/msclients/imapsync/imap_sync.c:214-216, "
-             "no override)")
-        skip_all("imapsync's host is hard-coded (see above)",
-                 "--- skipping all cases (this suite has no offline case) ---")
-
-    # The W-cases additionally need imaptest.c's hard-coded write mailbox.
-    w_block_reason = None
-    if WRITE_MAILBOX != IMAPTEST_ONLY_WRITE_FOLDER:
-        w_block_reason = (f"AUIS_TEST_FOLDER={WRITE_MAILBOX!r}, but imaptest.test's write "
-                          f"subcommands refuse every mailbox except {IMAPTEST_ONLY_WRITE_FOLDER!r} "
-                          "(src/overhead/mail/lib/imaptest.c:400 WRITE_MAILBOX_GUARD)")
-        note(f"W-cases will be skipped: {w_block_reason}")
-
-    build_imaptest()
-    build_imapsync()
-    build_smtptest()
-    if not have_live_credentials():
-        skip_all("no live credentials",
-                 f'--- no usable netrc stanza for "{MACHINE}" in "{NETRC}" (or file absent, or '
-                 "login failed); skipping all cases (this suite has no offline case) ---")
-
-    note(f"--- live cases against {HOST}:{PORT}, mailbox {MAILBOX} (strictly read-only from imapsync) ---")
+def run_read_cases():
+    """Cases 1, 2, 4a, 5, 6: mirror AUIS_TEST_READ_FOLDER into a scratch
+    root. Strictly read-only against the server: imapsync's EXAMINE/
+    FETCH and imaptest.test's examine/fetchflags (EXAMINE) only."""
+    note(f"--- read-only cases against {HOST}:{PORT}, folder {MAILBOX!r} (never written to) ---")
 
     scratch = tempfile.mkdtemp(prefix="imap-sync-tests-")
     note(f"scratch root: {scratch}")
     try:
         exists = examine_exists()
         if exists is None:
-            sys.exit("imap-sync-tests: could not independently EXAMINE INBOX for a ground-truth count")
-        note(f"EXAMINE INBOX (ground truth, independent of imapsync): EXISTS={exists}")
+            result("1 fresh mirror", False,
+                   f"could not EXAMINE {MAILBOX!r} for a ground-truth count -- does the folder exist?")
+            for n in ("2 idempotent re-run", "4a flags mapping (read folder)",
+                      "5 UIDVALIDITY change drill", "6 cui browse"):
+                skip(n, f"{MAILBOX!r} could not be examined")
+            return
+        note(f"EXAMINE {MAILBOX} (ground truth, independent of imapsync): EXISTS={exists}")
 
         # ---- case 1: fresh mirror ----
         r1 = run_imapsync(scratch)
@@ -1210,43 +1188,40 @@ def main():
         local_count = count_body_files(scratch)
         count_ok = local_count == exists
         result("1a fresh mirror: local message count matches EXAMINE's EXISTS",
-               r1.returncode == 0 and count_ok,
-               f"imapsync exit={r1.returncode} local_count={local_count} EXISTS={exists}")
+               r1.returncode == 0 and count_ok and exists > 0,
+               f"imapsync exit={r1.returncode} local_count={local_count} EXISTS={exists}"
+               + ("" if exists > 0 else " (the folder is empty; put a few messages in it)"))
 
-        marker_hits = find_marker_files(scratch)
-        if not marker_hits:
-            skip("1b spot-check marker message (STAGE-3-CUI-TEST)",
-                 f"no message with subject/body containing {SUBJECT_MARKER!r} found in the mirror -- "
-                 "expected: a previous run's case 3 will leave one, or run smtp-send-test first")
+        spot = pick_spot_message(scratch)
+        if spot is None:
+            skip("1b spot-check one message", "the mirror is empty")
         else:
-            marker_path = marker_hits[0]
-            marker_id = os.path.basename(marker_path)[1:]  # strip leading '+'
-            id_ok = bool(ID_RE.match(marker_id))
+            spot_path, spot_id, spot_subject = spot
+            id_ok = bool(ID_RE.match(spot_id))
             snaps = read_snapshots(scratch)
-            caption_ok = marker_id in snaps and SUBJECT_MARKER in snaps[marker_id]["caption"]
+            caption = snaps.get(spot_id, {}).get("caption", "")
+            caption_ok = bool(caption.strip()) and (not spot_subject or spot_subject[:20] in caption)
             body_readable = False
             try:
-                with open(marker_path, "rb") as f:
-                    body_readable = SUBJECT_MARKER.encode() in f.read()
+                with open(spot_path, "rb") as f:
+                    head = f.read(65536)
+                body_readable = b"\n\n" in head.replace(b"\r\n", b"\n") or len(head) == 65536
             except OSError:
                 pass
-            result("1b spot-check marker message (STAGE-3-CUI-TEST): "
-                   "caption present, body file readable, id has the documented synthesized format",
+            result("1b spot-check one message: caption present, body file readable, "
+                   "id has the documented synthesized format",
                    id_ok and caption_ok and body_readable,
-                   f"id={marker_id!r} id_ok={id_ok} caption_ok={caption_ok} body_readable={body_readable}")
+                   f"id={spot_id!r} id_ok={id_ok} caption={caption[:40]!r} caption_ok={caption_ok} "
+                   f"body_readable={body_readable}")
 
         # ---- case 2: idempotency ----
-        # A live mailbox can grow between case 1's fresh mirror and this
-        # re-run -- that is not a failure of imapsync's idempotency, it's
-        # new mail genuinely arriving. So instead of asserting the naive
-        # "nothing changed" (which false-fails on exactly that race), this
-        # bounds the re-run with an independent ground-truth EXAMINE on
-        # each side and asserts two things a race can't explain away:
-        # (1) nothing already-mirrored was removed or renamed (a true
-        # idempotency violation would show up here regardless of new
-        # mail), and (2) the local growth is fully accounted for by
-        # genuinely new server uids in that same window, not by
-        # imapsync duplicating or re-adding anything.
+        # A live folder can grow between case 1's fresh mirror and this
+        # re-run -- that is not a failure of imapsync's idempotency. So
+        # instead of asserting "nothing changed", this bounds the re-run
+        # with an independent ground-truth EXAMINE on each side and
+        # asserts (1) nothing already mirrored was removed or renamed and
+        # (2) any local growth is exactly the server's growth in that
+        # window, not imapsync duplicating or re-adding anything.
         pre_size = os.path.getsize(msgdir_path(scratch)) if os.path.isfile(msgdir_path(scratch)) else -1
         pre_count = count_body_files(scratch)
         pre_files = body_files(scratch)
@@ -1278,48 +1253,20 @@ def main():
                f"added={len(added_files)} exists_before={exists_before_r2} exists_after={exists_after_r2} "
                f"expected_growth={expected_growth}")
 
-        # ---- case 3: incremental sync ----
-        before_files = body_files(scratch)
-        sendtag = str(int(time.time()))
-        sent_ok, marker_subject, send_log = send_marker(scratch, sendtag)
-        if not sent_ok:
-            result("3 incremental sync: send marker + poll-sync until it appears", False,
-                   f"smtptest.test send failed: {send_log}")
-            skip("4 flags mapping", "case 3's send failed; nothing to check")
+        # ---- case 4a: flags mapping against the server's own flags ----
+        if count_body_files(scratch) == 0:
+            skip("4a flags mapping (read folder)", "the mirror is empty")
         else:
-            new_path, r3 = poll_sync_for_subject(scratch, marker_subject)
-            note(r3.stdout if r3 else "(no imapsync run captured)")
-            if r3 and r3.stderr:
-                note(r3.stderr)
-            after_files = body_files(scratch)
-            added = after_files - before_files
-            new_marker_id = os.path.basename(new_path)[1:] if new_path else None
-            result("3 incremental sync: exactly one new message added, and it is the marker",
-                   new_path is not None and len(added) == 1 and (os.path.basename(new_path) in added),
-                   f"new_path={new_path!r} added={added!r}")
-
-            # ---- case 4: flags mapping ----
-            if new_marker_id is None:
-                skip("4 flags mapping", "case 3's marker never synced; nothing to check")
+            mism, n_seen, n_unseen, n_checked, problems = check_read_folder_flags(scratch)
+            detail = (f"checked={n_checked} seen={n_seen} unseen={n_unseen} "
+                      f"mismatches={mism} problems={problems}")
+            if not mism and not problems and (n_seen == 0 or n_unseen == 0):
+                skip("4a flags mapping (read folder)",
+                     f"{MAILBOX!r} needs at least one read and one unread message ({detail})")
             else:
-                snaps = read_snapshots(scratch)
-                new_unseen_ok = new_marker_id in snaps and snaps[new_marker_id]["unseen"] is True
-                # An "old" message: anything from the case-1 mirror (not the
-                # just-added marker) that the server already shows read.
-                old_seen_ok = False
-                old_example = None
-                for ident, rec in snaps.items():
-                    if ident == new_marker_id:
-                        continue
-                    if rec["unseen"] is False:
-                        old_seen_ok = True
-                        old_example = ident
-                        break
-                result("4 flags mapping: newly-arrived message has AMS_ATT_UNSEEN set; "
-                       "an old, server-seen message does not",
-                       new_unseen_ok and old_seen_ok,
-                       f"new_marker_id={new_marker_id} new_unseen={snaps.get(new_marker_id, {}).get('unseen')} "
-                       f"old_example={old_example} old_seen_ok={old_seen_ok}")
+                result("4a flags mapping: every checked message's AMS_ATT_UNSEEN bit is the "
+                       "inverse of the server's \\Seen flag (read and unread both present)",
+                       not mism and not problems, detail)
 
         # ---- case 5: UIDVALIDITY change drill ----
         sp = statepath(scratch)
@@ -1361,20 +1308,23 @@ def main():
                    f"final_count={final_count} exists_after={exists_after}")
 
         # ---- case 6: cui browse ----
-        marker_hits = find_marker_files(scratch)
-        if not marker_hits:
-            skip("6 cui browse", "no marker message present in the mirror to look for")
+        spot = pick_spot_message(scratch)
+        if spot is None:
+            skip("6 cui browse", "the mirror is empty")
+        elif not spot[2]:
+            skip("6 cui browse", f"no message in {MAILBOX!r} has a plain-ASCII Subject of 8-60 "
+                 "characters for cui to look for")
         else:
-            with open(marker_hits[0], "rb") as f:
+            spot_path, _, spot_subject = spot
+            with open(spot_path, "rb") as f:
                 body = f.read().decode(errors="replace")
-            subj_line = next((l for l in body.splitlines() if l.lower().startswith("subject:")), "")
             since_date = since_cutoff_for_marker(body)
-            note(f"cui browse: using \"headers {MAILBOX} since {since_date}\" to keep the marker's "
-                 "display number small instead of paging the whole mailbox")
-            listed_ok, subj_in_headers, subj_in_body, transcript = cui_browse_check(scratch, subj_line, since_date)
+            note(f"cui browse: looking for {spot_subject!r} via \"headers {MAILBOX} since {since_date}\"")
+            listed_ok, subj_in_headers, subj_in_body, transcript = cui_browse_check(
+                scratch, spot_subject, since_date)
             note("--- cui transcript ---")
             note(transcript)
-            result("6 cui browse: cui lists the folder and displays the marker's caption and body",
+            result("6 cui browse: cui lists the folder and displays the message's caption and body",
                    listed_ok and subj_in_headers and subj_in_body,
                    f"listed_ok={listed_ok} subj_in_headers={subj_in_headers} subj_in_body={subj_in_body}")
     finally:
@@ -1382,6 +1332,62 @@ def main():
             note(f"IMAPSYNC_KEEP_SCRATCH set; leaving scratch root at {scratch}")
         else:
             shutil.rmtree(scratch, ignore_errors=True)
+
+
+def main():
+    if len(sys.argv) > 1:
+        sys.exit("usage: imap-sync-tests")
+
+    READ_CASES = ("1 fresh mirror", "2 idempotent re-run", "4a flags mapping (read folder)",
+                  "5 UIDVALIDITY change drill", "6 cui browse")
+    APPEND_CASES = ("3 incremental sync", "4b flags mapping (new message)")
+    W_CASES = APPEND_CASES + ("W2 flags round-trip", "W3 purge round-trip", "W4 safety valve",
+               "W7 stale-journal drill", "W5 append round-trip", "W6 crash resume")
+
+    def skip_all(why, banner):
+        note(banner)
+        for n in READ_CASES + W_CASES:
+            skip(n, why)
+        note("")
+        note(f"{len(PASS)} passed, {len(FAIL)} failed, {len(SKIP)} skipped")
+        sys.exit(0)
+
+    # The variable gate comes first, before any build or live call: with
+    # any of them unset, nothing here touches the network.
+    missing, help_text = missing_vars_message()
+    if missing:
+        note(help_text)
+        skip_all("not set: " + ", ".join(missing),
+                 "--- skipping all cases (this suite has no offline case) ---")
+
+    if HOST != IMAPSYNC_ONLY_HOST:
+        note(f"Live-account cases skipped: AUIS_TEST_IMAP_HOST={HOST!r}, but imapsync connects "
+             f"only to {IMAPSYNC_ONLY_HOST!r} (src/ams/msclients/imapsync/imap_sync.c:214-216, "
+             "no override)")
+        skip_all("imapsync's host is hard-coded (see above)",
+                 "--- skipping all cases (this suite has no offline case) ---")
+
+    # The W-cases additionally need imaptest.c's hard-coded write mailbox.
+    w_block_reason = None
+    if WRITE_MAILBOX != IMAPTEST_ONLY_WRITE_FOLDER:
+        w_block_reason = (f"AUIS_TEST_FOLDER={WRITE_MAILBOX!r}, but imaptest.test's write "
+                          f"subcommands refuse every mailbox except {IMAPTEST_ONLY_WRITE_FOLDER!r} "
+                          "(src/overhead/mail/lib/imaptest.c:400 WRITE_MAILBOX_GUARD)")
+        note(f"W-cases will be skipped: {w_block_reason}")
+
+    build_imaptest()
+    build_imapsync()
+    if not have_live_credentials():
+        skip_all("no live credentials",
+                 f'--- no usable netrc stanza for "{MACHINE}" in "{NETRC}" (or file absent, or '
+                 "login failed); skipping all cases (this suite has no offline case) ---")
+
+    if not MAILBOX:
+        note(READ_FOLDER_HELP)
+        for n in READ_CASES:
+            skip(n, "AUIS_TEST_READ_FOLDER not set")
+    else:
+        run_read_cases()
 
     # ---- writeback (Gate 2) cases W2/W3/W4/W7 -- own scratch root and
     # mailbox (WRITE_MAILBOX), entirely independent of the INBOX mirror
@@ -1408,6 +1414,41 @@ def main():
             raise _WBlockRefused()
 
         wtag = str(int(time.time()))
+
+        # ---- case 3: incremental sync (append, not send) ----
+        # Mirror the (preflighted, harness-only) scratch folder, APPEND
+        # one marker, re-sync: exactly that one message must be added.
+        inc_root = os.path.join(wb_scratch, "incremental")
+        os.makedirs(inc_root)
+        r3a = run_imapsync_wb(inc_root, WRITE_MAILBOX)
+        before3 = body_files_for(inc_root, WRITE_MAILBOX)
+        subject3 = f"{INCREMENTAL_MARKER}{wtag}"
+        uv3i, uid3i = (append_test_message(WRITE_MAILBOX, subject3, wb_scratch, f"inc-{wtag}")
+                       if r3a.returncode == 0 else (None, None))
+        if uv3i is None:
+            result("3 incremental sync", False,
+                   f"initial mirror exit={r3a.returncode}; append_test_message produced no uid "
+                   f"(stderr: {r3a.stderr.strip()[-300:]})")
+            skip("4b flags mapping (new message)", "case 3 failed; nothing to check")
+        else:
+            new_path3, r3 = poll_sync_for_subject_wb(inc_root, subject3)
+            note(r3.stdout if r3 else "(no imapsync run captured)")
+            if r3 and r3.stderr:
+                note(r3.stderr)
+            added3 = body_files_for(inc_root, WRITE_MAILBOX) - before3
+            new_id3 = os.path.basename(new_path3)[1:] if new_path3 else None
+            result("3 incremental sync: exactly one new message added, and it is the marker",
+                   new_path3 is not None and len(added3) == 1 and os.path.basename(new_path3) in added3,
+                   f"new_path={new_path3!r} added={sorted(added3)!r}")
+
+            # ---- case 4b: a newly arrived (unread) message is UNSEEN ----
+            if new_id3 is None:
+                skip("4b flags mapping (new message)", "case 3's marker never synced; nothing to check")
+            else:
+                snaps3 = read_snapshots_for(inc_root, WRITE_MAILBOX)
+                unseen3 = snaps3.get(new_id3, {}).get("unseen")
+                result("4b flags mapping: the newly arrived, unread marker has AMS_ATT_UNSEEN set",
+                       unseen3 is True, f"id={new_id3} unseen={unseen3}")
 
         # ---- case W2: flags round-trip ----
         uv2, uid2 = append_test_message(WRITE_MAILBOX, f"GATE2-W2-FLAGS-{wtag}", wb_scratch, f"w2-{wtag}")
