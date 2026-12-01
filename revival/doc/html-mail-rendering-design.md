@@ -998,7 +998,21 @@ transparency is blended like PNG alpha, onto the color set by
 `gif_SetAlphaBackground`. The CSS `background` shorthand counts as
 `background-color` when it gives a plain color; a gradient or
 `url()` value is skipped whole, so the separate fallback color
-senders give for clients without gradients stands.
+senders give for clients without gradients stands. The exception is
+a gradient whose stops are all one color, which paints that color
+(in `background` or `background-image`): senders use
+`linear-gradient(c, c)` as a solid fill that dark-mode clients won't
+invert, and Amazon's product box is one, a 3% black wash that comes
+out `#f8f8f8` once `CssColorToX11` blends its alpha onto white. A real
+two-color gradient is still skipped rather than approximated by one
+of its colors.
+
+Unstyled text is drawn in AUIS's default body font, which is serif;
+a reader's own client default may differ. Amazon's header links have
+no font family (the sender misspells the property, `font-familiy`),
+so they come out serif here and in the user's own font in
+Thunderbird. That is the default working as intended, not something
+to special-case.
 
 ### Fetching remote images: security and privacy (2026-11-16)
 

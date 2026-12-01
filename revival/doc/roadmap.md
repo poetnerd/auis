@@ -1118,9 +1118,14 @@ being front-loaded here.
           `display:block` image inside a flattened block with a column
           is now embedded as a one-cell row, so it sits in the column
           (`TryInsertBlockImageRow`).
-      - Still open: the product image's light gray box (a
-        `linear-gradient` background, skipped); the header links
-        render serif (Amazon misspells the property, `font-familiy`).
+      - The product image's light gray box was missing (a
+        `linear-gradient` background, skipped). **RESOLVED
+        2026-11-30**, wdc-confirmed: a gradient whose stops are all
+        one color now paints that color (`solid_gradient_color`).
+      - Header links serif: not a bug. Amazon misspells the property
+        (`font-familiy`), so the links have no font family and use
+        the default body font; Thunderbird shows the user's own
+        default there.
       Item 12's `<div>` question looks settled by this message and
       "Re: Apartment for Holly Folly": no paragraph spacing lost.
 
