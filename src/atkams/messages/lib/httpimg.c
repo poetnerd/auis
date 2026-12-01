@@ -85,10 +85,11 @@
    this, and ReadFileCapped() below independently stat()s the file
    curl wrote before reading it, so a server that omits Content-Length
    and simply stops sending at the boundary does not get a pass
-   either. 4MB is generous for real inline mail images (the design
-   doc's own fixtures top out far smaller) while still bounding worst-
-   case memory use per fetch. */
-#define HTTPIMG_MAX_BYTES (4L * 1024 * 1024)
+   either. 16MB: an animated GIF carries every frame, and Kohl's
+   1280x1120 holiday hero is 6MB for 24 frames (2026-11-30; 4MB had
+   refused it). Only the first frame is decoded, so memory after the
+   fetch follows the image's pixel size, not the file's. */
+#define HTTPIMG_MAX_BYTES (16L * 1024 * 1024)
 
 /* Fallback used when a caller passes perFetchMaxSeconds <= 0 to
    httpimg_InitBudget() (callers are expected to pass a real value --
