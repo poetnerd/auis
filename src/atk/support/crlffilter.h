@@ -12,9 +12,16 @@
  *
  * Rather than patch every one of those copy-pasted parsing loops, this
  * filters CRLF down to LF at the two places a named datastream file is
- * actually opened for reading (bufferlist.c and buffer.c), via a
- * funopen() wrapper. A lone '\r' not followed by '\n' is left untouched,
- * since it isn't a line ending.
+ * actually opened for reading (bufferlist.c and buffer.c). A lone '\r'
+ * not followed by '\n' is left untouched, since it isn't a line ending.
+ *
+ * The stream returned is always a real, seekable FILE: the file itself
+ * when it has no CRLF (nearly always), else an anonymous tmpfile()
+ * holding the normalized text. The first version filtered through a
+ * funopen() wrapper with no seek function, and readers that rewind --
+ * image__Read copies its data to a temp file, then fseek()s back to
+ * parse it -- silently failed: every .ez with an image inset broke
+ * (2026-11-30, found merging trunk into html).
  *
  * Included (not compiled separately) into each of the two callers so
  * there's no cross-.do symbol dependency between the two dynamically
@@ -25,88 +32,55 @@
 
 #include <stdio.h>
 #include <stdlib.h>
-#include <string.h>
 
-struct crlffilter_cookie {
-    FILE *real;
-    char *filename;
-    long strippedCount;
-};
-
-static int crlffilter_read(void *cookie, char *buf, int nbytes)
-{
-    struct crlffilter_cookie *ck = (struct crlffilter_cookie *) cookie;
-    int n = 0;
-    int c;
-
-    while (n < nbytes) {
-        c = getc(ck->real);
-        if (c == EOF)
-            break;
-        if (c == '\r') {
-            int c2 = getc(ck->real);
-            if (c2 == '\n') {
-                ck->strippedCount++;
-                c = '\n';
-            } else {
-                if (c2 != EOF)
-                    ungetc(c2, ck->real);
-            }
-        }
-        buf[n++] = (char) c;
-    }
-    return n;
-}
-
-static int crlffilter_close(void *cookie)
-{
-    struct crlffilter_cookie *ck = (struct crlffilter_cookie *) cookie;
-
-    if (ck->strippedCount > 0) {
-        fprintf(stderr,
-            "%s: normalized %ld CRLF line ending%s while reading (file has \\r\\n, ATK datastreams expect \\n)\n",
-            ck->filename ? ck->filename : "(datastream)",
-            ck->strippedCount, ck->strippedCount == 1 ? "" : "s");
-    }
-    fclose(ck->real);
-    if (ck->filename)
-        free(ck->filename);
-    free(ck);
-    return 0;
-}
-
-/* Opens filename for datastream reading, transparently normalizing CRLF
- * to LF so the LF-only \begindata/\enddata parsers don't desync on a
- * PC-saved file. Returns NULL (errno set by fopen) on failure, exactly
- * like a plain fopen(filename, "r").
- *
- * Known tradeoff: fileno() on the returned stream does not identify a
- * real descriptor (funopen streams aren't fd-backed), so simpletext__Read's
- * id==0 fast path (raw read()/lseek() straight off the fd, used only when
- * opening a plain, non-datastream text file directly) falls back to its
- * character-at-a-time path instead. Still correct, just slower for very
- * large plain-text opens; datastream-framed reads (the actual CRLF hazard)
- * are unaffected since they never used that fast path to begin with.
- */
+/* Opens filename for datastream reading, normalizing CRLF to LF so the
+ * LF-only \begindata/\enddata parsers don't desync on a PC-saved file.
+ * Returns NULL (errno set by fopen) on failure, exactly like a plain
+ * fopen(filename, "r"); the caller fclose()s the result either way. */
 static FILE *crlffilter_fopen(char *filename)
 {
-    FILE *real;
-    struct crlffilter_cookie *ck;
+    FILE *real, *tmp;
+    int c, prev = EOF;
+    long stripped = 0;
 
     real = fopen(filename, "r");
     if (real == NULL)
-        return NULL;
+	return NULL;
 
-    ck = (struct crlffilter_cookie *) malloc(sizeof(struct crlffilter_cookie));
-    if (ck == NULL) {
-        fclose(real);
-        return NULL;
+    /* The common case: no CRLF anywhere, so hand back the file itself. */
+    while ((c = getc(real)) != EOF) {
+	if (c == '\n' && prev == '\r')
+	    break;
+	prev = c;
     }
-    ck->real = real;
-    ck->filename = strdup(filename);
-    ck->strippedCount = 0;
+    if (c == EOF) {
+	rewind(real);
+	return real;
+    }
 
-    return funopen(ck, crlffilter_read, NULL, NULL, crlffilter_close);
+    tmp = tmpfile();
+    if (tmp == NULL) {	/* can't normalize; read it as it is */
+	rewind(real);
+	return real;
+    }
+    rewind(real);
+    while ((c = getc(real)) != EOF) {
+	if (c == '\r') {
+	    int c2 = getc(real);
+	    if (c2 == '\n') {
+		++stripped;
+		c = '\n';
+	    } else if (c2 != EOF)
+		ungetc(c2, real);
+	}
+	putc(c, tmp);
+    }
+    fclose(real);
+    rewind(tmp);
+    fprintf(stderr,
+	"%s: normalized %ld CRLF line ending%s while reading (file has \\r\\n, ATK datastreams expect \\n)\n",
+	filename, stripped, stripped == 1 ? "" : "s");
+    return tmp;
 }
 
 #endif /* crlffilter_DEFINED */

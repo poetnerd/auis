@@ -33,6 +33,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 
 #include <andrewos.h>
 #include <stdlib.h>
+#include <stdarg.h>
 #include <class.h>
 #include <ctype.h>
 #include <dict.ih>
@@ -74,8 +75,34 @@ static void HandleSelection(struct textview *self, long len);
 static long ReverseNewline(struct text *self, long pos);
 static void UpdateCursor(struct textview *self, boolean oldCursor);
 static void XorCursor(struct textview *self);
-static long position(long pos, struct linedesc *theline, long coord);
+static long position(struct textview *self, long pos, struct linedesc *theline, long coord);
+static long CalculateCharsPerLine(struct textview *self);
+static void RecordScrollWeight(struct textview *self, long pos, long height, boolean containsView);
+static long AccumulatedWeightThrough(struct textview *self, long pos);
+static long DecodeWeight(struct textview *self, long encoded);
+static void FreeScrollWeights(struct textview *self);
+/* Forward reference -- real declaration + rationale comment is down by
+   GetScrollWeights(). Needed here too: LinkTree/FinalizeObject (below)
+   must recognize and skip this dictionary entry (see their own comments). */
+static char ScrollWeightsKey;
 static int stringmatch(struct text *d, long pos, char *c);
+
+/* Storage for the elevator-drag position correction -- see position()'s
+   own 2026-09-24 comment (below, near getinfo/setframe) for the full
+   rationale. Kept out of `struct textview` itself (textv.ch) and out of
+   this blob's own struct too (deliberately a `char *`-opaque blob
+   reached only via dictionary_LookUp/Insert, textv.c's existing
+   per-object auxiliary-storage mechanism -- see LinkTree/FinalizeObject
+   for its other, older use here) specifically so that adding this
+   feature never requires shifting any field offset either subclasses of
+   textview (there are 25+ across the tree, `messages` among them, built
+   as its own separately-linked messages.do) would need recompiling to
+   stay in sync with. */
+struct scrollweightlist {
+    struct scrollweight *entries;
+    int nEntries;
+    int aEntries;
+};
 
 static struct graphic *pat;
 
@@ -91,8 +118,46 @@ static struct graphic *pat;
 #define MAXPARA 200
 #define REMOVEDCURSOR 32765
 #define TABBASE ((int) 'n')
-#define FINESCROLL 7
-#define FINEMASK 127 /* 2 ^ FINESCROLL - 1 */
+/* CORRECTION (2026-09-23, found live-testing messages' new HTML-table
+   scrollable-tableau feature): FINESCROLL/FINEMASK bounded the fine
+   (sub-line) component of the scrollbar elevator's position encoding
+   to 7 bits, i.e. FINEMASK(127)*FINEGRID(12) = 1524px of resolution
+   *within* a single line/view -- fine for ordinary text lines and
+   images, but this codebase now has a real case of one embedded view
+   several thousand pixels tall (a whole multi-row HTML table, kept as
+   one view so its horizontal scroll position stays in sync across
+   rows -- see html-scroll-plan.md). Positions beyond 1524px into such
+   a view all saturated to the same encoded value (position()'s own
+   "off > FINEMASK" clamp below), so the elevator's drag/click math --
+   which decodes this encoding to figure out where you dragged to --
+   could resolve two genuinely different scroll positions to the same
+   value, or dead-reckon the wrong one, producing exactly the
+   "dragging near the bottom jumps way back up" symptom reported live.
+   14 bits (16383) here raises that ceiling to 16383*12 =~ 196,000px,
+   comfortably past any real message content. Purely an internal
+   encoding width: grepped the whole tree, nothing outside this file
+   reads FINESCROLL/FINEMASK/FINEGRID -- the scroll-interface callers
+   (scroll.c) only ever see the resulting opaque `long` position
+   values, never these constants, so this is safe to widen without
+   touching anything else. Kept in textv.c despite this project's own
+   "lpair.c/textv.c/drawtxtv.c untouched" scoping (html-scroll-plan.md)
+   -- explicitly re-scoped in: this is the actual root cause, it's a
+   narrow encoding-width change, not the deeper pixel-accurate-paging
+   rewrite that scoping was written to avoid (see roadmap.md's own
+   open item on that separate, still-unfixed imprecision).
+
+   CORRECTION (2026-09-25): that "nothing outside this file reads
+   FINESCROLL" claim was wrong -- textv.ch's own EncodePosition/
+   DecodePosition macromethods hardcoded the same shift as a literal
+   7, independently of this #define, and every textview subclass
+   (messages' `captions` in particular) inherits and calls them to
+   decode getinfo()'s FINESCROLL-shifted positions back to raw
+   character offsets. That mismatch (decode by 7 what was encoded by
+   14) is what broke the captions scrollbar. FINESCROLL is now defined
+   once, in textv.ch (textview_FINESCROLL), and both this #define and
+   textv.ch's macromethods read that single definition. */
+#define FINESCROLL textview_FINESCROLL
+#define FINEMASK 16383 /* 2 ^ FINESCROLL - 1 */
 #define FINEGRID 12
 
 static struct fontdesc *iconFont = NULL;
@@ -221,6 +286,18 @@ void textview__LinkTree(struct textview *self, struct view *parent)
 	if((list = (char **)malloc(cnt * sizeof(char *))) != NULL){
 	    dictionary_ListRefs(self,list,cnt);
 	    for(vr = (struct viewref **)list; cnt--; vr++){
+		/* dictionary_ListRefs returns every key ever Inserted for
+		   `self`, not just viewrefs -- GetScrollWeights() shares
+		   this same per-textview dictionary, keyed on
+		   &ScrollWeightsKey, to stash its scroll-weight blob.
+		   Without this check, a reused textview that still has a
+		   scroll-weight entry from a prior body gets that blob
+		   handed to view_LinkTree() as if it were a view, jumping
+		   through garbage (confirmed live via crash log,
+		   2026-09-25: SIGBUS in a nested lsetview/lpair LinkTree
+		   chain, faulting PC inherited from the blob's first
+		   bytes). */
+		if ((char *) *vr == &ScrollWeightsKey) continue;
 		view = (struct view *) dictionary_LookUp(self,(char *)*vr);
 		if(view){
 		    view_LinkTree(view, self);
@@ -286,6 +363,7 @@ static void FreeTextData(struct textview *self)
 	self->nLines = 0;
 	self->aLines = 0;
     }
+    FreeScrollWeights(self);
 }
 
 
@@ -299,6 +377,13 @@ void textview__FinalizeObject(struct classheader *classID, struct textview *self
 	if((list = (char **)malloc(cnt * sizeof(char *))) != NULL){
 	    dictionary_ListRefs(self,list,cnt);
 	    for(vr = (struct viewref **)list; cnt--; vr++){
+		/* Same non-viewref dictionary entry as
+		   textview__LinkTree's own scroll-weight guard above --
+		   see its comment. FreeTextData (called below) is what
+		   actually frees/deletes the scroll-weight blob; skip it
+		   here rather than dispatching view_Destroy/
+		   viewref_RemoveObserver on it. */
+		if ((char *) *vr == &ScrollWeightsKey) continue;
 		view = (struct view *) dictionary_LookUp(self,(char *)*vr);
 		if(view) view_Destroy(view);
 		dictionary_Delete(self,(char *)*vr);
@@ -758,7 +843,9 @@ calls in this function are being RETURNED state vector information in info.sv, b
 
     if (self->scroll == textview_ScrollForward || self->scroll == textview_ScrollBackward)  {
 	for (line = 0; line < self->nLines && ! mark_GetModified(self->lines[line].data); line++);
-	if (line == self->nLines && line >= 1)  { /* was > */
+	if (line == self->nLines && line >= 1
+	    && !(self->scroll == textview_ScrollForward && self->nLines == 1
+		 && self->lines[0].height > self->lines[0].textheight))  { /* was > */
 	    /* At this point we know that only scrolling has occurred and we can just do the bit blt and continue formatting */
 
 	    int sy, dy, h, newLine, movement, lasty, yoff, extendedTop = 0;
@@ -783,7 +870,29 @@ calls in this function are being RETURNED state vector information in info.sv, b
 
 		sy = self->lines[self->scrollLine].y;
 		dy = cury;
-		lasty = self->lines[stopline].y + self->lines[stopline].height;
+		/* CORRECTION (2026-09-25, elevator-drag-into-endzone-warps-
+		   to-top investigation): stopline goes to -1 above when
+		   nLines==1 and that single line is itself an oversized
+		   view (e.g. deep inside a many-thousand-pixel embedded
+		   table -- exactly the state once scrolled near a
+		   document's end, live-traced: nLines=1 sy=5 h=-5). Indexing
+		   self->lines[stopline] then read self->lines[-1], one
+		   linedesc before the array -- out-of-bounds, garbage in,
+		   corrupting this blit's source/dest rectangle math and
+		   leaving stale pixels on screen (matches wdc's live report:
+		   drag lands at the correct document position internally,
+		   but the screen shows the document's top until the next
+		   full redraw, e.g. on leaving the endzone). With
+		   stopline==-1 there's nothing preceding scrollLine to
+		   blit, so the correct range-to-move is empty:
+		   lasty==sy, giving h==0 below, which the existing
+		   tempSrcRect.height<=0 check already treats as a no-op
+		   blit -- exactly right, since redrawline's own
+		   mark_SetModified() (above) already queues this line for
+		   an ordinary full redraw. */
+		lasty = (stopline >= 0)
+		    ? self->lines[stopline].y + self->lines[stopline].height
+		    : sy;
 		if (self->ceyPos >= lasty && self->ceyPos == self->csyPos && self->cexPos == self->csxPos)  {
 		    /* We are viewing the end of the file with the carat at the end. */
 
@@ -993,7 +1102,23 @@ calls in this function are being RETURNED state vector information in info.sv, b
 	    }
 	}
 	else  {
-	    /* Both scrolling and some text has changed.  Have no choice but to redraw the entire view. */
+	    /* Both scrolling and some text has changed.  Have no choice but to redraw the entire view.
+
+	       Also reached (2026-09-25, elevator-drag-into-endzone-warps-
+	       to-top investigation) when nLines==1 and that single line
+	       is itself an oversized view -- scrollLine and redrawline
+	       are then the SAME line (0), a case the blit-shortcut above
+	       was never designed for (it assumes redrawline is always
+	       excluded from, not identical to, the range being shifted).
+	       Traced repeatedly: the shortcut's own reposition of the
+	       view (view_InsertView, drawtxtv.c) computed a provably
+	       correct rectangle every time, yet the screen kept showing
+	       the document's original top-of-view content instead of the
+	       correct near-bottom sliver, self-correcting only once a
+	       real force=1 pass ran (e.g. on leaving the endzone) -- so
+	       rather than chase the exact defect further into decades-old
+	       X11/backing-store code, this reuses the one path already
+	       proven live to repaint correctly in every case. */
 	    self->force = 1;
 	}
     }
@@ -1083,6 +1208,7 @@ calls in this function are being RETURNED state vector information in info.sv, b
 
 	    height = textview_LineRedraw(self, textview_FullLineRedraw, tob, curx, cury, xs, ysleft, force, &cont, &textheight, &info);
 	    tl->containsView = (info.foundView != NULL);
+	    RecordScrollWeight(self, mark_GetPos(tob), height, tl->containsView);
 	    tl->height = height;	/* set the new length */
 	    tl->textheight = textheight;
 	    tl->nChars = info.lineLength;
@@ -1219,7 +1345,7 @@ calls in this function are being RETURNED state vector information in info.sv, b
 	if (! textview_Visible(self, line)) {
 	    mark_SetPos(self->frameDot, -1);		/* prevent recursive loops */
 #if 1
-	    
+
 	    if(self->pixelsReadyToBeOffTop) {
 		textview_SetTopPosition(self, line);
 	    }
@@ -1644,7 +1770,15 @@ boolean textview__Visible(struct textview *self, long pos)
 	if (pos == mark_GetPos(lineMark))
 	    return (self->nLines != 1 || textview_PrevCharIsNewline(Text(self), pos));
 	else if (pos == endMark)
-	    return !textview_PrevCharIsNewline(Text(self), pos); 
+	    /* pos falls exactly at the end of the last laid-out line, but
+	       that line's own bottom edge (y+height) may still run past the
+	       viewport -- true for a single embedded view taller than the
+	       screen, only partly scrolled into view. Position containment
+	       alone isn't enough; also require the line's bottom actually
+	       fit on screen, mirroring getinfo()'s identical check. */
+	    return !textview_PrevCharIsNewline(Text(self), pos) &&
+		((textview_GetLogicalHeight(self) - (2*BY)) >=
+		 self->lines[self->nLines-1].y + self->lines[self->nLines-1].height);
     }
     return FALSE;
 }
@@ -1721,6 +1855,7 @@ static long CalculateBltToTop(struct textview *self, long pos, long *distMoved, 
     while (TRUE)  {         /* scan lines in the paragraph */
 	mark_SetPos(tm, tp); /* start mark at paragraph start */
 	height = textview_LineRedraw(self, textview_GetHeight, tm, 0, 0, vxs, vys, 0, NULL, NULL, &info);
+	RecordScrollWeight(self, tp, height, info.foundView != NULL);
 	length = info.lineLength;
 
 	/* handle stopping prematurely at end of file, instead of at a newline */
@@ -1737,6 +1872,7 @@ static long CalculateBltToTop(struct textview *self, long pos, long *distMoved, 
 		tp += length;
 		mark_SetPos(tm,tp);		/* start mark at paragraph start */
 		height = textview_LineRedraw(self, textview_GetHeight, tm, 0, 0, vxs, vys, 0, NULL,NULL, &info);
+		RecordScrollWeight(self, tp, height, info.foundView != NULL);
 		length = info.lineLength;
 		if (tp+length == textLength && !textview_PrevCharIsNewline(text, textLength)) length ++;
 		if (tpos == tp || (tpos >= tp && tpos < tp+length))  {
@@ -1787,7 +1923,7 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
     long pseudo[MAXPARA];
     struct text *text = Text(self);
     long textLength = text_GetLength(text);
-    long pp, vxs, vys, length;
+    long pp, vxs, vys, length, realLength;
     long totalHeight, height, accumHeight, numLines;
     long pseudoLines;
     long plines;
@@ -1819,17 +1955,64 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
     }
 
     if (type == textview_MoveByPixels) {
-        units -= (self->lines[0].y + self->lines[0].height);
-	if (units <= 0) {
-            return pos;
-        }
-        units -= self->pixelsReadyToBeOffTop;
-        if (units <= 0) {
-            self->pixelsComingOffTop = self->pixelsReadyToBeOffTop - ounits;
-            if (distMoved) {
-                *distMoved = self->pixelsReadyToBeOffTop - self->pixelsComingOffTop;
+        /* Fast-path shortcut for a backward move small enough to stay
+           within the current top line, just revealing more of what's
+           already scrolled off above it (self->pixelsReadyToBeOffTop)
+           -- avoids the real paragraph-by-paragraph search below.
+
+           A second, now-removed check used to run first:
+             units -= (self->lines[0].y + self->lines[0].height);
+             if (units <= 0) return pos;
+           self->lines[0].y is negative exactly when the top line is
+           itself partially scrolled into (y == -pixelsReadyToBeOffTop,
+           roughly), so y+height computed "how much of this line's
+           content remains below the current scroll position" -- i.e.
+           the FORWARD remaining extent, not anything relevant to a
+           BACKWARD move. For ordinary short lines this fires so
+           rarely (a page-up request is essentially always bigger than
+           one line's height) it was effectively dead code; for a
+           single embedded view many screens tall -- routine for this
+           renderer's HTML tables, never seen before it -- y+height is
+           enormous and swallowed the entire request every time,
+           silently no-op'ing every backward page/frame-into-view call
+           while scrolled partway into it (confirmed live 2026-08-18:
+           `^V` forward worked, Meta-V back did nothing; "go to end"
+           landed wrong too, both going through this same function via
+           FrameDot's own textview_MoveBack call). The remaining check
+           below is the correct, sufficient shortcut on its own --
+           pixelsReadyToBeOffTop already IS "how far this line is
+           scrolled into," the only distance a within-this-line
+           backward move can cover.
+
+           Guarded on pos == textview_GetTopPosition(self): pixelsReadyToBeOffTop
+           describes how far the CURRENT top line is scrolled into -- it
+           says nothing about an unrelated pos passed in. The scrollbar's
+           bottom-endzone jump (setframe(), textview's endzone()) computes
+           its target in two MoveBack calls from the same pos
+           (text_GetLength()): first a units==0 realign, then this
+           MoveByPixels backward offset -- neither call is moving from the
+           current top, both move from a freshly computed target line near
+           the end of the document, so this shortcut's premise doesn't
+           apply to them. A held click re-issues the identical request via
+           the endzone auto-repeat timer before mouse-up; by then the first
+           click's landing already set pixelsReadyToBeOffTop to
+           (approximately) the very distance being requested again, so the
+           shortcut fired and returned pos == text_GetLength() completely
+           unmoved -- landing the scroll top exactly at end-of-document, a
+           position with no line of its own, which (as with the
+           MoveForward bug above) renders as a blank white screen.
+           Confirmed live 2026-08-18: holding the scrollbar's bottom
+           endzone button past one repeat tick (~100ms, the default
+           ButtonRepeatTime) reproduced this every time. */
+        if (pos == textview_GetTopPosition(self)) {
+            units -= self->pixelsReadyToBeOffTop;
+            if (units <= 0) {
+                self->pixelsComingOffTop = self->pixelsReadyToBeOffTop - ounits;
+                if (distMoved) {
+                    *distMoved = self->pixelsReadyToBeOffTop - self->pixelsComingOffTop;
+                }
+                return pos;
             }
-            return pos;
         }
     }
 
@@ -1860,8 +2043,10 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
             pseudo[px] = pseudoLines;
 	    mark_SetPos(tm, tp);	/* start mark at paragraph start */
 	    height = textview_LineRedraw(self, textview_GetHeight, tm, 0, 0, vxs, vys, 0, NULL, NULL, &info);
-	    
+	    RecordScrollWeight(self, tp, height, info.foundView != NULL);
+
 	    length = info.lineLength;
+            realLength = length;
             plines = PLines(height);
 
 	    /* handle stopping prematurely at end of file, instead of at a newline */
@@ -1872,6 +2057,40 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
 
 		if (type == textview_MoveByLines) {
 		    if (units <= px)  {
+			long target = lastn[px-units];
+			/* pos sitting exactly at tp+realLength (one past
+			   this line's REAL content) only matched this line
+			   at all because of the length++ padding just
+			   above -- it isn't genuinely inside the line, it's
+			   at true end-of-file. That padding is needed so
+			   pos==textLength always matches *some* line (or
+			   this whole scan can fail to terminate cleanly),
+			   but blindly snapping such a pos back to tp (this
+			   line's start) is wrong for a units==0 "just
+			   realign, don't actually move" caller -- textv.c's
+			   NextScreenCmd/PrevScreenCmd (txtvcmv.c) use
+			   exactly that units==0 call to keep the top
+			   position line-aligned before each page. Normally
+			   harmless (real lines are short), but when the
+			   document's very last line is a single embedded
+			   view taller than one screen -- routine for our
+			   lset-based HTML table rows, rare for hand-typed
+			   text -- this silently undid legitimate forward
+			   scroll progress: MoveForward correctly finishes
+			   climbing across the tall view and reaches
+			   pos==textLength, then the very next keystroke's
+			   align step snapped straight back to the view's
+			   start, discarding the accumulated
+			   pixelsReadyToBeOffTop and restarting the climb --
+			   an infinite loop through the same content.
+			   Confirmed live via instrumented tracing,
+			   2026-08-16 (project memory has the trace). Fix:
+			   only for this exact boundary case, treat pos as
+			   already aligned (return it unchanged) instead of
+			   snapping to tp. */
+			if (units == 0 && pos == tp + realLength) {
+			    target = pos;
+			}
 			mark_Destroy(tm);
 			if (distMoved) {
 			    *distMoved = accumHeight + totalHeight - posn[px-units];
@@ -1879,7 +2098,7 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
 			if (linesAdded) {
 			    *linesAdded = numLines - (px - units);
                         }
-			return lastn[px-units];
+			return target;
 		    }
 		    else break;
                 }
@@ -1922,6 +2141,38 @@ static long BackSpace(struct textview *self, long pos, long units, enum textview
                             *linesAdded = numLines - (i-1);
                         }
 			return lastn[i-1];
+		    }
+		    else if (pos == tp + realLength && units <= totalHeight + height) {
+			/* Not enough height in the lines strictly BEFORE this
+			   one (totalHeight), but pos sits at this line's own
+			   end and this line's own height covers the rest of
+			   the units budget. Land inside this line itself,
+			   offsetting down from its top by (height - units
+			   remaining). Without this, a units budget smaller
+			   than a single oversized line (an embedded view
+			   taller than the screen, routine for this renderer's
+			   HTML tables) falls through the loop entirely; for
+			   the first line of the first paragraph -- nothing to
+			   fall back to -- that clamps the result to absolute
+			   position 0 with zero pixel offset, discarding the
+			   whole backward-move budget instead of landing
+			   partway into the line as requested. Confirmed live
+			   2026-08-18 via instrumented tracing: `Escape >`
+			   (go to end) landed at the very top of the document
+			   instead of leaving the target position framed near
+			   the bottom. */
+			mark_Destroy(tm);
+			self->pixelsComingOffTop = height - (units - totalHeight);
+			if (self->pixelsComingOffTop < PSEUDOLINEHEIGHT) {
+			    self->pixelsComingOffTop = 0;
+			}
+			if (distMoved) {
+			    *distMoved = accumHeight + units;
+			}
+			if (linesAdded) {
+			    *linesAdded = numLines;
+			}
+			return tp;
 		    }
 		    else break;
 		}
@@ -2030,6 +2281,7 @@ long textview__MoveForward(struct textview *self, long pos, long units, enum tex
     while (i < units)  {
         mark_SetPos(tm, pos);
         viewHeight = textview_LineRedraw(self, textview_GetHeight, tm, 0, 0, vxs, vys, 0, NULL, NULL, &info);
+        RecordScrollWeight(self, pos, viewHeight, info.foundView != NULL);
         if (type == textview_MoveByPseudoLines && viewHeight > VIEWTOOSMALL) {
             long pixelsLeft = viewHeight - self->pixelsComingOffTop;
             long pseudoLines = (pixelsLeft + PSEUDOLINEHEIGHT - 1) / PSEUDOLINEHEIGHT;
@@ -2051,14 +2303,74 @@ long textview__MoveForward(struct textview *self, long pos, long units, enum tex
             }
         }
         else if (type == textview_MoveByPixels) {
-            if (viewHeight < VIEWTOOSMALL || viewHeight <= units - i) {
+            if (pos + info.lineLength == textlen) {
+                /* This is the document's last line, and gobbling it
+                   whole (the ordinary branch below) would drive pos to
+                   textlen -- a position with no line of its own.
+                   DoUpdate/GenerateLineItems has no fallback for that:
+                   it formats one empty line there and whites out the
+                   rest of the view, i.e. a blank screen, discarding
+                   whatever of this line was still showing. Instead,
+                   stay on this line and reveal further into it (same
+                   direction/units math as the plain "else" branch
+                   below), capped so its bottom never scrolls past the
+                   viewport's bottom edge -- once that cap is reached
+                   there's genuinely nothing left to page into, so
+                   further calls become a no-op instead of blanking.
+                   Confirmed live 2026-08-18: ^v right after `Escape >`
+                   landed at the true end-of-document produced a
+                   totally white window with the caret in the upper
+                   left. */
+                long viewportHeight = textview_GetLogicalHeight(self) - self->by;
+                long cap = viewHeight - viewportHeight;
+                long newOffTop;
+
+                if (cap < 0) {
+                    cap = 0;
+                }
+                /* (units - i) alone is already the correct distance from
+                   the true top of this line to the new scroll position --
+                   i was seeded to -self->pixelsComingOffTop above
+                   specifically so it would net out that already-scrolled
+                   amount; walking whole lines before reaching this branch
+                   also resets self->pixelsComingOffTop to 0 along the way,
+                   which is why adding it back in here happened to be
+                   harmless in the ordinary multi-line case. But when the
+                   very first line is already the last one -- this
+                   renderer's whole-message-as-one-giant-embedded-view
+                   shape, routine for HTML mail -- this branch is reached
+                   on the loop's first iteration, before any such reset,
+                   with self->pixelsComingOffTop still holding the same
+                   value i was seeded from. Adding it a second time here
+                   doubled the effective advance on every repeated forward
+                   page (confirmed live via lldb 2026-09-13: pixelsComingOffTop
+                   climbed 0->367->1101->2569->5505 for four successive
+                   367px page requests, matching 2*prev+367 exactly, capping
+                   after 5 presses instead of the ~18 a real per-press
+                   linear advance would need) -- the forward-paging-stops-
+                   short bug (porting-assessment.md item r.). */
+                newOffTop = units - i;
+                if (newOffTop > cap) {
+                    newOffTop = cap;
+                }
+                if (newOffTop < self->pixelsComingOffTop) {
+                    newOffTop = self->pixelsComingOffTop;
+                }
+                self->pixelsComingOffTop = newOffTop;
+                break;
+            }
+            else if (viewHeight < VIEWTOOSMALL || viewHeight <= units - i) {
                 pos += info.lineLength;
                 i += viewHeight;
                 self->pixelsComingOffTop = 0;
-                if (pos == textlen) break;
             }
             else {
-                self->pixelsComingOffTop += units - i;
+                /* units - i is already the distance from this line's top
+                   (see newOffTop above); adding it to the seeded
+                   pixelsComingOffTop counted the already-scrolled part
+                   twice, so paging inside a tall line that is not the
+                   last skipped content on every press after the first. */
+                self->pixelsComingOffTop = units - i;
                 break;
             }
         }
@@ -2147,6 +2459,7 @@ enum view_DSattributes textview__DesiredSize(struct textview *self, long width, 
     while (pos < len )  {
 	mark_SetPos(tm,pos);
 	txheight = textview_LineRedraw(self, textview_GetHeight, tm, curx,cury,xs,ys, 0, NULL,NULL, &info);
+	RecordScrollWeight(self, pos, txheight, info.foundView != NULL);
 	 if(info.lineLength == 0){
 	     *desiredwidth = sw;
 	     *desiredheight = CalculateLineHeight(self);
@@ -2181,9 +2494,11 @@ void textview__GetOrigin(struct textview *self, long width, long height, long *o
 children. */
 
     struct formattinginfo info;
+    long lineHeight;
 
-    textview_LineRedraw(self, textview_GetHeight, self->top, 0, 0, width,
+    lineHeight = textview_LineRedraw(self, textview_GetHeight, self->top, 0, 0, width,
                         height, 0, NULL, NULL, &info);
+    RecordScrollWeight(self, mark_GetPos(self->top), lineHeight, info.foundView != NULL);
     *originY = info.lineAbove;
     *originX = 0;
 }
@@ -2217,7 +2532,284 @@ long textview__FindLineNumber(struct textview *self, long pos)
     return -1;
 }
 
-static long position(long pos, struct linedesc *theline, long coord)
+/* Elevator-drag scrollbar-position correction (2026-09-24, see
+   html-scroll-plan.md's Step 3). `position()`'s coarse `pos<<FINESCROLL`
+   component treats every character as occupying equal vertical space --
+   true enough for ordinary text, badly wrong for a line whose one
+   "character" is actually an embedded view many thousand pixels tall
+   (an HTML table kept as one view so its own horizontal scroll stays in
+   sync across rows, or a large raster in a plain .ez file -- confirmed
+   both hit this). `scroll.c`'s elevator math only ever sees the total/
+   seen/position values these functions report; it does correct, plain
+   linear interpolation over whatever range it's given, so the fix
+   belongs here, in what that range actually means -- not in scroll.c.
+
+   No new field is needed on any dataobject to know a line's real pixel
+   height: `textview_LineRedraw` already computes and holds it,
+   generically, for any embedded view, the moment it lays that line out
+   -- both the real paint path (DoUpdate) and the measurement-only walks
+   (MoveByPixels/MoveByLines/MoveForward/MoveBack, which already drive
+   paging, endzone jumps, and this file's own drag-decode walk in
+   setframe below) go through the same formattinginfo/height computation.
+   RecordScrollWeight is called from all of those sites (search this
+   file for its name) the moment such a line is discovered -- covering
+   plain .ez rasters too, not just HTML tables. What's missing without
+   this is only somewhere for that number to survive the line scrolling
+   back out of `self->lines[]`'s moving window; the per-textview
+   scroll-weight blob (`struct scrollweightlist`, reached via
+   `dictionary_LookUp`/`GetScrollWeights` above, not a `struct textview`
+   field -- see that struct's own comment for why) is that index: a
+   small, sorted list of {position, extraWeight}, recording where an
+   already-computed height was seen, not a second computation of the
+   number itself.
+
+   `extraWeight` estimates, in the same units `position()` returns, how
+   many *additional* coarse position-ticks a line's real pixel height
+   deserves beyond the single tick it already gets for being "one
+   character": scaled against CalculateLineHeight()'s real font metric
+   and an assumed typical character density (SCROLLWEIGHT_CHARS_PER_LINE
+   below), so a line behaves, position-space-wise, roughly as if it were
+   as many ordinary characters tall as its real pixel height implies.
+   This only needs to be roughly right, not exact -- `setframe`'s own
+   pixel-accurate MoveByPixels walk (unchanged) does the final correction
+   once handed a starting guess that's in the right neighborhood; today,
+   without any of this, that starting guess can be wrong by the entire
+   span of an oversized view, which is the actual bug. Known limitation,
+   not yet exercised live: a single very large drag/page/jump that first
+   discovers several oversized lines' worth of weight in one step will
+   show up as a one-time elevator size/position correction at that
+   moment, since discovery only happens as navigation actually reaches
+   a line -- see html-scroll-plan.md's Step 3 for the full reasoning and
+   why this is judged an acceptable, self-limiting edge case rather than
+   something worth a heavier (e.g. eager whole-document) fix. */
+/* Fallback only, used when real font/width metrics aren't available
+   (see CalculateCharsPerLine below, added 2026-09-24 after a live test
+   at a wide window showed the fix still undershooting: a fixed
+   chars-per-line assumption doesn't scale with the view's actual
+   width, so a wide window -- which packs more real characters into
+   each ordinary line -- was making an oversized embedded view's real
+   proportional share of the document look smaller than it truly is,
+   reintroducing a smaller version of the same density-disproportion
+   bug this feature exists to fix). */
+#define SCROLLWEIGHT_CHARS_PER_LINE_FALLBACK 60
+
+/* Dynamic estimate of how many ordinary characters occupy one typical
+   text line AT THIS VIEW'S CURRENT WIDTH -- mirrors CalculateLineHeight
+   just above/below in spirit (same font lookup pattern) but for width
+   instead of height. Only needs to be roughly right, same as
+   extraWeight itself (see RecordScrollWeight's own comment). */
+static long CalculateCharsPerLine(struct textview *self)
+{
+    struct style *defaultStyle;
+    struct fontdesc *defaultFont;
+    struct FontSummary *fontSummary;
+    char fontFamily[256];
+    long refBasis, refOperand, refUnit, fontSize;
+    long width;
+
+    if ((defaultStyle = textview_GetDefaultStyle(self)) == NULL)
+        return SCROLLWEIGHT_CHARS_PER_LINE_FALLBACK;
+    style_GetFontFamily(defaultStyle, fontFamily, sizeof(fontFamily));
+    style_GetFontSize(defaultStyle, (enum style_FontSize *) &refBasis, &fontSize);
+    style_GetFontScript(defaultStyle, (enum style_ScriptMovement *) &refBasis, &refOperand, (enum style_Unit *) &refUnit);
+    defaultFont = fontdesc_Create(fontFamily, refOperand, fontSize);
+    if ((fontSummary = fontdesc_FontSummary(defaultFont, textview_GetDrawable(self))) == NULL
+        || fontSummary->maxSpacing <= 0)
+        return SCROLLWEIGHT_CHARS_PER_LINE_FALLBACK;
+    width = textview_GetLogicalWidth(self);
+    if (width <= 0) return SCROLLWEIGHT_CHARS_PER_LINE_FALLBACK;
+    return width / fontSummary->maxSpacing;
+}
+
+/* dictionary_Insert/LookUp/Delete (dict.c) compare `id` by pointer
+   identity (`dd->id == id`), not string content -- confirmed by reading
+   dict.c after this feature's first live test recorded weights
+   (RecordScrollWeight's own tracing showed ACCEPT) that getinfo() then
+   never saw (AccumulatedWeightThrough kept returning 0). A string
+   literal id doesn't work for that: with -fwritable-strings (this
+   build's own flag), each textual occurrence of "scrollWeights" gets
+   its own separate address, so Insert's literal never equals LookUp's
+   from a different call site. The existing dictionary_* usage
+   elsewhere in this file (LinkTree/FinalizeObject) never hits this,
+   since it always keys on a real `struct viewref *`, never a string --
+   this key needs the same treatment: one static sentinel, same address
+   everywhere, every time. */
+static char ScrollWeightsKey;
+
+/* Fetch (or, if `create`, lazily allocate and register) this textview's
+   scroll-weight blob via the dictionary_* mechanism -- see this file's
+   forward-declaration-block comment on `struct scrollweightlist` for
+   why it isn't just a struct field. */
+static struct scrollweightlist *GetScrollWeights(struct textview *self, boolean create)
+{
+    struct scrollweightlist *swl =
+        (struct scrollweightlist *) dictionary_LookUp(self, &ScrollWeightsKey);
+    if (swl == NULL && create) {
+        swl = (struct scrollweightlist *) malloc(sizeof(struct scrollweightlist));
+        if (swl == NULL) return NULL;
+        swl->entries = NULL;
+        swl->nEntries = 0;
+        swl->aEntries = 0;
+        dictionary_Insert(self, &ScrollWeightsKey, (char *) swl);
+    }
+    return swl;
+}
+
+static void FreeScrollWeights(struct textview *self)
+{
+    struct scrollweightlist *swl = GetScrollWeights(self, FALSE);
+    if (swl != NULL) {
+        if (swl->entries != NULL) free(swl->entries);
+        free(swl);
+        dictionary_Delete(self, &ScrollWeightsKey);
+    }
+}
+
+static void RecordScrollWeight(struct textview *self, long pos, long height, boolean containsView)
+{
+    long typicalHeight, charsPerLine, weightedUnits, extraWeight;
+    struct scrollweightlist *swl;
+    int i, insertAt;
+
+    if (!containsView) return;
+    typicalHeight = CalculateLineHeight(self);
+    if (typicalHeight <= 0 || height <= typicalHeight * 3) {
+        return;
+    }
+    charsPerLine = CalculateCharsPerLine(self);
+    if (charsPerLine <= 0) charsPerLine = SCROLLWEIGHT_CHARS_PER_LINE_FALLBACK;
+
+    weightedUnits = (long) (((double) height / (double) typicalHeight)
+                             * (double) charsPerLine * (double) (1L << FINESCROLL));
+    extraWeight = weightedUnits - (1L << FINESCROLL);
+    if (extraWeight <= 0) return;
+
+    swl = GetScrollWeights(self, TRUE);
+    if (swl == NULL) return;
+
+    for (i = 0; i < swl->nEntries; i++) {
+        if (swl->entries[i].position == pos) {
+            swl->entries[i].extraWeight = extraWeight;
+            swl->entries[i].height = height;
+            return;
+        }
+        if (swl->entries[i].position > pos) break;
+    }
+    insertAt = i;
+    if (swl->nEntries >= swl->aEntries) {
+        int newAlloc = swl->aEntries ? swl->aEntries * 2 : 8;
+        struct scrollweight *newArray =
+            (struct scrollweight *) malloc(newAlloc * sizeof(struct scrollweight));
+        if (newArray == NULL) return;
+        if (swl->entries != NULL) {
+            memcpy(newArray, swl->entries, swl->nEntries * sizeof(struct scrollweight));
+            free(swl->entries);
+        }
+        swl->entries = newArray;
+        swl->aEntries = newAlloc;
+    }
+    memmove(&swl->entries[insertAt + 1], &swl->entries[insertAt],
+            (swl->nEntries - insertAt) * sizeof(struct scrollweight));
+    swl->entries[insertAt].position = pos;
+    swl->entries[insertAt].extraWeight = extraWeight;
+    swl->entries[insertAt].height = height;
+    swl->nEntries++;
+}
+
+/* Encode side: total extraWeight for every recorded line at or before
+   `pos`. Entries are sorted ascending, so this is a short linear scan. */
+static long AccumulatedWeightThrough(struct textview *self, long pos)
+{
+    struct scrollweightlist *swl = GetScrollWeights(self, FALSE);
+    long accum = 0;
+    int i;
+
+    if (swl == NULL) return 0;
+    for (i = 0; i < swl->nEntries; i++) {
+        if (swl->entries[i].position > pos) break;
+        accum += swl->entries[i].extraWeight;
+    }
+    return accum;
+}
+
+/* Decode side: given an already-encoded scrollbar value, how much
+   accumulated weight to undo before the FINESCROLL shift.
+
+   CORRECTION (2026-09-24, found live-testing: "returns to the original
+   offset... can never view any rendered content below what you see as
+   the bottom"): the first version of this jumped straight from 0 to
+   the entry's FULL extraWeight the instant `encoded` crossed the
+   entry's own position -- but position()'s own `off` term for that one
+   line only ever produces a NARROW real range (0..height/FINEGRID,
+   typically a few hundred at most -- nowhere near extraWeight, which
+   can be in the tens or hundreds of millions). That leaves a huge
+   "dead zone" between the two: any encoded value scroll.c's linear
+   `from_bar_to_range` interpolates into that zone (the vast majority
+   of the track share this line's extraWeight earns it) doesn't
+   correspond to anything position() would ever actually produce, and
+   the old all-or-nothing subtraction collapsed every one of them back
+   down to nearly the same raw value -- the drag equivalent of the
+   click-side bug this whole feature was chasing, just self-inflicted
+   this time. Fixed by treating the entry's full span
+   (extraWeight + realOffMax + 1) as belonging to it, and proportionally
+   rescaling wherever `encoded` falls in that span back down to the
+   narrow real 0..realOffMax range position() actually produces --
+   instead of an instant step. */
+static long DecodeWeight(struct textview *self, long encoded)
+{
+    struct scrollweightlist *swl = GetScrollWeights(self, FALSE);
+    long accumBefore = 0;
+    int i;
+
+    if (swl == NULL) return 0;
+    for (i = 0; i < swl->nEntries; i++) {
+        long realOffMax = swl->entries[i].height / FINEGRID;
+        long entryStart, entrySpan, withinLine, desiredOff;
+        if (realOffMax > FINEMASK) realOffMax = FINEMASK;
+        entryStart = (swl->entries[i].position << FINESCROLL) + accumBefore;
+        entrySpan = swl->entries[i].extraWeight + realOffMax + 1;
+        if (encoded < entryStart) break;
+        if (encoded < entryStart + entrySpan) {
+            withinLine = encoded - entryStart;
+            /* CORRECTION (2026-09-25, click-scroll-warps-to-top
+               investigation): withinLine <= realOffMax means `encoded`
+               already IS a genuine, unrescaled off (0..realOffMax) --
+               exactly what position() itself produces for a real click
+               (via whatisat/setframe, never through from_bar_to_range's
+               proportional interpolation). The rescale formula below
+               assumes withinLine came from linearly interpolating across
+               this entry's whole inflated entrySpan (genuinely true only
+               for elevator DRAG, from_bar_to_range) and collapses any
+               such small withinLine to ~0 desiredOff, so `withinLine -
+               desiredOff` returns withinLine itself as this entry's own
+               "weight" -- which then gets subtracted out in setframe,
+               zeroing a real click's own sub-line offset and landing
+               every click inside an oversized view at its very top
+               (off=0), regardless of where it was actually clicked.
+               Confirmed live: a click 74 off-units into a 2422px tall
+               embedded view (realOffMax=201) was decoding to weight=74,
+               same as its own withinLine, canceling to off=0. Since
+               realOffMax is literally the max real off this line can
+               ever produce, any withinLine in that closed range is
+               unambiguously already-real and needs no rescaling --
+               return accumBefore only, leaving it in place for setframe
+               to recover via the ordinary FINEMASK low-bits extraction.
+               Only truly-interpolated values beyond realOffMax (which a
+               real off value can never reach) still take the rescale
+               path below, so elevator-drag through this same oversized
+               view is unaffected. */
+            if (withinLine <= realOffMax) {
+                return accumBefore;
+            }
+            desiredOff = (entrySpan > 1) ? (withinLine * realOffMax) / (entrySpan - 1) : 0;
+            return accumBefore + (withinLine - desiredOff);
+        }
+        accumBefore += swl->entries[i].extraWeight;
+    }
+    return accumBefore;
+}
+
+static long position(struct textview *self, long pos, struct linedesc *theline, long coord)
 {
     long off;
 
@@ -2229,14 +2821,22 @@ static long position(long pos, struct linedesc *theline, long coord)
 	if(off<0) off= -(theline->y+theline->height);
     }
     /* with FINEGRID at 12, this will break with
-       views taller than 1524 pixels */
+       views taller than FINEMASK*FINEGRID pixels (see FINESCROLL's
+       own 2026-09-23 comment, top of file) */
     off = (off + FINEGRID/2) / FINEGRID;
 
-    /* off has to fit in 7 bits */
+    /* off has to fit in FINESCROLL bits */
     if (off > FINEMASK) {
         off = FINEMASK;
     }
-    return (pos << FINESCROLL) + off;
+    /* pos - 1, not pos: this line's OWN weight (if any) must NOT be
+       folded into its own encoding (see DecodeWeight's 2026-09-24
+       comment -- its `entryStart` assumes exactly this), only into
+       whatever comes after it. AccumulatedWeightThrough's other
+       callers (getinfo's total/dot, not going through a specific
+       line's `off`) are unaffected and still want the full "at or
+       before" sum, unchanged. */
+    return (pos << FINESCROLL) + off + AccumulatedWeightThrough(self, pos - 1);
 }
 
 static void getinfo(struct textview *self, struct range *total, struct range *seen, struct range *dot)
@@ -2247,10 +2847,10 @@ static void getinfo(struct textview *self, struct range *total, struct range *se
     long tl = text_GetLength(Text(self));
 
     total->beg = 0;
-    total->end = (tl << FINESCROLL);
+    total->end = (tl << FINESCROLL) + AccumulatedWeightThrough(self, tl);
 
     if (self->nLines > 0) {
-        seen->beg = position(textview_GetTopPosition(self), &self->lines[0], BY);
+        seen->beg = position(self, textview_GetTopPosition(self), &self->lines[0], BY);
         last = &self->lines[self->nLines - 1];
         lastpos = mark_GetPos(last->data);
         if ((textview_GetLogicalHeight(self) - (2*BY)) >= last->y + last->height) {
@@ -2263,14 +2863,16 @@ static void getinfo(struct textview *self, struct range *total, struct range *se
         else {
             lastcoord = textview_GetLogicalHeight(self) - (2*BY);
         }
-        seen->end = position(lastpos, last, lastcoord);
+        seen->end = position(self, lastpos, last, lastcoord);
     }
     else {
-        seen->beg = (textview_GetTopPosition(self) << FINESCROLL);
+        seen->beg = (textview_GetTopPosition(self) << FINESCROLL)
+                    + AccumulatedWeightThrough(self, textview_GetTopPosition(self));
         seen->end = seen->beg;
     }
 
-    dot->beg = (textview_GetDotPosition(self) << FINESCROLL);
+    dot->beg = (textview_GetDotPosition(self) << FINESCROLL)
+               + AccumulatedWeightThrough(self, textview_GetDotPosition(self));
     dot->end = dot->beg + (textview_GetDotLength(self) << FINESCROLL);
 }
 
@@ -2286,7 +2888,7 @@ static long whatisat(struct textview *self, long numerator, long denominator)
     pos = textview_Locate(self, 0, coord, NULL);
     linenum = textview_FindLineNumber(self, pos);
 
-    return position(pos, (linenum >= 0) ? &self->lines[linenum] : NULL, coord);
+    return position(self, pos, (linenum >= 0) ? &self->lines[linenum] : NULL, coord);
 }
 
 /* move the text at position to be on screen at numerator/denominator */
@@ -2296,11 +2898,19 @@ static void setframe(struct textview *self, long position, long numerator, long 
     long dist, lines, coord;
     long newpos;
     long off;
+    long weight;
     boolean forceup = FALSE;
 
     coord = numerator * textview_GetLogicalHeight(self);
     coord /= denominator;
 
+    /* Inverse of position()'s AccumulatedWeightThrough() addition (see
+       that function's own 2026-09-24 comment) -- must be undone before
+       the FINESCROLL shift below, or a position past an oversized
+       embedded view would decode to a wildly wrong raw character
+       position. */
+    weight = DecodeWeight(self, position);
+    position -= weight;
     off = (position & FINEMASK) * FINEGRID;
     position >>= FINESCROLL;
 
@@ -2309,6 +2919,21 @@ static void setframe(struct textview *self, long position, long numerator, long 
         forceup = TRUE;
     }
     newpos = textview_MoveBack(self, newpos, coord, textview_MoveByPixels, &dist, &lines);
+    /* CORRECTION (2026-09-25, elevator-drag-into-endzone-warps-to-top
+       investigation, part 2 -- the first `forceup` fix below wasn't
+       enough): a drag landing exactly at the document's end decodes to
+       position==tl. The FIRST MoveBack (0 lines) leaves it unchanged
+       (tl is already "a line start" as far as it's concerned), so
+       forceup stays FALSE here. It's THIS SECOND MoveBack (0 pixels,
+       byPixels) that actually snaps tl down to tl-1 -- the real last
+       line, the oversized embedded view -- live-traced returning
+       11485 from an input of 11486. forceup never saw that snap, so
+       the `off` re-validation below still didn't run. Comparing
+       against `position` (the byLines-snapped value, before this call)
+       catches a change from EITHER MoveBack call. */
+    if (newpos != position) {
+        forceup = TRUE;
+    }
     if (newpos < textview_GetTopPosition(self) && self->scroll != textview_ScrollForward && self->scroll != textview_MultipleScroll)  {
 	if (dist == -1)  {
 	    self->scrollDist = -1;
@@ -2330,7 +2955,24 @@ static void setframe(struct textview *self, long position, long numerator, long 
         off = self->pixelsComingOffTop;
     }
     else {
-        if (off != 0) {
+        /* CORRECTION (2026-09-25, elevator-drag-into-endzone-warps-to-
+           top investigation, ROOT CAUSE): this whole block re-validates
+           `off` against the line MoveBack actually snapped to (newpos),
+           via the `forceup || off > height` clamp below -- but it used
+           to run only `if (off != 0)`. A drag landing exactly at the
+           document's end decodes to position==tl with off==0 (see
+           DecodeWeight/position()); MoveBack then snaps that down to
+           tl-1 (the real last line, forceup=TRUE) -- an oversized
+           embedded view. off==0 was correct for the ORIGINAL decoded
+           (one-past-the-end, nonexistent) line, but says nothing valid
+           about the DIFFERENT line just snapped to, and the `off!=0`
+           guard skipped the very clamp (`forceup || off > height`) that
+           exists to catch exactly this: forceup means the position we
+           ended up at isn't the one we decoded, so off must be
+           re-derived from the new line, not carried over unchecked.
+           Traced live: off stayed 0, landing the view at the very TOP
+           of the giant final line instead of its bottom. */
+        if (off != 0 || forceup) {
             long line = textview_FindLineNumber(self, newpos);
             long height;
 
@@ -2345,6 +2987,7 @@ static void setframe(struct textview *self, long position, long numerator, long 
                 mark_SetPos(tm, newpos);
                 textview_GetTextSize(self, &vxs, &vys);
 		height = textview_LineRedraw(self, textview_GetHeight, tm, 0, 0, vxs, vys, 0, NULL, NULL, &info);
+		RecordScrollWeight(self, newpos, height, info.foundView != NULL);
 		mark_Destroy(tm);
             }
 
@@ -2361,23 +3004,37 @@ static void setframe(struct textview *self, long position, long numerator, long 
 
 static void endzone(struct textview *self, int end, enum view_MouseAction action)
 {
+    /* Every setframe() call below constructs its position argument by
+       hand (pos<<FINESCROLL) rather than going through position()'s own
+       encoding -- setframe now always undoes an accumulated-weight
+       correction (see its own 2026-09-24 comment) on whatever it's
+       given, so each of these must add that same correction here, or a
+       hand-built value that never had it added would get incorrectly
+       decoded as if it had. */
     if(action != view_LeftDown && action != view_RightDown) return;
-    
+
     if (action == view_LeftDown &&
          (end == scroll_TOPENDZONE || end == scroll_BOTTOMENDZONE)) {
 	    if (end == scroll_TOPENDZONE)
-		setframe(self, 0, 0, textview_GetLogicalHeight(self));
-	    else
-		setframe(self, text_GetLength(Text(self))<<FINESCROLL, textview_GetLogicalHeight(self)>>2, textview_GetLogicalHeight(self));
+		setframe(self, AccumulatedWeightThrough(self, 0), 0, textview_GetLogicalHeight(self));
+	    else {
+		long tl = text_GetLength(Text(self));
+		setframe(self, (tl<<FINESCROLL) + AccumulatedWeightThrough(self, tl),
+			 textview_GetLogicalHeight(self)>>2, textview_GetLogicalHeight(self));
+	    }
     }
     else {
         if (end == scroll_TOPENDZONE || end == scroll_MOTIFTOPENDZONE) {
 		long newpos=textview_GetTopPosition(self);
 		newpos = textview_MoveBack(self, newpos, 1, textview_MoveByLines, 0, 0);
-		setframe(self, newpos<<FINESCROLL, 0, textview_GetLogicalHeight(self));
+		setframe(self, (newpos<<FINESCROLL) + AccumulatedWeightThrough(self, newpos),
+			 0, textview_GetLogicalHeight(self));
 	    } else {
+                long newpos;
                 if (self->nLines<2) return;
-		setframe(self, mark_GetPos(self->lines[1].data)<<FINESCROLL, 0, textview_GetLogicalHeight(self));
+                newpos = mark_GetPos(self->lines[1].data);
+		setframe(self, (newpos<<FINESCROLL) + AccumulatedWeightThrough(self, newpos),
+			 0, textview_GetLogicalHeight(self));
 	    }
     }
 }

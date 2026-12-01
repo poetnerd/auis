@@ -189,7 +189,7 @@ lookup table, not a set of links):
 | 7b | Deferred: `contrib/bdffont` | LOW priority, deferred |
 | 7 | Console/stats module | LOW priority, deferred |
 | 8 | Misc POSIX drift | superseded — Linux-specific, moot on Darwin |
-| 9 | Font system | in progress as of 2026-07 |
+| 9 | Font system | body text fixed 2026-08-21; menu Xft migration still open |
 | 10 | Messages with IMAP backend | RESOLVED — see `roadmap.md` → Projects → AMS over IMAP/SMTP |
 | 11 | `%d`/`%ld` mismatch in scanf family | RESOLVED 2026-07-02 (full tree audit, 11 bugs fixed) |
 | 12 | LP64 untyped dispatch: `long` param / `int` arg mismatch | RESOLVED — subsumed into M1 (§14) |
@@ -511,7 +511,9 @@ reference in case a Linux config is revived.
 
 ### 9. Font system
 
-**Status:** in progress as of 2026-07.
+**Status:** in progress as of 2026-07; body text genuinely scalable as
+of 2026-08-21 (see "Update 2026-08-21" below), menu Xft migration still
+open.
 
 AUIS was written for the X core font protocol — server-side bitmap font
 rendering with XLFD naming, custom "Andy" bitmap fonts (BDF/PCF format),
@@ -542,7 +544,7 @@ conditionally:
 
 | Rendering path | Status |
 |---|---|
-| Body text | Migrated to Xft (2026-07, phase 1 complete) |
+| Body text | Migrated to Xft (2026-07, phase 1 complete); genuine fontconfig resolution added 2026-08-21 -- see "Update 2026-08-21" below |
 | Menus | Xft migration in progress (2026-07, phase 2) |
 | Symbol characters (bullets, math) | Andy `symba*.pcf` via X core — permanent |
 | Cursor shapes | Andy cursor PCF via X core — permanent |
@@ -558,6 +560,226 @@ exact invocation.
 - `atk/text/` — text measurement and drawing
 - `atk/support/` — style and font selection
 - `build/X11fonts/fonts.alias` — Andy→Adobe XLFD name mappings
+
+#### Update 2026-08-20: "migrated to Xft" still resolves fonts through the bitmap-era X core path
+
+Found live while adding real CSS font-size/font-family support to
+htmlatk.c's HTML-mail renderer (revival/doc/html-mail-rendering-design.md):
+wdc flagged rendered text as visibly ugly -- "I think we're interpolating
+Andrew bitmap fonts instead of scalable fonts" -- and traced it to
+confirm that's exactly right, despite body text supposedly being on the
+"Migrated to Xft" row of the table above.
+
+`xfontdesc_GetXftFont` (`xfontd.c:1004-1020`) never independently
+resolves a font by family/size through Xft/fontconfig. It calls
+`xfontdesc_LoadXFont` first, which is the *original, unmodified*
+X-core-font-protocol matching chain -- `XLoadQueryFont`/`XListFonts`
+against XLFD wildcard patterns (`xfontd.c:450-633`), the same lookup
+AUIS used before Xft existed. *Only after* a core font is matched does
+the code take *that* font's own XLFD and hand it to `XftFontOpenXlfd`
+(`xfontd.c:654-676`) to get an antialiased handle for the *same*
+resource. That's the whole "Xft migration": antialiasing bolted onto
+whichever core-font-protocol match won, not a real fontconfig
+family/size resolution.
+
+This matters because the X core font protocol and fontconfig are two
+separate font registries on a modern system. XQuartz's core-font path
+(what `XLoadQueryFont` searches) is the small set of classic bundled
+X11 fonts -- essentially just bitmap Adobe Helvetica/Times/Courier
+PCF/BDF resources at fixed traditional sizes (8, 10, 12, 14, 18, 24...).
+It does NOT expose the system's real TrueType/OpenType catalog --
+that's only reachable through `XftFontOpenName`, a different API this
+code never calls. `xfontdesc_LoadXFont` does attempt a scalable request
+first (`pixel_size=0` in the XLFD pattern, `xfontd.c:538-549`, "selects
+Type1/TrueType over bitmap PCFs" per its own comment -- an earlier
+session's attempt at this exact problem), but it can only succeed if
+XQuartz's core-font path happens to have a genuine scalable resource
+registered under that XLFD, which in practice it usually doesn't; the
+match falls through to one of the fixed-pixel-size bitmap attempts
+below it instead. `XftFontOpenXlfd` on a bitmap-only resource still
+returns a usable handle -- Xft can draw PCF/BDF glyphs -- it just
+can't make them genuinely scalable; a size that doesn't match one of
+the font's native bitmap sizes gets the nearest bitmap stretched to
+fit, which is the "ugly interpolated bitmap" look.
+
+Why this wasn't visible before today: the *only* pre-existing font-size
+input was the legacy `<font size="1".."7">` scale, mapped to a fixed
+table of exactly `{8, 10, 12, 14, 18, 24, 32}` points
+(`htmlatk.c`'s `FontSizeStyleFor`) -- not a coincidence; those are the
+traditional bitmap font sizes, so every request already landed on a
+native resource with no stretching. Today's session added real CSS
+`font-size` support (arbitrary px/pt values, converted to point sizes
+that essentially never land on that fixed set) specifically because
+that's how virtually all real HTML mail sets text size -- which is
+what turned a previously-invisible limitation into constantly-visible
+blocky text.
+
+**Recommended fix** (not implemented -- scoped here for a dedicated
+session, per wdc: "I should probably spawn a new instance, maybe even
+Fable to clean that up"): give `xfontdesc_GetXftFont` (or
+`xfontdesc_LoadXFont`) a genuine fontconfig-driven path that doesn't
+depend on the X-core-font match succeeding first -- build a fontconfig
+pattern string directly from the requested family/weight/slant/size
+(the same inputs `xfontdesc_LoadXFont` already computes as `xfamily`/
+`weight`/`slant`/`desiredSize`, `xfontd.c:502-536`) and call
+`XftFontOpenName` on it, letting fontconfig substitute against the
+real system font catalog the way every other modern Xft/fontconfig
+application does. The existing X-core-font chain would stay as the
+fallback for environments without Xft, and the Andy symbol/cursor PCF
+fonts are unaffected either way (no fontconfig equivalent, permanent
+X-core dependency per the table above). Scope note: `xfontd.c` is
+core, shared ATK code -- every application that draws text goes
+through it, not just messages/htmlatk.c, so this is a bigger and
+more widely-felt change than anything in this HTML-rendering
+project so far.
+
+#### Update 2026-08-21: genuine fontconfig resolution implemented, tree-wide
+
+Implemented the recommended fix above, in `xfontdesc_LoadXFont`
+(`xfontd.c`): after the literal Andy-alias name attempt fails, build a
+fontconfig pattern (`family:weight=...:slant=...:dpi=...:size=...`)
+from the same `xfamily`/`weight`/`slant`/`desiredSize` inputs and call
+`XftFontOpenName`, independent of whether the X-core-font cascade below
+it ever matches anything. `xgraphic_DrawChars`'s vertical alignment math
+(`xgraphic.c`) now reads ascent/descent from that resolved font instead
+of the core "dummy" `XFontStruct` when one exists -- the reverted
+2026-07-12 calc-investigation experiment (see
+`claude-history/calc-text-rendering-investigation.md`), reinstated now
+that it's no longer a no-op. `xfontdesc_WidthTable` was also switched to
+source per-character advance widths from the resolved font's real glyph
+metrics (`XftTextExtents8`) rather than the core font's, since the two
+disagreeing produced visibly uneven/gappy spacing (first symptom hit
+during rollout, below). `HeightTable`/`StringSize`/`TextSize`/
+`CharSummary` were deliberately left on core metrics -- `HeightTable` has
+no live caller in this tree, and the other three are lower-traffic
+(whole-string width, cursor/footnote-marker positioning in
+`drawtxtv.c`/`fnotev.c`) and switching them risks subtle new
+misalignment bugs without an obvious way to visually verify the fix
+side-by-side; worth revisiting if cursor placement or footnote markers
+ever look subtly off.
+
+Two real bugs found live during rollout, both now fixed:
+
+1. **Icon/symbol fonts silently substituted with literal Latin glyphs.**
+   The first version of this fix gated fontconfig acceptance on the
+   *requested family name* (skip only literally-named `"symbol"`), which
+   missed other AUIS-internal private-encoding fonts requested by other
+   names (`xshape`, `icon`, `msgs` -- used for folder/message-list icon
+   glyphs) -- these sailed through fontconfig, which substitutes *some*
+   real Latin font for literally any string with no failure signal,
+   turning icon glyph codes into literal letters (folder icons rendering
+   as `E`, message flags as `n`). Root cause found by instrumenting
+   `xfontdesc_LoadXFont` and confirming live that `XftFontOpenName`
+   returns non-NULL even for `"xshape"`/`"icon"`/`"msgs"`. Fixed by
+   gating on a more reliable signal: whether the literal, unmodified font
+   name resolves via AUIS's own `fonts.alias` *before* the X-naming-
+   convention cascade runs at all -- succeeding there is exactly the
+   signal that this is one of AUIS's deliberate private-encoding
+   mappings, confirmed empirically to cleanly separate `xshape`/`icon`/
+   `msgs`/`andysymbol` (succeed on the literal name) from `andysans`/
+   `andy`/arbitrary CSS families like `arial`/`georgia` (fail the literal
+   name, fall into the X-naming-convention cascade).
+2. **A leftover safety check re-rejected legitimate fontconfig fonts for
+   families X's core protocol has no match for at all.** After fix #1,
+   Arial/sans-serif HTML-mail text was still rendering via the old ugly
+   bitmap-stretch path. Cause: a second, redundant gate re-verified the
+   *final* core-font match's XLFD registry (inherited from the original,
+   pre-fontconfig code) before accepting the fontconfig font. For a
+   family with no real presence in XQuartz's core-font catalog (e.g.
+   `"arial"`), the core-font fallback cascade (`GetClosestFont`,
+   `"fixed"`/`"variable"`, "ask the server for anything") legitimately
+   bottoms out on some unrelated last-resort substitute whose encoding
+   fails the Unicode check -- rejecting a perfectly good fontconfig font
+   and falling back to non-scalable rendering for every such family.
+   Fixed by removing the redundant re-check and trusting the
+   fonts.alias-based decision from fix #1 directly.
+
+Also observed and not a bug: switching per-character advance widths to
+the resolved font's own metrics changed default Andrew body text's
+effective size slightly (smaller) -- a byproduct of using real glyph
+metrics instead of the old bitmap font's, and a net improvement (fixed
+a caption-wrapping complaint in `messages`).
+
+Verified live via `messages` against the Book Rack fixture
+(`revival/tests/bookrack.html`): Andy symbol glyphs (bullets) render
+correctly, default Andrew text and HTML-mail inset text (including
+Arial/Georgia) all render as genuinely scalable/antialiased. A console
+flood of `X error 2-BadValue ... operation 45:0` (X core `OpenFont`)
+seen mid-rollout was gone after the two fixes above for the families
+tested at the time -- but this was incomplete, not actually
+root-caused; see "Update 2026-08-21 (cont.)" below for what it actually
+was and the rest of the fix.
+
+#### Update 2026-08-21 (cont.): the X BadValue errors, and a second live-metrics gap (vertical line spacing)
+
+Two more issues found live in the same rollout, after the fixes above
+were already committed:
+
+**The `X error 2-BadValue ... operation 45:0` (X core `OpenFont`)
+console noise, actually root-caused.** Re-instrumented every
+`XLoadQueryFont` call site in the legacy X-naming-convention cascade
+(`xfontd.c`, the ~7-step guessing sequence below the fontconfig call)
+to log the exact XLFD pattern and result, then reproduced live. The
+error fires specifically on `-*-courier-medium-r-*-*-0-<size>-96-96-p-
+*-*-*` -- the "try a scalable font at actual screen DPI" attempt
+(`pixel_size=0`, meant to select an outline resource) -- for the
+`courier` family specifically; the identical pattern for `times`
+succeeds cleanly. Apparently XQuartz's core-font path has *some*
+genuine scalable resource registered under `times`/`helvetica` but only
+bitmap PCFs under `courier`, and asking its font matcher for
+`pixel_size=0` against a family with no scalable resource at all is
+what triggers the protocol-level rejection (rather than just "no
+match"). This cascade is 100% pre-existing legacy code, untouched
+by this project until now -- the error almost certainly fired before
+this session too, just less visibly (arbitrary CSS sizes make it easy
+to hit; the old fixed size-bucket scheme may have mostly dodged it).
+
+**Fix:** since drawing no longer depends on this cascade succeeding
+(`xgraphic_DrawChars` paints from the resolved fontconfig font, not
+from whatever this cascade finds), skip the noisy 7-step block entirely
+once fontconfig has already resolved a font. The two `GetClosestFont`
+searches below it are deliberately left running -- they're a real
+`XListFonts`-driven best-match rather than this cascade's synthetic
+`pixel_size=0` patterns, so they're both safer and give a better-
+matched fallback font for the handful of methods
+(`WidthTable`'s range-gating, `CharSummary`, `StringSize`/`TextSize`,
+`xgraphic.c`'s horizontal-centering `XTextWidth` call) that still read
+the core `font` as an approximate metrics source even when Xft is
+doing the actual drawing. Verified the console noise gone live.
+
+**Separately, and initially conflated with the above:** a real vertical
+line-spacing bug, unrelated to `BadValue`. `GetFontSummary` (`xfontd.c`)
+computes `newlineHeight`/`maxHeight` -- the metrics `textv.c`/
+`drawtxtv.c`/`fnotev.c` actually use to space line N+1 below line N --
+exclusively from the legacy core font, same class of gap as everything
+else in this update, but in a method not covered by the original
+`HeightTable`/`StringSize`/etc. scope note (that one really is dead
+code; `GetFontSummary` is not). Symptom: a large CSS-driven emphasis
+run's ascender visibly collided with the descender of the line above it
+-- the *reserved* line height came from whatever small core-font
+fallback matched (especially likely to be wrong-sized after the
+cascade-skip fix above, since large/unusual sizes are exactly what the
+core protocol is least likely to have a matching resource for), while
+the *drawn* glyph came from the actual, much larger, genuinely-scalable
+Xft font. Fixed by overriding `newlineHeight`/`maxHeight`/`maxWidth`/
+`maxSpacing`/`maxBelow` from the resolved Xft font's own metrics when
+one exists (Xft's `height` field, FreeType's own recommended line
+spacing, turned out to be a better `newlineHeight` source than the old
+`ascent+descent` sum). `maxLeft` and the character-validity loop
+deliberately left on core metrics -- no clean Xft equivalent for left
+bearing, no reported symptom for character range. Verified live:
+reported vertical spacing correct after this fix.
+
+A third, initially-plausible-looking lead did **not** pan out and is
+worth recording so it isn't retried: a separate, concurrent
+investigation into a piano inset (`pianov.c`/`arbiterview`) disappearing
+in an `amsdemo` document hypothesized that `arbiterview` might blank a
+child inset on any X protocol error occurring during its render pass,
+which would make this same `BadValue` the direct cause. Retested after
+the cascade-skip fix eliminated the `BadValue` noise: the piano inset
+was still missing. That theory is ruled out; the piano disappearance is
+a separate bug, being tracked independently on the `pianov.c`/
+`arbiterview` side.
 
 ### 10. Messages with IMAP backend
 
@@ -2703,6 +2925,908 @@ in §21) is responsible. Distinct from a missing-integral-symbol concern
 misunderstanding, not a real bug: testing the documented way to insert
 an integral into an equation works correctly, and `eq` is otherwise
 fully working (see `roadmap.md`'s Applications and insets table).
+
+### 24. `lset`/`lpair` pressed into service as an HTML table-layout engine — width/height computations never exercised at this scale before
+
+**Status:** resolved. Four distinct bugs in the `lset`/`lpair` table
+layout itself found and fixed 2026-08-17/18 (commits `c5f535ca9b`,
+`b38e9fda90`, `a9a82d66f1`). Fixing them exposed seven further,
+pre-existing bugs elsewhere in core ATK (`textview` — f/g/h/i; `image`/
+`imagev` — j/k/l), also found and fixed 2026-08-18/19. A further
+`htmlatk.c`-level layout gap (m., a real HTML idiom this renderer had
+no representation for at all, not a core-ATK bug) found and fixed
+2026-08-19 while working the National Grid header's remaining
+placement issues, followed the same day by one more core-ATK bug
+(n., `image__Zoom` pixel-count truncation), a new `lset`/`lpair`
+capability (o., suppressing the divider bar), and a refinement of m.
+(p., a fixed-pixel icon column so a floated-pair's icon side doesn't
+scale down with the rest of the row). A further icon-clipping bug
+found live 2026-08-20 testing p. (q.) turned out to be neither n. nor
+j. recurring, but a `textview` embedded-border reservation the
+fixed-column mechanism didn't account for — root-caused and fixed the
+same day, commit `e0eb4f3946`. One further, unrelated issue found the
+same day is **not yet resolved** — see this section's closing note.
+
+`atkams/messages/lib/htmlatk.c`'s HTML-mail renderer builds each
+`<table>` as a tree of `lset`/`lsetview` objects (`atk/adew/lset.ch`,
+`lsetv.c`) — a persistable dataobject layer over `lpair`
+(`atk/supportviews/lpair.c`), the general split-pane view class ATK
+uses tree-wide for scrollbar-adjacent splits, window chrome, etc.
+Nothing about this combination is new, but rendering an arbitrary real
+HTML table this way — potentially deeply nested, with cells that need
+literal pixel widths (spacer/decoration `<td>`s) alongside proportional
+ones, and rows/sections that can flow to many times a screen's height
+with no per-cell scroller — exercises code paths `lset`/`lpair` had
+never been asked to handle before. All four bugs below were found
+working a single real fixture (a Shelf Awareness "Book Rack" newsletter
+and a National Grid utility mailer) from "renders as a few blank bars"
+through to "mostly right, pagination close but not exact."
+
+#### a. `width=` silently stripped before `htmlatk.c` ever saw it
+
+`ams/libs/shr/htmlpart.c`'s `attr_allowed()` per-tag attribute allowlist
+only let `colspan`/`rowspan`/`border` through for `table`/`td`/`th` —
+`width` was never added, so every `width=` attribute in real mail was
+discarded during sanitization regardless of what the renderer tried to
+do with it. One-line allowlist fix.
+
+#### b. `lset` had no fixed-pixel split type, only percentage
+
+`lpair` already had a `lpair_TOPFIXED`/`BOTTOMFIXED` sizeform (an
+absolute pixel `bsize` for one side, remainder to the other) alongside
+`lpair_PERCENTAGE`, but `lsetview`'s `initkids()` only ever dispatched
+to the percentage-based `HSplit`/`VSplit`. Added
+`lsetview_MakeHorzFixed`/`MakeVertFixed` (`adew/lsetv.ch`, values 11/12,
+chosen to not collide with `lsetv.c`'s file-local `lsetview_NeedLink`
+=10), dispatching to `lpair_HTFixed`/`VTFixed`, with `ls->pct`
+reinterpreted as a pixel `bsize` instead of a 0–100 percentage for these
+two types only. `htmlatk.c`'s `BuildLsetChain` gives this treatment
+**only** to small, visually-empty decoration/spacer cells (confirmed
+via `CellFixedPixelWidth`) — giving it to a large content-bearing cell
+(e.g. a `<td>` wrapping a `width=640` nested table) was tried, live-
+tested, and reverted the same day: `lpair_TOPFIXED`'s
+`min(totalsize,bsize)` cap has no graceful degradation, so a fixed
+request larger than the real window can zero out the complement side
+entirely — and `lpair`'s `DoFullUpdate` skips `view_FullUpdate` on a
+zero-width rectangle, silently dropping everything nested inside it.
+
+#### c. `lpair__DesiredSize`'s 2048px "pathological content" clamp
+
+```c
+if (d1 > 2048) {
+    if (d0 > 2048) { *desiredheight = STARTHEIGHT; return(view_Fixed); }
+    *desiredheight = d0;      /* picks the SMALL side's height for the WHOLE split */
+    return(view_Fixed);
+}
+```
+Original intent: content taller than 2048px was assumed to be a
+runaway/pathological value (an oversized image, say) that shouldn't
+dictate a pane's height — reasonable when such content is always
+wrapped in its own scroller before reaching `lpair`, which is true of
+every pre-existing caller. `htmlatk.c` flows a whole message body
+through nested `lpair` splits with no per-cell scroller, so ordinary
+mail routinely exceeds 2048px. When that content was paired (via
+`lpair_TOPFIXED`) against a small fixed-pixel decoration, this branch
+reported the *decoration's* ~25px height for the entire row, collapsing
+real content to a sliver regardless of window size (Book Rack: a few
+thin decoration bars, nothing else, no matter how the window was
+resized). Renamed to `MAXSANEHEIGHT` and raised to 1,000,000 — the
+original safety-net shape (and the `STARTHEIGHT` double-overflow
+fallback) is unchanged, just practically unreachable for real content.
+
+#### d. `lpair__DesiredSize`'s HORIZONTAL (stacked) branch never summed
+
+Distinct bug in the *other* branch — `typex==lpair_HORIZONTAL`, used
+for top/bottom stacking (`lsetview_MakeVert`/`MakeVertFixed`, a table's
+rows):
+```c
+view_DesiredSize(self->obj[0], width, self->objcvt[0], view_HeightSet, &d0, desiredheight);
+view_DesiredSize(self->obj[1], width, self->objcvt[1], view_HeightSet, &d1, desiredheight);
+...
+*desiredheight = (height > MAXSANEHEIGHT) ? STARTHEIGHT : height;   /* echoes the OFFERED height, ignores d0/d1 entirely */
+*desiredwidth = max(d0, d1);
+```
+The sibling `VERTICAL` (side-by-side) branch *does* correctly compute
+`max(d0,d1)` from real per-child `DesiredSize` results for its free
+dimension (height, there) — this branch's free dimension is width
+(correctly `max(d0,d1)`), but its height was never computed at all,
+just parroted back from whatever was offered. Found live-testing the
+c. fix: a too-tall stacked row-chain reported its *offered* probe
+height (`drawtxtv.c` offers 16384 as an effectively-unconstrained
+ceiling when asking an embedded view "how tall do you really want to
+be") instead of summing its rows' real heights, so `textview`'s
+pixel-based page-forward walk (`textv.c:2045` `textview__MoveForward`,
+`textview_MoveByPixels`) thought a whole screen's worth fit and jumped
+straight past unread content — `<space>` paging through a long HTML
+message would reach the last *visible* line and then skip straight to
+the next message, never showing the rest. (Confirmed this is not a
+general "can't page through one big embedded view" limitation: a
+raster inset taller than a window pages through it fine, screen by
+screen, because raster's own `DesiredSize` doesn't go through `lpair`
+and correctly reports its true height every time — the bug was
+specific to `lpair`'s HORIZONTAL branch.) Fixed by only taking the
+split/echo path when `pass==view_HeightSet` (a real imposed budget);
+any other pass now queries each child with the *shared, unsplit* width
+and sums their real, independently-queried heights.
+
+#### e. `htmlatk.c`'s row/cell splice-through could flatten stacked sections into one side-by-side chain
+
+Found live-testing d.: after b–d, National Grid pages to within a few
+pixels of correct, but Book Rack still reports its first screenful as
+the *entire* document. Dumping Book Rack's actual built tree
+(`htmlatktest.test dump`) shows why — split-type census across the
+whole message:
+```
+165 type=0   (leaves)
+ 62 type=1   (MakeHorz  -- side-by-side, VERTICAL orientation)
+ 25 type=11  (MakeHorzFixed -- side-by-side, fixed-pixel)
+  0 type=2, type=12   (MakeVert/MakeVertFixed -- stacked, HORIZONTAL orientation)
+```
+87 splits total (matching the original "87-level nested" diagnosis
+exactly) and **zero** are the stacked/`MakeVert` type — the entire
+message, every section that should sit below the previous one, is one
+long chain of *side-by-side* splits. `lpair__DesiredSize`'s VERTICAL
+branch correctly takes `max(d0,d1)` for that orientation (right for
+genuinely-adjacent cells) — so the reported height of the whole 87-deep
+chain is just the height of its single tallest link, not the sum of the
+whole document. Root cause believed to be `htmlatk.c`'s
+`NodeIsSoleNestedTable` splice-through: its *cell-level* rule (a `<td>`
+whose only content is a single-row nested table gets that row's own
+lset chain attached directly as the cell's own leaf, added originally
+to skip a redundant wrapper around one cell's content) also fires when
+the "wrapped" content is actually an unrelated subsequent section of
+the newsletter — a very common email-authoring pattern (each section
+individually wrapped in its own single-row single-column spacing
+table) — folding what should be a fresh stacked (`MakeVert`)
+relationship into "more of the same side-by-side chain" instead. Fixed
+by only allowing the splice-through when the nested table is a genuine
+single-cell leaf (`left==NULL`, no real side-by-side content of its own)
+— confirmed via `htmlatktest.test dump`: nested `lset` view count went
+from 78 to 102 (+24), matching the leaf-count increase (165→189)
+exactly, while the flat split-type census stayed identical (the same
+subtrees moved one level deeper rather than being flat-spliced).
+
+#### f. `textview_Visible` treated text-position containment as proof of pixel-level visibility
+
+Found live-testing e.'s fix: Book Rack's forward scrolling now worked,
+but "go to end" (`Escape >`) silently did nothing. `textview__Visible`
+(`atk/text/textv.c`) answers "is this position on screen," but for a
+position at the very end of the last laid-out line it only checked
+whether the position fell within that line's text range — never
+whether the line's own bottom edge fit inside the viewport. For
+ordinary short lines the two questions have the same answer; for a
+document whose entire content is one embedded view many screens tall,
+only partway scrolled into view, they diverge, and `textview_FrameDot`'s
+consumer skipped re-scrolling because `Visible()` said "already
+visible." Fixed by also requiring the last line's bottom edge fit
+within the viewport, mirroring a check the scrollbar code (`getinfo`,
+same file) already made.
+
+#### g. `BackSpace`'s pixel-budget search never landed inside the very first, tallest line
+
+Found live-testing f.'s fix: `Visible()` now correctly detected "not on
+screen" and asked `BackSpace` (`atk/text/textv.c`) to scroll the target
+into view, but the target landed at absolute position 0 (the very top)
+instead of near the bottom where it belonged. `BackSpace`'s pixel-budget
+search only credits the height of lines strictly *before* the one
+containing the target — correct when the target sits at its own line's
+top edge (the normal case, since the search is normally driven off the
+current top-of-screen mark), but not when the target sits at the line's
+*end*, as happens for the very end of a document that is one line. With
+no preceding lines to credit, the search always concluded there wasn't
+enough room and fell through to "can't go any farther," clamping to
+position 0. Fixed by also checking whether the line's own height covers
+the remaining budget, landing partway into it when so.
+
+#### h. `MoveForward`'s forward-paging landed the scroll-top on a position with no line of its own
+
+Found live-testing f./g.'s fixes: with "go to end" now working, paging
+forward one more screen (`^v`, `textview_NextScreenCmd`) from that
+already-at-the-end state produced a totally blank window instead of a
+no-op. `textview__MoveForward`'s `MoveByPixels` branch (`atk/text/textv.c`),
+when a forward page consumed the *entire* remaining height of the
+document's last line, unconditionally advanced the scroll-top position to
+`text_GetLength()` -- one past all real content. `DoUpdate`/
+`GenerateLineItems` has no fallback for that: it formats one empty line
+there and whites out the rest of the view. This isn't specific to the
+pathological one-giant-embedded-view case -- it's latent for any document
+where forward-paging exactly exhausts the last line -- it just took a
+document like this project's HTML tables (a line many screens tall) to
+actually trigger it in ordinary use. Likely the real mechanism behind the
+project's original motivating complaint, that paging through a message
+with `<space>` repeatedly skips its last chunk and jumps to the next
+message. Fixed by refusing to advance past the last line; instead reveal
+further into it (same math the existing partial-landing branch uses),
+capped so its bottom never scrolls past the viewport's bottom edge --
+once reached, further forward-paging is a genuine no-op rather than a
+blank screen.
+
+#### i. Scrollbar bottom-endzone click blanked the screen on a held click, via a `BackSpace` fast-path applied outside its own stated precondition
+
+Found chasing the scrollbar endzone-click bug logged in `revival.md`'s
+Open issues (itself found live-testing f./g./h.'s fixes). A single
+discrete click already worked; a click held past one auto-repeat tick
+(~100ms, `scroll.c`'s default `ButtonRepeatTime`) reproduced a blank
+white window. Confirmed live with targeted `write(2)` tracing in both
+`scroll.c` and `textv.c`: the click's release event is correctly
+filtered out by `endzone()`'s own action check, but the auto-repeat
+timer fires a *second* `view_LeftDown`-flavored call before release,
+re-running the "jump to end" `setframe()` request identically.
+`setframe()`'s second internal `MoveBack` call (the `MoveByPixels`
+backward offset) hit `BackSpace`'s "stay within the current line"
+fast-path shortcut (`atk/text/textv.c`) — a shortcut whose own comment
+already documented its precondition as operating on the *current top
+line*, but which was applied unconditionally to whatever `pos` was
+passed in. The bottom-endzone jump's `pos` is never the current top; it's
+a freshly-computed target line near the end of the document. After the
+first (correct) landing already set `pixelsReadyToBeOffTop` to
+approximately the same distance being requested again, the second call's
+shortcut fired, comparing the request against that unrelated leftover
+value, and returned `pos` (`text_GetLength()`) completely unmoved —
+landing the scroll-top exactly at end-of-document, the same
+no-line-of-its-own position h. above already established renders as a
+blank screen. Fixed by only taking the shortcut when
+`pos == textview_GetTopPosition(self)`, matching the precondition the
+shortcut's own comment already claimed.
+
+#### j. Every embedded `image` draws a 5px bevelled "window pane" frame across its whole allocated rectangle, not just around the picture
+
+Found live-testing image fetching/PNG support against the National Grid
+fixture: a thin decorative divider image ("Blue Brand Line", 350×16px)
+sitting side-by-side with a much taller 5-icon social row rendered as a
+large blank bevelled box, not a thin line. `imagev`'s `DrawBorder()`
+(`atk/image/imagev.c`) always bezels the *entire* view rectangle
+(`self->bordersize`, default 5px each side, via `sbuttonv_SafeDrawButton`)
+— correct, even desirable, styling for a normal user-embedded `ez`
+image (a "pane" affordance for an editable object), but wrong for a
+flat inline decorative image whose `lset`/`lpair` cell has been
+stretched taller than its own content to match a side-by-side sibling
+(`lpair`'s side-by-side split correctly gives both sides the same
+height — see k. below for why the mismatch existed at all). Fixed by
+adding a `noBorder` flag to `image` (`basics/common/image.ch`), checked
+in `imagev__SetDataObject` to zero `bordersize` for that instance only;
+`htmlatk.c`'s `RenderImageInline` sets it on every image it inserts.
+Normal image usage elsewhere (`ez`'s own Insert Image, `messages`'
+plain MIME-attachment image display) is unaffected — the flag defaults
+off.
+
+#### k. HTML `<img width=/height=>` was never applied — every image displayed at its raw decoded pixel size
+
+Found live-testing j.'s fix: the "blank box" was gone, but the row was
+still far taller than it should be. Root cause: `RenderImageInline`
+(`htmlatk.c`) never read an `<img>`'s `width=`/`height=` attributes at
+all (only `LooksLikeBeacon()` reads them, for tracking-pixel detection,
+not display sizing) — every image always displayed at whatever pixel
+size it happened to decode to. Real marketing HTML relies on the
+browser for this: the National Grid fixture's 5 social icons all
+declare `width="30"`, but the actual source PNGs are inconsistently
+sized (Facebook/YouTube/Instagram are 100×100px native; Twitter/LinkedIn
+happen to be small pre-sized files) — nothing wrong with the markup,
+just normal real-world asset reuse. Undersized-relative-to-declared
+never showed (nothing in the corpus does that), but the oversized case
+made 3 of 5 icons render at ~3× the intended size, and because `lpair`'s
+side-by-side split correctly reports `max(d0, d1)` for its free
+dimension (not a bug — see the design doc's Table strategy section),
+the oversized icons dragged the *entire row's* height up to match, not
+just their own cells. Fixed: a new `ScaleImageToDeclaredSize()` reads
+`width=`/`height=` (aspect-preserving if only one is given) and calls
+`image_Zoom()` (percentage-based, `image.ch`) to produce a correctly-
+sized replacement before insertion, whenever the decoded size differs
+from the declared one.
+
+#### l. `image__Zoom`'s `ITRUE` (truecolor) case read an uninitialized pointer
+
+Found live-testing k.'s fix: scaled icons rendered as solid black boxes
+instead of shrunk pictures. `image__Zoom` (`basics/common/image.c`) is
+one function handling four source image types via a `switch`; the
+`IGREYSCALE`/`IRGB` cases build a fresh `newimage` and *fall through*
+into the `ITRUE` case, which then checks `if (!RGBP(newimage))` before
+deciding whether to reuse it or allocate its own. But a genuine `ITRUE`
+source (a decoded truecolor PNG — the common case for real inline
+HTML-mail images, and apparently the first real caller of `Zoom()` on a
+plain truecolor image in this revival) enters the `ITRUE` case
+*directly*, with `newimage` never assigned — reading and dereferencing
+an uninitialized stack pointer, undefined behavior that happened to
+manifest as corrupted (black) output rather than an outright crash.
+Latent since whenever `Zoom()` was written; never triggered before
+because nothing in this codebase previously zoomed a plain truecolor
+image. Fixed by initializing `newimage = NULL` at declaration and
+checking `!newimage || !RGBP(newimage)`, matching the code's own
+evident intent.
+
+#### m. `align="left"`/`align="right"` floated adjacent `<table>`s had no side-by-side representation at all
+
+Not a core-ATK bug like f-l above — a real gap in `htmlatk.c`'s own
+table-layout coverage. Real marketing HTML routinely places two things
+side by side not with one `<tr>` holding two `<td>`s (the case
+`BuildLsetGrid`/`BuildLsetChain` already handled), but with two
+*sibling* `<table>`s, one `align="left"` and the next `align="right"`,
+relying on a browser's float layout to place them beside each other.
+Confirmed live in National Grid's gas-meter row: a `width="10%"
+align="left"` table holding just the icon, immediately followed by a
+`width="85%" align="right"` table holding the paragraph
+(`revival/tests/national-grid.html`, ~line 279-297).
+
+Both of those tables are individually a single row/single cell — i.e.
+exactly what `TableIsTrivialWrapper` (added for #24 item e.'s spacer-
+table problem) treats as pure structural boilerplate and unwraps into
+plain flowing content. That unwrapping is what broke this idiom:
+once unwrapped, the icon and paragraph both ended up as ordinary
+inline content of the *same* surrounding `textview` (confirmed via
+`htmlatktest.test dump`: the row came out as one plain leaf, the
+image's view character followed directly by the paragraph's text
+runs, no `lset` split anywhere) — and `textview` has no CSS-style
+float layout of its own, so every line after the image's own line
+started back at the column's full left edge, below the image, not
+beside it. Visually: the paragraph text wrapped above and below the
+icon instead of to its right.
+
+Fixed with two changes in `htmlatk.c`: an `align="left"`/`"right"`
+table is now exempted from the trivial-wrapper unwrap (its align *is*
+real visual intent, not boilerplate); and when such a table is popped
+off the main walk stack, `TryPairFloatedTables` peeks at its next real
+sibling (skipping whitespace-only text nodes) and, if that sibling is
+also a `<table>`, builds a genuine 2-column `lset` split from the pair
+— left/right chosen from the floated table's own `align` (not the
+partner's, so a partner with no `align` of its own still lands
+correctly, matching ordinary CSS float semantics), weighted by each
+side's declared `width=` percentage (falling back to 50/50 if neither
+declares one). A floated table with no pairable sibling still renders
+via the ordinary single-column path rather than vanishing. Also
+required allowing `align` through `htmlpart.c`'s attribute allowlist
+for `table`/`td`/`th` (previously stripped during sanitization like
+`width` was before #24 item a.'s fix). Verified via
+`htmlatktest.test dump`: the row now comes out as a real `type=1
+pct=89` `lset` split (icon leaf left, paragraph leaf right), matching
+the 10%/85% declared widths.
+
+#### n. `image__Zoom`'s pixel-count rounding truncated instead of rounding, clipping the scaled image's right/bottom edge
+
+A core-ATK bug, not `htmlatk.c`-specific — `imagev.c`'s own interactive
+zoom-in/out feature was equally affected, just never exercised at
+percentages that made the truncation visible. `image__Zoom`
+(`atk/basics/common/image.c`) computes its output pixel dimensions via
+`buildZoomIndex`, which did `*rwidth = fzoom * width` — a plain
+`float`-to-`unsigned int` assignment, truncating toward zero rather
+than rounding. Combined with `htmlatk.c`'s item k. fix
+(`ScaleImageToDeclaredSize`) computing the zoom percentage itself via
+truncating integer division, real icon dimensions routinely hit a
+double truncation: e.g. a 31px-native icon scaled to a declared
+`width="30"` computes `zoom=(30*100)/31=96` (truncated), and
+`floor(0.96*31)=floor(29.76)=29` — one column short of the requested
+30. Found live 2026-08-20 as "the rightmost column of the icon looks
+clipped," reproduced on National Grid's gas-meter icon and several of
+its social-row icons. Fixed by rounding (`+ 0.5` before the cast)
+instead of truncating, plus a defensive clamp on the per-pixel source
+index (a rounded-up output size means the highest index this loop
+computes is correspondingly larger, so it's clamped into range rather
+than trusted not to ever read one pixel past the source buffer).
+Verified with a throwaway standalone harness (`image_Zoom` called
+directly, off-screen, on synthetic images at the exact ratios above)
+rather than through `htmlatktest.test`, since that tool's `dump` mode
+only ever inspects `lset`/`text` structure, never decoded pixel data.
+
+#### o. Every `lset`/`lpair` split drew a visible divider bar, with no way to suppress it
+
+Noted as an accepted, unfixed limitation when item m. shipped (same
+day): a real browser never draws a resize bar between table cells, but
+`lpair`'s `DoFullUpdate` (`atk/supportviews/lpair.c`) draws one
+unconditionally on every split, and `lsetview`'s `initkids()`
+hardcoded every split it built as draggable with no data-level way to
+turn the bar off. Surfaced live as visually noisy vertical lines
+between National Grid's 5 social-row icons.
+
+The first attempt at a fix added a real `boolean barvisible` field to
+`lpair`'s data section. That changed `sizeof(struct lpair)`, and
+because `frame.ch` (window chrome, used by nearly every ATK view)
+embeds `struct lpair` inline via inheritance, every already-compiled
+`.o` referencing `frame`/`lpair` silently disagreed on layout with the
+freshly-recompiled ones — caught live as `"Incompatible version of
+lpair requested!"` immediately followed by a segfault in `messages`.
+(classpp auto-computes each class's version number from `sizeof(struct
+%s)`, folded into a compile-time constant per translation unit — see
+`overhead/class/pp/class.c`'s `%s_VERSION` codegen — so two `.o`s
+built against different struct layouts for the same class disagree the
+instant one of them allocates and the other's code touches it.)
+
+Fixed instead by packing the bit onto the *existing* `movable`
+field/parameter (a new `lpair_NOBAR` bit, `lpair.ch`) rather than
+growing the struct at all — zero layout change, so no wider rebuild
+than `lpair.c`/`lsetv.c` themselves. `lset.ch` gained a genuinely new
+persisted field, `nobar` (safe — nothing subclasses `lset`, unlike
+`lpair`), read/written under a bumped `\V 2` on-disk version with the
+old field count still accepted for `\V 1` data. `BuildLsetChain`
+(`htmlatk.c`) now sets `nobar` on every split it creates, since a real
+browser never shows one here regardless of table shape.
+
+#### p. Floated-pair icon column used a percentage split, so it visibly shrank (and its bitmap clipped) in a narrow window
+
+A refinement of m., found live 2026-08-19 right after m. shipped:
+`TryPairFloatedTables` weighted both sides of a floated-table pair by
+their declared `width=` percentages, including the icon side. A
+percentage split shrinks both sides together as the container narrows
+— fine for the text side, wrong for the icon side, since a bitmap
+doesn't scale down to fit a smaller view the way flowing text does.
+Fixed by giving the icon side a **fixed** pixel width instead,
+reusing `BuildLsetChain`'s existing `fixedpx` mechanism (previously
+only used for empty spacer `<td>`s, item b.): a new
+`FloatTableSoleImageWidth` helper recognizes when a floated table's
+only real content is a single `<img>` (ignoring whitespace and
+pass-through wrapper tags like `<a>`/`<center>`), and uses that
+image's own declared pixel width as the fixed `bsize`, leaving the
+text side to take whatever's left. Only works when the image-only side
+lands in `BuildLsetChain`'s left/top slot (its `fixedpx` convention
+folds a fixed cell in there specifically, never the last slot) — not
+seen any other way in the corpus so far, but a right-hand fixed icon
+would just fall through to the pre-existing proportional split rather
+than being silently wrong.
+
+#### q. Fixed-pixel icon columns (n./p.) still lost pixels: `textview` reserves its own embedded border, uncounted by the column's exact-fit sizing
+
+Found live 2026-08-20, testing p.: the gas-meter icon (and, separately,
+National Grid's 5-icon social row once it got the same fixed-column
+treatment as p. — see below) still lost a few pixels off the right edge
+even though n. and p. were both already shipped and, individually,
+correct. Two false leads chased first and ruled out with direct
+evidence before finding the real cause: (1) `image_Zoom`'s scaling math
+— re-verified live via a temporary trace and found exact in every case
+checked, and moot anyway for the gas-meter icon specifically, whose
+native decoded size already matched its declared width, so no scaling
+ever ran; (2) `imagev`'s bevel border (item j.) reappearing — a
+`bordersize` reading that looked like `SetNoBorder` had stopped working
+turned out to be an artifact of testing through a new `writedsr` debug
+tool that round-trips a fixture through a real ATK datastream file;
+`image__Read`/`image__Write` never persist the transient `noBorder`
+flag, so of course it came back `FALSE` after a disk round-trip — the
+live `messages` path never serializes the image at all, so this never
+applied there.
+
+The real cause: the fixed lset column sizes the `lpair` box to exactly
+the icon's own pixel width, but the `text` object rendered inside it
+goes through `textview`, and `textv.c`'s line-layout unconditionally
+reserves a small border (`EBX`, 2px) on each side when computing its
+own drawable width — even for a bare cell wrapper never meant to be
+edited. Live-traced (temporary instrumentation added to and then
+removed from `drawtxtv.c`/`textv.c`/`imagev.c`, core ATK text/image
+view code) against two independent real icons — the 81px gas-meter
+icon and the 30px social-row icons — and both showed the exact same
+**-6px** shortfall regardless of size, ruling out anything proportional.
+Fixed entirely in `htmlatk.c` (not core `textview`, which is
+widely-shared): a new `ICONCELL_WIDTH_PAD` constant pads the fixed
+column's requested width by 6px at both call sites. While chasing this,
+also extended n./p.'s fixed-column mechanism from just the floated-pair
+icon to any `<td>` whose sole content is one appropriately-sized `<img>`
+(so the National Grid social-icon row, previously relying on an
+equal-weight percentage split that could round a given icon a pixel or
+two short, gets the same treatment) — capped to icon-scale widths
+(`ICONCELL_MAXFIXEDPX=120`) after an uncapped first attempt
+immediately regressed live: a 350px decorative divider image sitting in
+the row's own `<tr>` got a fixed column too, starving its sibling and
+squeezing the whole icon row down with it.
+
+Live-confirmed fixed by wdc ("YES! gas meter icon perfect. Facebook and
+the other icons back to their proper size and placement.").
+
+**Not yet resolved:** a separate bug, also found live 2026-08-20 while
+testing p. before q. was root-caused — widening the message window lets
+ordinary paragraph text reflow to fill the new width, but content
+inside an `lset`-rendered HTML table (including this same floated-pair
+row) stays visibly narrow, as if still laid out for the window's
+earlier, narrower size. Not investigated further yet — logged here to
+pick up next session. Also not yet addressed: `<td style=
+"background-color:...">` isn't honored at all (noticed via a
+Thunderbird comparison of the gas-meter icon's cell background).
+**RESOLVED 2026-09-25** — see `roadmap.md` item 2 for the fix and its
+two follow-ups.
+
+#### r. Forward paging through a long HTML message stops short of the true end; backward paging reaches it fine
+
+Found live 2026-08-20/21 against the real "Book Rack" (Shelf Awareness)
+newsletter — a ~73KB HTML mail, deeply nested `lset`/`lpair` tree, saved
+as `revival/tests/bookrack.html`. Tested live in `messages` (not
+`htmlatktest.test`, which only dumps/round-trips the parse tree, no
+interactive paging): from the top, the space bar reaches 4 screenfuls
+before it stops advancing; from the true end, paging backward with `b`
+reaches 9 screenfuls back up to the top — roughly 5 screenfuls of real
+content forward paging never shows. Distinct from item h. above (an
+already-fixed, different `MoveForward` bug — blanking the screen at
+end-of-document — this is not a recurrence of that).
+
+**RESOLVED 2026-09-13.** Earlier passes (quoted below, kept for the
+history) suspected the total content-height query itself
+(`AllocateLineItem`'s `view_DesiredSize` call) might under-report —
+it doesn't. The real bug is an arithmetic double-count in
+`textview__MoveForward`'s "last line" cap branch (`textv.c`, the
+`pos + info.lineLength == textlen` case, ~line 2201), root-caused via
+a live `lldb` session driven directly against the `htmlatktest.test
+writeds` output (see item's repro note above — `writeds` turned out to
+work fine; this is what unblocked a fast, fully offline repro for this
+investigation).
+
+The branch computed:
+```c
+newOffTop = self->pixelsComingOffTop + (units - i);
+```
+`i` is seeded to `-self->pixelsComingOffTop` at the top of the function
+specifically so that `(units - i)` alone already nets out however much
+of the current line was already scrolled past — correct on its own. In
+the ordinary multi-line case, every whole line consumed before reaching
+this branch resets `self->pixelsComingOffTop` to 0 along the way, so
+adding it back in here contributes nothing and the bug is invisible.
+But this renderer's whole-message-as-one-giant-embedded-view shape
+means the very first line examined is *also* the last one — this
+branch is hit on the loop's very first iteration, before any such
+reset, with `self->pixelsComingOffTop` still holding the same value `i`
+was seeded from. Adding it a second time doubles the effective advance
+on every repeated forward-page command.
+
+Confirmed live via `lldb` (breaking on `textview__LineRedraw` to
+capture the buffer's live `textview*`, then calling
+`textview__MoveForward`/`textview__SetTopOffTop` directly via `expr`,
+reading `pixelsComingOffTop` at a struct offset — `+0x190` — recovered
+from disassembly since the build carries no DWARF): four successive
+367px page-forward requests against the `writeds` output produced
+`pixelsComingOffTop` = 367 → 1101 → 2569 → 5505, matching
+`2×previous + 367` exactly, capping at 6616 after 5 requests instead of
+the ~18 a real linear per-request advance should need. The backward
+direction (`BackSpace`, `textview__MoveBack`'s callee) has no
+equivalent double-count — 19 successive 367px page-backward requests
+from the same capped position decremented linearly (6616 → 6249 → 5882
+→ … → 0), which is exactly why backward paging correctly reaches
+content forward paging skips.
+
+Fixed by dropping the erroneous re-add — `newOffTop = units - i;` — and
+relinking (`text` is statically linked into `runapp`/`ez`, see
+`quickstart.md`'s incremental-rebuild notes). Re-ran the identical
+`lldb` sequence post-fix: forward now advances linearly too (367 → 734
+→ 1101 → … → 6606, capping at 6616 after 18 requests), matching
+backward's own 19 — the asymmetry is gone. `porting-changelog.md` has
+the full session log.
+
+<details>
+<summary>Earlier partial-diagnosis passes (superseded, kept for history)</summary>
+
+**Partially diagnosed, not fixed.** Temporary tracing
+(`textview__MoveForward`'s "last line" cap branch, `textv.c` ~2176–2210;
+`AllocateLineItem`'s embedded-view `DesiredSize` query, `drawtxtv.c`
+~330 — both reverted, `fossil diff` confirmed clean) showed the cap
+arithmetic itself is internally consistent: `pixelsComingOffTop` climbed
+0→223→816→2002→4374→6468, clamping exactly at
+`cap = viewHeight(6887) − viewportHeight(419)` — spacebar paging *does*
+eventually reach the full height it was told the content has. Not yet
+confirmed: whether that queried `viewHeight` (6887px) itself under-
+reports the document's true rendered height — the open question this
+bug turns on. The trace used to check this was too noisy to answer it
+(gated on `pos == 0`, wrongly assumed unique to the one giant top-level
+embedded view; every nested `lset` leaf's own private text buffer also
+starts its own layout at `pos == 0`, firing ~25,000 times across the
+whole nested tree instead of once). Next diagnostic step: re-trace with
+tighter gating (match the specific top-level view object's pointer or
+`dataobject_UniqueID`, not a bare `pos == 0` coincidence), and/or
+instrument `MoveBackward`'s equivalent path for direct comparison
+against a forward trace from the same message — `MoveBackward` finding
+the true end that `MoveForward` doesn't is the whole signal here.
+
+</details>
+
+#### s. `ez`, opened directly on a raw `.html` file, heap-corrupts in an unrelated pre-existing template class — and the crash is invisible under `lldb` by default
+
+Found live 2026-09-12 trying to re-confirm the repro steps for bug r.:
+`build/bin/ez revival/tests/bookrack.html` segfaults every time run
+directly, but appeared *not* to reproduce under `lldb` (`run
+revival/tests/bookrack.html` exited cleanly, status 0, no crash) — a
+false lead. Root cause of the non-reproduction: `lldb` disables ASLR by
+default (`target.disable-aslr` = `true`). `settings set
+target.disable-aslr false` reproduces the crash immediately under the
+debugger, with a full backtrace — confirming a real memory-corruption
+bug (`EXC_BAD_ACCESS` inside `mfm_alloc`, malloc's own internals,
+meaning something wrote out of bounds earlier) whose visibility depends
+on ASLR's randomized layout, masked by `lldb`'s deterministic one:
+
+```
+frame #0: libsystem_malloc.dylib`mfm_alloc
+frame #1: ez`stylesheet__Add
+frame #2: ez`stylesheet__Read
+frame #3: ez`text__ReadTemplate
+frame #4: html.do`html__InitializeObject
+frame #5: html.do`html__New
+frame #6: ez`class_NewObject
+frame #7: ez`bufferlist__CreateBuffer
+frame #8: ez`bufferlist__GetBufferOnFile
+frame #9: ez`ezapp__Start
+```
+
+More important than the ASLR wrinkle: this crash is **not** in the
+HTML-mail-rendering pipeline at all, and this was never the right way
+to reproduce bug r. `html.do` here is
+`src/contrib/srctext/html/html.c` — `ez`'s own pre-existing
+document template/style class (the `srctext` family, selected by file
+extension, like its C-source-editing templates), unrelated to
+`atkams/messages/lib/htmlatk.c` (the mail-rendering parser this whole
+project built). Opening a raw `.html` file directly with `ez` routes
+through *this* old class via `ez`'s extension-based template
+selection, not through the mail-rendering pipeline — so
+`revival/tests/bookrack.html` (a raw fixture, meant as *input* to
+`htmlatktest.test`, not something to hand to `ez` directly) was
+exercising the wrong code entirely. Not investigated further — a real,
+reproducible bug, but not on the critical path for bug r.
+
+**`htmlatktest.test writeds`/`writedsr`, the seemingly obvious
+alternative, does work — an earlier "it doesn't" finding here was
+wrong.** Tried immediately after finding the bug above, on the theory
+that `writeds <fixture> <outfile>` (renders the fixture through the
+real `htmlatk_Render()` path and writes a genuine ATK datastream via
+`text_Write()`) then `ez <outfile>` avoids the `srctext/html` class
+entirely by opening a real `.ez` datastream instead of raw HTML. It was
+first reported as producing a blank buffer, with every leaf `text`
+object showing empty and the `lset` scaffolding drastically truncated
+versus `dump`'s output on the same fixture. That comparison was run
+through this shell's `grep`, which turns out to be shadowed by a
+wrapper function (`exec -a ugrep ...`) that silently mis-reports
+matches/counts instead of failing loudly — re-running the identical
+comparison with `command grep` shows the `.ez` file `writeds` produces
+has balanced `begindata`/`enddata` pairs (191 `text`, 313 `lset`) and
+real fixture text throughout, and `htmlatktest.test roundtrip` against
+that file reproduces the same 190-leaf/120-non-empty split `dump`
+shows on the original fixture. wdc confirmed 2026-09-12 that the
+`writeds` output opens in `ez` with the text correctly rendered (no
+image resolver is wired in this mode, so images are placeholders as
+expected), **and reproduces the forward/backward paging asymmetry**:
+`^V` forward reaches an apparent end in 4 screenfuls; `<ESC>V` backward
+from there takes 10 to reach the true top. **`writeds` is now the
+standing repro for bug r.** — fast and fully offline; live `messages`
+against the real message (originally tested 2026-08-20/21) remains a
+valid fallback but is no longer required.
+
+#### t. Wiring up link clicks: table-cell links unreachable, then image-wrapped links unreachable for an unrelated core-ATK reason
+
+Design doc's Links section had the library half done
+(`htmlatk_LinkAt`/`htmlatk_LaunchURL`, tested via `htmlatktest.test
+linkat`) but no `Hit()`-override wiring at all. Landed 2026-09-15/16
+in three passes, each surfacing the next problem only once the
+previous one was fixed and tested live.
+
+**Pass 1 (2026-09-15): basic wiring.** Added `t822view__Hit`
+(`text822v.c`) calling a new shared `htmlatk_HandleLinkHit()`
+(`htmlatk.c`): left-click launches, right-click copies to the X cut
+buffer (`im_ToCutBuffer`/`im_CloseToCutBuffer`, the same primitive
+every ATK Copy command uses). Confirmed dead on arrival against the
+real National Grid fixture — every one of its links sits inside a
+`<table>` cell, and `BuildLsetCell` (`htmlatk.c`) builds each cell's
+content as a bare `class_NewObject("text")`, whose view class comes
+from `dataobject_ViewName()`'s naming convention (`"text"` →
+`"textview"`) — plain `textview`, not `t822view`, so cell content
+never reached the override at all.
+
+Fix: a new `htmllinkview` class (`htmllinkv.ch`/`.c`, a `textview`
+subclass with nothing but the same `Hit()` override), used as
+`BuildLsetCell`'s cell-leaf viewname instead of the auto-derived one
+(`lset` leaves accept any loadable view class compatible with their
+dataobject, no special registration needed — confirmed via
+`lsetv.c`'s `makeview()`, which just does `class_NewObject(viewname)`
+on whatever string the leaf carries).
+
+Tested live: left-click worked; right-click silently did nothing.
+Root cause: `textview__Hit`'s `RightDown` handling doesn't place a
+zero-length point the way `LeftDown` does, it *extends* the existing
+selection from wherever the dot last was to the click point (the
+classic 3-button-mouse "left sets point, right extends/marks"
+convention) — so after a real right click, `GetDotLength()` is
+almost never 0 and `GetDotPosition()` often isn't even inside the
+clicked link. Fixed by finding the click position via
+`textview_Locate(self, x, y, &vptr)` — the raw coordinates — instead
+of `GetDotPosition()`/`GetDotLength()`, for both buttons (left keeps
+a `GetDotLength()==0` drag guard on top, to avoid hijacking a
+genuine drag-select of the link's own visible text).
+
+Also fixed same day: a fresh `"text"` cell object defaults to
+*editable* (`simpletext__InitializeObject` sets `pendingReadOnly =
+FALSE`, `smpltext.c`) — only the top-level message body ever gets
+marked read-only (`messwind.c`/`captions.c`). `htmlatk_HandleLinkHit`
+requires `text_GetReadOnly()` true before acting, so every cell link
+was silently gated off until `BuildLsetCell` was given its own
+`text_SetReadOnly(ct, TRUE)` call.
+
+And: the right-click "Copied: `<url>`" message-line echo was itself
+invisible for a long URL — the message line is a single fixed-height
+line (`frame.c`'s `CalculateLineHeight` is pure font-metric, no
+content-driven growth path this call exercises) that word-wraps
+rather than clips, so the URL's own start scrolled out of view below
+the one visible line. Confirmed there *is* a real growth mechanism in
+`frame.c` (`frame__WantNewSize` → `frameview_DesiredSize` →
+`frame_VFixed`, gated by a `ResizableMessageLine` profile switch,
+default on) but chasing whether `DisplayString`'s path ever triggers
+it would mean touching core window chrome shared by every ATK
+application, for a one-line status echo — out of scope. Kludged
+instead: dropped the space after the colon (`"Copied:%s"`, not
+`"Copied: %s"`), so more of the URL's start survives before the wrap
+point.
+
+**Pass 2 (2026-09-16): image-wrapped links.** Real marketing mail is
+dominated by `<a href><img></a>`, not plain text links — National
+Grid has one plain-text link and nine image-wrapped ones. Initial
+design assumed these needed real new plumbing (href captured at
+render time onto the image's own leaf/dataobject, new `imagev`/
+`rasterview` subclasses) on the theory that `textview__Hit` hands an
+embedded-view click straight to that child, bypassing the containing
+view's own `Hit()` entirely.
+
+Re-reading `textview__Hit` (`textv.c`) directly disproved that: it
+only delegates to an embedded child on `LeftDown`/`RightDown`; for
+`LeftUp`/`RightUp` (the only actions `htmlatk_HandleLinkHit` acts on)
+it always returns `self` regardless of what's under the point. So
+`hitResult==self` was never actually distinguishing "plain text"
+from "click landed on an image" the way the code assumed — the
+`if (vptr != NULL) return;` guard added in Pass 1 was rejecting image
+clicks for no real reason. Removing it was expected to be the whole
+fix: an `<a href><img></a>`'s href style already wraps the image's
+one-character view-reference slot exactly the way it wraps a run of
+real characters (`RenderImageInline`'s `text_AlwaysAddView()` call
+runs inside the same open `<a>` marks bracket as any other child;
+confirmed directly via `htmlatktest.test dump`/`writeds` against the
+live fixture before touching any click-handling code).
+
+Tested live: still nothing. Root-caused with a live `lldb` session
+attached to the running `messages` process (`process attach --pid`,
+breakpoints on `htmlatk_HandleLinkHit`, `t822view__Hit`,
+`htmllinkview__Hit`, and finally `xim__Hit` itself — the true
+top-level entry point every mouse event redispatches through,
+`xim__Hit`'s own body is just `return view_Hit(self->header.im.topLevel,
+action, x, y, clicks);`). Traced one full click gesture: the Down
+event's entire delegation chain fires exactly as expected —
+`xim__Hit` → `t822view__Hit` → `htmllinkview__Hit` →
+`htmlatk_HandleLinkHit` (twice, once from each override, both
+correctly resolving `hitResult` to the embedded image view, confirmed
+by chasing its `classheader`/`classinfo`/`name` pointer chain by hand
+in `lldb` — no debug info, so raw `memory read` at each offset,
+landing on the literal string `"imagev"`). Then: nothing. Not another
+hit on any of the four breakpoints, including `xim__Hit` itself, for
+several seconds of live waiting and repeated `continue`s — the
+matching Up event for that gesture simply never redispatches at all.
+
+Root cause: `imagev__Hit` (`src/atk/image/imagev.c`, core ATK,
+untouched by this project) calls `imagev_WantInputFocus(self, self)`
+unconditionally on first click, before its own action `switch`. Some
+consequence of that focus change means the X server's matching
+`ButtonRelease` never makes it back through `xim__Hit`'s normal
+top-level redispatch. This reproduces for *any* click that lands on
+an embedded `imagev` in a flowing-text context, independent of the
+HTML-mail renderer entirely — a pre-existing core-ATK characteristic,
+not a bug this project introduced, and out of scope to fix at the
+`imagev.c` root (core class, wide blast radius) for one feature's
+sake.
+
+Worked around, not fixed: `htmlatk_HandleLinkHit` now branches on
+`hitResult != self` (true only when the click delegated to an
+embedded child) to decide *which* pair of events it acts on —
+`LeftDown`/`RightDown` for that case (the only events that will ever
+arrive for it), `LeftUp`/`RightUp` otherwise (plain text, unaffected,
+still proven working). No drag-guard needed for the embedded-view
+case: there's no coherent "drag to select part of an image," and
+plain text never delegates to an embedded child on Down in the first
+place, so the branch is simply never taken for an ordinary text
+click/drag.
+
+Confirmed live against all five of National Grid's plain-text links
+(footer `Unsubscribe`/`Privacy Policy`/`Contact Us`, the body
+"schedule an appointment" sentence, and the "National Grid" header
+wordmark) and all nine of its image-wrapped links, both buttons.
+
+#### u. `cid:` embedded-image resolution: no Content-ID parsing existed at all, plus finding the right sibling-part scope for a hand-rolled (non-tree) MIME parser
+
+`roadmap.md`'s HTML-mail-rendering item 1, requested 2026-09-17 right
+after the link-hover-cursor work above. `<img src="cid:...">` is the
+standard way a sender embeds an image as its own MIME sibling part
+instead of linking to a URL — no network fetch needed, the bytes are
+already in the message, just like the `http(s)://` remote-fetch case
+done 2026-08-19 except the "fetch" is a local lookup instead of curl.
+`mimepart.c` (`src/ams/libs/shr/`) didn't parse Content-ID at all
+before this — only Content-Type/-Transfer-Encoding/-Disposition were
+captured out of a part's header block.
+
+**mimepart.c/.h changes.** `struct mimepart` gained a `contentid`
+field (`mimepart.h`) — the Content-ID header value with a single
+wrapping `<` `>` pair and surrounding whitespace stripped (RFC 2392:
+that's exactly what a `cid:` URI's value looks like with no scheme
+prefix). `split_headers_body()` (already capturing three headers into
+caller buffers) gained a fourth capture, `content-id`, with the same
+`which`-tagged continuation-line handling the existing three already
+had. Both of its call sites (`parse_one_part()`, for a multipart
+child; `mimepart_ParseMessageFile()`, for the top-level message) set
+the new field via a small `strip_cid_brackets()` helper built on the
+file's existing `trimdup()`. `mimepart_Parse()` itself — the
+already-know-the-headers entry point, used when a caller has already
+extracted Content-Type/-Encoding itself — does *not* set it, since it
+has no header block of its own left to scan; not a gap in practice,
+since a top-level message's own Content-ID (if any) is never a `cid:`
+resolution target anyway. `mimepart_FindByContentID()` is a plain
+depth-first `children`/`next` walk doing an exact `strcmp` (a
+Content-ID is an opaque token — same posture every real MUA takes,
+no case-folding). Verified standalone (a throwaway harness, not kept
+in the tree) against a hand-built `multipart/related` fixture before
+touching `text822.c` at all: parses, finds the part by id, returns the
+right bytes.
+
+**The harder part wasn't mimepart.c, it was finding where in
+`text822.c` a "sibling parts" scope even exists.** `RenderHtmlPart()`
+(the function that calls `htmlatk_Render()`) takes already-extracted
+`html`/`htmllen` bytes — no MIME tree reference at all, decoupled from
+where those bytes came from. And `text822.c`'s MIME handling isn't a
+single parsed tree in the first place: this file hand-rolls its own
+boundary scan (`fgets`-based, predates `mimepart.c`) that splits a
+multipart body into independent per-part temp files, each parsed
+separately via `mimepart_ParseMessageFile()` into `AltParts[]` (for
+`multipart/alternative`) or `MixedParts[]` (everything else — this
+file only special-cases alternative and digest, so a real
+`multipart/related` message, the shape virtually all embedded-image
+mail actually uses, is walked by the exact same "mixed" code path).
+Neither array is a real linked tree (`mimepart_ParseMessageFile()`
+returns each entry with `next == NULL`; the array indexing is this
+file's own bookkeeping, not `mimepart.c`'s `next` chain), so
+`mimepart_FindByContentID()` needs to be called once per array
+element, not once against a single root.
+
+Three call sites, three different answers for what scope (if any) has
+the embedded images, reasoned from real MIME structure rather than
+guessed:
+
+- The `multipart/alternative`-at-the-top branch (`winner`, picked from
+  `AltParts[]`): **no scope** (`NULL, 0`). A bare alternative's
+  children are by definition different rewrites of the *same*
+  content (plain-text/HTML/...); an embedded image can never
+  legitimately be one of them. Real mail with both an alternative
+  AND embedded images wraps the alternative one level deeper inside
+  `multipart/related` — which reaches this function via the next
+  bullet instead.
+- The nested-alternative-inside-"mixed" branch (`textpart`, selected
+  via `mimepart_SelectAlternative()` out of one `MixedParts[]` entry
+  that turned out to itself be a `multipart/alternative`): **scope is
+  `MixedParts`/`MixedCount`** — the full top-level array for this
+  boundary scan. This is the real case: for a
+  `multipart/related[ multipart/alternative[text/plain,text/html],
+  image1, image2 ]` message (or the identical shape under `mixed`,
+  since this parser doesn't distinguish them), the embedded images
+  parse as separate top-level entries in the very same array
+  `textpart` was pulled out of — siblings of the alternative
+  container, not descendants of it. Confirmed live: this is the path
+  the real "Dom Woody" Teams-notification test message takes.
+- The bare-top-level-`text/html`-no-multipart-at-all branch
+  (`rawbuf`): **no scope** (`NULL, 0`). Not multipart, no siblings
+  can exist.
+
+**Resolver wiring.** `RenderHtmlPart()` gained two new parameters
+(`cidParts`, `cidPartCount`) and a new `ResolveImage()` dispatcher
+(a `struct text822_imgresolve_rock` carrying both the cid scope and
+the existing `httpimg_budget`) replacing the old
+`resolver = loadImages ? httpimg_ResolveImage : NULL` logic.
+`ResolveImage()` tries `cid:` first — unconditionally, no
+`loadImages` gate, matching the design doc's original (until now
+aspirational) "`cid:` ... are not remote" framing — copying the
+matched part's already-CTE-decoded `body`/`type` (`malloc`+`memcpy`,
+no re-decoding: `mimepart.c` already did the QP/base64 work when it
+first parsed the part). Anything else falls through to the pre-
+existing `httpimg_ResolveImage()`, still gated on `loadImages` exactly
+as before. `resolver` is now non-NULL whenever *either* condition
+holds, not just when remote loading is on, so a `cid:`-only message
+(the common case — remote fetch is off by default) still gets its
+images.
+
+**Testing.** Standalone `mimepart.c` verification first (see above),
+then a synthetic fixture (`revival/tests/cid-image-test.eml`:
+`multipart/related`, a hand-built 4×4 PNG as the embedded part) parsed
+and resolved correctly via the same standalone harness pointed at the
+real file. Rather than inject that synthetic message into a live
+mailbox, live testing instead searched the *existing* local IMAP
+mirror for a real message already exercising this path: `grep -rlia
+'^Content-ID:' ~/.IMAP | xargs grep -lia 'src="cid:'` (the local IMAP
+mirror root is `$HOME/.IMAP`, distinct from `$HOME/.MESSAGES`'s
+non-IMAP `MS_TREEROOT` default — both exist on this system, only the
+former had real synced mail) found 14 real candidates out of 594
+messages carrying any Content-ID header at all. Confirmed against a
+Microsoft Teams "Dom Woody sent you a message" notification: the
+sender-initials avatar (a `cid:`-referenced 32×32 image inside a
+`border-radius:50%` mask, VML fallback specifying `fill color="red"`)
+renders as the expected pink circle instead of a placeholder.
 
 ## Primary build environment: macOS/Darwin
 

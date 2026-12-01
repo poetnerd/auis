@@ -44,6 +44,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <view.ih>
 #include <cursor.ih>
 #include <rect.h>
+
 static void DoFullUpdate(struct lpair *self, enum view_UpdateType type, struct rectangle *redrawRectangle);
 
 
@@ -84,21 +85,27 @@ static void DoFullUpdate(struct lpair *self, enum view_UpdateType type, struct r
 
 	lpair_ComputeSizes(self);
 	lpair_ResetDimensions(self);	/* reset the child lpair sizes */
-	x = 0; 
+	x = 0;
 	y = 0;
 	if (self->typex == lpair_VERTICAL)
 		x += self->objcvt[0];
 	else
 		y += self->objcvt[0];
 
-	lpair_SetTransferMode(self, graphic_BLACK);
 	offset = (self->movable) ? BARWIDTH : 0; /* If not movable, don't put extra space around bar. */
-	if (self->typex == lpair_VERTICAL) {
-		lpair_MoveTo(self, x + offset, 0);
-		lpair_DrawLineTo(self, x + offset, lpair_GetLogicalHeight(self)/*-1*/);
-	} else {
-		lpair_MoveTo(self, 0, y + offset);
-		lpair_DrawLineTo(self, lpair_GetLogicalWidth(self)/*-1*/, y + offset);
+	if (!(self->movable & lpair_NOBAR)) {
+		/* lpair_NOBAR only suppresses the drawn line -- offset (and
+		   thus the space reserved for it in ComputeSizes, which
+		   keys off plain movable truthiness) is deliberately left
+		   alone, so layout geometry is identical either way. */
+		lpair_SetTransferMode(self, graphic_BLACK);
+		if (self->typex == lpair_VERTICAL) {
+			lpair_MoveTo(self, x + offset, 0);
+			lpair_DrawLineTo(self, x + offset, lpair_GetLogicalHeight(self)/*-1*/);
+		} else {
+			lpair_MoveTo(self, 0, y + offset);
+			lpair_DrawLineTo(self, lpair_GetLogicalWidth(self)/*-1*/, y + offset);
+		}
 	}
 
 	if (leftTopObject != NULL) {
@@ -322,6 +329,19 @@ void lpair__WantUpdate(struct lpair *self, struct view *requestor)
 
 
 #define STARTHEIGHT 256
+/* Original heuristic treated any desired height over 2048 as pathological
+   (e.g. a runaway image) and refused to let it dictate a pane's height --
+   sane when oversized content is always wrapped in its own scroller, as
+   in lpair's traditional callers. htmlatk.c's HTML table renderer instead
+   flows a whole document through nested lpair splits with no per-cell
+   scroller, so ordinary message bodies routinely exceed 2048px of desired
+   height. When that content happened to be split (via lpair_TOPFIXED/
+   BOTTOMFIXED) against a small fixed-pixel decoration cell, the old
+   threshold picked the decoration's own tiny height for the whole row,
+   collapsing all real content to a few pixels regardless of window size.
+   Raised far past anything a real view could plausibly want, while still
+   guarding truly degenerate values via STARTHEIGHT below. 2026-08-17. */
+#define MAXSANEHEIGHT 1000000
 enum view_DSattributes lpair__DesiredSize(struct lpair *self, long width, long height, enum view_DSpass pass, long *desiredwidth, long *desiredheight)
 {
 	long	d0, d1, c0, c1;
@@ -336,15 +356,15 @@ enum view_DSattributes lpair__DesiredSize(struct lpair *self, long width, long h
 				*desiredwidth = width;
 				self->objcvt[0] = c0;
 				self->objcvt[1] = c1;
-				if (d1 > 2048) {
-					if (d0 > 2048) {
+				if (d1 > MAXSANEHEIGHT) {
+					if (d0 > MAXSANEHEIGHT) {
 						*desiredheight = STARTHEIGHT;
 						return(view_Fixed);
 					}
 					*desiredheight = d0;
 					return(view_Fixed);
 				}
-				if (d0 > 2048) {
+				if (d0 > MAXSANEHEIGHT) {
 					*desiredheight = d1;
 					return(view_Fixed);
 				}
@@ -352,20 +372,75 @@ enum view_DSattributes lpair__DesiredSize(struct lpair *self, long width, long h
 				return(view_Fixed);
 			}
 		} else {
-			if (pass != view_WidthSet) {
+			/* typex == HORIZONTAL: obj[0]/obj[1] stack top/bottom
+			   (a table's rows, via lsetview_MakeVert/VTFixed).
+			   pass == HeightSet is a real imposed budget -- the
+			   caller is telling us we WILL be exactly this tall,
+			   so split it per sizeform and ask each child, for
+			   its height slice, what width it wants. Unchanged.
+
+			   Any other pass (NoSet, or WidthSet -- "here's your
+			   width, what's your real height?", exactly what
+			   drawtxtv.c's embedded-view-in-a-text-line query
+			   uses) must NOT reuse that split-then-query-width
+			   shape: sizeform's proportional/fixed allocation is
+			   a WIDTH-among-side-by-side-cells policy, not a
+			   meaningful way to divide up an unconstrained
+			   height among stacked rows. A stack's true height
+			   is simply the SUM of each row's own natural height
+			   for the (unsplit, shared) width -- previously this
+			   branch instead echoed the OFFERED height straight
+			   back regardless of actual content, which is what
+			   made a too-tall embedded HTML table under-report
+			   its height to textview's line layout (textv.c's
+			   pixel-based page-forward walk then jumped straight
+			   over unread content instead of stopping partway
+			   through it, matching National Grid's mail footer
+			   never fully reachable via <space> paging, though a
+			   plain raster inset -- whose DesiredSize doesn't go
+			   through lpair at all -- paged through fine).
+			   2026-08-18, found investigating that bug (separate
+			   from the lpair_TOPFIXED/2048 fix above). */
+			if (pass == view_HeightSet) {
 				lpair_ComputeSizesFromTotal (self, height);
 				view_DesiredSize(self->obj[0], width, self->objcvt[0], view_HeightSet, &d0, desiredheight);
 				view_DesiredSize(self->obj[1], width, self->objcvt[1], view_HeightSet, &d1, desiredheight);
 				self->objcvt[0] = c0;
 				self->objcvt[1] = c1;
-				*desiredheight = (height > 2048) ? STARTHEIGHT : height;
+				*desiredheight = (height > MAXSANEHEIGHT) ? STARTHEIGHT : height;
 				*desiredwidth = max(d0, d1);
+				return(view_Fixed);
+			} else {
+				long h0, h1, sum;
+				view_DesiredSize(self->obj[0], width, height, view_WidthSet, &d0, &h0);
+				view_DesiredSize(self->obj[1], width, height, view_WidthSet, &d1, &h1);
+				sum = h0 + h1;
+				*desiredwidth = max(d0, d1);
+				*desiredheight = (sum > MAXSANEHEIGHT) ? STARTHEIGHT : sum;
 				return(view_Fixed);
 			}
 		}
 	}
 	*desiredwidth = width;
-	*desiredheight = (height > 2048) ? STARTHEIGHT : height;
+	if (pass != view_HeightSet && !self->obj[0] && !self->obj[1]) {
+		/* A true leaf lpair with no children at all -- e.g. an empty
+		   lset spacer cell (lsetview__DesiredSize falls through to
+		   us when self->child is NULL). drawtxtv.c's embedded-view
+		   sizing query offers an effectively unconstrained height
+		   (16384) as "how tall do you actually want to be"; with no
+		   content, the honest answer is small, not an echo of
+		   whatever headroom the caller happened to be probing with.
+		   Confirmed live: this leaf was reporting back 16382 verbatim,
+		   inflating a piano/arb layout's total height even after the
+		   tune textview's own unbounded-height bug (textv.c) is
+		   worked around. pass==view_HeightSet is left alone -- that's
+		   a real imposed budget ("you WILL be exactly this tall"),
+		   not a query, and must still be honored regardless of
+		   content. 2026-08-31. */
+		*desiredheight = STARTHEIGHT;
+		return(view_Fixed);
+	}
+	*desiredheight = (height > MAXSANEHEIGHT) ? STARTHEIGHT : height;
 	return(view_Fixed);
 }
 
@@ -374,7 +449,9 @@ static void lpair_ComputeSizesFromTotal(struct lpair *l, int totalsize)
 {
 	int	i = 0;
 
-	if (l->movable)
+	if (l->movable & lpair_NOSEAM)
+		;	/* lpair_NOSEAM (lpair.ch): no reserved gap at all. */
+	else if (l->movable)
 		totalsize -= 2 * BARWIDTH + 1;		/* If movable allocate an area for move mouse hits. */
 	else
 		totalsize -= 1;	/* Make room for the bar in the middle. */
@@ -425,20 +502,88 @@ static void lpair_ResetDimensions(struct lpair *self)
 	register struct view *child;
 	struct rectangle enclosingRect;
 
-	x = 0; 
+	x = 0;
 	y = 0;
+
+	/* lpair_AUTOHEIGHT (see lpair.ch): a stacked pair whose two
+	   children are one real HTML row (obj[0]) and the rest of a
+	   multi-row stack folded beneath it (obj[1], itself an
+	   AUTOHEIGHT lpair one level down -- see BuildLsetChain in
+	   htmlatk.c). The ordinary weighted split above already ran (via
+	   lpair_ComputeSizes, called just before this function in
+	   DoFullUpdate) and put SOME split into self->objcvt[0]/[1], but
+	   that split has no way to know a title row wants 20px and a
+	   synopsis paragraph wants 90 -- it just divides this pair's
+	   total height by relative weight. Overriding it here, right
+	   before the placement loop below uses it, asks obj[0] for its
+	   own real desired height at this pair's actual width and gives
+	   it exactly that, handing whatever's left to obj[1] -- which
+	   recursively does the same for the row after it. If obj[0]
+	   claims the whole pair or more, it gets all of it and obj[1]
+	   nothing, clipping at the bottom as a document would; the
+	   weighted split this used to fall back to handed half of a
+	   2448px National Grid message to its 1px bottom border rule
+	   when the content wanted 3px more than it was given
+	   (2026-11-14). Only a degenerate dh0 <= 0 (obj[0] can't size
+	   itself yet) keeps the weighted split. */
+	if (self->typex == lpair_HORIZONTAL && (self->movable & lpair_AUTOHEIGHT)
+	    && self->obj[0] && self->obj[1]) {
+		long dw, dh0, total;
+		view_DesiredSize(self->obj[0], lpair_GetLogicalWidth(self), lpair_GetLogicalHeight(self), view_WidthSet, &dw, &dh0);
+		total = lpair_GetLogicalHeight(self);
+		if (dh0 > 0) {
+			if (dh0 > total) dh0 = total;
+			self->objcvt[0] = dh0;
+			self->objcvt[1] = total - dh0;
+		}
+	}
+
 	for (i = 0; i < 2; i++) { /* Loop over the two halves of the lpair. */
 		child = (struct view *) self->obj[i];
 		if (child != NULL)
 			if (self->typex == lpair_VERTICAL) {
-				rectangle_SetRectSize(&enclosingRect, x, y, self->objcvt[i], lpair_GetLogicalHeight(self));
+				long childY = y, childH = lpair_GetLogicalHeight(self);
+				/* lpair_VCENTER (see lpair.ch): a side-by-side pair
+				   whose two children were built to real HTML
+				   table-cell valign="middle" semantics (htmlatk.c's
+				   BuildLsetChain, added 2026-08-20) -- without this,
+				   every side-by-side child is stretched to the FULL
+				   row height starting at y=0, and any child shorter
+				   than its sibling (an icon shorter than its
+				   sibling's wrapped text, or a thin divider line
+				   shorter than a row of icons) draws pinned to the
+				   top of that oversized box instead of centered in
+				   it, which is what every real browser does by
+				   default. Recomputed here rather than once at
+				   parse time because lpair_ResetDimensions already
+				   reruns on every resize (DoFullUpdate calls
+				   lpair_ComputeSizes+lpair_ResetDimensions fresh
+				   each time), so this naturally re-centers against
+				   the child's real current desired height instead
+				   of a stale guess -- no separate reflow hook
+				   needed. Only fires when there's real slack (the
+				   child's own desired height for its assigned
+				   width is strictly less than the row height);
+				   a child that wants to fill the row (the common
+				   case for every other lpair user -- window
+				   splits, prefs panes, etc, none of which set this
+				   bit) is completely unaffected. */
+				if (self->movable & lpair_VCENTER) {
+					long dw, dh;
+					view_DesiredSize(child, self->objcvt[i], childH, view_WidthSet, &dw, &dh);
+					if (dh > 0 && dh < childH) {
+						childY = y + (childH - dh) / 2;
+						childH = dh;
+					}
+				}
+				rectangle_SetRectSize(&enclosingRect, x, childY, self->objcvt[i], childH);
 				view_InsertView(child, self, &enclosingRect);
-				x += self->objcvt[i] + 2 * BARWIDTH + 1;
+				x += self->objcvt[i] + ((self->movable & lpair_NOSEAM) ? 0 : 2 * BARWIDTH + 1);
 			}
 			else {
 				rectangle_SetRectSize(&enclosingRect, x, y, lpair_GetLogicalWidth(self),  self->objcvt[i]);
 				view_InsertView(child, self, &enclosingRect);
-				y += self->objcvt[i] + 2 * BARWIDTH + 1;
+				y += self->objcvt[i] + ((self->movable & lpair_NOSEAM) ? 0 : 2 * BARWIDTH + 1);
 			}
 	}
 }

@@ -71,6 +71,24 @@ extern int saveprofilestring(char *prog, char *pref, char *val, int warn), Count
 #define OT_EXPLEVEL 0
 #define OT_INTEGER 1
 #define OT_SPECIAL 3
+/* like OT_EXPLEVEL (an on/off toggle) but reads/writes a plain,
+   app-agnostic profile key directly instead of a bit packed into
+   messages' own "messages.BinaryOptions" bitmask -- so cui (and any
+   other ATK program) can read the same key with a plain
+   environ_GetProfileSwitch() call, with no messages-specific decoding.
+   See ProfSwitchHit(). */
+#define OT_PROFSWITCH 4
+
+/* OT_PROFSWITCH rows select their "app.pref" profile key by OptParm,
+   the same way OT_INTEGER/OT_SPECIAL already select their own pref
+   string via a switch(parm) in IntegerHit()/ButtonHit() below --
+   ProfSwitchKey() is that same pattern for OT_PROFSWITCH, applied
+   once ProfSwitchHit() stopped being hardcoded to the single
+   "ams.preferplaintext" key it was written for before there was a
+   second OT_PROFSWITCH row (see OT_PROFSWITCH_LOADREMOTEIMAGES). */
+#define OT_PROFSWITCH_PREFERPLAINTEXT 0
+#define OT_PROFSWITCH_LOADREMOTEIMAGES 1
+#define OT_PROFSWITCH_BLOCKBEACONS 2
 
 #define OT_INTEGER_MAXCLASSMENU 0
 #define OT_INTEGER_FONTSIZE 1
@@ -79,6 +97,8 @@ extern int saveprofilestring(char *prog, char *pref, char *val, int warn), Count
 #define OT_INTEGER_VERYNARROW 4
 #define OT_INTEGER_CKP 5
 #define OT_INTEGER_MAXTOTALCLASSMENU 6
+#define OT_INTEGER_IMAGEFETCHBUDGET 7
+#define OT_INTEGER_IMAGEFETCHTIMEOUT 8
 
 static char *IntegerMessages[] = {
     "Changed the maximum size of the File Into... menu to %d.",
@@ -87,15 +107,18 @@ static char *IntegerMessages[] = {
     "Changed the percentage of caption/body area for bodies to %d.",
     "Changed the threshhold for the 'narrow' folder list setup to %d pixels.",
     "Changed the checkpoint interval to %d seconds.",
-    "Changed the maximum number of folders on a File Into... menu card to %d."
+    "Changed the maximum number of folders on a File Into... menu card to %d.",
+    "Changed the whole-message image fetch time limit to %d seconds.",
+    "Changed the per-image fetch time limit to %d seconds."
 };
 
-int IntegerDefaults[] = {8, 12, 8, 50, 12, 1, 25};
+int IntegerDefaults[] = {8, 12, 8, 50, 12, 1, 25, 25, 5};
 
 #define OT_SPECIAL_CRUCIALCLASSES 0
 #define OT_SPECIAL_FONT 1
 #define OT_SPECIAL_CKPWHERE 2
 #define OT_SPECIAL_KEYHEADS 3
+#define OT_SPECIAL_IMAGEALLOWLIST 4
 
 struct OptionChoice {
     char *OptionName;
@@ -117,6 +140,12 @@ static struct OptionChoice Options[] = {
 	{"Set Quit Here menu", OT_EXPLEVEL, EXP_SETQUITHERE, 0, "This menu can be used to tell Messages that, when you leave the current folder and look at another one, then the next time you come back to the current folder, messages below where you are now should be shown to you again as 'new'.  In response to 'Set Quit Here', Messages will re-position the little line that indicates how far you have read."},
 	{"Reply to Readers/Both menus", OT_EXPLEVEL, EXP_THREEREPLIES, 0, "Normally, the 'Reply to All' menu makes a 'best guess' as to whether or not to send the mail to the sender as well. If you choose, you can have two menus in its place, 'Reply to Readers' and 'Reply to Both', which let you make the decision explicitly."},
 	{"Descramble/Fixed Width menus", OT_EXPLEVEL, EXP_FORMATMENUS, 0, "This option adds two menus to the 'This Message' card which allow you to easily put the message on display in fixed width, to scramble it with the 'rot13' algorithm."},
+	{"Prefer plain text over HTML", OT_PROFSWITCH, OT_PROFSWITCH_PREFERPLAINTEXT, 0, "When a message offers both a plain text and an HTML version (a 'multipart/alternative' MIME message, typical of newsletters and marketing mail), Messages normally shows you the HTML version, styled to look like the original. Turn this option ON to go back to always showing the plain text version instead. This preference is shared with cui (the command-line mail reader), since both read the same 'ams.preferplaintext' setting; cui only picks up a change the next time it starts."},
+	{"Load remote images in HTML mail", OT_PROFSWITCH, OT_PROFSWITCH_LOADREMOTEIMAGES, 0, "HTML mail can reference images by URL. By default Messages shows a placeholder instead of fetching them, since fetching one can tell the sender you opened the message. Turn this on to fetch and display them automatically for every message."},
+	{"Block obvious tracking-pixel images", OT_PROFSWITCH, OT_PROFSWITCH_BLOCKBEACONS, 0, "Skips fetching images that look like tracking pixels (tiny declared size, or a URL containing a word like 'beacon' or 'track'), leaving nothing in their place rather than a placeholder. On by default; only matters once images are being fetched at all."},
+	{"Trusted senders (always load their images)", OT_SPECIAL, OT_SPECIAL_IMAGEALLOWLIST, 0, "A comma-separated list of senders (address or domain) whose images load automatically even when 'Load remote images' above is off. Add entries here, or via 'Add current sender to allow images' on a message's 'This Message' menu. Tracking-pixel blocking above still applies to them."},
+	{"Whole-message image fetch time limit", OT_INTEGER, OT_INTEGER_IMAGEFETCHBUDGET, 0, "The most total time, in seconds, one message's remote images may spend fetching before the rest are left as placeholders."},
+	{"Per-image fetch time limit", OT_INTEGER, OT_INTEGER_IMAGEFETCHTIMEOUT, 0, "The most time, in seconds, any single remote image may take before it's given up on and left as a placeholder."},
 	{"Special headers to highlight", OT_SPECIAL, OT_SPECIAL_KEYHEADS, 0, "This option alters the list of headers that are highlighted (not hidden) when you display a message.  Your entry should be a list of words separated by colons, with no spaces.  The default list is \"From:Date:Subject:To:CC:ReSent-From:ReSent-To\".  The option after this one can be used to alter the meaning of THIS option, so that it is a list of those headers NOT to highlight, and all non-specified headers WILL be highlighted."},
 	{"Highlight non-listed headers", OT_EXPLEVEL, EXP_SHOWALLBUTKEYS, 0, "By default, most of a message's headers are hidden from you, and you have to scroll backwards to see them.  You can alter the list of those few headers that ARE highlighted, using the previous option.  Using THIS option, you can change it so that the list of headers below is a list of those headers that do NOT get highlighted by default."},
 	{"Highlight NO headers", OT_EXPLEVEL, EXP_SHOWNOHEADS, 0, "This option turns off all header highlighting, leaving all of the bodies area for the message bodies themselves"},
@@ -174,9 +203,66 @@ int ExpLevelHit(long self, struct value *val, int which, int hisrock)
     ams_WaitCursor(FALSE);
 }
 
+/* Fills in *app/*pref for a given OT_PROFSWITCH row's OptParm -- see
+   this file's OT_PROFSWITCH_* comment above. */
+static void ProfSwitchKey(int parm, char **app, char **pref)
+{
+    switch (parm) {
+	case OT_PROFSWITCH_LOADREMOTEIMAGES:
+	    *app = "ams"; *pref = "loadremoteimages";
+	    break;
+	case OT_PROFSWITCH_BLOCKBEACONS:
+	    *app = "ams"; *pref = "blockbeaconimages";
+	    break;
+	case OT_PROFSWITCH_PREFERPLAINTEXT:
+	default:
+	    *app = "ams"; *pref = "preferplaintext";
+	    break;
+    }
+}
+
+/* Default value for a given OT_PROFSWITCH row's OptParm, when the
+   user has never set the underlying profile key -- kept next to
+   ProfSwitchKey() since the options-dialog checkbox display below
+   needs to agree with whatever default value(s) other code reading
+   the same profile key uses (e.g. htmlatk.c's own
+   environ_GetProfileSwitch("ams.blockbeaconimages", TRUE) check);
+   disagreeing would show the checkbox as OFF while the feature it
+   controls actually behaves as ON, until the user touches it once. */
+static boolean ProfSwitchDefault(int parm)
+{
+    switch (parm) {
+	case OT_PROFSWITCH_BLOCKBEACONS:
+	    return TRUE;
+	case OT_PROFSWITCH_LOADREMOTEIMAGES:
+	case OT_PROFSWITCH_PREFERPLAINTEXT:
+	default:
+	    return FALSE;
+    }
+}
+
+int ProfSwitchHit(long self, struct value *val, int which, int hisrock)
+{
+    boolean newval;
+    char MyBuf[500], key[128];
+    char *app, *pref;
+
+    if (hisrock == value_OBJECTDESTROYED) return;
+    ams_WaitCursor(TRUE);
+    ProfSwitchKey(Options[which].OptParm, &app, &pref);
+    sprintf(key, "%s.%s", app, pref);
+    newval = !environ_GetProfileSwitch(key, ProfSwitchDefault(Options[which].OptParm));
+    if (saveprofilestring(app, pref, newval ? "1" : "0", Options[which].IsStartup) != PREF_ABORT) {
+	sprintf(MyBuf, "Turned %s the \"%s\" option.", newval ? "ON" : "OFF", Options[which].OptionName);
+	message_DisplayString(NULL, 10, MyBuf);
+	im_ForceUpdate();
+    }
+    ams_WaitCursor(FALSE);
+}
+
 int IntegerHit(long self, struct value *val, int which, int hisrock)
 {
-    char Msg[1000], AnsBuf[25], *pref;
+    char Msg[1000], AnsBuf[25], *pref, *app = "messages";
     int parm, numval;
 
     if (hisrock == value_OBJECTDESTROYED) return;
@@ -208,11 +294,23 @@ int IntegerHit(long self, struct value *val, int which, int hisrock)
 	    pref = "CheckpointFrequency";
 	    numval *= 30;
 	    break;
+	case OT_INTEGER_IMAGEFETCHBUDGET:
+	    /* Stored under "ams." like the other httpimg-related prefs
+	       (OT_SPECIAL_IMAGEALLOWLIST above) -- text822.c's own
+	       environ_GetProfileInt("ams.imagefetchbudget", ...) call has
+	       no reason to know this dialog exists. */
+	    app = "ams";
+	    pref = "imagefetchbudget";
+	    break;
+	case OT_INTEGER_IMAGEFETCHTIMEOUT:
+	    app = "ams";
+	    pref = "imagefetchtimeout";
+	    break;
 	default:
 	    break;
     }
     sprintf(AnsBuf, "%d", numval);
-    if (saveprofilestring("messages", pref, AnsBuf, Options[which].IsStartup) != PREF_ABORT) {
+    if (saveprofilestring(app, pref, AnsBuf, Options[which].IsStartup) != PREF_ABORT) {
 	if (parm == OT_INTEGER_MAXCLASSMENU || parm == OT_INTEGER_MAXTOTALCLASSMENU) ams_ResetClassList();
 	if (parm == OT_INTEGER_CKP) ams_SetCheckpointFrequency(numval);
     }
@@ -224,6 +322,7 @@ int IntegerHit(long self, struct value *val, int which, int hisrock)
 int ButtonHit(long self, struct value *val, int which, int hisrock)
 {
     char Msg[1000], AnsBuf[5000], *pref, *defaultans = "bogus", *prompt = "bogus";
+    char *app = "messages", key[300];
     int parm, numans;
 
     if (hisrock == value_OBJECTDESTROYED) return;
@@ -245,13 +344,31 @@ int ButtonHit(long self, struct value *val, int which, int hisrock)
 	    pref = "KeyHeaders";
 	    prompt = "Enter or edit the list of 'special' highlighting headers: ";
 	    break;
+	case OT_SPECIAL_IMAGEALLOWLIST:
+	    /* Shared with htmlatk.c/text822.c's own "ams.imageallowlist"
+	       reads (SenderIsAllowlisted, text822.c) -- this is the only
+	       OT_SPECIAL row not stored under the "messages" program
+	       name, since it needs to be findable via a plain
+	       environ_GetProfile("ams.imageallowlist") call from code
+	       that has no reason to know this dialog exists. app/key
+	       (below) exist only for this case; every other OT_SPECIAL
+	       row still uses the plain bare-pref path unchanged. */
+	    app = "ams";
+	    pref = "imageallowlist";
+	    prompt = "Enter the comma-separated list of trusted senders (an email address, or just a domain like 'example.com') allowed to load remote images automatically: ";
+	    break;
     }
-    defaultans = environ_GetProfile(pref);
+    if (parm == OT_SPECIAL_IMAGEALLOWLIST) {
+	sprintf(key, "%s.%s", app, pref);
+	defaultans = environ_GetProfile(key);
+    } else {
+	defaultans = environ_GetProfile(pref);
+    }
     if (message_AskForString(NULL, 99, prompt, defaultans, AnsBuf, sizeof(AnsBuf)) < 0) {
 	return;
     }
     ams_WaitCursor(TRUE);
-    if (saveprofilestring("messages", pref, AnsBuf, Options[which].IsStartup) != PREF_ABORT) {
+    if (saveprofilestring(app, pref, AnsBuf, Options[which].IsStartup) != PREF_ABORT) {
 	switch(parm) {
 	    case OT_SPECIAL_CRUCIALCLASSES:
 		numans = environ_GetProfileInt("maxclassmenu", 8) -1;
@@ -373,7 +490,15 @@ int options__SetMessagesOptions(struct classheader *c, struct t822view *bv)
 	    value_SetValue(v, amsutil_GetPermOptBit(Options[i].OptParm) ? 1 : 0);
 	    value_AddCallBackObserver(v, t, ExpLevelHit, i);
 	    text_AlwaysAddView(t, tpos++, "onoffV", v);
-	} 
+	}
+	else if (Options[i].OptType == OT_PROFSWITCH) {
+	    char *psApp, *psPref, psKey[128];
+	    ProfSwitchKey(Options[i].OptParm, &psApp, &psPref);
+	    sprintf(psKey, "%s.%s", psApp, psPref);
+	    value_SetValue(v, environ_GetProfileSwitch(psKey, ProfSwitchDefault(Options[i].OptParm)) ? 1 : 0);
+	    value_AddCallBackObserver(v, t, ProfSwitchHit, i);
+	    text_AlwaysAddView(t, tpos++, "onoffV", v);
+	}
 	else if (Options[i].OptType == OT_INTEGER) {
 	    text_AlwaysAddView(t, tpos++, "sliderV", v);
 	    def = IntegerDefaults[Options[i].OptParm];
@@ -403,6 +528,12 @@ int options__SetMessagesOptions(struct classheader *c, struct t822view *bv)
 		case OT_INTEGER_CKP:
 		    pref = "messages.CheckpointFrequency";
 		    scaledown = 30;
+		    break;
+		case OT_INTEGER_IMAGEFETCHBUDGET:
+		    pref = "ams.imagefetchbudget";
+		    break;
+		case OT_INTEGER_IMAGEFETCHTIMEOUT:
+		    pref = "ams.imagefetchtimeout";
 		    break;
 	    }
 	    value_SetValue(v, environ_GetProfileInt(pref, def*scaledown)/scaledown);

@@ -195,6 +195,9 @@ struct fontscriptstyle {
 #define	style_TabsCharacters	(1<<14)
 #define	style_DottedBox		(1<<15)
 #define	style_StrikeThrough	(1<<16)
+	/* a bar at the left margin where each quote level begins, drawn
+	   by drawtxtv.c (HTML mail's <blockquote>, 2026-11-30) */
+#define	style_QuoteBar		(1<<17)
 
 /**************************************************************
  * Style Class
@@ -402,6 +405,13 @@ macromethods:
     IsStrikeThroughAdded() style_TestAddFlag((self), style_StrikeThrough)
     IsStrikeThroughRemoved() style_TestRemoveFlag((self), style_StrikeThrough)
     IsStrikeThroughUnchange() style_TestUseOldFlag((self), style_StrikeThrough)
+
+    AddQuoteBar() style_AddFlag((self), style_QuoteBar)
+    RemoveQuoteBar() style_RemoveFlag((self), style_QuoteBar)
+    UseOldQuoteBar() style_UseOldFlag((self), style_QuoteBar)
+    IsQuoteBarAdded() style_TestAddFlag((self), style_QuoteBar)
+    IsQuoteBarRemoved() style_TestRemoveFlag((self), style_QuoteBar)
+    IsQuoteBarUnchange() style_TestUseOldFlag((self), style_QuoteBar)
 
     AddReadOnly() style_AddFlag((self), style_ReadOnly)
     RemoveReadOnly() style_RemoveFlag((self), style_ReadOnly)

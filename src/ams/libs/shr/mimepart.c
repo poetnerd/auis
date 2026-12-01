@@ -37,6 +37,10 @@
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>	/* strncasecmp */
+#include <util.h>	/* getprofileswitch() -- classless, so this file
+			   can be linked into both cui (no Class system)
+			   and messages (Class-based) without pulling in
+			   libclass */
 #include <ctype.h>
 
 #include <mimepart.h>
@@ -65,6 +69,26 @@ static char *mp_strdup(const char *s)
     r = (char *) malloc(strlen(s) + 1);
     if (r) strcpy(r, s);
     return r;
+}
+
+/* NUL-terminated raw Content-ID header value -> malloc'd copy with
+   surrounding whitespace and a single wrapping "<" ">" pair (if both
+   present) stripped, or NULL for an empty/all-whitespace value. Not
+   lowercased -- a Content-ID is an opaque token, unlike Content-Type/
+   Content-Disposition's keyword-ish values. */
+static char *strip_cid_brackets(const char *raw)
+{
+    const unsigned char *s;
+    long len;
+
+    if (!raw) return NULL;
+    s = (const unsigned char *) raw;
+    len = (long) strlen(raw);
+    while (len > 0 && isspace(s[0])) { ++s; --len; }
+    while (len > 0 && isspace(s[len-1])) --len;
+    if (len >= 2 && s[0] == '<' && s[len-1] == '>') { ++s; len -= 2; }
+    if (len <= 0) return NULL;
+    return trimdup(s, len, 0);
 }
 
 static int hdrnamecmp(const unsigned char *s, long slen, const char *name)
@@ -347,22 +371,23 @@ static int next_line(const unsigned char *data, long len, long pos,
 
 /* Scans an RFC822-style header block starting at data[0], stopping at
    the first blank line or EOF. Only Content-Type, Content-Transfer-
-   Encoding and Content-Disposition are captured (into caller-supplied
-   HDRBUFSZ buffers, empty string if absent); *bodystart is set to the
-   offset of the first byte after the header block. */
+   Encoding, Content-Disposition and Content-ID are captured (into
+   caller-supplied HDRBUFSZ buffers, empty string if absent);
+   *bodystart is set to the offset of the first byte after the header
+   block. */
 static void split_headers_body(const unsigned char *data, long len, long *bodystart,
-                                char *ctypebuf, char *ctebuf, char *cdispbuf)
+                                char *ctypebuf, char *ctebuf, char *cdispbuf, char *cidbuf)
 {
     long pos = 0, lineend, nextpos;
-    int which = 0; /* 0=none, 1=ctype, 2=cte, 3=cdisp */
+    int which = 0; /* 0=none, 1=ctype, 2=cte, 3=cdisp, 4=cid */
 
-    ctypebuf[0] = ctebuf[0] = cdispbuf[0] = '\0';
+    ctypebuf[0] = ctebuf[0] = cdispbuf[0] = cidbuf[0] = '\0';
     while (next_line(data, len, pos, &lineend, &nextpos)) {
         long linestart = pos;
         if (lineend == linestart) { pos = nextpos; break; } /* blank line */
         if (data[linestart] == ' ' || data[linestart] == '\t') {
             char *dst = (which == 1) ? ctypebuf : (which == 2) ? ctebuf :
-                        (which == 3) ? cdispbuf : NULL;
+                        (which == 3) ? cdispbuf : (which == 4) ? cidbuf : NULL;
             if (dst) {
                 long used = (long) strlen(dst);
                 long avail = HDRBUFSZ - 1 - used;
@@ -386,6 +411,7 @@ static void split_headers_body(const unsigned char *data, long len, long *bodyst
                 if (hdrnamecmp(data + linestart, namelen, "content-type")) { which = 1; dst = ctypebuf; }
                 else if (hdrnamecmp(data + linestart, namelen, "content-transfer-encoding")) { which = 2; dst = ctebuf; }
                 else if (hdrnamecmp(data + linestart, namelen, "content-disposition")) { which = 3; dst = cdispbuf; }
+                else if (hdrnamecmp(data + linestart, namelen, "content-id")) { which = 4; dst = cidbuf; }
                 if (dst) {
                     take = vallen;
                     if (take > HDRBUFSZ - 1) take = HDRBUFSZ - 1;
@@ -472,15 +498,18 @@ static struct mimepart *split_multipart(const unsigned char *data, long len, con
 static struct mimepart *parse_one_part(const unsigned char *data, long len)
 {
     long bodystart;
-    char ctype[HDRBUFSZ], cte[HDRBUFSZ], cdisp[HDRBUFSZ];
+    char ctype[HDRBUFSZ], cte[HDRBUFSZ], cdisp[HDRBUFSZ], cid[HDRBUFSZ];
     struct mimepart *part;
 
     if (len < 0) len = 0;
-    split_headers_body(data, len, &bodystart, ctype, cte, cdisp);
+    split_headers_body(data, len, &bodystart, ctype, cte, cdisp, cid);
     part = mimepart_Parse(data + bodystart, len - bodystart,
                            ctype[0] ? ctype : NULL, cte[0] ? cte : NULL);
     if (part && cdisp[0]) {
         parse_typed_header(cdisp, &part->disposition, &part->dispparams);
+    }
+    if (part && cid[0]) {
+        part->contentid = strip_cid_brackets(cid);
     }
     return part;
 }
@@ -504,6 +533,7 @@ struct mimepart *mimepart_Parse(const unsigned char *data, long len,
     part->bodylen = 0;
     part->children = NULL;
     part->next = NULL;
+    part->contentid = NULL;
 
     if (len < 0) len = 0;
 
@@ -574,15 +604,18 @@ struct mimepart *mimepart_ParseMessageFile(FILE *fp)
 {
     long len, bodystart;
     unsigned char *data = read_all(fp, &len);
-    char ctype[HDRBUFSZ], cte[HDRBUFSZ], cdisp[HDRBUFSZ];
+    char ctype[HDRBUFSZ], cte[HDRBUFSZ], cdisp[HDRBUFSZ], cid[HDRBUFSZ];
     struct mimepart *part;
 
     if (!data) return NULL;
-    split_headers_body(data, len, &bodystart, ctype, cte, cdisp);
+    split_headers_body(data, len, &bodystart, ctype, cte, cdisp, cid);
     part = mimepart_Parse(data + bodystart, len - bodystart,
                            ctype[0] ? ctype : NULL, cte[0] ? cte : NULL);
     if (part && cdisp[0]) {
         parse_typed_header(cdisp, &part->disposition, &part->dispparams);
+    }
+    if (part && cid[0]) {
+        part->contentid = strip_cid_brackets(cid);
     }
     free(data);
     return part;
@@ -597,21 +630,47 @@ void mimepart_Free(struct mimepart *p)
         free(p->disposition);
         mimeparam_free(p->dispparams);
         free(p->body);
+        free(p->contentid);
         mimepart_Free(p->children);
         free(p);
         p = n;
     }
 }
 
+const struct mimepart *mimepart_FindByContentID(const struct mimepart *root, const char *cid)
+{
+    const struct mimepart *hit;
+
+    if (!root || !cid || !*cid) return NULL;
+    if (root->contentid && strcmp(root->contentid, cid) == 0) return root;
+    if (root->children) {
+        hit = mimepart_FindByContentID(root->children, cid);
+        if (hit) return hit;
+    }
+    if (root->next) return mimepart_FindByContentID(root->next, cid);
+    return NULL;
+}
+
+/* Default is HTML-preferred (Stage 3's ATK-styled renderer beats the
+   plain-text fallback for real newsletter/marketing mail, which is
+   most multipart/alternative traffic in practice). Setting the
+   profile switch "ams.preferplaintext" restores the old text/plain
+   -first behavior, e.g. for slow links or a plain-text preference. */
 const struct mimepart *mimepart_SelectAlternative(const struct mimepart *alt)
 {
-    const struct mimepart *c, *html = NULL;
+    const struct mimepart *c, *html = NULL, *plain = NULL;
 
     for (c = alt->children; c; c = c->next) {
-        if (strcasecmp(c->type, "text/plain") == 0) return c;
+        if (!plain && strcasecmp(c->type, "text/plain") == 0) plain = c;
         if (!html && strcasecmp(c->type, "text/html") == 0) html = c;
     }
-    if (html) return html;
+    if (getprofileswitch("ams.preferplaintext", 0)) {
+        if (plain) return plain;
+        if (html) return html;
+    } else {
+        if (html) return html;
+        if (plain) return plain;
+    }
     return alt->children;
 }
 
@@ -759,6 +818,74 @@ char *mimepart_HtmlToText(const char *html, long len)
 
 /* ---- UTF-8 -> Latin-1 ---- */
 
+/* A 3-byte UTF-8 sequence (U+0800-U+FFFF) is always > 0xFF, so always
+   fell back to '?' -- correct for the general case (there is no
+   Latin-1 byte for, say, a CJK ideograph), but real marketing HTML is
+   saturated with a small, common set of "smart" typography from
+   exactly this range that has an obvious ASCII fallback: curly
+   quotes, en/em dash, ellipsis. Confirmed live, National Grid
+   (2026-08-17): most of the "?" clutter in an ordinary marketing
+   message turned out to be this handful of codepoints, not genuine
+   script gaps -- see revival/doc/html-mail-rendering-design.md's
+   "Planned next work" item 1. Each replacement is sized to fit within
+   the 3 input bytes it replaces (ellipsis -> 3 output bytes, em dash
+   -> 2, everything else -> 1), so the caller's `inlen + 1` output
+   buffer never needs to grow for this. Deliberately narrow: this is
+   not a Unicode-support step, just an ASCII-fallback table for the
+   punctuation real-world templates lean on hardest -- see the design
+   doc's Open questions for why genuinely different scripts (Cyrillic,
+   Hebrew, Arabic, Bengali, CJK, ...) have no equivalent fix. */
+static int emit_smart_punct(unsigned char *out, long o, long cp)
+{
+    switch (cp) {
+    case 0x2018: /* LEFT SINGLE QUOTATION MARK */
+    case 0x2019: /* RIGHT SINGLE QUOTATION MARK */
+        out[o++] = '\'';
+        break;
+    case 0x201C: /* LEFT DOUBLE QUOTATION MARK */
+    case 0x201D: /* RIGHT DOUBLE QUOTATION MARK */
+        out[o++] = '"';
+        break;
+    case 0x2013: /* EN DASH */
+        out[o++] = '-';
+        break;
+    case 0x2014: /* EM DASH */
+        out[o++] = '-';
+        out[o++] = '-';
+        break;
+    case 0x2026: /* HORIZONTAL ELLIPSIS */
+        out[o++] = '.';
+        out[o++] = '.';
+        out[o++] = '.';
+        break;
+    case 0x2192: /* RIGHTWARDS ARROW */
+        out[o++] = '-';
+        out[o++] = '>';
+        break;
+    case 0x2007: /* FIGURE SPACE */
+    case 0x2009: /* THIN SPACE */
+    case 0x200A: /* HAIR SPACE */
+    case 0x202F: /* NARROW NO-BREAK SPACE */
+        out[o++] = ' ';
+        break;
+    /* Zero-width characters render as nothing, not '?'. Marketing
+       mail fills its hidden preheader with raw U+200C (The Economist,
+       2026-09-28: two lines of "? ? ?" at the top of the body). */
+    case 0x200B: case 0x200C: case 0x200D: case 0x200E: case 0x200F:
+    case 0x2060: case 0xFEFF:
+    /* Bidirectional embeddings and isolates are invisible too: Amazon
+       wraps inserted values in U+2068/U+2069, which showed as "?1?
+       DVD item" and "Order # ?112-..." (2026-11-16). */
+    case 0x202A: case 0x202B: case 0x202C: case 0x202D: case 0x202E:
+    case 0x2066: case 0x2067: case 0x2068: case 0x2069:
+        break;
+    default:
+        out[o++] = '?';
+        break;
+    }
+    return (int) o;
+}
+
 unsigned char *mimepart_Utf8ToLatin1(const unsigned char *in, long inlen, long *outlenp)
 {
     unsigned char *out = (unsigned char *) malloc(inlen + 1 > 0 ? inlen + 1 : 1);
@@ -771,11 +898,13 @@ unsigned char *mimepart_Utf8ToLatin1(const unsigned char *in, long inlen, long *
             out[o++] = c; ++i;
         } else if ((c & 0xE0) == 0xC0 && i + 1 < inlen && (in[i+1] & 0xC0) == 0x80) {
             long cp = ((c & 0x1F) << 6) | (in[i+1] & 0x3F);
-            out[o++] = (cp <= 0xFF) ? (unsigned char) cp : '?';
+            if (cp != 0x034F && cp != 0x00AD && cp != 0x061C) /* COMBINING GRAPHEME JOINER, SOFT HYPHEN, ARABIC LETTER MARK: invisible */
+                out[o++] = (cp <= 0xFF) ? (unsigned char) cp : '?';
             i += 2;
         } else if ((c & 0xF0) == 0xE0 && i + 2 < inlen
                    && (in[i+1] & 0xC0) == 0x80 && (in[i+2] & 0xC0) == 0x80) {
-            out[o++] = '?'; /* always > 0xFF */
+            long cp = ((c & 0x0F) << 12) | ((in[i+1] & 0x3F) << 6) | (in[i+2] & 0x3F);
+            o = emit_smart_punct(out, o, cp);
             i += 3;
         } else if ((c & 0xF8) == 0xF0 && i + 3 < inlen
                    && (in[i+1] & 0xC0) == 0x80 && (in[i+2] & 0xC0) == 0x80 && (in[i+3] & 0xC0) == 0x80) {
@@ -788,5 +917,108 @@ unsigned char *mimepart_Utf8ToLatin1(const unsigned char *in, long inlen, long *
     }
     out[o] = '\0';
     if (outlenp) *outlenp = o;
+    return out;
+}
+
+/* ---- RFC 2047 encoded-words in headers ---- */
+
+/* Appends len bytes in charset cs to out at *op, as Latin-1. */
+static void emit_charset(char *out, long *op, const char *cs, long cslen,
+                         const unsigned char *b, long len)
+{
+    long i, o = *op;
+
+#define CSIS(name) (cslen == (long) strlen(name) && strncasecmp(cs, name, cslen) == 0)
+    if (CSIS("utf-8") || CSIS("utf8")) {
+        long n;
+        unsigned char *l = mimepart_Utf8ToLatin1(b, len, &n);
+        if (l) { memcpy(out + o, l, n); o += n; free(l); }
+    } else if (CSIS("iso-8859-1") || CSIS("latin1") || CSIS("us-ascii")) {
+        memcpy(out + o, b, len); o += len;
+    } else if (CSIS("windows-1252") || CSIS("cp1252")) {
+        for (i = 0; i < len; i++) {
+            switch (b[i]) {
+            case 0x91: case 0x92: out[o++] = '\''; break;
+            case 0x93: case 0x94: out[o++] = '"'; break;
+            case 0x96: out[o++] = '-'; break;
+            case 0x97: out[o++] = '-'; out[o++] = '-'; break;
+            case 0x85: out[o++] = '.'; out[o++] = '.'; out[o++] = '.'; break;
+            default: out[o++] = (b[i] >= 0x80 && b[i] < 0xA0) ? '?' : b[i]; break;
+            }
+        }
+    } else {
+        for (i = 0; i < len; i++) out[o++] = (b[i] < 0x80) ? b[i] : '?';
+    }
+#undef CSIS
+    *op = o;
+}
+
+char *mimepart_DecodeHeader(const char *in, long len)
+{
+    /* Decoding never grows the text except Windows-1252's ellipsis
+       (one byte, at least three encoded) and em dash; 3x is ample. */
+    char *out = (char *) malloc(len * 3 + 1);
+    long i = 0, o = 0, afterword = -1;
+
+    if (!out) return NULL;
+    while (i < len) {
+        if (in[i] == '=' && i + 1 < len && in[i+1] == '?') {
+            /* =?charset?enc?text?= with no whitespace inside */
+            long cs = i + 2, q1, q2, end, j;
+            int enc, ok = 0;
+
+            for (q1 = cs; q1 < len && in[q1] != '?' && !isspace((unsigned char) in[q1]); q1++)
+                ;
+            if (q1 + 2 < len && in[q1] == '?' && q1 > cs && in[q1+2] == '?') {
+                enc = toupper((unsigned char) in[q1+1]);
+                q2 = q1 + 2;
+                for (end = q2 + 1; end + 1 < len && !(in[end] == '?' && in[end+1] == '=')
+                                   && !isspace((unsigned char) in[end]); end++)
+                    ;
+                if ((enc == 'Q' || enc == 'B') && end + 1 < len && in[end] == '?')
+                    ok = 1;
+            }
+            if (ok) {
+                unsigned char *b = NULL;
+                long blen = 0, cslen = q1 - cs;
+                const unsigned char *t = (const unsigned char *) in + q2 + 1;
+                long tlen = end - (q2 + 1);
+
+                /* RFC 2231 language suffix: charset*lang */
+                for (j = cs; j < q1; j++)
+                    if (in[j] == '*') { cslen = j - cs; break; }
+                if (enc == 'B') {
+                    blen = mimepart_DecodeBase64(t, tlen, &b);
+                } else {
+                    b = (unsigned char *) malloc(tlen + 1);
+                    if (b) {
+                        for (j = 0; j < tlen; j++) {
+                            int h1, h2;
+                            if (t[j] == '_') b[blen++] = ' ';
+                            else if (t[j] == '=' && j + 2 < tlen
+                                     && (h1 = hexval(t[j+1])) >= 0 && (h2 = hexval(t[j+2])) >= 0) {
+                                b[blen++] = (unsigned char) (h1 << 4 | h2);
+                                j += 2;
+                            } else b[blen++] = t[j];
+                        }
+                    }
+                }
+                if (b && blen >= 0) {
+                    if (afterword >= 0)
+                        o = afterword;	/* only whitespace since the last word */
+                    emit_charset(out, &o, in + cs, cslen, b, blen);
+                    free(b);
+                    afterword = o;
+                    i = end + 2;
+                    continue;
+                }
+                if (b) free(b);
+            }
+        }
+        if (!isspace((unsigned char) in[i]))
+            afterword = -1;
+        out[o++] = in[i++];
+    }
+    out[o] = '\0';
     return out;
 }

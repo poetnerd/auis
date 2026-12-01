@@ -238,6 +238,13 @@ static struct bind_Description imagevBindings[] = {
   jpeg_imageType, imagev_DefaultMenus, (void(*)()) Import_Cmd,
   "Import a JPEG image." },
 
+  /* Decode-only, same as TIFF -- no imagev-export-png, matching the
+     fact that png.c's Write is just a super_Write forward with no
+     real WriteNative yet. */
+  {"imagev-import-png", NULL, png_imageType, "Import~30, PNG~15",
+  png_imageType, imagev_DefaultMenus, (void(*)()) Import_Cmd,
+  "Import a PNG image." },
+
   {"imagev-import-pbm", NULL, pbm_imageType, "Import~30, PBM~16",
   pbm_imageType, imagev_DefaultMenus, (void(*)()) Import_Cmd,
   "Import a pbm image."},
@@ -915,6 +922,9 @@ static char * imageTypeName(enum image_fileType type)
 	    break;
 	case jpeg_imageType:
 	    objName = "jpeg";
+	    break;
+	case png_imageType:
+	    objName = "png";
 	    break;
 	default:
 	    fprintf(stderr, "imagev: no such image type.\n");
@@ -1812,6 +1822,20 @@ void imagev__SetDataObject(struct imagev *self, struct dataobject *image)
 {
     self->orig = image;
     super_SetDataObject(self, (struct dataobject *) image);
+    /* image_GetNoBorder(): an inline HTML-mail image is meant to read as
+       a flat picture, not an editable ez pane -- suppress the bevelled
+       "window pane" frame DrawBorder()/sbuttonv_SafeDrawButton() always
+       draws across the view's WHOLE allocated rectangle, not just around
+       the picture. That frame is fine, even desirable, for a normal
+       user-embedded image (it's an editable object, the bezel is a
+       legitimate affordance), but for a decorative image cell that an
+       lset/lpair split has stretched taller than its own content (e.g.
+       a thin divider image beside a much taller sibling cell), the
+       frame ends up bezeling a large empty rectangle -- confirmed live
+       2026-08-19 against the National Grid fixture's "Blue Brand Line"
+       divider next to its 5-icon social row. */
+    self->bordersize = image_GetNoBorder((struct image *) image) ?
+        0 : environ_GetProfileInt("imagebordersize", DEFAULT_BORDER_SIZE);
     self->originx = image_GetOriginX(image);
     self->originy = image_GetOriginY(image);
     self->panx = self->originx;

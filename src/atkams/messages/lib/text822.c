@@ -33,6 +33,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 
 #include <ctype.h>
 #include <stdlib.h>
+#include <string.h>
 #include <andrewos.h>
 #include <class.h>
 #include <text822.eh>
@@ -51,7 +52,17 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 #include <message.ih>
 #include <ams.h>
 #include <mimepart.h>
+#include <htmlpart.h>
+#include <htmltext.h>
+#include <htmlatk.h>
+#include <httpimg.h>
+#include <im.ih>
 #include <fdphack.h>
+#include <time.h>
+#include <stdarg.h>
+#include <fcntl.h>
+#include <unistd.h>
+
 static int FindParam(char *ct, char *paramname, char *ValueBuf);
 static char * GetHeader(char *LineBuf, int lim, FILE *fp);
 static int InsertProperObject(struct text822 *d, FILE *fp, int *ShowPos, char *ctype, char *encoding, char *descrip);
@@ -75,6 +86,118 @@ static struct style *FixedStyle, *BoldStyle, *FormatStyle, *TinyStyle, *GlobalSt
 static char *myfontname = NULL;
 static int myfontsize, UsingFootNote, PrintMinorHeaders;
 static char *fgetsdecoding(char *buf, int size, FILE *fp, int code), *UnquoteString(char *s);
+
+/* The From: address of the top-level message most recently read by
+   ReadMessage() below (captured in its header-parsing loop, guarded
+   to only fire at the outermost recursion level -- a nested MIME part
+   has no From: header of its own, and this is meant to answer "who
+   sent the message currently on screen", not "whose part is this").
+   Single-message-at-a-time process state, same shape as UsingFootNote/
+   PrintMinorHeaders above: this app displays one message body at a
+   time, synchronously, so a file-static is sufficient and there is no
+   concurrent-message case to get wrong. Consulted by RenderHtmlPart()
+   (SenderIsAllowlisted, below) to decide whether this message's
+   sender is on the "ams.imageallowlist" trusted-senders list, and
+   exported read-only via text822_LastFromAddress() for messages.c's
+   "Add current sender to allow images" menu command (BSM_
+   AllowImagesFromSender) to read back what to add to that list. */
+static char CurrentFromAddress[400] = "";
+
+/* Extracts and trims the bare address out of a raw From: header value
+   ("Jane Doe <jane@example.com>" -> "jane@example.com"), falling back
+   to the whole trimmed string when there's no "<...>" (a bare
+   "jane@example.com" From:, which is common and legal). Deliberately
+   not a full RFC822 address parser -- this codebase already has one
+   (amsutil's address handling, used for actually sending mail) but it
+   answers a different question (a validated, structured address list)
+   than this needs (a best-effort string to substring-match against
+   later, same tradeoff as htmlatk.c's own LooksLikeBeacon). Storing
+   just the address (not the display name too) also sidesteps display
+   names that legally contain commas ("Doe, Jane" <jane@example.com>),
+   which would otherwise collide with imageallowlist's own comma-
+   separated-list syntax. */
+static void ExtractFromAddress(const char *rawFrom, char *out, size_t outsz)
+{
+    const char *lt, *gt, *p;
+    size_t n;
+
+    out[0] = '\0';
+    if (!rawFrom) return;
+    lt = strrchr(rawFrom, '<');
+    gt = lt ? strchr(lt, '>') : NULL;
+    if (lt && gt && gt > lt) {
+        p = lt + 1;
+        n = (size_t) (gt - p);
+    } else {
+        p = rawFrom;
+        n = strlen(rawFrom);
+    }
+    while (n > 0 && (*p == ' ' || *p == '\t')) { ++p; --n; }
+    while (n > 0 && (p[n - 1] == ' ' || p[n - 1] == '\t' || p[n - 1] == '\n' || p[n - 1] == '\r')) --n;
+    if (n >= outsz) n = outsz - 1;
+    strncpy(out, p, n);
+    out[n] = '\0';
+}
+
+/* Not exposed as a text822 classprocedure -- messages.c wraps its own
+   #include <text822.ih> in #define dontDefineRoutinesFor_text822 (a
+   deliberate, pre-existing suppression of text822's classprocedure
+   macros in that one file, presumably to avoid some long-forgotten
+   symbol collision), so a text822 classprocedure would be silently
+   invisible there regardless of what text822.ch declares -- confirmed
+   the hard way (this exact function, first written as a real
+   classprocedure, silently failed to expand into a dispatch call in
+   messages.c, and a still-earlier hand-written extern-C version of it
+   flat-out crashed messages, EXC_BAD_ACCESS at address 0x0 -- see
+   revival/doc's "Dot Do Silent Underlink" note). CurrentFromAddress is
+   relayed to messages.c via amsutil_SetLastHtmlSender() (called at
+   every capture/reset site below) instead; messages.c reads it back
+   with amsutil_GetLastHtmlSender(), both genuine classprocedures on a
+   class (amsutil) that's never suppressed anywhere. */
+
+/* Best-effort trusted-sender check against the "ams.imageallowlist"
+   preference (a comma-separated list edited via options.c's
+   OT_SPECIAL_IMAGEALLOWLIST row, or appended to directly by messages.c's
+   "Add current sender to allow images" menu command) -- same shape
+   as htmlatk.c's own LooksLikeBeacon keyword scan: a case-insensitive
+   substring test, not a strict address-equality check, so a stored
+   entry can be a full address (matches only that address) or just a
+   domain like "example.com" (matches any address at that domain).
+   Deliberately manual comma-splitting (no strtok/strtok_r) to match
+   this file's existing style (see CountCommas in options.c) rather
+   than pull in a dependency this K&R-era file doesn't otherwise use. */
+static boolean SenderIsAllowlisted(const char *from)
+{
+    char *list;
+    char fromLower[400];
+    char entry[400];
+    const char *p, *comma;
+    size_t i, elen;
+
+    if (!from || !*from) return FALSE;
+    list = environ_GetProfile("ams.imageallowlist");
+    if (!list || !*list) return FALSE;
+
+    for (i = 0; from[i] && i + 1 < sizeof(fromLower); ++i)
+        fromLower[i] = (char) tolower((unsigned char) from[i]);
+    fromLower[i] = '\0';
+
+    p = list;
+    while (*p) {
+        while (*p == ' ' || *p == '\t' || *p == ',') ++p;
+        if (!*p) break;
+        comma = strchr(p, ',');
+        elen = comma ? (size_t) (comma - p) : strlen(p);
+        while (elen > 0 && (p[elen - 1] == ' ' || p[elen - 1] == '\t')) --elen;
+        if (elen > 0 && elen < sizeof(entry)) {
+            for (i = 0; i < elen; ++i) entry[i] = (char) tolower((unsigned char) p[i]);
+            entry[elen] = '\0';
+            if (strstr(fromLower, entry)) return TRUE;
+        }
+        p += comma ? (size_t) (comma - p + 1) : strlen(p);
+    }
+    return FALSE;
+}
 static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentTypeOverride, int *len, boolean IsReallyTextObject, int *BodyStart, int *IgnorePosition, struct text *AuxHeadText, int InsideRecursion, int AlternativeNumber, int JunkAtEnd, int DisplayAllHeaders);
 static int RotateThirteen(struct text *d, int start);
 static int FindParam(char *ct, char *paramname, char *ValueBuf);
@@ -92,6 +215,7 @@ static int PlainAsciiText(char *s, char *currentcharset);
 static int ForceMetamail(char *ctype);
 static int InsertDecodedText(struct text822 *d, int *ShowPos, unsigned char *bytes, long len, char *charset);
 static void InsertAttachmentLine(struct text822 *d, int *ShowPos, char *filename, char *ctype, long nbytes);
+static void RenderHtmlPart(struct text822 *d, int *ShowPos, unsigned char *html, long htmllen, char *charset, boolean forcePlain, boolean loadImagesOverride, struct mimepart **cidParts, int cidPartCount);
 
 boolean text822__InitializeObject(struct classheader *c, struct text822 *self)
 {
@@ -336,6 +460,13 @@ restart:
     fmtvers[0] = '\0';
     fmttype[0] = '\0';
     fmtresources[0] = '\0';
+    /* Only reset the sender captured for the whole message at the
+       outermost call -- a recursive call for a nested MIME part has
+       no From: header of its own to overwrite it with (see
+       CurrentFromAddress's own comment above), so resetting here
+       unconditionally would blank it out again before RenderHtmlPart
+       ever gets to consult it for a multipart message. */
+    if (!InsideRecursion) { CurrentFromAddress[0] = '\0'; amsutil_SetLastHtmlSender(""); }
     while (GetHeader(LineBuf, sizeof(LineBuf), fp)) {
 	linelen = strlen(LineBuf);
 	c = LineBuf[0];
@@ -371,6 +502,11 @@ restart:
 	    } else if (!amsutil_lc2strncmp("subject", LineBuf, sizeof(LineBuf))) {
 
 		strncpy(Subject, ColonLocation ? ColonLocation+1 : "", sizeof(Subject));
+	    } else if (!InsideRecursion && !amsutil_lc2strncmp("from", LineBuf, sizeof(LineBuf))) {
+		/* See CurrentFromAddress's own comment: only the outermost
+		   message has a real From: header to capture. */
+		ExtractFromAddress(ColonLocation ? ColonLocation+1 : "", CurrentFromAddress, sizeof(CurrentFromAddress));
+		amsutil_SetLastHtmlSender(CurrentFromAddress);
 	    } else if (!amsutil_lc2strncmp("x-andrew-scribeformat", LineBuf, sizeof(LineBuf))) {
 
 		strncpy(ScribeFormatVersion, ColonLocation ? ColonLocation+1 : "", sizeof(ScribeFormatVersion));
@@ -408,44 +544,55 @@ restart:
 	    }
 	} else if (!InsideRecursion || DisplayAllHeaders) {
 	    /* Normal case -- put important ones in front, others in back */
+	    /* Shown with RFC 2047 encoded-words decoded.  Only the
+	       display copy: AuxHeadText above is sendmessage's editable
+	       header, which must stay encoded for sending. */
+	    char *ShowBuf = LineBuf, *decoded = NULL;
+	    int showlen = linelen;
+
+	    if (strstr(LineBuf, "=?") && (decoded = mimepart_DecodeHeader(LineBuf, linelen)) != NULL) {
+		ShowBuf = decoded;
+		showlen = strlen(decoded);
+	    }
 	    if (HighlightThisOne || DisplayAllHeaders) {
 		++didbig;
-		text822_AlwaysInsertCharacters(d, ShowPos, LineBuf, linelen);
+		text822_AlwaysInsertCharacters(d, ShowPos, ShowBuf, showlen);
 		if (DisplayAllHeaders) {
 		    et = environment_InsertStyle(((struct text *)d)->rootEnvironment, ShowPos-1, TinyStyle, 1);
-		    environment_SetLength(et, linelen);
+		    environment_SetLength(et, showlen);
 		    environment_SetStyle(et, FALSE, FALSE);
 		} else if (ColonOffset) {
 		    et = environment_InsertStyle(((struct text *)d)->rootEnvironment, ShowPos, BoldStyle, 1);
 		    environment_SetLength(et, ColonOffset);
 		}
-		ShowPos += linelen;
+		ShowPos += showlen;
 	    } else {
 		if (printminors) {
 		    ++didsmall;
 		    if (usefn) {
-			fnote_AlwaysInsertCharacters(fn, fnlen, LineBuf, linelen);
+			fnote_AlwaysInsertCharacters(fn, fnlen, ShowBuf, showlen);
 			if (ColonOffset) {
 			    et = environment_InsertStyle(((struct text *)fn)->rootEnvironment, fnlen, BoldStyle, 1);
 			    environment_SetLength(et, ColonOffset);
 			}
-			fnlen += linelen;
+			fnlen += showlen;
 			/* The next line prevents a troff bug with enormous footnotes */
 			if (((didbig*14) + (didsmall*10)) > 600) usefn = FALSE;
 		    } else {
-			text822_AlwaysInsertCharacters(d, *IgnorePosition, LineBuf, linelen);
+			text822_AlwaysInsertCharacters(d, *IgnorePosition, ShowBuf, showlen);
 			et = environment_InsertStyle(((struct text *)d)->rootEnvironment, *IgnorePosition, TinyStyle, 1);
-			environment_SetLength(et, linelen);
+			environment_SetLength(et, showlen);
 			environment_SetStyle(et, FALSE, FALSE);
 			if (ColonOffset) {
 			    et = environment_InsertStyle(et, 0, BoldStyle, 1);
 			    environment_SetLength(et, ColonOffset);
 			}
-			*IgnorePosition += linelen;
-			ShowPos += linelen;
+			*IgnorePosition += showlen;
+			ShowPos += showlen;
 		    }
 		}
 	    }
+	    if (decoded) free(decoded);
 	}
     } /* All done with headers, ready for body */
     if (AuxHeadText) {
@@ -828,21 +975,27 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    if (IsAlternative) IsAlternative++;
 	} while (!feof(fp) && !IsFinalPart);
 	if (IsAlternative) {
-	    /* pick the winner: first exact text/plain sibling; else
-	       the first text/html; else just the first part -- mirrors
+	    /* pick the winner: HTML-preferred by default (see
+	       mimepart_SelectAlternative()'s comment for why), else
+	       text/plain, else just the first part -- mirrors
 	       mimepart_SelectAlternative(), applied here across parts
 	       that were parsed independently rather than as one
 	       mimepart tree (the boundary-scan above already isolates
 	       each part into its own temp file, so there was no single
-	       buffer to hand mimepart_Parse as one multipart entity) */
+	       buffer to hand mimepart_Parse as one multipart entity).
+	       "ams.preferplaintext" profile switch restores the old
+	       text/plain-first behavior. */
 	    struct mimepart *winner = NULL;
 	    int wi;
+	    boolean preferPlain = environ_GetProfileSwitch("ams.preferplaintext", FALSE);
+	    char *firstType = preferPlain ? "text/plain" : "text/html";
+	    char *secondType = preferPlain ? "text/html" : "text/plain";
 	    for (wi = 0; wi < AltCount; ++wi) {
-		if (AltParts[wi] && !strcmp(AltParts[wi]->type, "text/plain")) { winner = AltParts[wi]; break; }
+		if (AltParts[wi] && !strcmp(AltParts[wi]->type, firstType)) { winner = AltParts[wi]; break; }
 	    }
 	    if (!winner) {
 		for (wi = 0; wi < AltCount; ++wi) {
-		    if (AltParts[wi] && !strcmp(AltParts[wi]->type, "text/html")) { winner = AltParts[wi]; break; }
+		    if (AltParts[wi] && !strcmp(AltParts[wi]->type, secondType)) { winner = AltParts[wi]; break; }
 		}
 	    }
 	    if (!winner && AltCount > 0) winner = AltParts[0];
@@ -850,14 +1003,19 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    if (winner && winner->body && !strcmp(winner->type, "text/plain")) {
 		InsertDecodedText(d, &ShowPos, winner->body, winner->bodylen, mimepart_GetParam(winner, "charset"));
 	    } else if (winner && winner->body && !strcmp(winner->type, "text/html")) {
-		/* No text/plain sibling, but there's html: the
-		   deliberately dumb strip shim (see
-		   revival/doc/mime-display-prompt.md), not inline HTML
-		   rendering -- that's the separate HTML-rendering
-		   objective's htmlview work. */
-		char *stripped = mimepart_HtmlToText((char *) winner->body, winner->bodylen);
-		InsertDecodedText(d, &ShowPos, (unsigned char *) stripped, (long) strlen(stripped), mimepart_GetParam(winner, "charset"));
-		free(stripped);
+		/* No text/plain sibling, but there's html: real
+		   ATK-styled rendering (Stage 3, htmlatk.h), with a
+		   whole-message fallback to Stage 2's plain-text
+		   renderer if it can't -- see RenderHtmlPart(). */
+		/* No sibling parts to resolve "cid:" images against here --
+		   a bare multipart/alternative's own children are all
+		   alternate renditions of the *same* content (text/plain,
+		   text/html, ...), never separate embedded images. Real
+		   mail with embedded images wraps that alternative one
+		   level deeper inside multipart/related, which reaches
+		   RenderHtmlPart() via the MixedParts[] call below instead
+		   (see mimepart_SelectAlternative() used there). */
+		RenderHtmlPart(d, &ShowPos, winner->body, winner->bodylen, mimepart_GetParam(winner, "charset"), (boolean) ((Mode & MODE822_HTMLPLAINTEXT) != 0), (boolean) ((Mode & MODE822_LOADIMAGES) != 0), NULL, 0);
 	    } else if (winner && winner->body) {
 		/* Neither text/plain nor text/html was on offer (e.g.
 		   an alternative set of just an image and an audio
@@ -935,9 +1093,18 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    }
 	    if (textpart && textpart->body) {
 		if (textIsHtml) {
-		    char *stripped = mimepart_HtmlToText((char *) textpart->body, textpart->bodylen);
-		    InsertDecodedText(d, &ShowPos, (unsigned char *) stripped, (long) strlen(stripped), mimepart_GetParam(textpart, "charset"));
-		    free(stripped);
+		    /* MixedParts[] is this boundary scan's full sibling
+		       set -- for the common real-world shape (a
+		       multipart/related the sender's MUA labeled "mixed"
+		       is treated identically here, see this function's
+		       own opening comment on why alternative/digest are
+		       the only multipart subtypes special-cased), the
+		       embedded "cid:"-referenced images sit right here as
+		       MixedParts[] entries alongside (not inside) the
+		       nested multipart/alternative textpart was picked
+		       out of. See mimepart_FindByContentID()'s doc
+		       comment. */
+		    RenderHtmlPart(d, &ShowPos, textpart->body, textpart->bodylen, mimepart_GetParam(textpart, "charset"), (boolean) ((Mode & MODE822_HTMLPLAINTEXT) != 0), (boolean) ((Mode & MODE822_LOADIMAGES) != 0), MixedParts, MixedCount);
 		} else {
 		    InsertDecodedText(d, &ShowPos, textpart->body, textpart->bodylen, mimepart_GetParam(textpart, "charset"));
 		}
@@ -993,9 +1160,10 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    rawlen += linelen;
 	}
 	if (rawbuf) {
-	    char *stripped = mimepart_HtmlToText(rawbuf, rawlen);
-	    InsertDecodedText(d, &ShowPos, (unsigned char *) stripped, (long) strlen(stripped), msgcharset);
-	    free(stripped);
+	    /* Bare top-level Content-Type: text/html, not multipart at
+	       all -- there is no sibling part a "cid:" reference could
+	       ever resolve against here. */
+	    RenderHtmlPart(d, &ShowPos, (unsigned char *) rawbuf, rawlen, msgcharset, (boolean) ((Mode & MODE822_HTMLPLAINTEXT) != 0), (boolean) ((Mode & MODE822_LOADIMAGES) != 0), NULL, 0);
 	    free(rawbuf);
 	}
     } else if (!AlternativeNumber && sfmttype
@@ -1264,6 +1432,8 @@ static int InsertProperObject(struct text822 *d, FILE *fp, int *ShowPos, char *c
 	}
 	else if (!strncmp("jpeg", ctype + 6, 4))
 	    dob = (struct dataobject *) class_NewObject("jpeg");
+	else if (!strncmp("png", ctype + 6, 3))
+	    dob = (struct dataobject *) class_NewObject("png");
 	else
 	    dob = (struct dataobject *) class_NewObject("raster");
 	/* We don't use raster_New, etc. to avoid dependencies */
@@ -1614,4 +1784,421 @@ static void InsertAttachmentLine(struct text822 *d, int *ShowPos, char *filename
 	    filename ? filename : "unnamed", ctype ? ctype : "unknown", nbytes);
     text822_AlwaysInsertCharacters(d, *ShowPos, Line, strlen(Line));
     *ShowPos += strlen(Line);
+}
+
+/* HTML_RENDER_TIME_BUDGET -- the "parsing simply taking too long"
+   renderer-level fallback trigger the design doc calls for
+   (html-mail-rendering-design.md's "Fallback strategy" section) but
+   deliberately leaves unnumbered ("needs a number once there's a
+   working parser to benchmark against real ... input, not before" --
+   see that doc's Open Questions). There is now a working parser and
+   renderer to benchmark: timing htmlatktest.test's "dump" mode against
+   every fixture in revival/tests/html-synth/, including the two
+   deepest-nesting cases (01: 28 levels/127KB, 16: 23 levels/46KB) and
+   the two largest bodies (02: 213KB, 03: 220KB), the slowest observed
+   wall-clock time for htmlpart_Parse()+htmlatk_Render() combined was
+   ~20ms -- two orders of magnitude below one second. 2 seconds per
+   phase (parse, then render) is chosen as a deliberately generous
+   multiple of that -- headroom for a slower machine or a much larger
+   real message, not a tight bound -- while still being finite, so a
+   deliberately pathological message (the adversarial-input case the
+   design doc is actually guarding against, not anything in the real
+   corpus) cannot hang the whole message display indefinitely. time()'s
+   1-second granularity is coarse -- a call that starts at the very end
+   of one wall-clock second and finishes just after the start of the
+   next reads as "1 second" elapsed even if it took 5ms -- but that
+   coarseness only ever makes this budget more generous, never less,
+   which is the safe direction to be wrong in for a fallback trigger
+   real content essentially never approaches. */
+#define HTML_RENDER_TIME_BUDGET 2
+
+/* Used instead of HTML_RENDER_TIME_BUDGET above for the whole parse+
+   render call when this render is allowed to fetch remote <img>
+   content (see the "ams.loadremoteimages" check in RenderHtmlPart()
+   below and httpimg.h's own design note on why a live network fetch
+   cannot share a budget sized only for local CPU work). httpimg.h's
+   struct httpimg_budget, as initialized below, already bounds total
+   fetch time to the "ams.imagefetchbudget" preference (imageMaxSeconds
+   below) on its own (via curl's own --max-time/--connect-timeout,
+   enforced inside httpimg.c, not here) -- this second, larger
+   wall-clock budget exists only to keep RenderHtmlPart()'s own
+   post-hoc "was that too slow" check (t2 - t1 below) from treating
+   that same, expected network time as a hang and discarding a render
+   that actually succeeded. Sized as imageMaxSeconds (the most the
+   fetches themselves are ever allowed to take) plus
+   HTML_RENDER_TIME_BUDGET's own original headroom (the local
+   parse/build-views work around those fetches is no slower with
+   images on than off) -- computed from the live preference value at
+   the point of use, not a compile-time constant, so raising
+   "ams.imagefetchbudget" doesn't leave this check silently out of
+   sync with the budget it's supposed to match.
+
+   Both numbers below were originally 6 and 6 -- sized against this
+   module's own synthetic smoke test (httpimg.c's design-time trial
+   run against httpbin.org), never checked against a real multi-image
+   message. First real use (revival/tests/national-grid.html, a real
+   marketing email saved specifically as a recurring test case) broke
+   that immediately: it has 14 <img> tags (including, fittingly, a
+   1x1 open-tracking pixel -- see options.c's help text on exactly
+   that risk), and after the first 6 fetches -- or 6 seconds, cumulative
+   across the whole message, whichever came first -- every remaining
+   <img> silently fell back to its placeholder for the rest of that
+   render pass, mid-message, with no visible error. Not a hang and not
+   a per-image timeout being too short (the user's own two guesses,
+   both reasonable, both ruled out by checking): direct curl timing
+   against this exact CDN (image.emails.nationalgridus.com) measured
+   ~0.1-0.2s per image when reachable, so 14 real images cost under 3
+   seconds total in the healthy case -- the 6-fetch count cap was
+   hit while there was still budget to spare, and even without the
+   count cap the 6-second deadline itself had barely any slack above
+   that observed 3-second real cost for THIS message; a slightly
+   larger or slower-hosted newsletter would trip the seconds cap too.
+   Raised at the time to 24 fetches / 25 seconds. A second real message
+   (revival/tests/bookrack.html, a Shelf Awareness newsletter with 27
+   distinct non-beacon images) broke the *count* half of that again --
+   silently dropping its last 3 images (curl never even invoked for
+   them) despite well over half the 25-second deadline still being
+   unused. The count cap was removed rather than raised a second time
+   (2026-08-20): it never bounded anything the deadline doesn't already
+   bound on its own (more images within the same wall-clock window just
+   means faster, smaller fetches, not more total time), so it was pure
+   risk of undercounting real mail for no corresponding safety benefit.
+   See httpimg.h's struct httpimg_budget comment for the two bounds
+   that remain: a per-fetch cap, and this overall deadline. Both are
+   now configurable ("ams.imagefetchtimeout" / "ams.imagefetchbudget",
+   options.c) rather than fixed constants -- the defaults below are
+   only what's used until a preference overrides them. */
+#define HTTPIMG_LOADIMAGES_MAXSECONDS_DEFAULT 25
+#define HTTPIMG_PERFETCH_MAXSECONDS_DEFAULT 5
+
+/* Renders html[0..htmllen) (already CTE-decoded HTML bytes) into d at
+   *ShowPos, per the design doc's two-level fallback contract: Stage
+   3's real ATK-styled rendering (htmlatk_Render(), htmlatk.h) is tried
+   first; on anything htmlatk_Render() itself can't recover from (its
+   documented FALSE return -- a real construction failure, e.g.
+   style_New()/table_New() returning NULL) or on either phase (the
+   htmlpart_Parse() tokenize/sanitize pass, or the htmlatk_Render()
+   walk) taking longer than HTML_RENDER_TIME_BUDGET above, whatever was
+   already inserted for this message is discarded and the *whole*
+   message falls back to Stage 2's plain-text renderer
+   (htmltext_ToText()) instead -- never a half-rendered document, per
+   htmlatk.h's own note on why it doesn't attempt this unwind itself
+   (dest is a live ATK object mid-edit by the time a failure could be
+   noticed; only the caller, here, knows enough about *ShowPos's
+   bookkeeping to undo it safely).
+
+   htmlatk_Render()'s lengthOut out-parameter is documented to report
+   exactly how many characters/view-slots were inserted -- including
+   up to the point of a FALSE return -- so text822_AlwaysDeleteCharacters()
+   with that same length is always the correct amount to discard,
+   whether the failure was a real construction failure or just
+   slowness (a "successful" but too-slow render still fully populated
+   lengthOut before returning; there is no third, torn state to worry
+   about, because neither htmlpart_Parse() nor htmlatk_Render() are
+   preempted mid-call here -- both are left to run to completion, since
+   both are independently documented to always terminate for any input
+   (htmlpart.h: "htmlpart_Parse() always runs to completion"; htmlatk.h
+   documents its own walk as using an explicit heap stack, not
+   recursion, for exactly the same reason, with only bounded, markup-
+   depth-limited C recursion for nested tables). The risk this budget
+   actually guards against is wall-clock *slowness* on adversarial
+   input, not a genuine hang -- so there is nothing to preempt, and no
+   need for a signal-based abort with its own attendant risk of
+   interrupting an ATK library call mid-allocation and leaving heap/
+   class-dispatch state inconsistent, which would be a worse bug than
+   the one being guarded against. That "not a genuine hang" premise is
+   specifically about htmlpart_Parse()/htmlatk_Render()'s own work --
+   it does NOT extend to whatever a resolver callback does on the
+   htmlatk_Render() side of that boundary, see immediately below.
+
+   The resolver argument to htmlatk_Render() is httpimg_ResolveImage()
+   (httpimg.h) when the "ams.loadremoteimages" profile switch is on
+   (see options.c's matching Options[] entry; default off, since an
+   auto-fetched remote image is a tracking pixel -- see that entry's
+   own help text for the full reasoning), and NULL (never resolve,
+   always placeholder an <img>) otherwise. "cid:" is out of scope
+   either way: resolving a "cid:" reference to its sibling MIME part
+   needs a Content-ID lookup mimepart.c does not currently parse or
+   expose at all (it only tracks Content-Type/Content-Disposition), so
+   real cid: image resolution is not silently skipped, it simply isn't
+   built yet, independent of this switch. When the resolver is live,
+   imageMaxSeconds + HTML_RENDER_TIME_BUDGET (not HTML_RENDER_TIME_BUDGET
+   alone) is used for the t2 - t1 check below, imageMaxSeconds being
+   the same "ams.imagefetchbudget" value the budget itself was just
+   initialized with just above -- a plain, unmodified
+   HTML_RENDER_TIME_BUDGET would make turning images on actively
+   counterproductive (every render that used the network at all would
+   read as "too slow" and get thrown away in favor of the Stage 2
+   plain-text fallback, even though it had just finished successfully).
+   Computed from the live preference value rather than a compile-time
+   constant so raising "ams.imagefetchbudget" actually gives fetches
+   more time to complete, not just a longer wait before the same old
+   ceiling discards the result anyway. curl's own --max-time
+   inside httpimg.c is still the thing actually bounding any one
+   fetch; this is only the outer check that decides whether the
+   result of however long that took gets kept. One acknowledged gap:
+   if curl itself ever fails to honor --max-time (a bug on curl's
+   side, not something this module controls), httpimg.c's waitpid()
+   has no independent hard kill of its own and would block for as
+   long as that stuck curl process does -- not guarded against here,
+   since curl reliably enforcing its own documented timeout is a much
+   safer assumption than adding signal-based process-killing logic
+   whose own edge cases (a SIGALRM landing mid-waitpid, a curl left
+   as a zombie or still writing to the temp files after this function
+   moves on) would need to be gotten right instead. Separately, and
+   already fixed rather than just acknowledged: see the
+   im_SetCleanUpZombies() call bracketing htmlatk_Render() below for a
+   real, reproduced race between httpimg.c's own waitpid() and im.c's
+   independent wildcard child-reaping, which silently dropped images
+   partway through a real multi-image message before this bracket was
+   added.
+
+   forcePlain, when TRUE, skips straight to the Stage 2 branch below
+   without even trying htmlatk_Render() -- set from the caller's Mode
+   parameter's MODE822_HTMLPLAINTEXT bit (see text822.ch), which
+   messages.c's "This Message -> Show HTML as Plain Text" menu command
+   (BSM_ShowHtmlPlainText) toggles, the same way MODE822_FIXEDWIDTH/
+   MODE822_ROT13 already do -- an escape hatch for real mail whose
+   table layout Stage 3 renders badly (e.g. very deeply nested
+   marketing-newsletter tables -- see revival/doc/revival.md).
+
+   loadImagesOverride, when TRUE, is OR'd into the "ams.loadremoteimages"
+   check below -- set from Mode's MODE822_LOADIMAGES bit (text822.ch),
+   which messages.c's "This Message -> Load Remote Images" menu
+   command (BSM_LoadRemoteImages) toggles. One-way on purpose: it can
+   turn image fetching on for this one message when the global switch
+   is off, but the global switch being ON is never overridden off by
+   this bit's absence -- there is no "don't load images for this one
+   message" menu command, only "go ahead and load them for this one
+   message" (see MODE822_LOADIMAGES's own comment in text822.ch). Same
+   one-shot shape as forcePlain/MODE822_HTMLPLAINTEXT above: nothing
+   here needs to clear it again afterward, since
+   captions__DisplayNewBody() (capaux.c) already resets Mode to
+   MODE822_NORMAL for every bit, this one included, the moment the
+   user moves on to a different message -- "this once" falls out of
+   that existing reset, not anything added here.
+
+   trustedSender (computed below, just before use, not a parameter of
+   this function) is the sticky, persisted counterpart to
+   loadImagesOverride's one-shot menu toggle: a message whose From:
+   address matches the "ams.imageallowlist" preference gets images
+   loaded on every future viewing, not just this once. Deliberately
+   does NOT also bypass the beacon-blocking heuristic below (that used
+   to be true here, removed 2026-08-20 at the user's explicit request
+   -- "trust this sender enough to load images" and "veto beacons
+   anyway" are two separately-set preferences, not one implying the
+   other; a trusted sender's real photos/logos load, but their
+   tracking pixels are still skipped exactly like anyone else's,
+   governed only by "ams.blockbeaconimages"). "Add current sender to
+   allow images" (BSM_AllowImagesFromSender, messages.c) is what
+   actually populates the imageallowlist preference day to day;
+   options.c's OT_SPECIAL_IMAGEALLOWLIST row is the manual editor for
+   it. */
+/* Combined image-resolver rock: "cid:" lookups (always tried, no
+   opt-in needed -- the bytes are already sitting in this message, no
+   network involved, matching the design doc's "cid: are not remote"
+   posture) against cidParts/cidPartCount's sibling MIME parts, falling
+   back to httpimg's remote fetch (loadImages-gated, as before) for
+   everything else. See ResolveImage() just below. */
+struct text822_imgresolve_rock {
+    struct mimepart **cidParts;
+    int cidPartCount;
+    boolean loadImages;
+    struct httpimg_budget *imgBudget;
+};
+
+/* htmlatk_ImageResolver for RenderHtmlPart(). A "cid:" src is resolved
+   against cidParts (RenderHtmlPart()'s caller-supplied sibling-part
+   scope -- see its own call sites' comments for what that scope is per
+   message shape) via mimepart_FindByContentID(), copying the part's
+   already-CTE-decoded body/type (no network, no re-decoding: the bytes
+   and MIME type mimepart.c already extracted for this attachment are
+   exactly what an <img> needs). Any other src (in practice, http(s)://)
+   falls through to httpimg_ResolveImage() only when loadImages is set,
+   unchanged from before this function existed. */
+static boolean ResolveImage(void *rockv, const char *src,
+                             unsigned char **bytesOut, long *lenOut, char **mimetypeOut)
+{
+    struct text822_imgresolve_rock *rock = (struct text822_imgresolve_rock *) rockv;
+
+    if (!rock || !src) return FALSE;
+
+    if (!amsutil_lc2strncmp("cid:", src, 4)) {
+	const struct mimepart *found = NULL;
+	int i;
+	for (i = 0; i < rock->cidPartCount && !found; ++i) {
+	    if (rock->cidParts[i]) found = mimepart_FindByContentID(rock->cidParts[i], src + 4);
+	}
+	if (!found || !found->body || found->bodylen <= 0) return FALSE;
+	*bytesOut = (unsigned char *) malloc(found->bodylen);
+	if (!*bytesOut) return FALSE;
+	memcpy(*bytesOut, found->body, found->bodylen);
+	*mimetypeOut = (char *) malloc(strlen(found->type) + 1);
+	if (!*mimetypeOut) { free(*bytesOut); *bytesOut = NULL; return FALSE; }
+	strcpy(*mimetypeOut, found->type);
+	*lenOut = found->bodylen;
+	return TRUE;
+    }
+
+    if (rock->loadImages) return httpimg_ResolveImage(rock->imgBudget, src, bytesOut, lenOut, mimetypeOut);
+
+    return FALSE;
+}
+
+static void RenderHtmlPart(struct text822 *d, int *ShowPos, unsigned char *html, long htmllen, char *charset, boolean forcePlain, boolean loadImagesOverride, struct mimepart **cidParts, int cidPartCount)
+{
+    struct htmlnode *tree;
+    time_t t0, t1, t2;
+    boolean tooSlow;
+    unsigned char *convhtml = NULL;
+
+    /* Neither htmlpart_Parse() nor htmlatk_Render() know anything about
+       MIME/character sets -- htmlpart.h/htmlatk.h both document this
+       explicitly, and it is correct for them not to (HTML tag/attribute
+       syntax is pure ASCII regardless of the body's encoding, so
+       *parsing* raw UTF-8 bytes is completely safe). But the *renderer*
+       eventually inserts whatever bytes it was handed into ATK's
+       Latin-1-only text buffer via text_AlwaysInsertCharacters(), with
+       no conversion of its own -- unlike InsertDecodedText() below,
+       which already does this for the Stage 2 fallback/plain-text path.
+       Confirmed as a real, live bug (not hypothetical) by writing a
+       real ATK datastream from this renderer's own output and finding
+       stray control bytes in it: "it's" (U+2019, UTF-8 0xE2 0x80 0x99)
+       came out as three separate high-bit-escaped bytes instead of one
+       Latin-1 apostrophe, because each raw UTF-8 byte was inserted as
+       its own "Latin-1 character." Converting the whole raw HTML buffer
+       up front, once, before htmlpart_Parse() ever sees it, fixes this
+       for every text run/attribute value in one place rather than
+       needing per-insertion-site awareness inside htmlatk.c -- the
+       exact same "convert once, then treat as opaque Latin-1 bytes
+       downstream" shape already used by InsertDecodedText(). If
+       charset isn't UTF-8 (already Latin-1, or unspecified/ASCII),
+       html/htmllen are used unchanged, matching InsertDecodedText's
+       own charset check exactly. */
+    if (charset && !amsutil_lc2strncmp("utf-8", charset, 5)) {
+	long convlen;
+	convhtml = mimepart_Utf8ToLatin1(html, htmllen, &convlen);
+	if (convhtml) { html = convhtml; htmllen = convlen; }
+    }
+
+    t0 = time(NULL);
+    tree = htmlpart_Parse(html, htmllen);
+    t1 = time(NULL);
+    tooSlow = (boolean) (tree && (t1 - t0) > HTML_RENDER_TIME_BUDGET);
+
+    if (tree && !tooSlow && !forcePlain) {
+	long lengthOut = 0;
+	/* A trusted sender (options.c's "ams.imageallowlist", or the
+	   "Add current sender to allow images" menu command that
+	   appends to it -- see CurrentFromAddress/SenderIsAllowlisted
+	   above) is treated exactly like loadImagesOverride: it turns
+	   fetching on for this message even if the global
+	   "ams.loadremoteimages" switch is off, one more OR'd-in
+	   escape hatch alongside the existing per-message menu
+	   override, not a replacement for it. That's ALL trust affects
+	   here -- it is deliberately NOT passed to htmlatk_Render, so
+	   it has no effect on that module's own beacon-blocking
+	   heuristic; a trusted sender's real images load, but their
+	   tracking pixels are still skipped exactly like anyone else's,
+	   governed only by "ams.blockbeaconimages". */
+	boolean trustedSender = SenderIsAllowlisted(CurrentFromAddress);
+	boolean loadImages = loadImagesOverride || trustedSender || environ_GetProfileSwitch("ams.loadremoteimages", FALSE);
+	/* Both configurable (options.c's "Whole-message image fetch time
+	   limit" / "Per-image fetch time limit" rows); read here rather
+	   than as compile-time constants so a preference change takes
+	   effect on the very next message, same as every other profile
+	   read in this function. imageMaxSeconds is also reused below to
+	   size the post-render "was that too slow" check -- see this
+	   function's own doc comment. */
+	int imageMaxSeconds = environ_GetProfileInt("ams.imagefetchbudget", HTTPIMG_LOADIMAGES_MAXSECONDS_DEFAULT);
+	int imagePerFetchSeconds = environ_GetProfileInt("ams.imagefetchtimeout", HTTPIMG_PERFETCH_MAXSECONDS_DEFAULT);
+	struct httpimg_budget imgBudget;
+	struct text822_imgresolve_rock cidRock;
+	htmlatk_ImageResolver resolver = NULL;
+	void *resolverRock = NULL;
+	boolean ok;
+
+	cidRock.cidParts = cidParts;
+	cidRock.cidPartCount = cidPartCount;
+	cidRock.loadImages = loadImages;
+	cidRock.imgBudget = NULL;
+
+	if (loadImages) {
+	    httpimg_InitBudget(&imgBudget, imageMaxSeconds, imagePerFetchSeconds);
+	    cidRock.imgBudget = &imgBudget;
+	    /* im's own SIGCHLD handling (im.c: cleanUpZombies, TRUE by
+	       default for every ATK app, per its own comment "very
+	       convenient for the messages system") reaps ANY exited child
+	       via a wildcard waitpid(-1, WNOHANG) -- not just children it
+	       spawned itself, see im.c's childDied handling. That races
+	       httpimg.c's own waitpid(pid, ...) for each curl child: if
+	       im's sweep wins, httpimg.c's own wait gets ECHILD (no such
+	       child -- already reaped) and reports that image as a
+	       failure even though curl succeeded, silently, with no error
+	       visible anywhere. Confirmed as the actual cause of a real,
+	       reproducible bug (not theoretical): httpimg.c's own
+	       resolver, exercised standalone against revival/tests/
+	       national-grid.html's real 14 image URLs with a plain, non-
+	       ATK-linked test driver, fetched all 14 successfully in
+	       under 2 seconds -- but the same message, same URLs, same
+	       budget, inside a real running messages session, lost
+	       several images partway through. UPDATE 2026-08-18: this
+	       bracket is real and worth keeping regardless (im's wildcard
+	       reap is a genuine, demonstrated hazard for ANY forked child,
+	       not just httpimg.c's), but it did NOT fix the national-
+	       grid.html symptom -- the cutoff point turned out to be the
+	       *same* image on every repro, including repros after this
+	       fix and after a proper `make dependInstall` confirmed the
+	       fix was actually deployed. A same-every-time cutoff is not
+	       what a race predicts; something else deterministic was the
+	       real cause. */
+	    im_SetCleanUpZombies(FALSE);
+	}
+
+	/* Resolver is live whenever there's anything at all to resolve
+	   against -- cid: siblings present (always tried, no opt-in) or
+	   remote loading on -- not just when loadImages is set, so a
+	   "cid:"-only message (the common embedded-logo case, remote
+	   fetch off by default) still gets its images. */
+	if (loadImages || cidPartCount > 0) {
+	    resolver = ResolveImage;
+	    resolverRock = &cidRock;
+	}
+
+	ok = htmlatk_Render((struct text *) d, (long) *ShowPos, tree, resolver, resolverRock, &lengthOut);
+	if (loadImages) im_SetCleanUpZombies(TRUE);
+	if (loadImages) httpimg_FreeBudget(&imgBudget); /* frees the cache's malloc'd copies (httpimg.h) -- imgBudget itself is stack-local, nothing to free for it */
+	t2 = time(NULL);
+	if (ok && (t2 - t1) <= (loadImages ? (imageMaxSeconds + HTML_RENDER_TIME_BUDGET) : HTML_RENDER_TIME_BUDGET)) {
+	    *ShowPos += (int) lengthOut;
+	    htmlpart_Free(tree);
+	    if (convhtml) free(convhtml);
+	    return;
+	}
+	/* real construction failure, or too slow: discard whatever
+	   htmlatk_Render() already inserted (lengthOut is valid either
+	   way, per its own doc comment) and fall through to the Stage 2
+	   path below, reusing the tree already parsed above rather than
+	   re-running htmlpart_Parse() a second time */
+	if (lengthOut > 0) text822_AlwaysDeleteCharacters(d, *ShowPos, lengthOut);
+    }
+
+    if (tree) {
+	char *stripped = htmltext_ToText(tree);
+	/* charset is NOT passed here (NULL instead): html/htmllen (and
+	   therefore tree, and therefore stripped) were already converted
+	   to Latin-1 above if charset was UTF-8 -- passing the original
+	   charset through would tell InsertDecodedText() to UTF-8-decode
+	   already-Latin-1 text a second time, corrupting it. */
+	InsertDecodedText(d, ShowPos, (unsigned char *) stripped, (long) strlen(stripped), NULL);
+	free(stripped);
+	htmlpart_Free(tree);
+    }
+    /* tree == NULL: htmlpart_Parse() returned NULL (empty/all-dropped
+       input, or an allocation failure) or the parse itself took too
+       long. Stage 2 would call the identical htmlpart_Parse() and hit
+       the same outcome, so there is nothing further to try -- insert
+       nothing, matching what the old mimepart_HtmlToText() shim did on
+       equivalently-empty input. */
+    if (convhtml) free(convhtml);
 }

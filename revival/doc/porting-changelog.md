@@ -11,6 +11,7 @@ See `porting-assessment.md` for bug-class analysis and strategy; `roadmap.md` fo
 - **dlopen() dynamic loader** — replaced platform-specific a.out loaders with POSIX `dlopen`/`dlsym` (~70 lines vs ~500). `.do` files are Mach-O dylibs built with `-dynamiclib -undefined dynamic_lookup`.
 - **System bison** — the vendored Andrew bison fork hangs on arm64. `overhead/bison/Imakefile` still builds it but does not install it. System `/usr/bin/bison` used instead, with `mkparser` patched to match modern bison's output format.
 - **Typed dispatch for 9+ arg methods** — the class preprocessor (`overhead/class/pp/class.c`) was patched to emit fully-typed function pointer casts for methods whose argument count exceeds the 8 arm64 integer registers, fixing the LP64 variant-2 stack-spill ABI bug.
+- **System libraries over vendored copies, where the vendored one falls short** — zlib (macOS), OpenSSL and libjpeg-turbo (Homebrew) are external build prerequisites, listed in `quickstart.md` and located through `config/darwin/system.mcr`. libjpeg replaced the vendored 1992 IJG v4 copy on 2026-11-14, because it couldn't decode progressive JPEGs. It's linked statically into `jpeg.do`, as the vendored archive was.
 - **Run AUIS binaries from native Terminal.app** — VS Code's integrated terminal intercepts SIGSEGV exception delivery and leaves crashing processes suspended/unkillable. Use Terminal.app or iTerm2 for all `ez`/`runapp` testing.
 
 ---
@@ -1807,3 +1808,860 @@ branch the way `andrew-6.4` did for nearly two months. No such branches
 exist yet — `html` (rendering) and `imap` (deeper AMS-over-IMAP work
 past the M1–4 milestones already merged) are candidates under
 discussion, not decided.
+
+### 2026-08-19–08-20 — `messages`/`html` branch: a cross-`.do` call crashes, then a decades-old macro silently swallows the fix
+
+**Symptom:** implementing a per-sender trusted-images feature required
+`messages.c` to read a `From:` address `text822.c`'s `ReadMessage()`
+already extracted internally. A hand-written `extern char
+*text822_LastFromAddress(void)` declared in `messages.c` and defined in
+`text822.c` compiled and linked with no warning, then crashed the
+running `messages` process the first time the code path actually ran:
+`EXC_BAD_ACCESS` (code=1, address=0x0), lldb backtrace showing the fault
+one call inside `BSM_AllowImagesFromSender`.
+
+**Root cause, part 1:** `makedo.csh` links every ATK `.do` plugin with
+`cc -dynamiclib -flat_namespace -undefined dynamic_lookup` (already
+documented as a hazard for missing *libraries*, see the 2026-07-17 AMS/
+IMAP entries above and `revival/doc/`'s cross-references) — the same
+flag also defers *any* unresolved symbol reference to load time and
+never fails the build over it. `messages.do` had already bound
+`_text822_LastFromAddress` to nothing by the time it was `dlopen`'d,
+because `text822.do` — the plugin that actually defines the symbol —
+had not necessarily been loaded yet. `nm -g build/dlib/atk/text822.do`
+confirmed the symbol genuinely existed there (`T
+_text822_LastFromAddress`); the problem was purely load-order/timing,
+not a missing definition.
+
+**First fix attempt, and root cause part 2:** replacing the hand-written
+`extern` with a real ATK classprocedure (`text822.ch`'s
+`LastFromAddress() returns char *;`, the mechanism every legitimate
+cross-file call in this app already uses, which forces `class_Lookup`
+to load the target `.do` on first use) compiled cleanly and then simply
+didn't work — the generated `text822_LastFromAddress()` dispatch macro
+never expanded in `messages.c`, falling through to an implicit
+(undeclared) function call, caught only because this tree's build flags
+include `-Werror=implicit-function-declaration`. Traced with `cc -E -dM`
+on a truncated copy of `messages.c` (preprocessing just its first 65
+lines and dumping the resulting macro table): `dontDefineRoutinesFor_text822`
+was already `#define`d. `messages.c` itself is the definer —
+lines 64-66 wrap its own `#include <text822.ih>` in `#define
+dontDefineRoutinesFor_text822` / `#undef` (and does the identical thing
+for `tree` a few lines below), a bracket that suppresses `text822.ih`'s
+entire classprocedure-macro block specifically in that one file. The
+reason is not recorded in any comment and predates this project;
+`messages.c` had simply never needed to *call* a text822 classprocedure
+before (only its struct layout, which the suppression doesn't affect),
+so nothing had ever collided with it.
+
+**Fix:** routed the value through `amsutil` instead — two new
+classprocedures, `amsutil_SetLastHtmlSender()`/`amsutil_GetLastHtmlSender()`
+(`amsutil.ch`/`amsutil.c`, a plain `static char[400]` file-scope buffer
+behind them). `amsutil.ih` is included unsuppressed in both files, and
+`messages.c` already calls other `amsutil_*` classprocedures
+successfully elsewhere (`amsutil_cvEng`, `amsutil_GetOptBit`), so this
+is a proven-safe relay rather than a new mechanism. `text822.c`'s
+`ReadMessage()` pushes the captured address in at both its capture site
+and its per-message reset; `messages.c` pulls it back out.
+Rebuilt clean; `nm -u build/dlib/atk/messages.do` shows zero undefined
+imports for any of this afterward (confirms it now resolves via
+`class_Lookup`'s runtime name-string lookup, not link-time/load-time
+symbol binding), and the crash was confirmed gone live. See
+`revival.md`'s "Old bugs never found till now" for the narrative
+writeup, and `revival/doc/html-mail-rendering-design.md` for the
+feature this was building (per-sender trusted images, deliberately kept
+independent of the existing tracking-pixel-blocking preference).
+
+### 2026-08-21 — Xft "migration" was never doing real fontconfig resolution; fixed, plus two rollout bugs
+
+Full analysis and fix in `porting-assessment.md` §9, "Update 2026-08-21"
+(the bug itself was found and scoped the day before, in "Update
+2026-08-20" of the same section). Summary: `xfontdesc_GetXftFont`
+(`xfontd.c`) never independently resolved a font by family/size through
+fontconfig — it only antialiased whichever bitmap font the legacy
+X-core-font matcher happened to land on, so arbitrary CSS font sizes
+(added the same day for HTML-mail rendering) got the nearest bitmap PCF
+stretched to fit instead of a genuinely scalable outline.
+
+- `xfontd.c`: `xfontdesc_LoadXFont` now calls `XftFontOpenName` with a
+  fontconfig pattern built from the same `xfamily`/`weight`/`slant`/
+  `desiredSize` inputs, independent of the X-core-font cascade below it.
+  Gated on whether the literal, alias-driven font name attempt already
+  failed — succeeding there means AUIS's own `fonts.alias` has a
+  deliberate private-encoding mapping (icon/symbol/cursor fonts:
+  `andysymbol`, `xshape`, `icon`, `msgs`), which must never go through
+  fontconfig (confirmed live that fontconfig substitutes *some* real
+  Latin font for literally any string, silently turning icon glyph codes
+  into literal letters — first rollout bug, fixed by switching from a
+  family-name guess to this alias-success signal). Second rollout bug: a
+  leftover safety check re-verified the *final* core-font match's XLFD
+  registry before accepting the fontconfig font, which rejected
+  perfectly good fonts for any family with no real core-protocol match
+  (e.g. `arial`) once its fallback cascade bottomed out on the wrong
+  encoding — removed, since the alias-success gate already established
+  intent.
+- `xfontd.c`: `xfontdesc_WidthTable` now sources per-character advance
+  widths from the resolved Xft font's real metrics (`XftTextExtents8`)
+  instead of the core font's when one is in play — the two disagreeing
+  produced visibly uneven, gappy spacing on ordinary text.
+  `HeightTable`/`StringSize`/`TextSize`/`CharSummary` deliberately left
+  on core metrics (scope note in the doc).
+- `xgraphic.c`: `xgraphic_DrawChars`'s vertical alignment math now reads
+  ascent/descent from the resolved Xft font instead of the core "dummy"
+  `XFontStruct` when one exists — reinstates the 2026-07-12
+  calc-investigation experiment (`claude-history/
+  calc-text-rendering-investigation.md`) that was shelved as a no-op at
+  the time, now load-bearing since the visual font can genuinely diverge
+  from the core font.
+
+Verified live against the Book Rack fixture: Andy symbol glyphs, default
+Andrew text, and HTML-mail inset text (Arial/Georgia) all render
+correctly; a console flood of `X error 2-BadValue ... operation 45:0`
+seen mid-rollout was gone after both bug fixes above.
+
+### 2026-08-21 — `arb`/piano demo inset: a 1988 `short` overflows on a legitimately-computed size; one bug fixed, a second, deeper one found and left open
+
+Unrelated to the Xft rollout above, reported live: `amsdemo`'s "Mail for
+your Ears" message — an `arbiter`/`arbiterview`-wrapped interactive piano
+keyboard, one of ATK's original arb-object demos — rendered as nothing at
+all: the surrounding text flowed straight through with zero reserved
+space, no error, no visible box.
+
+Traced (temporary `fopen`-based tracing in `lsetv.c`, `pianov.c`,
+`drawtxtv.c`, `lpair.c`, removed before commit) to `struct viewitem` in
+`txtvinfo.h`: `vi_width`/`vi_height` are a 1988-original `short width,
+height`. This piano's nested `lset`/`lpair` tree — four keyboard octaves,
+several control buttons, and a `textview` displaying the tune as 68 lines
+of raw note data (`1,16,659.241394 E`, etc.) — has a genuine, recursively-
+summed desired height of ~33,000px once that `textview` is squeezed into
+a narrow column. 32991 overflows a signed 16-bit `short` (max 32767),
+wrapping to -32545; that negative height is what actually got reserved in
+the text line, collapsing every leaf view's real draw call
+(`pianoV__DrawFromScratch`) to `width=0, height=0`. Confirmed live via the
+overflow arithmetic matching exactly. Fixed by widening both fields to
+`long`, matching every other size computation in this call chain, which
+has been `long` throughout since long before this branch existed — see
+the comment at the field for the full chain of reasoning and why
+`MAXSANEHEIGHT` (`lpair.c`, raised 2048→1,000,000 on 2026-08-18 for an
+unrelated, legitimate bug) is *not* the right place to re-clamp this: that
+threshold used to accidentally protect against this exact overflow as a
+side effect, silently mis-sizing the piano for its entire ~35-year life by
+picking the wrong sibling's height in `lpair__DesiredSize`'s side-by-side
+`MAXSANEHEIGHT` guard rather than the tune display's real (enormous) one
+— the tune was apparently never actually fully visible, on any machine,
+ever. Re-lowering that threshold would silently reintroduce the bug it
+was raised to fix (Book Rack's legitimately-tall HTML table content, up
+to ~6887px, needs to pass through uncapped too).
+
+The overflow fix is real and committed. A second, deeper, *not* fixed
+issue remains open: even with the overflow gone, the tune `textview`'s
+reported desired height is itself wildly width-sensitive — a 5px change
+in the offered column width (428→433) flips the keyboard's actual drawn
+height between a reasonable 202px and the same pathological ~16,000px,
+with no width-dependent change visible at the top-level query (`desh`
+stayed a constant 32991 throughout — the variance is entirely in how that
+one committed total gets redistributed through `lpair_ComputeSizes`'s
+percentage split, not in what's queried). Root cause not yet isolated;
+current best evidence points at a first-paint-vs-resize timing gap in
+`lpair_ComputeSizes` (`lpair_GetLogicalHeight`, not the `DesiredSize`
+result, drives the real pixel split, and only gets updated to the bad
+33,000px total sometime after first paint, not immediately) — see
+`revival.md`'s "Open issues" for the current state and a self-contained
+repro fixture (`revival/piano_isolated.ez`, the same arb/piano tree lifted
+out of the full demo message with the surrounding text stripped, so it's
+the very first and only thing laid out).
+
+### 2026-08-21 — Xft rollout follow-up: X BadValue root-caused, a second live-metrics gap (vertical line spacing) found and fixed
+
+Two more issues found live after the fixes in the entry above were
+already committed. Full analysis in `porting-assessment.md` §9, "Update
+2026-08-21 (cont.)".
+
+- **`X error 2-BadValue ... operation 45:0` root-caused and fixed.**
+  Instrumented every `XLoadQueryFont` call site in `xfontd.c`'s legacy
+  X-naming-convention cascade to log the exact XLFD pattern; reproduced
+  live. Fires specifically on `-*-courier-medium-r-*-*-0-<size>-96-96-
+  p-*-*-*` -- the "scalable font at actual DPI" `pixel_size=0` attempt
+  -- for the `courier` family, which apparently has no genuine scalable
+  resource under XQuartz's core-font path (only bitmap PCFs), unlike
+  `times`/`helvetica` where the identical pattern shape succeeds. Fixed
+  by skipping this whole 7-step guessing cascade once fontconfig has
+  already resolved a font above it -- drawing no longer depends on this
+  cascade succeeding, only a few lower-traffic metrics methods still
+  read its result as an approximation. The two `GetClosestFont` searches
+  below it were deliberately left running (real `XListFonts` enumeration,
+  not this cascade's synthetic patterns) to keep giving those methods a
+  reasonably-matched fallback font. A separate hypothesis that this same
+  `BadValue` was the cause of the piano inset disappearing (see the
+  entry above) was tested and ruled out live -- unrelated bugs that
+  happened to be on the same test message.
+- **`GetFontSummary` (`xfontd.c`) was a second, previously-missed live
+  consumer of core-only metrics.** Not `HeightTable` (confirmed dead
+  code, correctly left alone) but a *different* method: `newlineHeight`/
+  `maxHeight`, which `textv.c`/`drawtxtv.c`/`fnotev.c` actually use to
+  space line N+1 below line N, still came exclusively from the legacy
+  core font. Symptom: a large CSS emphasis run's ascender visibly
+  collided with the line above it -- the reserved line height came from
+  a small core-font fallback, the drawn glyph from the much larger
+  genuinely-scalable Xft font. Fixed by overriding `newlineHeight`/
+  `maxHeight`/`maxWidth`/`maxSpacing`/`maxBelow` from the resolved Xft
+  font's own metrics when one exists (Xft's `height` field turned out to
+  be a better `newlineHeight` source than the old `ascent+descent` sum).
+  `maxLeft` and the character-validity loop left on core metrics, no
+  clean Xft equivalent and no reported symptom there. Verified live.
+
+### 2026-08-21 (follow-up) — `arb`/piano demo: the "first-paint-vs-resize timing gap" theory disproved, two independent leaf-level bugs found instead, both still open
+
+Resumed the arb/piano investigation from earlier the same day (the
+`short`-overflow fix, already committed, is unaffected by any of this).
+Set up fresh temporary tracing — `lpair_ComputeSizes`/
+`ComputeSizesFromTotal` (`lpair.c`), `celview_DesiredSize`/
+`celview_WantNewSize` (`celv.c`), and the `AllocateLineItem`→
+`InsertView` commit point (`drawtxtv.c`) — all writing to one shared
+`/tmp` log with a call counter, all removed before this commit.
+
+Disproved the earlier theory (logged in `revival.md` after the first
+session) that a first-paint-vs-resize timing gap in when
+`lpair_ComputeSizes` picks up the real committed geometry was the bug.
+It isn't: `vi_height=32991` is committed via `InsertView` on the very
+first `textview_FullLineRedraw` pass, before any resize. The apparent
+"first paint looks fine" from the earlier session was a full re-test
+artifact (almost certainly a stale `ez` window being reused instead of
+re-reading the edited file — the same trap hit twice more this session
+before being recognized: always confirm via `ps` that no other `ez`
+process is running before treating a result as clean).
+
+Traced the real chain instead: the split that gives the piano itself
+100% of its parent's height (`objsize=[0,100]`, the "Objects/Views"-
+wheel-row-vs-piano split) is a correct, faithful percentage division —
+not a bug. The actual defects are two independent leaves inflating the
+total that split divides:
+
+1. **The tune `textview`** (`REF< score`, 68 lines of raw note data)
+   has a real, honestly-computed ~33,000px wrapped-content height in a
+   narrow column, and `textview__DesiredSize` (`textv.c`) has no upper
+   bound on it, unlike the base `view__DesiredSize` fallback's 2048
+   cap. Confirmed fixable at the data level: giving the wrapping `cel`
+   an explicit `desh` (e.g. 150) does correctly short-circuit
+   `celview__DesiredSize`'s `view_WidthSet` case, traced live down to
+   the exact `*dHeight = self->desh; return view_Fixed;` line actually
+   executing. `celview__WantNewSize`'s existing reset-on-resize logic
+   (which unconditionally clears a cel's explicit `desw`/`desh` back to
+   `UNSET` whenever anything wants a new size — apparently meant to
+   release a user's manual cel-drag-resize) was suspected of wiping this
+   fix on relayout; traced and ruled out — it never actually fires for
+   this cel in this scenario. Not committed as a real fix: a hardcoded
+   `desh` in the datastream is fragile in principle (exactly the kind of
+   value `WantNewSize` exists to clear under other circumstances) and,
+   more importantly, doesn't address why the underlying computation is
+   unbounded in the first place. `textview__DesiredSize` is also what
+   Book Rack's real pagination depends on for genuinely long documents,
+   so a blanket cap there risks reintroducing that bug's shape for a
+   different reason -- needs a fix scoped to *this* call site's "advisory,
+   OK to cap" nature, not `textview__DesiredSize` in general.
+
+2. **Two empty spacer `lset` leaves** (blank filler cells near the
+   "rest" button and the "speed"/"duration" controls — `OBJ<`/`VIEW<`
+   left blank in the datastream) independently inflate the total even
+   with the tune textview capped. A leaf `lset` with `self->child ==
+   NULL` falls through `lsetview__DesiredSize` into
+   `lpair__DesiredSize`'s final catch-all (`self->obj[0] &&
+   self->obj[1]` is false for a non-split leaf), which just echoes back
+   whatever height it was offered, clamped only to `MAXSANEHEIGHT`
+   (1,000,000, raised from 2048 on 2026-08-18 for an unrelated,
+   legitimate fix — see above). Traced live: exactly `16384 − 2`,
+   matching `AllocateLineItem`'s unconstrained offer verbatim, for a
+   leaf with *zero content*. This is the same "echo the offered size
+   instead of computing a real one" pattern already fixed once in
+   `lpair__DesiredSize`'s `HORIZONTAL`/stacked `pass != view_HeightSet`
+   branch on 2026-08-18 — this is a second, distinct instance of it, in
+   the childless-leaf catch-all rather than a real split branch.
+
+Neither fixed yet — see `revival.md` → "Open issues" for the current
+writeup and candidate fix directions. All temporary tracing reverted;
+`fossil status`/`fossil diff` confirmed clean before this commit.
+`revival/piano_isolated.ez` (added the same day, unaffected) remains
+the standalone repro — a fresh, guaranteed-not-reusing-a-stale-window
+`ez revival/piano_isolated.ez` is now sufficient on its own, no resize
+needed.
+
+### 2026-08-31–09-01 — `arb`/piano demo: empty-spacer leaf fixed and committed; a real `ANDREWDIR` build bug found along the way; overall sizing still open, root-caused to a deeper architectural mismatch
+
+Resumed the arb/piano investigation again. Set up fresh temporary
+tracing (`lpair_DesiredSize`/`ComputeSizes` in `lpair.c`,
+`AllocateLineItem`/`InsertView` in `drawtxtv.c`, `lsetview_DesiredSize`/
+`lsetview_Update` in `lsetv.c`, `celview_DesiredSize` in `celv.c` — all
+writing to one shared `/tmp` log, all removed before the commit below).
+
+**Fixed and committed:** the second of the two leaf-level bugs logged
+2026-08-21 (`revival.md`/above) — a childless `lset` spacer leaf
+(`lpair.c`'s final `DesiredSize` catch-all) now clamps to `STARTHEIGHT`
+instead of echoing back whatever height it was offered. Piano now draws
+correctly (not blank, not a 16,000px blowup) on first launch, no resize
+needed.
+
+**A real, separate, unrelated build bug found and fixed (locally):**
+early testing this session gave confusing, contradictory results —
+data-file `desh` edits that should have changed rendering had no effect
+at all. Root cause: `andrdir.h` (generated from `site.h`'s
+`DEFAULT_ANDREWDIR_ENV`, the ultimate fallback `AndrewDir()` uses when no
+`ANDREWDIR` env var or `AndrewSetup` file overrides it) was stale,
+pointing at a *different* checkout's `build/` tree. Its Makefile rule
+(`src/overhead/util/hdrs/Imakefile`) depends only on `system.h`, not on
+`site.h`, so `make` never regenerates it after a `site.h`-only change.
+This meant every dynamically-loaded class (`lsetview`, `celview`,
+everything under `adew`) was silently loading `.do` files from the wrong
+checkout, while statically-linked code (`lpair`, `text`) correctly
+reflected this checkout's own source — a hybrid that invalidated a good
+portion of this session's early live-testing before `lsof` on the
+running process's loaded `.do` files exposed it. Fixed for this checkout
+via `rm -f andrdir.h; make andrdir.h` (regenerate) plus `touch
+andrwdir.c; make dependInstall` (recompile) in
+`src/overhead/util/hdrs`/`lib` — nothing to commit (the fix lives
+entirely in a regenerated build artifact, not source), and the
+underlying Makefile dependency gap is undocumented and will recur after
+any future `site.h` change without a full `make Clean; make World`.
+Logged in `revival.md`'s Open Issues as a real, if narrow, gotcha.
+
+**Overall piano sizing: root-caused further, not fixed.** With both leaf
+bugs fixed, the piano renders correctly but noticeably larger than
+trunk's own rendering. Traced this to an architectural mismatch, not a
+simple bug: the 1988 data's percentage splits were tuned for the *old*
+engine, where a stacked split queried the way `drawtxtv.c` queries
+embedded views used to short-circuit to one flat `STARTHEIGHT`
+placeholder for an entire subtree, regardless of content. The
+2026-08-18 fix (needed elsewhere, for real HTML-table content) made
+stacked splits genuinely sum their children's real heights instead —
+correct, but it means old data tuned around the flat-placeholder
+shortcut no longer reproduces original proportions once real per-leaf
+sizes actually get summed.
+
+Two live-tested tuning approaches were explicitly rejected:
+lowering `valueview__DesiredSize`'s shared `75×75` fallback got the
+piano very close to trunk visually, but broke `GSC.ez`'s cookie-order
+sliders (confirmed live, side-by-side against trunk) — that default is
+shared by every value-type widget in AUIS and must not change. Giving
+`pianoV` its own larger, keyboard-shaped `DesiredSize` override made the
+total *worse* (331px → 577px, traced live) rather than better, since a
+more honest larger number for one leaf still feeds the same SUM that
+inflates everything else. Both reverted; `fossil diff` confirmed clean
+before the commit above.
+
+A third approach — bounding the whole widget via an explicit `desh` on
+the wrapping arbiter (the same pattern already proven to work for the
+tune `textview`) — was tried and had *zero* measurable effect, leading
+to a new, real, not-yet-fixed finding: `lsetview` has two distinct
+fields, `child` and `app` (`lsetv.ch`: `struct view *child, *app;`).
+`lsetview__DesiredSize`'s forwarding check
+(`self->mode != lsetview_IsSplit && self->child`) forwards the query to
+`self->child`, but the actually-displayed content for a leaf wrapping an
+application-layer object (this arbiter) is inserted via `self->app`
+(`lsetview__Update`'s `FirstUpdate`/`UpdateView` case), which
+`view_GetApplicationLayer()` can set to a different object than
+`self->child`. A live refname trace on `celview__DesiredSize` confirmed
+it: every other named leaf in the tree (`Read`, `score`, `kb-0`..`kb-3`,
+etc.) shows up in the trace; the arbiter's own refname (`ab1`) never
+does — its `DesiredSize` query never reaches `celview__DesiredSize` at
+all, so the `desh` set on its data is never read. Next session: decide
+whether the forwarding check should use `self->app` instead of (or
+alongside) `self->child`, and understand why the two differ for this
+leaf type specifically. Fixing this would likely also eliminate a
+separate, confirmed-bounded (not runaway) one-time "settle" resize on
+first interaction, since a `desh`-bounded `celview__DesiredSize` returns
+without querying children at all.
+
+`revival/piano_isolated.ez` reverted to its last-committed form (no
+`desh` edits kept — none were conclusively adopted); all temporary
+tracing across `lpair.c`/`drawtxtv.c`/`lsetv.c`/`celv.c` removed and
+confirmed via `fossil diff` before the empty-spacer fix was committed
+alone.
+
+### 2026-09-02–09-03 — `arb`/piano demo: overall sizing and the settle-transition RESOLVED — the earlier `child`/`app` theory was a dead end, real cause was a single misidentified trailer field
+
+Picked the investigation back up from the 2026-08-31–09-01 entry's "next
+session" pointer. Re-added live tracing (`MAKEVIEW` in `lsetv.c`'s
+`makeview()`, `SETDATAOBJECT` and `CELVIEWDS` in `celv.c`'s
+`SetDataObject`/`DesiredSize` — again all temporary, removed before the
+commit below) and re-verified the previous session's leading theory
+against the actual code first, rather than trusting the carried-over
+conclusion.
+
+**The `child`/`app` theory didn't hold up.** `arbiterview` never
+overrides `GetApplicationLayer`, so it inherits `view__GetApplicationLayer`
+(`view.c`: `return self`) — meaning `lsetview::makeview()`'s
+`self->app = view_GetApplicationLayer(self->child)` always resolves to
+`self->app == self->child` for an arbiter leaf specifically. The
+`child`/`app` split is real in the `lsetview` struct, but it wasn't the
+mechanism blocking this bug.
+
+**What was actually happening: two different objects with two different
+trailer formats sit within a few lines of each other in the datastream,
+and the earlier `desh` edits landed on the wrong one.** The *lset slot*
+that wraps the arbiter (`lset,539486216`, refname `ab1`) has its own
+7-field trailer (`type pct nobar vcenter autoheight application did lid
+rid`-family fields, no `desh` at all). The *arbiter's own `cel`
+dataobject* (`cel,539486472`) has a completely separate 6-field trailer
+(`application did script desw desh mode`, written by `cel__Write`)
+sitting on the line immediately after the arbiter's nested content
+closes. Both trailers are plain space-separated numbers with no field
+labels, a few lines apart, and easy to conflate by eye. All of the
+previous session's `desh=150`/`desh=280` edits on "the outer arbiter,
+id 539486472" were applied to the *lset slot's* trailer line (`0 0 0
+539486472 0 0 0`, at the very end, right before that slot's own
+`\enddata{lset,539486216}`) — a field position with no `desh` semantics
+whatsoever — which fully explains the "zero measurable effect no matter
+what value was tried" result reported at the time.
+
+The earlier session's supporting trace evidence ("`celview__DesiredSize`
+never fires for refname `ab1`") was real but was answering a different
+question than it appeared to: `ab1` is the *lset slot's* refname field
+(`struct lset`'s own `char refname[64]`), not the arbiter dataobject's
+refname. The arbiter's own `cel.refname` field (a completely separate
+field, inherited by `arbiterview` from `cel`/`celview`) holds `ab2` in
+this data. `celview__DesiredSize` was firing the whole time — the trace
+was just filtering on a string (`ab1`) that was never going to appear
+there.
+
+**The fix:** `revival/piano_isolated.ez` line 819, changing
+`1 539486728 0 0 0 0` (the arbiter's own trailer — `application=1
+did=539486728 script=0 desw=0 desh=0 mode=0`) to `1 539486728 0 0 150
+0`, setting `desh=150`. Verified via trace before touching the render at
+all: `SETDATAOBJECT refname=ab2 ... desh=150` followed by repeated
+`CELVIEWDS refname=ab2 ... desh=150` confirmed the value now reaches
+`celview__DesiredSize` and its existing (and always-correct)
+`self->desh != UNSET` short-circuit. Live-confirmed by the user: both
+the oversized rendering and the one-time settle-transition are gone,
+`GSC.ez` (untouched by a purely data-local, single-file edit) still
+renders correctly, and the piano now looks slightly *better* than
+trunk's legacy rendering, purely from this branch's independently
+improved font selection. Committed alone (`fossil commit`, 2026-09-03)
+after confirming `lsetv.c`/`celv.c` were back to byte-identical
+(`fossil diff` empty) with tracing removed and `src/atk/adew` rebuilt
+clean. `revival.md`'s "Old bugs never found till now" narrative extended
+to the full resolution; the corresponding "Open issues" bullet removed
+(only the separately-real, still-unfixed `andrdir.h`/`site.h` Makefile
+dependency gap remains logged there).
+
+**Follow-up, same day:** the fix above only touched
+`revival/piano_isolated.ez`, a copy of the arb/piano tree lifted out of
+the actual amsdemo message for isolated testing — it did not fix
+anyone else's use of the same piano data. Found and fixed the real
+source: `src/ams/demo/d7` (the "Mail for your Ears" amsdemo message,
+`Subject:` confirmed via its companion `d7.heads`) carries the
+byte-for-byte same arb tree, including the same unset `desh` on the
+same trailer line. Applied the identical one-line edit there. Verified
+on a scratch copy (`ez` against a copy in `/tmp`, not the tracked file
+directly, to avoid any risk of `ez`'s own autosave touching the source
+before the fix was confirmed) before committing `src/ams/demo/d7`
+itself. No other tracked file in the source tree carries this arb data
+(checked via `grep` for the object's datastream IDs).
+
+### 2026-09-11 — `andrdir.h` Makefile dependency gap fixed
+
+Closed the one still-open item from the 2026-08-31–09-01 entry.
+`GENHDR_CMD` (the recipe that bakes `DEFAULT_ANDREWDIR_ENV` into
+`andrdir.h`) actually depends on `site.h` transitively via `andyenv.h`,
+`allsys.h`, `allsys.mcr`, `site.rls`, `site.mcr`, and the per-platform
+`$(SYSTEM_H_FILE)` — but `andrdir.h`'s rule
+(`src/overhead/util/hdrs/Imakefile`) only listed `system.h` as a
+prerequisite. Fixed by depending on `Makefile` itself instead of
+enumerating each upstream input: `Makefile`'s own self-rebuild rule
+(`MakefileTarget()`, `andrew.rls`) already depends on all of them, so
+this one edge transitively covers the known bug and any future one in
+the same family, at the cost of occasionally rebuilding `andrdir.h` on
+a config change that doesn't actually touch `DEFAULT_ANDREWDIR_ENV` —
+cheap and harmless. Verified live: touching `Imakefile` and running
+plain `make` in `src/overhead/util/hdrs` correctly triggered GNU Make's
+"remake the Makefiles first" behavior (confirmed `/usr/bin/make` here
+is genuine GNU Make 3.81), regenerating `Makefile` and then rebuilding
+`andrdir.h` with the correct path in the same invocation, with no
+manual `rm -f andrdir.h` workaround needed. `make dependInstall`
+confirmed clean afterward. `revival.md`'s "Old bugs never found till
+now" section updated to log this as resolved.
+
+### 2026-09-12 — Forward-paging bug (item r.) logged properly; wrong repro vehicle discovered (twice) while re-confirming it
+
+Before resuming the forward-paging investigation (item r., found
+2026-08-20/21, not fixed), realized it had never been logged in
+`revival.md`/`porting-assessment.md` — only in
+`html-mail-rendering-design.md`. Added it to both (`porting-assessment.md`
+item r., `revival.md`'s Open issues), and refreshed `roadmap.md`'s stale
+2026-08-17 date.
+
+Re-confirming the repro then surfaced two dead ends, both now logged
+(`porting-assessment.md` item s., `revival.md`'s Open issues):
+
+1. `build/bin/ez revival/tests/bookrack.html` (opening the raw fixture
+   directly) segfaults reliably — but appeared not to reproduce under
+   `lldb`. Root cause: `lldb` disables ASLR by default; re-enabling it
+   (`settings set target.disable-aslr false`) reproduces the crash
+   immediately with a full backtrace (`EXC_BAD_ACCESS` in
+   `mfm_alloc`←`stylesheet__Add`←`stylesheet__Read`←`text__ReadTemplate`
+   ←`html__InitializeObject`, `html.do` = `src/contrib/srctext/html/
+   html.c`). More importantly, this crash is in `ez`'s own pre-existing,
+   extension-selected document-template class, entirely unrelated to
+   `atkams/messages/lib/htmlatk.c` — opening a raw `.html` file directly
+   with `ez` was never a valid way to exercise the mail renderer.
+   `revival/tests/bookrack.html` is input to `htmlatktest.test`, not
+   something to hand to `ez`.
+2. The seemingly obvious fix — `htmlatktest.test writeds <fixture>
+   <outfile>` then `ez <outfile>`, avoiding the `srctext/html` class by
+   opening a real `.ez` datastream — doesn't crash, but `ez` shows a
+   blank buffer. Initially reported as "confirmed working" based only
+   on the process staying alive (no crash) — wdc caught this
+   immediately, correctly pointing out that surviving isn't the same as
+   rendering anything. Investigated properly: `htmlatktest.test dump`
+   on the same fixture proves the renderer itself is fine (rich, real
+   text runs, links, italics). The `.ez` file `writeds` produces instead
+   has every leaf `text` object completely empty and the `lset`
+   scaffolding drastically truncated versus the real ~87-split/165-leaf
+   structure `dump` shows — a real, separate, not-yet-root-caused bug
+   in the `writeds`/`text_Write` serialization path. Not investigated
+   further this session.
+
+Net result: the only confirmed-working repro for the forward-paging bug
+remains live in `messages` against the real message, exactly as
+originally tested 2026-08-20/21 — not `ez` on the raw fixture, and not
+`ez` on a `writeds` output.
+
+### 2026-09-12 (follow-up) — `writeds` was never broken; found and fixed a `grep`-wrapper tooling trap, and `writeds` is now the standing repro for bug r.
+
+Revisited item 2 above (`writeds`/`text_Write` "silently drops almost
+all content") before starting to fix it. Re-ran the exact same
+`dump`-vs-file-content comparison and got the opposite answer: the
+`.ez` file `writeds` produces has balanced `begindata`/`enddata` pairs
+(191 `text`, 313 `lset`) and real fixture text throughout ("Shahrnush
+Parsipur", "George Martin", "Shelf Awareness"). The difference: this
+shell's `grep` is shadowed by a wrapper function (invokes a `ugrep`-
+based tool via `exec -a ugrep ...`) that silently under-counts or
+mis-errors on some patterns instead of failing loudly — that's what
+produced the false "everything is empty" result both times (this
+session's re-check, and the original finding in item 2). `command
+grep` bypasses the wrapper and gives correct counts. Lesson for any
+future investigation in this repo: if a `grep`-based finding looks
+suspiciously total (0 matches, or *everything* broken), re-check with
+`command grep` before trusting it.
+
+Cross-checked independently of `grep` entirely: `htmlatktest.test
+roundtrip` on the `writeds` output reproduces the identical
+190-leaf/120-non-empty content split that `dump` shows against the
+original fixture — the write and read paths are both sound. wdc then
+opened the `writeds` output directly in `ez`: text rendered correctly
+(images didn't, as expected — `writeds` wires no image resolver), and
+**the forward/backward paging asymmetry reproduced on this fully
+offline file**: `^V` forward reaches an apparent end in 4 screenfuls;
+`<ESC>V` backward from there takes 10 screenfuls to reach the true top,
+surfacing text forward paging never showed — matching the original
+live-`messages` measurement (4 forward / 9 back) to within one
+screenful.
+
+`writeds` is now the standing repro for bug r.: fast, fully offline, no
+live `messages`/mbox setup needed. Live `messages` against the real
+message remains a valid fallback but is no longer required. Docs
+corrected: `porting-assessment.md`'s item r. writeup, `revival.md`'s
+Open issues entry for this bug.
+
+### 2026-09-13 — Forward-paging bug (item r.) RESOLVED: root-caused and fixed via a live `lldb` session against the offline `writeds` repro
+
+wdc switched permission modes to let this session drive `lldb` directly
+(a prior attempt was flatly denied by the auto-mode command classifier,
+consistent with the "Auto Mode Permissions" pattern already noted
+elsewhere — Edit mode denied it too, since it turned out Edit mode
+grants no Bash execution at all; a later retry with absolute paths
+swapped for relative ones worked, so the denials were keyed to the
+literal command string, not the tool itself).
+
+**Setup snag, fixed:** the first `lldb`/`process launch` attempt
+against `build/bin/ez` "exited status 0" instantly with no breakpoints
+hit — `ez` daemonizes (double-forks) by default, so `lldb` was only
+ever watching the short-lived parent. `ez -d <file>` (the same `-d`
+that suppresses forking for `helpa`/`eza` per existing project notes)
+fixed it; `application__ParseArgs` (`atk/basics/common/app.c:131-134`)
+confirms a bare `-d` sets `self->fork = FALSE`.
+
+**Method:** broke on `textview__LineRedraw` to capture the live buffer's
+`textview*` the moment the window's initial paint begins (this is the
+one real interactive textview — nested `lset`-leaf cells get their own
+`textview`s only in the recursive `AllocateLineItem`/`view_DesiredSize`
+calls this same breakpoint also catches, never through `LineRedraw`
+itself); disassembled `textview__MoveForward` (no DWARF in this build)
+to find `self->pixelsComingOffTop` at struct offset `+0x190` (triple-
+confirmed against three separate store/load sites in the disassembly);
+then called `textview_NextScreenCmd`/`PrevScreenCmd` directly via
+`expr`, reading that offset after each call — exactly what a real
+`^V`/`<ESC>V` keypress does, with no X11 input automation needed. A
+first attempt calling the inner `textview__MoveForward`/`MoveBack`
+primitives directly (skipping the command wrapper) gave misleading
+results — skipping `textview_SetTopOffTop` meant `pixelsReadyToBeOffTop`
+never got promoted from `pixelsComingOffTop`, so `BackSpace`'s fast path
+(guarded on that field) never saw the prior forward scroll at all.
+
+**Finding:** 20 successive real 367px page-forward requests against the
+`writeds` output produced `pixelsComingOffTop` = 0 → 367 → 1101 → 2569 →
+5505 → 6616(capped) → 6616 × 15 more — each value exactly
+`2×previous + 367`, reaching the cap in 5 requests. 25 successive 367px
+page-*backward* requests from that capped position decremented
+linearly, 6616 → 6249 → 5882 → … → 0, taking 19. The doubling: 
+`textview__MoveForward`'s "last line" cap branch computes
+`newOffTop = self->pixelsComingOffTop + (units - i)`, but `(units - i)`
+alone is already correct — `i` is seeded to `-self->pixelsComingOffTop`
+for exactly that reason, and the multi-line case always resets
+`self->pixelsComingOffTop` to 0 before reaching this branch, masking the
+bug. This renderer's whole-message-as-one-giant-embedded-view shape
+means the very first (and only) line is also the last, so the branch
+runs on the loop's first iteration, before any reset — double-counting
+the already-scrolled amount on every repeated forward page.
+
+**Fix:** `textv.c`, drop the erroneous re-add:
+`newOffTop = units - i;`. Rebuilt `libtext.a` (`make textv.o` +
+`make dependInstall` in `src/atk/text`), relinked `runapp`
+(`make install` in `src/atk/apps` — `text` is statically linked, and
+`ez` is a plain `InstallLink` symlink to `runapp`, confirmed via its
+Imakefile, so relinking one fixes both). Re-ran the identical `lldb`
+sequence post-fix: forward now advances linearly too — 367 → 734 → 1101
+→ … → 6606 → 6616(capped), 18 requests to cap, matching backward's 19.
+The asymmetry is gone.
+
+Docs updated: `revival.md` (bullet moved from Open issues into "Old bugs
+never found till now," resolved), `porting-assessment.md` item r.
+(resolution + superseded trace kept in a collapsed `<details>` block).
+
+### 2026-09-15–09-16 — Link clicks wired up (roadmap.md item 1): table-cell links, then image-wrapped links, three real bugs found live along the way
+
+Design doc's Links section had `htmlatk_LinkAt`/`htmlatk_LaunchURL`
+built and tested but no `Hit()`-override wiring at all — clicking a
+link in a real rendered message did nothing. Landed in two scoped
+phases (table-cell text links + cut-buffer copy; then image-wrapped
+links), each one exposing the next problem only once the previous fix
+was tested live against the real National Grid fixture rather than
+just the offline `htmlatktest.test` tool. Full mechanism for all of
+this is in `porting-assessment.md` item t.; this entry is the dated
+summary.
+
+**2026-09-15:**
+- `t822view__Hit` (`text822v.c`) + shared `htmlatk_HandleLinkHit()`
+  (`htmlatk.c`): left-click launches, right-click copies to the X cut
+  buffer. Tested live: no links in National Grid were reachable at
+  all — every one sits inside a `<table>` cell, and cells render via
+  plain `textview`, not `t822view`.
+- New `htmllinkview` class (`htmllinkv.ch`/`.c`) used as
+  `BuildLsetCell`'s cell viewname instead of the auto-derived one.
+  Tested live: left-click worked, right-click didn't —
+  `GetDotLength()`/`GetDotPosition()` aren't reliable after a right
+  click (`textview__Hit`'s `RightDown` extends the existing selection
+  toward the click point rather than placing a fresh zero-length
+  point the way `LeftDown` does). Fixed by using
+  `textview_Locate(self,x,y,&vptr)` — the raw click coordinates — for
+  both buttons instead.
+- Found + fixed live: cell `text` objects default to editable
+  (`text_SetReadOnly` was never called on them, unlike the top-level
+  message body), which silently defeated `htmlatk_HandleLinkHit`'s
+  read-only gate for every cell link regardless of click handling
+  being otherwise correct.
+- Found + fixed live: the right-click "Copied: `<url>`" echo was
+  itself invisible for a long URL — the message line is a single
+  fixed-height line that word-wraps rather than clips, so the URL's
+  own start scrolled out of view. Kludged: dropped the space after
+  the colon so more of the URL survives before the wrap point (a real
+  fix would mean touching `frame.c`'s shared, cross-application
+  message-line sizing — out of scope for this feature).
+
+**2026-09-16:**
+- Removed a `vptr != NULL` rejection in `htmlatk_HandleLinkHit`,
+  added Pass 1 on a wrong assumption about `textview__Hit`'s
+  click-delegation semantics. Structurally correct (confirmed via
+  `htmlatktest.test dump`/`writeds` that an image's href style wraps
+  its view-reference slot the same way it wraps real characters) but
+  tested live: still nothing.
+- Root-caused with a live `lldb` session attached to the running
+  `messages` process — breakpoints on `htmlatk_HandleLinkHit`,
+  `t822view__Hit`, `htmllinkview__Hit`, and `xim__Hit` (the true
+  top-level mouse-event entry point). Traced one full click: the Down
+  event's entire delegation chain fires exactly as expected and
+  correctly resolves the embedded image view (confirmed by hand-
+  chasing its `classheader`/`classinfo`/`name` pointer chain in
+  `lldb` to the literal string `"imagev"`) — then nothing. Not
+  another hit anywhere, including `xim__Hit` itself, for the click's
+  Up half.
+- Root cause: core ATK's `imagev__Hit` (`src/atk/image/imagev.c`,
+  untouched by this project) requests input focus for itself
+  unconditionally on first click; some consequence of that swallows
+  the matching `ButtonRelease` before it ever redispatches. Real,
+  pre-existing core-ATK behavior, reproducible for any embedded
+  `imagev` in flowing text, independent of this renderer — out of
+  scope to fix at the core-class root.
+- Worked around: `htmlatk_HandleLinkHit` now acts on
+  `LeftDown`/`RightDown` when the click resolved to an embedded child
+  view (that's the only event such a click will ever generate),
+  `LeftUp`/`RightUp` otherwise (plain text, unaffected).
+
+Confirmed live against all five of National Grid's plain-text links
+and all nine of its image-wrapped links, both mouse buttons.
+
+Docs updated: `roadmap.md` (item 1 removed, moved into the project's
+status narrative; new item added for a still-open cursor-hover
+affordance request), design doc (Links section's status note,
+"Known issues and planned work" #2), `porting-assessment.md` (new
+item t., full mechanism for all three sub-bugs plus the `lldb`
+trace).
+
+### 2026-09-16 — Link-hover cursor (roadmap.md item 6, requested right after item 1 above): table-cell links now post a distinctive cursor, gated to avoid over-applying to non-link cells
+
+`htmllinkview` (`htmllinkv.ch`/`.c`) gained a `struct cursor *`,
+following the same idiom `imagev.c`/`pshbttnv.c` already use: post it
+over the view's own bounds (`im_PostCursor`/`RetractCursor`,
+`im.c`/`xim.c`, no core-ATK change needed) from `FullUpdate`, retract
+on removal. First version applied unconditionally to every table
+cell, link or not — reported live ("large chunks of rendered html"
+got the cursor) and fixed same day with a new `htmlatk_TextHasLink()`
+(`htmlatk.c`), gating the post on whether the cell has a link
+anywhere in it at all. Confirmed live: image links and whole-
+paragraph text links behave correctly; a mixed-content paragraph
+(link is only part of the text) still shows the cursor over the whole
+cell — real, scoped, deliberately deferred imprecision, not a bug in
+what shipped. `DrawBar()` (`src/atk/text/drawtxtv.c` ~line 922)
+already computes the exact per-run rectangle that would fix this
+precisely (it's what draws the underline), but hooking it means
+editing core text-rendering code and handling multi-line-wrapped
+links (one `struct cursor` per line-segment) — bigger scope than this
+change, logged in `roadmap.md` item 5 (renumbered from 6 once item 1
+below closed) rather than done now.
+
+### 2026-09-17 — `cid:` embedded-image resolution implemented (roadmap.md item 1): Content-ID parsing added to `mimepart.c`, plus scoping the right sibling-part search space in `text822.c`'s hand-rolled (non-tree) MIME handling
+
+`mimepart.c` never parsed Content-ID at all before this; `struct
+mimepart` gained a `contentid` field and `mimepart_FindByContentID()`
+for lookup. The real work was in `text822.c`: `RenderHtmlPart()` had
+no MIME-tree reference at all (just already-extracted HTML bytes),
+and the file's own hand-rolled multipart boundary scan produces
+independent per-part arrays (`AltParts[]`/`MixedParts[]`), not one
+linked tree — three call sites needed three different answers for
+what sibling-part scope (if any) actually has the embedded images,
+reasoned from real MIME structure: a bare `multipart/alternative` and
+a non-multipart top-level body have no siblings at all (empty scope);
+the real case — `multipart/related`-shaped mail, walked by this
+file's generic "mixed" path since it only special-cases alternative/
+digest — has the embedded images sitting in `MixedParts[]` right
+alongside the (possibly nested-alternative) text part. New
+`ResolveImage()` dispatcher tries `cid:` first, always (no opt-in —
+no network involved, unlike the existing `http(s)://` path it falls
+back to only when remote loading is on). Full mechanism in
+`porting-assessment.md` item u.
+
+Verified in two stages: a standalone harness against both a hand-
+built fixture and a new tracked one (`revival/tests/cid-image-test.
+eml`, `multipart/related` with a hand-built 4×4 PNG), then live
+against a *real* inbox message rather than injecting a synthetic one
+— found via `grep -rlia '^Content-ID:' ~/.IMAP | xargs grep -lia
+'src="cid:'` against the local IMAP mirror (`$HOME/.IMAP`, distinct
+from `$HOME/.MESSAGES`), which turned up 14 real candidates. A
+Microsoft Teams notification's circular sender-avatar image (`cid:`-
+referenced, `border-radius:50%`, VML fallback specifying `fill
+color="red"`) rendered correctly instead of a placeholder.
+
+Docs updated: `roadmap.md` (item 1 removed, folded into the project's
+status narrative; remaining items renumbered), design doc (`cid:`
+mentions in the Images section and "Known issues and planned work"
+#3), `porting-assessment.md` (new item u.).
+
+### 2026-11-14 — JPEG codec moved to the system libjpeg-turbo; new build prerequisite
+
+**Integration change: building now requires Homebrew's `jpeg-turbo`**
+(`brew install jpeg-turbo`, added to `quickstart.md`'s Prerequisites).
+
+The vendored libjpeg in `src/overhead/image/jpeg` was IJG version 4
+(`JVERSION "4 10-Dec-92"`). Its `read_file_header` accepts only SOF0,
+SOF1 and SOF9 frames, so it can't decode progressive JPEGs (SOF2), which
+arrived in IJG v6 (1995). Image CDNs serve progressive JPEGs routinely.
+The Economist newsletter's circular editor photo was one: a 1080×1080
+progressive file showed nothing, while the baseline photo beside it
+rendered.
+
+- `config/darwin/system.mcr`: `JPEGBASEDIR = /opt/homebrew/opt/jpeg-turbo`,
+  with `JPEGINCLUDES` and `JPEGLIB` (the static `libjpeg.a`) under it.
+  The include path is the keg's own directory, not `/opt/homebrew/include`,
+  so `atk/basics/common`'s other sources don't pick up Homebrew's zlib or
+  X11 headers.
+- `config/darwin/system.h`: `#undef MK_JPEG`, using the switch
+  `allsys.mcr` always offered for a site-installed JPEG library. The
+  vendored directory is no longer built; its source stays in the tree.
+- `atk/basics/common/jpeg.c`: the 1992 callback interface (method
+  tables, `jpeg_decompress`/`jpeg_compress`) is replaced by the libjpeg
+  6+ API, 565 lines down to 309. The class interface and image types are
+  unchanged. Also:
+  - a custom `error_exit` longjmps back to the caller, since libjpeg's
+    default calls `exit()`;
+  - CMYK and YCCK JPEGs, which v4 also couldn't read, are converted
+    to RGB, honoring Adobe's inverted storage;
+  - `LoadJFIF` closes only a file it opened itself. Before, it also
+    closed the caller's file, and every caller then closed it again;
+  - `jpeg__Ident` accepts any `FF D8 FF` start rather than only JFIF.
+    It has no callers, since Import makes the user pick the type.
+- `atk/image/imgtest.c`: an optional output file, written through the
+  class's own `WriteNative`, so decode and encode can be checked
+  against another decoder.
+
+Verified with `imgtest`, comparing our decode and re-encode against
+ImageMagick's decode: progressive 34 dB PSNR, baseline 45, greyscale
+40, CMYK 38 (an inverted control scores 3.6). wdc confirmed it live:
+the Economist photo renders and other mail images are unchanged; a
+JPEG imported into an `image` inset survives an `.ez` save and reopen;
+and a TIFF exported as JPEG opens correctly in Preview.
+
+On Linux the same library is the distribution's `libjpeg-turbo`
+package (`libjpeg-dev` on Debian/Ubuntu, which installs libjpeg-turbo;
+`libjpeg-turbo-devel` on Fedora). Its headers and API are identical, so only a platform
+`system.mcr` needs `JPEGINCLUDES`/`JPEGLIB`.
+
+### 2026-11-16: `txtvinfo.h` installed
+
+`src/atk/text/Imakefile` now installs `txtvinfo.h` (textview's
+line-layout result, `struct formattinginfo`) into `include/atk`,
+alongside `txtstvec.h`, which it includes. `src/atk/adew/lsetv.c`
+reads it to measure a shrink-to-fit box's content with
+`textview_LineRedraw`. A tree built before this needs `make Makefile`
+and `make install` in `src/atk/text`, or a full `make World`, for adew
+to compile.
+
+### 2026-11-15: `htmlimg.do` and `htmlimgv.do`
+
+`src/atkams/messages/lib` builds two new dynamic classes: `htmlimage`
+(`htmlimg.ch`), an `image` carrying a percentage width, and its view
+`htmlimgview` (`htmlimgv.ch`), which scales it to the width layout
+gives it. `htmlatk.c` creates them by name with `class_NewObject`, so
+they are found through the `dlib/atk` index, not linked in. A tree
+built before this needs `make Makefile` and `make install` in
+`src/atkams/messages/lib`, or a full `make World`.
+
+### 2026-11-16: `gif_SetAlphaBackground`
+
+`gif.ch` gains a classprocedure, `SetAlphaBackground(long rgb)`,
+mirroring `png`'s: a GIF's transparent color is drawn in that color
+(default white). `htmlatk.c` calls it, so `gif.ih` must be
+reinstalled before `src/atkams/messages/lib` builds: `make install`
+in `src/atk/basics/common`, or a full `make World`.
+
+### 2026-11-30: `style_QuoteBar`
+
+`style.ch` gains a style flag, `style_QuoteBar` (bit 17), with the
+usual `AddQuoteBar`/`RemoveQuoteBar`/... macros; `style.c` reads and
+writes it as `QuoteBar` (datastreams and templates), and `lookz`
+lists it as "Quote Bar". `drawtxtv.c` draws a bar beside each line
+carrying it, one per enclosing style that adds it, at the left margin
+in effect where that style begins (recomputed at draw time through
+`text_ApplyEnvironment`; `text_statevector` is unchanged). No method
+or struct changes, so existing objects stay compatible, but
+`style.ih` must be reinstalled before `src/atkams/messages/lib`
+builds (`htmlatk.c` sets the flag): `make install` in
+`src/atk/support`, then rebuild `src/atk/text` and relink `runapp`,
+or a full `make World`.
+
+### 2026-11-30: `crlffilter.h` returns a seekable stream
+
+`src/atk/support/crlffilter.h` (trunk, 2026-08-17) normalized CRLF
+through a `funopen()` stream with no seek function, which made
+`image__Read`'s `fseek` back over its data fail: every `.ez` with an
+image inset failed to load. `crlffilter_fopen` now returns the file
+itself when it holds no CRLF, else an anonymous `tmpfile()` with the
+normalized text; both are ordinary seekable, descriptor-backed
+streams. Rebuild `src/atk/support` and relink `runapp`.

@@ -55,6 +55,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/adew
 #include <rm.ih>
 #include <valuev.ih>
 #include <text.ih>
+#include <textv.ih>
+#include <mark.ih>
+#include <txtvinfo.h>
+
 static int dolink(struct lsetview *self);
 static int initkids(struct lsetview *self, struct lset *ls);
 static int lookuptype(char *ty);
@@ -121,11 +125,283 @@ static struct view * makeview(struct lsetview *self, struct lset *ls)
 	}
 	if(self->app == NULL) self->app = self->child;
 	view_LinkTree(self->app,self);
+	/* htmlatk.c's HTML table rendering (roadmap.md item 2, added
+	   2026-09-25): a real <td bgcolor="..."> or style="background-
+	   color:..."> resolves to an X11 color string on this leaf's own
+	   lset (lset.ch's bgcolor field). Setting it here, once, on the
+	   real content view's own graphic state is the entire fix -- every
+	   ordinary WhitePattern-based erase that view already does
+	   (drawtxtv.c/textv.c, completely unmodified) fills using the
+	   view's CURRENT BACKGROUND pixel, not literally hardcoded white
+	   (confirmed in xgraphic.c: a WhitePattern fill sets the fill GC's
+	   foreground to self->backgroundpixel before drawing) -- so this
+	   one call is enough to recolor every line's erase, the trailing-
+	   garbage clear, and the below-last-line fill alike, with no
+	   changes to any shared text-rendering code. Every other lset
+	   caller in the tree leaves bgcolor empty and gets no call here at
+	   all, so this is purely additive.
+
+	   MUST run after view_LinkTree, not before (found live 2026-09-25,
+	   crashed on first real use against Book Rack): self->child's own
+	   graphic state (self->drawable's X display/colormap wiring) isn't
+	   set up until LinkTree actually inserts it into the real view
+	   hierarchy -- calling SetBackgroundColor on an unlinked child
+	   dereferences a null colormap pointer inside xgraphic's color-
+	   allocation code (xgraphic_ApproximateColor). Same root invariant
+	   as lsetview__DesiredSize's/lsetscrollcontent__DesiredSize's
+	   existing view_GetIM guards elsewhere in this file/lsetscrlc.c --
+	   see project memory project_lazy_linking_invariant.md -- just a
+	   new call site hitting it instead of a new guard being needed. */
+	if(ls->bgcolor[0] != '\0') {
+	    view_SetBackgroundColor(self->child, ls->bgcolor, 0, 0, 0);
+	    /* The leaf itself too, for the band placechild() erases
+	       around a shorter, valign-placed child. */
+	    lsetview_SetBackgroundColor(self, ls->bgcolor, 0, 0, 0);
+	}
 	self->mode = lsetview_FirstUpdate;
 	return self->child;
     }
     return NULL;
 }
+
+/* A view's natural one-line width, as a browser shrinks a box to fit
+   its content, or -1 when it can't be measured: not linked yet (see
+   lsetview__DesiredSize's view_GetIM guard) or not a kind known here.
+   A text view lays its first line out with no width limit
+   (textview_LineRedraw, as its own DesiredSize does for view_HeightSet)
+   plus its side margins; a line exactly that wide fits. A leaf adds its
+   padding and border; a side-by-side split adds its parts (a fixed one
+   by its pixel width), a stacked one takes the wider. */
+#define NATURAL_UNLIMITED 3000000	/* textv.c's UNLIMITED */
+static long NaturalWidth(struct view *v)
+{
+    if (v == NULL || view_GetIM(v) == NULL) return -1;
+    if (class_IsTypeByName(class_GetTypeName(v), "lsetview")) {
+	struct lsetview *lv = (struct lsetview *) v;
+	struct lset *ls = Data(lv);
+	long a, b, bw;
+	if (ls == NULL) return -1;
+	if (lv->mode == lsetview_IsSplit) {
+	    a = NaturalWidth(lv->header.lpair.obj[0]);
+	    b = NaturalWidth(lv->header.lpair.obj[1]);
+	    switch (ls->type) {
+		case lsetview_MakeHorzFixed: return (b < 0) ? -1 : ls->pct + b;
+		case lsetview_MakeHorzFixedRight: return (a < 0) ? -1 : a + ls->pct;
+		case lsetview_MakeHorz: return (a < 0 || b < 0) ? -1 : a + b;
+		default: return (a < 0 || b < 0) ? -1 : (a > b ? a : b);
+	    }
+	}
+	if (lv->child == NULL || (a = NaturalWidth(lv->child)) < 0) return -1;
+	bw = (ls->borderwidth > 0 && ls->bordercolor[0]) ? ls->borderwidth : 0;
+	return a + 2 * ls->padding + ls->padleft + ls->padright + 2 * bw;
+    }
+    if (class_IsTypeByName(class_GetTypeName(v), "textview")) {
+	struct textview *tv = (struct textview *) v;
+	struct text *t = (struct text *) view_GetDataObject(v);
+	struct formattinginfo info;
+	struct mark *tm;
+	long bx;
+	if (t == NULL) return -1;
+	bx = tv->hasApplicationLayer ? tv->bx : tv->ebx;
+	if (text_GetLength(t) == 0) return 2 * bx;
+	if ((tm = mark_New()) == NULL) return -1;
+	mark_SetPos(tm, 0);
+	textview_LineRedraw(tv, textview_GetHeight, tm, bx, 0, NATURAL_UNLIMITED,
+			    NATURAL_UNLIMITED, 0, NULL, NULL, &info);
+	mark_Destroy(tm);
+	return info.totalWidth + 2 * bx;
+    }
+    return -1;
+}
+
+/* The width an aligned leaf gives its child: contentwidth, or for a
+   shrink-to-fit leaf (lset.ch's shrinkwidth) the child's natural width
+   once it can be measured, contentwidth (htmlatk.c's estimate) until
+   then. */
+static long ContentWidth(struct lsetview *self)
+{
+    struct lset *ls = Data(self);
+    if (ls->shrinkwidth) {
+	long nw = NaturalWidth(self->child);
+	if (nw > 0) return nw;
+    }
+    return ls->contentwidth;
+}
+
+/* Shrinks *rr to where a leaf's content goes within the full
+   rectangle its parent split gave it, per the leaf's halign and valign
+   (lset.ch, added 2026-09-27 for htmlatk.c's table cells, roadmap.md
+   item 10) and padding, and fills the rest of the rectangle with the leaf's own
+   background (its bgcolor, set on self in makeview) so a cell's color
+   reaches the full row height. With neither set, *rr is untouched: the
+   child fills the whole rectangle and paints its own background, the
+   original behavior. When doErase is FALSE only the geometry is
+   computed. */
+static void placechild(struct lsetview *self, struct rectangle *rr, boolean doErase)
+{
+    struct lset *ls = Data(self);
+    struct rectangle full;
+    long dw, dh, slack;
+    if (ls == NULL || rr->width <= 0 || rr->height <= 0 || view_GetIM(self->app) == NULL)
+	return;
+    full = *rr;
+    /* Padding first, then alignment within what's left, as CSS places
+       content in a padded box. The other order took the padding out of
+       the content width: The Economist's 262px icon row, centered in a
+       cell padded 12px a side, lost its TikTok icon (2026-11-15). */
+    {
+	/* cellpadding (padding) plus the cell's own CSS padding per side */
+	long bw = (ls->borderwidth > 0 && ls->bordercolor[0]) ? ls->borderwidth : 0;
+	long pl = ls->padding + ls->padleft + bw, pr = ls->padding + ls->padright + bw;
+	long pt = ls->padding + ls->padtop + bw, pb = ls->padding + ls->padbottom + bw;
+	if (rr->width > pl + pr) { rr->left += pl; rr->width -= pl + pr; }
+	if (rr->height > pt + pb) { rr->top += pt; rr->height -= pt + pb; }
+    }
+    if (ls->halign != lset_HALIGN_NONE) {
+	long cw = ContentWidth(self);
+	if (cw > 0 && cw < rr->width) {
+	    if (ls->halign == lset_HALIGN_CENTER) rr->left += (rr->width - cw) / 2;
+	    else if (ls->halign == lset_HALIGN_RIGHT) rr->left += rr->width - cw;
+	    rr->width = cw;
+	}
+    }
+    if (ls->valign == lset_VALIGN_MIDDLE || ls->valign == lset_VALIGN_BOTTOM) {
+	view_DesiredSize(self->app, rr->width, rr->height, view_WidthSet, &dw, &dh);
+	if (dh > 0 && dh < rr->height) {
+	    slack = rr->height - dh;
+	    rr->top += (ls->valign == lset_VALIGN_BOTTOM) ? slack : slack / 2;
+	    rr->height = dh;
+	}
+    }
+    if (doErase && (rr->width != full.width || rr->height != full.height)) {
+	/* Its own color, set again here: a leaf holding this one sets
+	   this view's background to its own color when it makes it
+	   (makeview), and The Economist's white buttons, centered in a
+	   dark leaf, erased their padding dark (2026-11-15). */
+	if (ls->bgcolor[0] != '\0')
+	    lsetview_SetBackgroundColor(self, ls->bgcolor, 0, 0, 0);
+	lsetview_SetTransferMode(self, graphic_COPY);
+	lsetview_EraseRect(self, &full);
+    }
+}
+/* Rounded corners and a border along them (lset.ch's radius,
+   borderwidth, bordercolor), drawn over the leaf's full rectangle
+   after its child has drawn: a corner pixel outside the curve takes
+   the color behind the leaf, one on the border the border's, each
+   blended by 4x4 supersampling, since the X rounded-rectangle
+   primitives aren't antialiased. Pixels are grouped by blended color
+   so each color is set once per corner set. */
+#define RR_SUB 4
+#define RR_NCOV (RR_SUB * RR_SUB)
+#define RR_MAXRADIUS 64
+
+static void ResolveRGB(struct lsetview *self, char *name, long rgb[3])
+{
+    lsetview_SetForegroundColor(self, name, 0, 0, 0);
+    lsetview_GetForegroundColor(self, NULL, &rgb[0], &rgb[1], &rgb[2]);
+}
+
+/* The color behind a leaf: the nearest enclosing leaf's background
+   (the table cell it sits in), else white, the message's. */
+static void OuterRGB(struct lsetview *self, long rgb[3])
+{
+    struct view *v;
+    for (v = self->header.view.parent; v; v = v->parent) {
+	if (class_IsTypeByName(class_GetTypeName(v), "lsetview")) {
+	    struct lset *pl = (struct lset *) v->dataobject;
+	    if (pl && pl->bgcolor[0]) { ResolveRGB(self, pl->bgcolor, rgb); return; }
+	}
+    }
+    ResolveRGB(self, "white", rgb);
+}
+
+static void DrawRoundedBox(struct lsetview *self, struct rectangle *full)
+{
+    struct lset *ls = Data(self);
+    static short key[RR_MAXRADIUS][RR_MAXRADIUS];
+    static char present[RR_NCOV + 1][RR_NCOV + 1];
+    long L = full->left, T = full->top, w = full->width, h = full->height;
+    long r = ls->radius, bw = 0, i, j, k, no, nr, ni, sx, sy, c;
+    long outer[3], fill[3], border[3], rgb[3];
+    double rin2, rout2, dx, dy, d2;
+
+    if (ls->borderwidth > 0 && ls->bordercolor[0]) bw = ls->borderwidth;
+    if (r > w / 2) r = w / 2;
+    if (r > h / 2) r = h / 2;
+    if (r > RR_MAXRADIUS) r = RR_MAXRADIUS;
+    if (r <= 0 && bw <= 0) return;
+    OuterRGB(self, outer);
+    if (ls->bgcolor[0]) ResolveRGB(self, ls->bgcolor, fill);
+    else for (c = 0; c < 3; ++c) fill[c] = outer[c];
+    if (bw > 0) ResolveRGB(self, ls->bordercolor, border);
+    lsetview_SetTransferMode(self, graphic_COPY);
+
+    /* The straight stretches of the border. */
+    if (bw > 0) {
+	lsetview_SetForegroundColor(self, NULL, border[0], border[1], border[2]);
+	if (w > 2 * r) {
+	    lsetview_FillRectSize(self, L + r, T, w - 2 * r, bw, lsetview_BlackPattern(self));
+	    lsetview_FillRectSize(self, L + r, T + h - bw, w - 2 * r, bw, lsetview_BlackPattern(self));
+	}
+	if (h > 2 * r) {
+	    lsetview_FillRectSize(self, L, T + r, bw, h - 2 * r, lsetview_BlackPattern(self));
+	    lsetview_FillRectSize(self, L + w - bw, T + r, bw, h - 2 * r, lsetview_BlackPattern(self));
+	}
+    }
+    if (r <= 0) { lsetview_SetForegroundColor(self, "black", 0, 0, 0); return; }
+
+    /* Classify the top-left corner's pixels, from the curve's center
+       at (r, r); the other corners mirror it. */
+    rout2 = (double) r * r;
+    rin2 = (bw > 0 && r > bw) ? (double) (r - bw) * (r - bw) : (bw > 0 ? -1.0 : rout2);
+    memset(present, 0, sizeof(present));
+    for (j = 0; j < r; ++j)
+	for (i = 0; i < r; ++i) {
+	    no = nr = 0;
+	    for (sy = 0; sy < RR_SUB; ++sy)
+		for (sx = 0; sx < RR_SUB; ++sx) {
+		    dx = r - (i + (sx + 0.5) / RR_SUB);
+		    dy = r - (j + (sy + 0.5) / RR_SUB);
+		    d2 = dx * dx + dy * dy;
+		    if (d2 > rout2) ++no;
+		    else if (d2 > rin2) ++nr;
+		}
+	    key[j][i] = (short) (no * (RR_NCOV + 1) + nr);
+	    present[no][nr] = 1;
+	}
+    for (no = 0; no <= RR_NCOV; ++no)
+	for (nr = 0; nr + no <= RR_NCOV; ++nr) {
+	    if (!present[no][nr] || (no == 0 && nr == 0)) continue;
+	    ni = RR_NCOV - no - nr;
+	    for (c = 0; c < 3; ++c)
+		rgb[c] = (outer[c] * no + border[c] * nr + fill[c] * ni) / RR_NCOV;
+	    lsetview_SetForegroundColor(self, NULL, rgb[0], rgb[1], rgb[2]);
+	    k = no * (RR_NCOV + 1) + nr;
+	    for (j = 0; j < r; ++j)
+		for (i = 0; i < r; ++i) {
+		    if (key[j][i] != k) continue;
+		    lsetview_FillRectSize(self, L + i, T + j, 1, 1, lsetview_BlackPattern(self));
+		    lsetview_FillRectSize(self, L + w - 1 - i, T + j, 1, 1, lsetview_BlackPattern(self));
+		    lsetview_FillRectSize(self, L + i, T + h - 1 - j, 1, 1, lsetview_BlackPattern(self));
+		    lsetview_FillRectSize(self, L + w - 1 - i, T + h - 1 - j, 1, 1, lsetview_BlackPattern(self));
+		}
+	}
+    lsetview_SetForegroundColor(self, "black", 0, 0, 0);
+}
+
+/* A leaf's rounded corners and border, after its child has drawn: on
+   the first draw (lsetview__Update) as well as on redraws, or the
+   first view of a message showed square buttons. */
+static void DrawLeafDecor(struct lsetview *self)
+{
+    struct lset *ls = Data(self);
+    struct rectangle rr;
+    if (ls && (ls->radius > 0 || ls->borderwidth > 0)) {
+	lsetview_GetLogicalBounds(self, &rr);
+	DrawRoundedBox(self, &rr);
+    }
+}
+
 int lsetview_SetMode(struct lsetview *self, int mode)
 {
 self->mode = mode;
@@ -145,13 +421,29 @@ static int initkids(struct lsetview *self, struct lset *ls)
 	struct lsetview *v1,*v2;
 	v1 = lsetview_Create(self->level+1,(struct lset *) ls->left,(struct view *)self);
 	v2 = lsetview_Create(self->level+1,(struct lset *)ls->right,(struct view *)self);
+	{
+	/* lpair_NOBAR and lpair_VCENTER (lpair.ch) are bits on the same
+	   moveable parameter, not separate flags -- see lpair_NOBAR's
+	   comment there for why (a real extra struct field rippled
+	   sizeof(struct lpair) through frame.ch's embedding and every
+	   descendant, and blew up live as a version-mismatch segfault). */
+	int mv = TRUE | (ls->nobar ? lpair_NOBAR : 0) | (ls->vcenter ? lpair_VCENTER : 0) | (ls->autoheight ? lpair_AUTOHEIGHT : 0) | (ls->noseam ? lpair_NOSEAM : 0);
 	if(ls->type == lsetview_MakeHorz)
-	    lsetview_HSplit(self,v1,v2,ls->pct,TRUE);
+	    lsetview_HSplit(self,v1,v2,ls->pct,mv);
+	else if(ls->type == lsetview_MakeHorzFixed) {
+	    /* ls->pct is a pixel bsize here, not a percentage -- see
+	       lsetview_MakeHorzFixed's own comment in lsetv.ch. */
+	    lsetview_HTFixed(self,v1,v2,ls->pct,mv);
+	} else if(ls->type == lsetview_MakeHorzFixedRight)
+	    lsetview_HFixed(self,v1,v2,ls->pct,mv);
+	else if(ls->type == lsetview_MakeVertFixed)
+	    lsetview_VTFixed(self,v1,v2,ls->pct,mv);
 	else
-	    lsetview_VSplit(self,v1,v2,ls->pct,TRUE);
+	    lsetview_VSplit(self,v1,v2,ls->pct,mv);
+	}
 	self->mode = lsetview_IsSplit;
 	lsetview_WantUpdate(self,self);
-    }	
+    }
 static int dolink(struct lsetview *self)
 {
     struct lset *ls;
@@ -205,7 +497,8 @@ struct view *vw;
 		DeleteMode = NULL;
 		return (struct view *)self;
 	    }
-	    return(view_Hit(self->app,action,x,y,numberOfClicks));
+	    /* The child may sit offset within this leaf (placechild). */
+	    return(view_Hit(self->app,action,view_EnclosedXToLocalX(self->app,x),view_EnclosedYToLocalY(self->app,y),numberOfClicks));
         default:
 	    if(DeleteMode ){
 		message_DisplayString(NULL,0,"Delete Mode Canceled");
@@ -411,6 +704,129 @@ int lsetview_Paste(struct lsetview *self)
 
 }
 
+/* An HTML row's top meets the top of its text line (lset.ch's
+   toporigin); every other lset hangs below the baseline as before. */
+void lsetview__GetOrigin(struct lsetview *self, long width, long height, long *originX, long *originY)
+{
+    *originX = 0;
+    *originY = 0;
+    if (Data(self) && Data(self)->toporigin)
+        *originY = (height / 2 < lset_TOPORIGIN) ? height / 2 : lset_TOPORIGIN;
+}
+
+/* Added 2026-08-16 (html branch, lset-table-reflow task): lsetview had
+   no DesiredSize override at all, so it inherited lpair's unmodified --
+   lpair__DesiredSize only ever looks at self->obj[0]/self->obj[1] (the
+   two split children of an INTERNAL split node); for a bare LEAF
+   lsetview (self->mode != lsetview_IsSplit, obj[0]/obj[1] both NULL,
+   the real content living in self->child instead), lpair's fallback
+   branch just echoes back whatever height/width it was asked for
+   (capped at a hardcoded 256px if the input exceeds 2048), never once
+   consulting self->child's real content size. That silently broke any
+   attempt to auto-size an lset leaf to its actual content (confirmed
+   live: a real HTML-table-as-lset render collapsed to a wall of empty
+   divider lines with real text data proven present but never
+   reflected in reported height -- see revival/doc/lset-table-reflow-
+   gate1/2-report.md and htmlatk.h's judgment-call log on the html
+   branch for the full investigation this fixes).
+
+   Modeled directly on celview__DesiredSize (celv.c), a sibling adew
+   class that already solves exactly this problem correctly: forward
+   straight to the real child view's own DesiredSize when this is a
+   leaf hosting real content, and only fall back to the inherited
+   split-partitioning behavior for genuine internal split nodes (or a
+   not-yet-linked/empty leaf with no child at all, where there is
+   nothing real to forward to). Unlike cel, lset has no desw/desh
+   fixed-size-override fields, so there's no "explicit pinned size"
+   case to check first -- if there's a real child, always defer to it.
+   This is purely additive: internal split nodes (self->mode ==
+   lsetview_IsSplit) are untouched, falling through to super_DesiredSize
+   (lpair's existing, already-correct percentage-split behavior)
+   exactly as before this change. */
+/* Offers this wide are natural-width probes, not real space (see
+   NaturalWidth's NATURAL_UNLIMITED; htmlimgv.c draws the same line). */
+#define NATURAL_PROBE_MIN 100000
+
+enum view_DSattributes lsetview__DesiredSize(struct lsetview *self, long width, long height, enum view_DSpass pass, long *dWidth, long *dHeight)
+{
+    enum view_DSattributes result;
+    self->sizepending = FALSE; /* matches celview__DesiredSize's own reset -- a real query is happening now, so any pending WantNewSize escalation has been serviced. Without this, WantNewSize's debounce guard would latch TRUE forever after the first call and never escalate again. */
+    /* CORRECTION (2026-09-25, found chasing a live click-scroll crash
+       into a not-yet-rendered part of a Book Rack tableau): recursing
+       into self->child before it's linked (view_GetIM NULL) can reach
+       real drawing code -- same lazy-linking hazard already guarded in
+       lsetscrollcontent__DesiredSize (lsetscrlc.c) and matte__DesiredSize
+       (matte.c); this leaf case had the same unconditional recursion
+       they were fixed for. Falls through to super_DesiredSize's safe
+       default, exactly like the existing "no child at all" case below,
+       and self-corrects on the next real layout pass once linked. */
+    if (self->mode != lsetview_IsSplit && self->child && view_GetIM(self->child)) {
+	struct lset *ls = Data(self);
+	long w = width, h = height;
+	/* A rounded border pads its child too, as in placechild(). */
+	long bw = (ls->borderwidth > 0 && ls->bordercolor[0]) ? ls->borderwidth : 0;
+	long padw = 2 * ls->padding + ls->padleft + ls->padright + 2 * bw;
+	long padh = 2 * ls->padding + ls->padtop + ls->padbottom + 2 * bw;
+	/* Ask the child about the space placechild() will actually give
+	   it: the width less padding on each side, then no more than the
+	   aligned contentwidth. */
+	long cw = (ls->halign != lset_HALIGN_NONE) ? ContentWidth(self) : 0;
+	if (padw > 0 && w > padw) w -= padw;
+	if (cw > 0 && cw < w)
+	    w = cw;
+	if (padh > 0 && h > padh) h -= padh;
+	result = view_DesiredSize(self->child, w, h, pass, dWidth, dHeight);
+	*dWidth += padw;
+	/* An aligned leaf fills the width it's offered and places its
+	   child within it, so that width is what it wants. Reporting the
+	   child's narrower width instead made text embedding the leaf
+	   give it only that much, with nothing to align within (The
+	   Economist's 166px icon block, 2026-09-28). */
+	/* Except to a natural-width probe (NaturalWidth lays text out at
+	   an unlimited width, NATURAL_UNLIMITED): there the leaf's width
+	   is its content's plus padding.  Echoing the probe's width made
+	   a shrink-to-fit box around one -- Amazon's Track package
+	   button, a rounded cell holding a link button -- measure
+	   millions of pixels wide and span its column (2026-11-16). */
+	if (cw > 0 && *dWidth < width)
+	    *dWidth = (width >= NATURAL_PROBE_MIN) ? cw + padw : width;
+	*dHeight += padh;
+	/* An HTML cell's height="N" (lset.ch's minheight) is a floor. */
+	if (ls->minheight > *dHeight) *dHeight = ls->minheight;
+	if (ls->fixedheight > 0) *dHeight = ls->fixedheight;
+	return result;
+    }
+    result = super_DesiredSize(self, width, height, pass, dWidth, dHeight);
+    if (self->mode != lsetview_IsSplit && Data(self) && Data(self)->fixedheight > 0)
+	*dHeight = Data(self)->fixedheight;
+    /* A split's own composed minwidth (BuildLsetChain/BuildLsetGrid,
+       htmlatk.c -- bottom-up sum/max of a real HTML table's declared
+       column widths) is a genuine floor lpair's own DesiredSize above
+       never looks at: lpair only ever sums/maxes its two children's
+       OWN independently-reported sizes, and a plain text-column child
+       has no floor of its own (textview just reflows to fit whatever
+       it's offered) -- so a split combining a fixed-width image column
+       with a flowing text column never asked for more than it was
+       casually offered, no matter how wide the table's declared column
+       widths actually were. Found live 2026-09-25 (Book Rack's book-
+       review card pairs, TryPairFloatedTables/htmlatk.c): row->minwidth
+       verified correctly composed to 580 (htmlatktest.test dump), but
+       every split beneath the row root reported nothing close to that,
+       so ordinary percentage division crushed the text column to a
+       sliver and the two floated cards never got their own real 290px
+       columns either -- exactly the "single narrow stacked column,
+       misaligned image/text" symptom reported live. Only *dWidth is
+       bumped, never *dHeight -- minwidth is a horizontal-only floor by
+       definition (lset.ch), and super_DesiredSize's own height result
+       (from summing/maxing real child content) is already correct. */
+    if (self->mode == lsetview_IsSplit) {
+	long mw = Data(self)->minwidth;
+	if (mw > *dWidth) *dWidth = mw;
+	if (Data(self)->minheight > *dHeight) *dHeight = Data(self)->minheight;
+    }
+    return result;
+}
+
 void lsetview__Update(struct lsetview *self)
 {
  /*   lsetview_RestoreGraphicsState(self); */
@@ -425,11 +841,17 @@ void lsetview__Update(struct lsetview *self)
 	    {
 	    struct rectangle rr;
 	    long foo1,foo2;
-	    lsetview_GetVisualBounds(self,&rr);
+	    /* Logical bounds, as FullUpdate uses: a leaf first drawn while
+	       partly clipped by the cell holding it got a child too short
+	       for its one line, and LinkedIn's white buttons showed their
+	       border but no label until a redraw (2026-11-15). */
+	    lsetview_GetLogicalBounds(self,&rr);
+	    placechild(self, &rr, TRUE);
 	    view_InsertView(self->app, self, &rr);
 	    view_RetractViewCursors(self->app,self->app);
 	    view_DesiredSize(self->app,rr.width,rr.height,view_NoSet,&foo1,&foo2);
 	    view_FullUpdate(self->app, view_FullRedraw,0,0,0,0);
+	    DrawLeafDecor(self);
 
 	    if(self->mode == lsetview_FirstUpdate && ls->application == CEL &&
 	       self->HasFocus)
@@ -444,9 +866,19 @@ void lsetview__Update(struct lsetview *self)
 	case lsetview_IsSplit:
             if(cursor_IsPosted(self->cursor))
                 lsetview_RetractCursor(self,self->cursor);
-	    if(self->header.lpair.objsize[1] > 0 &&   ls->pct != self->header.lpair.objsize[1]){
-		ls->pct = self->header.lpair.objsize[1];
-		lset_NotifyObservers(ls,0);
+	    {
+		/* lpair_TOPFIXED (our two *Fixed types) stores its live
+		   size in objsize[0], not objsize[1] -- lpair__SetUp
+		   (lpair.c:504-510) sets objsize[0]=bsize/objsize[1]=0
+		   for TOPFIXED, the mirror image of PERCENTAGE's
+		   objsize[1]=pct/objsize[0]=0. Same live-drag-to-
+		   dataobject sync as before, just watching the other
+		   slot for our two fixed-pixel types. */
+		int fixedIdx = (ls->type == lsetview_MakeHorzFixed || ls->type == lsetview_MakeVertFixed) ? 0 : 1;
+		if(self->header.lpair.objsize[fixedIdx] > 0 && ls->pct != self->header.lpair.objsize[fixedIdx]){
+		    ls->pct = self->header.lpair.objsize[fixedIdx];
+		    lset_NotifyObservers(ls,0);
+		}
 	    }
             super_Update(self); return ;
         case lsetview_MakeVert:
@@ -486,15 +918,44 @@ void lsetview__FullUpdate(struct lsetview *self, enum view_UpdateType type, long
 /*	lsetview_RestoreGraphicsState(self); */
 /*	lsetview_GetVisualBounds(self,&rr); */
 	lsetview_GetLogicalBounds(self,&rr);
+	placechild(self, &rr, type == view_FullRedraw || type == view_PartialRedraw);
 	view_InsertView(self->app, self, &rr);
 	view_RetractViewCursors(self->app,self->app);
 	view_DesiredSize(self->app,width,height,view_NoSet,&foo1,&foo2);
-	view_FullUpdate(self->app,type,left,top,width,height);
+	/* CORRECTION (2026-09-25, found live -- Book Rack's tableau
+	   horizontal scrollbar, endzone-jump-back-to-left-margin misdraw):
+	   a view_FullRedraw caller is not required to supply a real
+	   rectangle -- lpair__FullUpdate (lpair.c) has an identical,
+	   pre-existing workaround with the same reasoning ("there are a
+	   few places (drawtxtv.c) where view_FullRedraw ... types get
+	   sent with 0 by 0 rectangles"), recomputing its own real
+	   rectangle instead of forwarding the caller's. This function
+	   never had that guard: it forwarded left/top/width/height
+	   straight to self->app (real content, e.g. a textview)
+	   unconditionally. lsetscrlc.c's own place_inner()/Update() (the
+	   scrollable-tableau wrapper's established "genuinely repaint
+	   yourself now" idiom, matching celv.c/imagev.c/colorv.c
+	   elsewhere) calls view_FullUpdate(self->inner, view_FullRedraw,
+	   0,0,0,0) on every pan -- a 0x0 rectangle silently skipped the
+	   actual pixel repaint of self->app's real content, leaving
+	   stale pixels from the previous pan position on screen. Use the
+	   real, just-computed rr for view_FullRedraw; every other type
+	   (PartialRedraw et al.) keeps forwarding the caller's own
+	   rectangle unchanged, since only FullRedraw callers are allowed
+	   to send a meaningless one. */
+	if (type == view_FullRedraw)
+	    view_FullUpdate(self->app,type,rr.left,rr.top,rr.width,rr.height);
+	else
+	    view_FullUpdate(self->app,type,left,top,width,height);
+	if (type == view_FullRedraw || type == view_PartialRedraw)
+	    DrawLeafDecor(self);
     }
     else if (self->mode == lsetview_IsSplit){
         super_FullUpdate(self,type,left,top,width,height);
     }
-    else lsetview_Update(self);
+    else {
+	lsetview_Update(self);
+    }
 }
 void lsetview__ObservedChanged(struct lsetview *self, struct observable *changed, long value)
     {
@@ -542,10 +1003,16 @@ void lsetview__ObservedChanged(struct lsetview *self, struct observable *changed
 		cursor_SetStandard(self->cursor,Cursor_Arrow);
 		dolink(self);
 	    }
-	    else if(Data(self)->pct != self->header.lpair.objsize[1]){
-		self->header.lpair.objsize[1] =  Data(self)->pct ;
-		self->header.lpair.needsfull = 1;
-		lsetview_WantUpdate(self,self);
+	    else {
+		/* Same objsize[0]-vs-[1] distinction as lsetview__Update
+		   above -- ls was already fetched as Data(self) at this
+		   function's top. */
+		int fixedIdx = (ls->type == lsetview_MakeHorzFixed || ls->type == lsetview_MakeVertFixed) ? 0 : 1;
+		if(ls->pct != self->header.lpair.objsize[fixedIdx]){
+		    self->header.lpair.objsize[fixedIdx] = ls->pct;
+		    self->header.lpair.needsfull = 1;
+		    lsetview_WantUpdate(self,self);
+		}
 	    }
 
 	    super_ObservedChanged(self, changed, value);
@@ -644,6 +1111,7 @@ boolean lsetview__InitializeObject(struct classheader *classID, struct lsetview 
     self->promptforparameters = 0;
     self->pdoc = NULL;
     self->level = 0;
+    self->sizepending = FALSE;
     DeleteMode = NULL;
     return TRUE;
 }
@@ -667,10 +1135,44 @@ void lsetview__LinkTree(struct lsetview *self, struct view *parent)
 	view_LinkTree(self->child,self);
     if(self->mode == lsetview_NeedLink) dolink(self);
 }
+/* Added 2026-08-16, same session/investigation as the DesiredSize
+   override above: this only ever handled the "redraw myself" half of
+   a size-change notification (mode=UpdateView + a local WantUpdate),
+   never the "tell my parent to re-layout around me" half. view's own
+   base implementation (view__WantNewSize, view.c) climbs exactly one
+   level to self->parent when self==requestor; celview__WantNewSize
+   (celv.c) calls this via super_WantNewSize(self,self) in addition to
+   its own local bookkeeping. lsetview never made that call at all, so
+   an embedding container (e.g. a text object that reserved space for
+   this lset before its real content had linked/loaded) was never told
+   to re-ask once the real size became known -- confirmed live: text
+   content rendered correctly at its real size once this leaf's
+   DesiredSize fix landed, but the surrounding blank space reserved by
+   the embedding text object never shrank to match, and its scrollbar
+   (sized from the same stale reservation) didn't reflect true content
+   size either. Fix: escalate via the real WantNewSize chain too, not
+   just a same-level WantUpdate -- same shape as celview's fix for the
+   identical problem in a sibling class. */
 void lsetview__WantNewSize(struct lsetview *self, struct view *requestor)
 {
 	self->mode = lsetview_UpdateView;
 	lsetview_WantUpdate(self,self);
+	/* Debounced exactly like celview__WantNewSize (celv.c) -- omitting
+	   this guard on the first attempt at this fix caused a real,
+	   confirmed infinite loop: escalating unconditionally on every
+	   call let some downstream re-layout reaction re-trigger another
+	   WantNewSize before this one had even been serviced, observed
+	   live via lldb as lsetview__DesiredSize firing hundreds of times
+	   a second with identical width/height across a small rotating
+	   set of self pointers -- a resonant ping-pong, not real work.
+	   sizepending is reset to FALSE at the top of
+	   lsetview__DesiredSize (a real query happening now means
+	   whatever was pending has been serviced), so at most one
+	   escalation is ever in flight per leaf at a time. */
+	if (!self->sizepending) {
+	    super_WantNewSize(self,self);
+	    self->sizepending = TRUE;
+	}
 }
 boolean lsetview__InitializeClass(struct classheader *classID)
 {

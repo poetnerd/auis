@@ -47,6 +47,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <point.h>
 #include <rect.h>
 #include <scroll.eh>
+
 static void CancelScrollEvent(struct scroll *self);
 static void CheckBars(struct scroll *self, enum view_MouseAction action, long x, long y);
 static boolean CheckEndZones(struct scroll *self, enum view_MouseAction action, long x, long y);
@@ -76,7 +77,7 @@ static void get_interface();
 static void getinfo();
 static void move_elevator();
 static void set_frame();
-static int what_is_at();
+static long what_is_at();
 
 #define ENDTOBARSPACE 4
 #define MINDOTLENGTH 6
@@ -543,6 +544,27 @@ long scroll__GetViewPadding(struct scroll *self)
     return self->viewPadding;
 }
 
+/* See scroll.ch's own 2026-09-22 comment -- a pure addition alongside
+   the ScrollDrawBorders profile default, not a replacement: nothing
+   else calls this, so nothing else's behavior changes. */
+void scroll__SetDrawBorder(struct scroll *self, boolean draw)
+{
+    self->drawborder = draw;
+    /* See InitPrefs's own matching check (2026-09-23) -- once anything
+       has explicitly called this, InitPrefs's profile-default assignment
+       backs off permanently, so an override made before this instance's
+       first-ever FullUpdate (the common case for a subclass deciding its
+       border from construction-time/geometry data) isn't silently
+       clobbered the moment InitPrefs finally runs. */
+    self->drawborderoverridden = TRUE;
+    scroll_WantUpdate(self, self);
+}
+
+boolean scroll__GetDrawBorder(struct scroll *self)
+{
+    return self->drawborder;
+}
+
 void scroll__SetEndZoneLength(struct scroll *self, long newLength)
 {
     self->endzoneLength = newLength;
@@ -611,7 +633,21 @@ static long bar_height(struct scroll *self, int side)
     }      
 }
 
-static void set_frame(struct scroll *self, int side, int posn, long coord)
+/* CORRECTION (2026-09-25, elevator-drag-into-endzone-warps-to-top
+   investigation): posn was declared `int`, but every caller passes a
+   `long` (seen.beg, total.beg/end, what_is_at()'s return) -- silently
+   truncated on entry, then the already-truncated value was forwarded
+   through the untyped `SetFrame` function pointer to textv.c's
+   setframe(), whose real second parameter is `long position`, a second
+   mismatch on top of the first. With the elevator-drag scroll-weight
+   correction (textv.c, 2026-09-24) encoded positions routinely reach
+   hundreds of millions to low billions (position<<FINESCROLL plus a
+   large embedded view's own pixel-height weight), so this wraps once a
+   drag target crosses INT_MAX -- same LP64-truncation bug class as this
+   project's other fixed sites (see memory: LP64 Missing Prototypes,
+   LP64 printf id truncation). Widening to `long` fixes both mismatches
+   at once. */
+static void set_frame(struct scroll *self, int side, long posn, long coord)
 {
     void (*real_setframe)();
     int type = Type[side];
@@ -649,7 +685,19 @@ static void endzone(struct scroll *self, int side, int end, enum view_MouseActio
     }
 }
 
-static int what_is_at(struct scroll *self, int side, int coord)
+/* CORRECTION (2026-09-24, found while routing HandleThumbing's drag
+   math through this function): declared/defined to return int, but
+   real_what is a long-returning function pointer -- silently truncated
+   on this LP64 platform (int=32, long=64 bits). Harmless for every
+   position value seen so far (this document's largest encoded position
+   is ~188M, well under INT_MAX), but a real latent bug for a
+   sufficiently long document, and now feeds HandleThumbing's drag
+   target directly rather than just an immediate set_frame() call, so
+   worth fixing at the same time rather than leaving a second
+   LP64-truncation site to rediscover later. coord widened to long to
+   match (was truncating callers' long track-pixel values down to int
+   on the way in, same class of issue, same fix). */
+static long what_is_at(struct scroll *self, int side, long coord)
 {
     long (*real_what)();
     int type = Type[side];
@@ -1239,7 +1287,16 @@ static void InitPrefs(struct scroll *self)
     graphicIsMono = graphic_DisplayClass(scroll_GetDrawable(self)) & graphic_Monochrome;
     mono = environ_GetProfileSwitch("MimicOldScrollbar", graphicIsMono ? TRUE : FALSE);
 
-    self->drawborder = environ_GetProfileSwitch("ScrollDrawBorders", mono ? MONODRAWBORDERS : COLORDRAWBORDERS);
+    /* CORRECTION (2026-09-23, found live-testing via lsetscrollview --
+       a subclass that calls SetDrawBorder before this instance's first
+       real paint had its choice silently overwritten right here, since
+       this runs unconditionally the first time FullUpdate ever executes
+       -- the "scrollbar/frame briefly shows then gets wiped, leaving
+       redraw artifacts" bug). Skip only when an explicit override has
+       already been recorded (scroll__SetDrawBorder); ordinary instances
+       that never call SetDrawBorder are completely unaffected. */
+    if (!self->drawborderoverridden)
+        self->drawborder = environ_GetProfileSwitch("ScrollDrawBorders", mono ? MONODRAWBORDERS : COLORDRAWBORDERS);
     self->prefs=sbutton_GetNewPrefs(scrollbar);
     if(self->prefs==NULL) return;
     if (mono) {
@@ -1609,21 +1666,51 @@ static void HandleThumbing(struct scroll *self, enum view_MouseAction action, lo
     
     if (action == view_LeftMovement || action == view_RightMovement) {
 
+	/* CORRECTION (2026-09-24, superseding this session's own earlier
+	   2026-09-23/09-24 attempts -- see fossil history for the full
+	   trail, kept here only as the final diagnosis): what_is_at() was
+	   tried here and made things WORSE ("bounces around, doesn't
+	   correlate with the mouse, elevator gets stuck") -- it isn't a
+	   general "document position at this track coordinate" oracle, it
+	   only ever resolves pixels already present in the CURRENTLY
+	   rendered self->lines[]. Click/repeat (DoRepeatScroll) only gets
+	   away with it because self->hitcoord stays FIXED across many
+	   timer ticks while set_frame()+im_ForceUpdate() re-renders the
+	   view closer each tick -- a converging feedback loop, not a
+	   single lookup. A drag's `coord` changes every event with no such
+	   convergence, so each call was resolving an arbitrary pixel of
+	   whatever the PREVIOUS event happened to leave on screen, with no
+	   relation to where the mouse actually is along the whole track.
+
+	   from_bar_to_range() is the right tool after all -- confirmed via
+	   a live trace to be smooth and monotonic
+	   with coord throughout every capture, unlike what_is_at() here.
+	   Its only real problem was downstream: centering des->seen.beg on
+	   posn via `- self->seenLength/2` (and, briefly, clamping using
+	   self->seenLength again) pulled in seenLength -- captured once,
+	   at drag-start, from getinfo()'s character-count-based seen width
+	   wherever the drag happened to begin, and confirmed to vary by
+	   three orders of magnitude across this document depending on
+	   local content density (as little as ~1 character's worth over
+	   the huge embedded table, ~780 over the dense multi-language
+	   footer). Dropping the centering and using posn directly as the
+	   target -- exactly how click/repeat already uses its own resolved
+	   position directly, no centering -- removes seenLength from the
+	   navigation math entirely; it's still used below only for the
+	   elevator's own drawn/visual size, a cosmetic-only concern.
+
+	   RESOLVED 2026-09-25 (1f71b5b4c9): the remaining "stuck at
+	   bottom" with this form was downstream of this function, in
+	   set_frame()'s int/long truncation and textv.c's setframe()
+	   resetting its offset past the document end. */
 	posn = from_bar_to_range(self, self->side, cur, coord);
-	if(ABS(posn-cur->seen.beg+self->seenLength/2)>=self->seenLength/10) {
+	if(ABS(posn-cur->seen.beg)>=MAX(1,self->seenLength/10) || posn==cur->total.beg || posn==cur->total.end) {
 	    int location=self->current.location;
-	    
-	    des->seen.beg = posn-self->seenLength/2;
-	    if (des->seen.beg < des->total.beg) {
-		des->seen.beg = des->total.beg;
-		des->seen.end = MIN(des->total.end, des->seen.beg + self->seenLength);
-	    }
-	    else if (des->seen.beg > des->total.end) {
-		des->seen.beg = des->total.end;
-		des->seen.end = des->total.end;
-	    }
-	    else
-		des->seen.end = MIN(des->total.end, des->seen.beg + self->seenLength);
+
+	    des->seen.beg = posn;
+	    if (des->seen.beg < des->total.beg) des->seen.beg = des->total.beg;
+	    else if (des->seen.beg > des->total.end) des->seen.beg = des->total.end;
+	    des->seen.end = MIN(des->total.end, des->seen.beg + self->seenLength);
 	    for (i = 0; i < scroll_SIDES; i++)  {
 		if ((location & (1<<i)) && Type[i] == Type[self->side])  {
 		    if (self->thumbScroll && (self->lastaction==view_LeftDown || (self->emulation && self->lastaction==view_RightDown)))  {
@@ -1637,8 +1724,11 @@ static void HandleThumbing(struct scroll *self, enum view_MouseAction action, lo
 	}
     } else { /* this is an up transition */
 	im_SetWindowCursor(self->header.view.imPtr, NULL);
-	
-	des->seen.beg =  from_bar_to_range(self, self->side, cur, coord) - self->seenLength/2;
+
+	/* Same fix as the MOVE branch above, same reasoning (2026-09-24) --
+	   see its own comment for the full story: from_bar_to_range(),
+	   used directly with no seenLength centering. */
+	des->seen.beg = from_bar_to_range(self, self->side, cur, coord);
 	if (des->seen.beg < des->total.beg)
 	    des->seen.beg = des->total.beg;
 	else if (des->seen.beg > des->total.end) {

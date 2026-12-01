@@ -1,5 +1,5 @@
 /* imgtest -- standalone decode-only regression driver for the `image`
-   inset's importer classes (imagev/tif/faces/pbm/...). Loads a file
+   inset's importer classes (gif/jpeg/png/tif/pbm/...). Loads a file
    through the real image_Load()/image_Duplicate()/image_Compress()
    sequence used by imagev.c's Import_Cmd, entirely off-screen (no
    X11), and reports the result as "KEY: value" lines so a test
@@ -9,9 +9,15 @@
    correctly on screen, only that the importer produced sane pixel
    data.
 
-   Usage: imgtest classname filename
+   Usage: imgtest classname filename [outfile]
      classname is the image subclass to instantiate directly, e.g.
-     "imagev" (auto-detects format from file header) or "tif".
+     "jpeg" or "tif".  Nothing detects the format from the file: the
+     class must match it, as with Import, which makes the user pick.
+     A class that is not an image (such as the view "imagev") is
+     refused; it used to crash with a bus error.
+     With outfile, the loaded image is also written there through the
+     class's own WriteNative (a "jpeg" writes a JPEG), so its pixels
+     can be compared with another decoder's.
 */
 
 #include <stdio.h>
@@ -31,8 +37,8 @@ static const char *TypeName(unsigned int t)
 {
 	switch (t) {
 	case 0: return "IBITMAP";
-	case 1: return "IRGB";
-	case 2: return "IGREYSCALE";
+	case 1: return "IGREYSCALE";
+	case 2: return "IRGB";
 	case 3: return "ITRUE";
 	default: return "UNKNOWN";
 	}
@@ -63,8 +69,8 @@ int main(int argc, char **argv)
 	unsigned char *data;
 	long n;
 
-	if (argc != 3) {
-		fprintf(stderr, "usage: imgtest classname filename\n");
+	if (argc != 3 && argc != 4) {
+		fprintf(stderr, "usage: imgtest classname filename [outfile]\n");
 		return 2;
 	}
 
@@ -73,6 +79,11 @@ int main(int argc, char **argv)
 	proctable_StaticEntry;
 	dataobject_StaticEntry;
 
+	if (!class_IsTypeByName(argv[1], "image")) {
+		fprintf(stderr, "imgtest: %s is not an image class\n", argv[1]);
+		printf("NEWOBJECT-RC: 1\n");
+		return 1;
+	}
 	img = (struct image *) class_NewObject(argv[1]);
 	if (!img) {
 		printf("NEWOBJECT-RC: 1\n");
@@ -98,6 +109,8 @@ int main(int argc, char **argv)
 		printf("DATA-NULL: 1\n");
 		return 1;
 	}
+	if (argc == 4)
+		printf("WRITE-RC: %ld\n", image_WriteNative(img, NULL, argv[3]));
 	n = (long) image_Width(img) * image_Height(img) * (image_Pixlen(img) ? image_Pixlen(img) : 1);
 	ReportBuffer("LOAD", data, n);
 

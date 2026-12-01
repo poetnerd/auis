@@ -522,6 +522,310 @@ next step, not yet done:
   rejected outright. Fixed with an explicit bounds check ahead of the
   crop.
 
+- **Backward scrolling silently no-op'd through any embedded view taller
+  than one screen — including plain raster images, not just HTML mail.**
+  `textview`'s backward-page command (`BackSpace` in `atk/text/textv.c`)
+  had a fast-path shortcut that computed how far to move back from a
+  cached line's `y`-coordinate plus its full height. For an ordinary short
+  line this arithmetic was essentially inert — a real page-up request is
+  always bigger than one line's height, so the shortcut almost never
+  fired — but for a single line taller than the screen, partially
+  scrolled into, the same arithmetic swallowed the entire backward-move
+  request every time, so `Escape-v`/prior-screen did nothing at all
+  while inside such a view. Confirmed live (2026-08-18) against the HTML
+  mail renderer's table layouts, but the bug is generic to `textview`
+  itself, not specific to HTML content — a plain `raster` inset larger
+  than the window hits the identical code path and was independently
+  observed with the same symptom. Effectively dead code for 30-some
+  years because nothing embedded had ever been taller than a screen
+  before. Fixed by removing the erroneous shortcut and relying on the
+  (already correct) shortcut beside it, based on how many pixels of the
+  current line are actually scrolled off-screen rather than the line's
+  total height.
+
+- **`textview_Visible` treated text-position containment as proof of
+  pixel-level visibility.** `textview__Visible` answers "is this position
+  currently on screen," but for a position sitting exactly at the end of
+  the last laid-out line it only checked whether that position fell
+  within the line's text range — never whether the line's own bottom
+  edge actually fit inside the viewport. For ordinary short lines the two
+  questions have the same answer, but for a document whose entire
+  content is a single embedded view many screens tall, only partway
+  scrolled into view, they diverge: the position is trivially "contained"
+  while almost none of the line is actually visible. This made
+  "go to end" (`Escape >`, via `textview_FrameDot`) silently no-op,
+  because the framing logic saw `Visible()` return true and skipped
+  re-scrolling. Fixed by also requiring the last line's bottom edge fit
+  within the viewport, mirroring a check the scrollbar code (`getinfo`)
+  already made in the same file.
+
+- **Backward-move-to-a-position always failed to land inside the very
+  first, tallest line of the document.** Once `Visible()` correctly
+  detected "not on screen" and asked `BackSpace` to scroll a target
+  position into view, `BackSpace`'s own pixel-budget search only ever
+  credited the height of lines strictly *before* the one containing the
+  target position — correct when the target sits at its own line's top
+  edge (the normal case, since the search is normally driven off the
+  current top-of-screen mark), but wrong when the target sits at the
+  line's *end*, as happens when the target is the very end of a document
+  whose entire content is one line. With no preceding lines to credit,
+  the search always concluded there wasn't enough room and fell through
+  to "can't go any farther," clamping to absolute position 0 — so
+  `Escape >` reset the scroll to the very top instead of leaving the
+  target framed near the bottom. Fixed by also checking whether the
+  line's own height (not just its predecessors') covers the remaining
+  budget, landing partway into it when so.
+
+- **Forward-paging past the end of a document landed the scroll-top on a
+  position with no line of its own, blanking the screen.**
+  `textview__MoveForward`'s pixel-based branch, when a forward page
+  (`^v`, `textview_NextScreenCmd`) consumed the entire remaining height of
+  the document's last line, unconditionally advanced the scroll-top to
+  `text_GetLength()` — one past all real content. The layout code has no
+  fallback for that: it formats one empty line there and whites out the
+  rest of the view. This isn't specific to the one-giant-embedded-view
+  case that exposed it — it's latent for any document where forward-
+  paging exactly exhausts the last line — it just took a document like
+  this project's HTML tables to trigger it in ordinary use. This is
+  suspected to be the actual mechanism behind the project's original
+  motivating complaint, that repeatedly pressing `<space>` while reading
+  a message skips its last chunk and jumps straight to the next message.
+  Fixed by refusing to advance past the last line; instead reveal further
+  into it, capped so its bottom never scrolls past the viewport's bottom
+  edge — once reached, further forward-paging is a no-op instead of a
+  blank screen.
+
+- **The scrollbar bottom-endzone click blanked the screen, but only on a
+  held click.** A single quick tap already worked. Targeted `write(2)`
+  tracing in both `scroll.c` and `textv.c` showed that `scroll.c`'s
+  auto-repeat timer for the endzone buttons (~100ms, easy for an ordinary
+  click to exceed) fires a second "jump to end" request identically to
+  the first, before the mouse button is released. The second request's
+  backward pixel-offset step hit `BackSpace`'s "stay within the current
+  line" fast-path shortcut — a shortcut whose own comment already stated
+  its precondition as operating on the current top line, but which was
+  applied unconditionally to whatever position was passed in. The
+  endzone jump's target is never the current top; it's a freshly
+  computed line near the end of the document. Because the first
+  (correct) landing had already set the view's "how far scrolled into
+  this line" state to approximately the same distance being requested
+  again, the second call's shortcut fired against that unrelated
+  leftover value and returned the target completely unmoved — landing
+  the scroll-top exactly at end-of-document, the same no-line-of-its-own
+  position the forward-paging bug above already established renders as a
+  blank screen. Fixed by only taking the shortcut when the position
+  passed in actually is the current top position, matching the
+  precondition the shortcut's own comment already claimed.
+
+- **A decades-old include trick in `messages.c` silently disabled a whole
+  class's dispatch macros — until new code finally needed one.**
+  Implementing a "trust this sender's images" feature needed `messages.c`
+  to read a value `text822.c` already tracked internally. The obvious
+  approach — a hand-written `extern` C function declared in one file and
+  called from the other — compiled and linked cleanly, then crashed the
+  running program the first time that code path actually executed:
+  `EXC_BAD_ACCESS` at address zero, a call through a symbol that was
+  never really resolved. Darwin's dynamic-object loader (`-undefined
+  dynamic_lookup`, used to build every ATK `.do` plugin) defers all
+  cross-plugin symbol resolution to load time and never fails the build
+  over a missing one; `messages.do` had already bound the symbol to
+  nothing before `text822.do`, the plugin that actually defines it, was
+  even loaded. The fix that suggested itself — expose the value as a
+  proper ATK classprocedure, the mechanism every other cross-file call in
+  the toolkit already uses, which forces the right plugin to load on
+  first use — compiled without error and then simply didn't work: the new
+  dispatch macro never expanded inside `messages.c`. The cause was a
+  second, much older trap: `messages.c` wraps its own `#include
+  <text822.ih>` in `#define dontDefineRoutinesFor_text822` / `#undef`, a
+  bracket that has suppressed text822's entire classprocedure-macro block
+  in that one file since long before this project, for a reason no
+  longer recorded (the same file does the identical thing for `tree`).
+  Nobody had ever collided with it, because nobody had ever added a
+  text822 classprocedure that `messages.c` needed to call. The actual fix
+  routes the value through `amsutil` instead — a class `messages.c`
+  already calls successfully, unsuppressed — rather than disturbing
+  either decades-old mechanism.
+
+- **Every embedded `image` bevels its whole allocated rectangle, not
+  just the picture — invisible for ordinary use, glaring for a decorative
+  image next to a much taller sibling.** `imagev`'s `DrawBorder()`
+  unconditionally draws a 5px "window pane" frame (a legitimate
+  affordance for a normal, editable, user-embedded `ez` image) across
+  the *entire* view rectangle it's given — including any blank space
+  left over when a surrounding `lset`/`lpair` split stretches a short
+  cell to match a taller side-by-side sibling. A real fixture's thin
+  350×16px divider image, sitting beside a much taller 5-icon row,
+  rendered as a large bevelled box instead of a thin line. Fixed with a
+  new per-instance `noBorder` flag on `image`, set by the HTML renderer
+  on every image it inserts; normal image usage elsewhere is unaffected
+  since the flag defaults off.
+
+- **`<img width=/height=>` was silently ignored — every image displayed
+  at its raw decoded pixel size.** Nothing in the HTML-mail renderer
+  ever read these attributes for display sizing (only for a heuristic
+  tracking-pixel check, a separate concern). Real mail relies on the
+  browser to scale images down; a real fixture's 5 social icons all
+  declared `width="30"`, but 3 of the 5 source PNGs happen to be
+  100×100px native assets (the other 2 are already small files) —
+  ordinary real-world asset reuse, not malformed markup. The 3 oversized
+  icons rendered at roughly 3× the intended size, and because a
+  side-by-side split correctly reports the taller side's height for its
+  free dimension, the oversized icons dragged the *entire row's* height
+  up to match. Fixed by scaling any image whose decoded size differs
+  from its declared `width=`/`height=` before inserting it, via
+  `image`'s existing (but previously never exercised on a plain
+  truecolor image) `Zoom()` method.
+
+- **`image`'s `Zoom()` method read an uninitialized pointer for
+  truecolor images — a 40-year-latent bug, triggered for the first time
+  by the fix directly above.** `image__Zoom` handles four source pixel
+  formats in one `switch`; two of them (`IGREYSCALE`/`IRGB`) build a
+  fresh working image and then deliberately *fall through* into the
+  truecolor (`ITRUE`) case, which checks whether that image is already
+  the right kind before deciding whether to reuse it. But a genuine
+  truecolor source — the ordinary case for a decoded PNG, and
+  apparently the first time anything in this codebase had ever called
+  `Zoom()` on one — enters that same check with nothing built yet: an
+  uninitialized stack pointer, read and dereferenced. Confirmed live:
+  scaled icons rendered as solid black boxes instead of shrunk
+  pictures, not a crash, exactly the kind of silent corruption
+  undefined behavior produces rather than a clean failure. Fixed by
+  initializing the pointer to `NULL` and checking for that alongside
+  the existing type check.
+
+- **`image`'s `Zoom()` method truncated its output pixel count instead
+  of rounding, clipping a scaled image's right/bottom edge by a
+  column or row.** `buildZoomIndex` (the same function `Zoom()` calls
+  to build its resampling index, right next to the uninitialized-
+  pointer bug above) computed the scaled output width as a plain
+  `float`-to-`unsigned int` assignment — `fzoom * width`, no rounding
+  — so any ratio landing just under a whole pixel came out one short:
+  a 31px-native icon scaled to a declared `width="30"` computed
+  `floor(0.96 * 31) = 29`. Combined with the HTML-mail renderer's own
+  zoom-percentage calculation (also a truncating integer division, a
+  separate and much younger piece of code, not itself a bug — the
+  percentage-based `Zoom()` interface just amplified it), this was a
+  double truncation, systematically landing short rather than
+  occasionally. Confirmed live: several of a real newsletter's scaled
+  icons visibly missing their rightmost column of pixels. Fixed by
+  rounding instead of truncating, plus a defensive clamp on the
+  resulting per-pixel source index (a rounded-up output size means the
+  highest index this loop computes is correspondingly larger, so it's
+  clamped into range rather than trusted not to ever read one pixel
+  past the source buffer).
+
+- **An interactive demo's own display size was a `short` for 35 years,
+  and the clamp that happened to protect it got raised out from under
+  it.** One of ATK's original arb-object demos — an on-screen piano
+  keyboard, embedded via `arbiter`/`arbiterview` in a sample mail
+  message — rendered as nothing: no box, no error, just zero space
+  reserved where it should have appeared. Its layout tree, queried for
+  its real desired height, genuinely comes out around 33,000 pixels
+  tall (a nested `textview` showing the tune as 68 lines of raw note
+  data explodes once squeezed into a narrow column). `struct viewitem`
+  in `txtvinfo.h` — the struct a line of text uses to remember how much
+  space an embedded view was given — still declared that height as a
+  plain 1988 `short`, so 32991 silently wrapped to -32545, and that
+  negative height is what actually got reserved: nothing. The reason
+  this had never surfaced before is almost more interesting than the
+  bug itself — a size-clamp in `lpair.c`, raised from 2048 to 1,000,000
+  a few days earlier to fix an unrelated, legitimate problem (tall HTML
+  table content under-reporting its height), had for decades been
+  silently *mis-sizing* this same piano a different way: the clamp's
+  old, lower threshold made it pick the wrong sibling's height instead
+  of erroring, so the tune display had presumably never been fully
+  visible on any machine this demo ever ran on. Fixing the real bug
+  (widening the `short` to `long`, matching every other size
+  computation in the same call chain) reopened the question the old,
+  buggy clamp had been accidentally answering: with the clamp no longer
+  silently rescuing it, the piano rendered but came out noticeably
+  larger than trunk's version, plus a one-time "settle" resize on first
+  interaction.
+
+  A second real bug turned up alongside it: an empty `lset` spacer leaf
+  (a childless cell used purely for layout padding) was echoing back
+  whatever height `drawtxtv.c`'s embedded-view query happened to offer
+  it — typically an effectively unconstrained 16,382 pixels — instead of
+  reporting its own, honestly small, desired height. Fixed in `lpair.c`
+  (committed 2026-09-01): a true leaf with no children at all now clamps
+  to `STARTHEIGHT` rather than echoing the offered headroom.
+
+  What remained after both of those — genuinely too-tall overall sizing
+  and the settle-transition — turned out not to be a bug at all, but an
+  architectural mismatch. The 1988 arb data's percentage splits were
+  authored for the *old* engine, which never genuinely summed stacked
+  children's real content height: a stacked split queried the way
+  `drawtxtv.c` queries embedded views used to short-circuit to a single
+  flat placeholder (`STARTHEIGHT`) for the *entire* subtree beneath it,
+  regardless of how many rows were inside. The 2026-08-18 fix (needed
+  for real HTML-table content elsewhere) made stacked splits genuinely
+  sum their children's real heights instead — correct, and necessary
+  elsewhere, but it means this old data's percentages, tuned around the
+  old flat-placeholder shortcut, no longer reproduce the original visual
+  proportions once real per-leaf sizes are actually being summed.
+
+  Two attempts to fix this by tuning a shared constant were tried and
+  rejected: lowering `valueview__DesiredSize`'s shared `75×75` fallback
+  (used by every button/slider/key-octave across *all* of AUIS that
+  doesn't define its own size) brought the piano close to trunk's
+  proportions but broke `GSC.ez`'s cookie-order sliders, which depend on
+  that same default staying `75×75`. Giving `pianoV` its own
+  `DesiredSize` override made the *total* worse, not better (traced
+  live: ~331px to 577px), because a bigger, more honest number for one
+  leaf still feeds directly into the same sum that inflates everything
+  else. Both were reverted.
+
+  The actual fix was a single, correctly-targeted data edit, not a code
+  change — but finding the right field took real archaeology. The
+  arbiter widget's *own* `cel` dataobject carries an `application did
+  script desw desh mode` trailer (`cel.c`'s `cel__Write`/`cel__Read`),
+  distinct from the *enclosing `lset` slot's* own `type pct nobar
+  vcenter autoheight application did lid rid` trailer — two different
+  structs, two different trailer formats, sitting a few lines apart in
+  the datastream and easy to conflate. An earlier attempt this session
+  to bound the arbiter's height by setting `desh` had edited the
+  *enclosing lset slot's* trailer line (which has no `desh` field at
+  all), not the arbiter's own — which is why it measurably had zero
+  effect no matter what value was tried, and why the trace evidence at
+  the time looked like `celview__DesiredSize` was never being reached
+  for this object (a red herring: the arbiter's own `cel.refname` field
+  turned out to hold `ab2`, not the `ab1` being searched for — `ab1` is
+  the *lset slot's* separate refname field, a different piece of data
+  entirely; the trace was filtering on the wrong string the whole
+  time). Once the correct trailer line was found
+  (`revival/piano_isolated.ez`, the `1 539486728 0 0 0 0` line
+  immediately following the arbiter's nested content) and its `desh`
+  field set to `150`, the fix worked immediately and completely:
+  `celview__DesiredSize`'s existing `self->desh != UNSET` short-circuit
+  (already correctly implemented, never the problem) now returns right
+  away without depending on child-linking timing, which fixed the
+  settle-transition as a side effect along with the oversized rendering.
+  Committed 2026-09-03. The result renders slightly *better* than
+  trunk's legacy piano, purely because of this branch's independently
+  improved font selection.
+
+**A real, separate build bug turned up along the way and is now fixed.**
+`andrdir.h` (generated from `site.h`'s `DEFAULT_ANDREWDIR_ENV`, the
+fallback `AndrewDir()` uses when no `ANDREWDIR` env var or
+`AndrewSetup` file overrides it) was found stale, still pointing at a
+different checkout's `build/` tree — silently loading every
+dynamically-loaded class's `.do` files from the wrong place while
+statically-linked code correctly reflected this checkout, a confusing
+hybrid that invalidated a chunk of this session's early live-testing
+before `lsof` on the running process exposed it. The generating rule
+(`src/overhead/util/hdrs/Imakefile`) only depended on `system.h`, but
+the recipe (`GENHDR_CMD`) actually bakes in values from `site.h`
+transitively via `andyenv.h`, `allsys.h`, `allsys.mcr`, `site.rls`,
+`site.mcr`, and the per-platform `$(SYSTEM_H_FILE)` — none of which
+were listed, so a `site.h`-only change (exactly what happens when
+setting up a new branch) never triggered regeneration. Fixed by making
+`andrdir.h` depend on `Makefile` itself instead of enumerating each
+upstream input individually: `Makefile`'s own self-rebuild rule already
+depends on all of them, so this one edge transitively covers the known
+bug and any future one in the same family, at the cost of occasionally
+rebuilding `andrdir.h` on a config change that doesn't actually touch
+`DEFAULT_ANDREWDIR_ENV` — cheap and harmless. Committed 2026-09-03.
+
 None of these are new mistakes. Each was introduced once, decades ago, and
 never triggered — because the exercising code path was never run, because
 nothing had checked a declared interface against its actual usage, or
@@ -556,6 +860,373 @@ the same original mistake: true K&R C never allowed a stack variable to
 carry an initializer at all, so the 1988 author most likely reached for
 `static` only to make the `= "?"` syntax legal, not because persistence
 across calls was ever wanted.
+
+**Forward paging through a long HTML mail message stopped well short of
+the true end (2026-09-13) — not an ancient bug, a self-inflicted one.**
+The buggy code (`textview__MoveForward`'s "last line" cap branch,
+`textv.c`) didn't exist in the original ATK; it was added by *this*
+project on 2026-08-18 (`de73971e25`, item h. in `porting-assessment.md`)
+to fix a different bug — `^v` blanking the screen at end-of-document.
+That fix introduced this one, caught 3.5 weeks later. Long open as a
+partial diagnosis (previous theory: the total content-height query
+might under-report — it doesn't; see `porting-assessment.md` item r.
+for the full superseded trace). Root-caused via a live `lldb` session
+driven directly against an
+`htmlatktest.test writeds` output — no live `messages`/mbox needed. The
+bug: `textview__MoveForward`'s "last line" cap branch (`textv.c`)
+computed `newOffTop = self->pixelsComingOffTop + (units - i)`, but
+`(units - i)` alone was already the correct answer — `i` is seeded to
+`-self->pixelsComingOffTop` for exactly that reason. Adding
+`self->pixelsComingOffTop` back in is harmless in the ordinary
+multi-line case (every whole line consumed along the way resets it to
+0 first), but this renderer's whole-message-as-one-giant-embedded-view
+shape means the very first line examined is also the last, so this
+branch runs on the loop's first iteration, before any such reset,
+double-counting the already-scrolled amount. Confirmed live: four
+successive 367px page-forward requests produced `pixelsComingOffTop` =
+367→1101→2569→5505, exactly `2×previous + 367`, capping after 5
+requests instead of the ~18 a linear advance needs — while the same
+367px page-*backward* requests (no equivalent double-count) decremented
+linearly, 19 requests to unwind the same range. That's the entire
+"forward reaches an apparent end in a handful of presses, backward
+needs several times as many to get back to content forward never
+showed" bug. Fixed by dropping the erroneous re-add
+(`newOffTop = units - i;`); re-ran the identical trace post-fix and
+forward now advances linearly too (18 requests to cap, matching
+backward's 19). Committed 2026-09-13.
+
+That fix's claim that the re-add was harmless outside the last line
+was wrong. The branch for any other line taller than the remaining
+distance had the same `+=`, and it is original 1994 code. Hand-typed
+documents rarely have a line taller than the window, so it never
+showed. HTML mail does: in the Economist, every `<space>` after the
+first inside a tall table row jumped a screen plus everything already
+scrolled into the row, and the "Vote in the poll" block was usually
+among what went by unseen. Fixed 2026-11-15 the same way.
+
+**Book Rack's review cards and page margin (2026-09-27) — also this
+project's own code, and misdiagnosed for several sessions.** In
+bookrack.html, each Book Reviews card's text was crushed to a word or
+two per line, one card's cover was clipped to half its width, and
+Featured Titles text ran flush against the right edge of the page. The
+working theory was that ATK couldn't pass a table's declared width down
+through a text view embedded in another text view. Several fixes built
+on that theory were tried and reverted. The dump of the table tree built
+by the HTML renderer (`htmlatktest.test dump`) already showed a simpler
+cause, and a screenshot confirmed the theory wrong: the card pair was
+getting its full 630px. The table builder (`htmlatk.c`) had three
+separate gaps:
+
+- It ignored `rowspan` when counting columns. Each review card places a
+  15px spacer beside its text with `rowspan="5"`; the rows below it
+  looked one cell short and were padded with a proportional filler
+  that took half the text's width. The renderer's own comments assumed
+  real mail never uses `rowspan`, from an early fixture survey that
+  predated bookrack.html, which uses it 17 times.
+- An empty `<td>` with no `width=` got an equal share of its row, where
+  a browser gives it no width. One card uses such a cell beside its
+  cover, so the cover got half the space.
+- A fixed-width cell could only be placed as the left child of a
+  split, so fixed-width cells at the right end of a row got no width.
+  The newsletter's whole body sits in a row framed by 1, 10 and 4px
+  columns on each side; the left frame rendered and the right one
+  vanished, leaving no right margin. `lpair` already supported a
+  fixed-width right child in AUIS 6.3.1 (`lpair_BOTTOMFIXED`), but `lset`
+  had never exposed it; a new `lset` split type now does.
+
+The page margin was found by measurement, not by reading code: a
+temporary trace, enabled by an environment variable, logged each table
+cell's placed position and width against its visible clip rectangle for
+one run of the HTML previewer. It showed a 15px inset on the left and
+none on the right, which pointed straight at the frame columns.
+
+The same measurement exposed a fourth, smaller gap, outside the table
+builder: the scrolling wrapper around a pixel-width table reported
+itself 4px narrower than the width its content was laid out at, so a
+table that fit the window was clipped on the right without a scrollbar.
+Two separately chosen safety margins (8px and 12px) had drifted apart;
+they are now one shared constant.
+
+Closing the remaining differences from Thunderbird turned up one more
+old default. Text in table cells was fully justified, stretched to both
+margins, and nothing in the HTML asked for it. A `text` object with no
+global style starts from `style_LeftAndRightJustified` (`text.c`), a
+default that dates back to AUIS itself. The message body had never
+shown it only because `text822.c` gives the body its own left-justified
+style; the cell text objects the table renderer creates had none.
+
+The rest were places where the table builder fell short of how a
+browser lays out a table, each visible in the same newsletter:
+
+- A cell got only the height of its content, so side-by-side cells
+  with different backgrounds ended at different heights. Each cell now
+  takes the full row height, paints its background across it, and
+  places its content by `valign`.
+- A cell whose `rowspan` covers the whole table put its full height
+  into the first row; since rows are built as separate strips, that
+  pushed an author's name far below its title. Such cells now become a
+  column beside the other rows.
+- Floated tables were paired two at a time and sized only by
+  percentage, so two 290px review cards stretched to meet each other.
+  A run of floats now keeps each pixel width and leaves the gap between
+  them.
+- `<div>` was treated like `<p>`, with a blank line before and after.
+  Browsers give a `div` no margins, and Gmail writes one per line, so
+  its mail was double-spaced.
+- ATK text can't flow around an image, so a paragraph opening with a
+  floated author photo put one line beside the photo and the rest
+  below it. The paragraph now becomes two columns, image and text.
+
+The Economist's "Insider" newsletter exercised a different corner: a
+600px column of black and white bands, built from layers of 1x1 wrapper
+tables and `<div>`s that carry the colors and the width.
+
+- The hidden preheader is a run of zero-width and narrow-space
+  characters behind `max-height:0; overflow:hidden`. Each character
+  showed as a `?`, and the styles that hide the block weren't kept.
+  Both are handled now.
+- Wrapper tables are flattened so one huge view doesn't break
+  scrolling, but flattening threw away their colors and widths. They
+  now pass background and `max-width` down to the tables inside them,
+  which are drawn as a centered column.
+- ATK paints no background behind text, only behind table cells. Light
+  text sitting over a background that only CSS painted came out
+  invisible, and links on black kept the default dark blue. Text colors
+  are now checked for contrast against the background actually painted
+  under them, and a link on a dark cell gets a light blue.
+- Paragraphs whose CSS sets zero margins no longer get a blank line,
+  and empty spacer cells take their column's width from the other rows.
+
+The same newsletter's editor photo never appeared, and the cause was
+older than the mail code. AUIS shipped its own copy of the IJG JPEG
+library, version 4 from December 1992. Progressive JPEGs, which
+modern image servers favor, arrived in version 6 three years later,
+so the old decoder rejected them outright. The codec now comes from
+the system's libjpeg-turbo, linked statically into `jpeg.do` just as
+the vendored copy was. That makes it the first library the build
+takes from Homebrew in place of one it once carried itself. The
+rewrite also picked up CMYK JPEGs, which the 1992 code couldn't read
+either.
+
+A play icon on one of its buttons drew as a black square. ATK images
+have no alpha channel, and the PNG decoder simply dropped it, so
+see-through pixels kept whatever color they stored, which is usually
+black. The decoder now blends them onto the color the HTML renderer
+paints behind the image. The same button belonged to a phone-only
+block that the email's stylesheet hides on desktop. The parser now
+reads one kind of stylesheet rule, a class set to `display:none`, and
+skips `@media` blocks.
+
+National Grid's giant navy box was a fallback inside `lpair`, the
+class that splits a view in two. When the top half of a stacked pair
+asked for more height than the pair had, `lpair` split it 50/50
+instead. The message's outer border is a 1px rule stacked under the
+content. With the content a few pixels short, that rule got half the
+message, and every nested pair halved again. Overflowing content now
+gets the whole pair, clipped at the bottom.
+
+Why the content came up a few pixels short took a test page of two
+floated tables to find. The horizontal scroller that holds a wide table
+reserves room for its own scrollbar as a constant, because the real
+sizes aren't set until its first paint. Its comment adds up the parts
+to 24 pixels; the constant said 20. Every scrolled table had been 4
+pixels short since the scroller was written.
+
+A review of the renderer's shortcut paths followed. Each table cell
+is rendered by a walk of its own, and several paths build table
+structure without going through the normal one. Each had rebuilt the
+surrounding context by hand and dropped a different part of it: a
+cell's borders, its side padding, its background, every font and color
+set outside its own table. Cells now inherit what CSS says they should,
+including Firefox's quirks-mode rule that only color and font family
+cross into a table when a message has no doctype, and the two splice
+paths share one helper. The audit is in
+`html-mail-rendering-design.md`, "Context across the build paths".
+
+bookrack's book covers lost their right edge for a simpler reason.
+Each review card declares a 150px cover column beside a 140px text
+column, but the renderer split table rows by column count alone and
+ignored declared widths, so the cover got 145px. Rows whose cells all
+declare pixel widths are now split in those proportions.
+
+That was only part of it. Every table cell is a text view, and a text
+view keeps a 2px margin on each side of anything embedded in it, so
+each level of nesting cost 4px that a browser doesn't spend. The covers
+sat two levels deep. HTML cells now set that margin to zero. The same
+pass turned up three other ways cells came out a few pixels short: the
+newsletter's fixed-width side columns were left out of its minimum
+width, `cellpadding` was left out of fixed icon columns, and a
+flattened wrapper cell lost its side padding. The last one had kept
+The Economist's masthead text pressed against the edges of its column,
+with only that 2px margin between them.
+
+Rounded corners came next. ATK has rounded-rectangle drawing calls,
+but a table cell's color is painted by the text view inside it, so the
+corners have to be cut afterward: once the cell's content has drawn,
+its view repaints each corner pixel outside the curve in the color of
+the cell around it. X draws curves without antialiasing, so each
+corner pixel is sampled sixteen times and blended. Two bugs surfaced
+on the way: the first draw of a cell takes a different code path from
+a redraw and skipped the corners, and a cell nested directly in
+another had its background overwritten by its parent's, which no one
+had noticed while such cells had no padding to show it. LinkedIn's
+outlined buttons then needed shrinking to fit their labels, which this
+renderer can't measure; their width is estimated from the label's
+length and font size. Round images, LinkedIn's avatars and the
+Economist's editor photo, can't be cut afterward the same way, so each
+is masked as it loads, its corners blended into the color behind it,
+as transparent PNGs already were. Testing them turned up an original
+lset bug: a cell's first draw sized its content by the part of it
+then visible, so a button drawn while still partly clipped had no
+room for its label and showed an empty outline until redrawn. The
+last square corners, the Economist's poll button, belonged to a table
+whose border was assembled from four separate strips; wrapping the
+table in one rounded cell gave the corners an owner.
+
+LinkedIn's "extra space above the logo" turned out, once measured
+against Thunderbird pixel by pixel, to be two errors pulling opposite
+ways: the logo sat 18px low, while everything below it was packed too
+tight, because a table's own CSS padding had never been applied
+anywhere. Fixing the padding then exposed an `<hr>` drawn with a blank
+line on each side, 13px more than a browser's margins, which the
+missing padding had been hiding. Sizing buttons to their labels was
+less tidy: the layout is built before any font exists, so label widths
+are estimated, and each improvement to the estimate wrapped some other
+label. The estimate now errs wide, and measuring the text at layout
+time, as a browser does, is the next piece of work.
+
+Email templates space their sections with blank table rows of a
+declared height, and the renderer had always dropped them, because a
+row could be no shorter than a line of text and keeping them doubled
+the whitespace. The padding work had meanwhile produced rows of exact
+pixel height, so spacer rows now come back at the height they ask for.
+Bookrack opened up by about ninety such gaps, close to Thunderbird.
+
+That exposed covers and buy buttons sitting lower than Thunderbird's.
+The first diagnosis, read from the markup, was wrong; the second, a
+blank line at the end of each cell, made no difference on screen. A
+temporary trace of every card cell's height request found it in one
+run: a 25px buy button standing in a 44px row. An embedded view hangs
+below the text baseline, so a line holding only an image still
+reserved a font's height above it. Table rows had been given a
+one-point font on their lines for exactly this in September, but
+images never had. With images treated the same way, the covers, the buy
+buttons and LinkedIn's long-misplaced logo all moved into place.
+
+The button-width estimates were then retired. The layout is still
+built before any font exists, but lset now marks a box as shrink-to-fit
+and measures its text once it reaches the screen, with the same
+line-layout routine textview uses to draw. Every button fits its label
+snugly, in whatever font and size it is drawn.
+
+The GIF loader had always closed a file it was handed, and every
+caller then closed it again. It went unnoticed for thirty years
+because a second `fclose` of a stdio stream usually fails quietly. Mail
+made it a real double free: the renderer reads a fetched image from
+memory through `fmemopen`, and the senders that label JPEGs as GIFs
+send each one through the GIF loader first, which fails and closes the
+stream, after which the renderer closes it again. The JPEG loader had
+the same habit and lost it when it moved to libjpeg-turbo; the GIF
+loader now closes only files it opened itself.
+
+The JPEG loader also never read Exif orientation, which predates it:
+the 1992 decoder came before phone cameras recorded rotation instead
+of rotating pixels. A sideways-stored photo now turns upright on load.
+
+The mail address parser had never seen a carriage return. Its lexer
+knew that a newline followed by a space continues a header, but CRLF
+mail, which is how IMAP stores everything, puts a CR before that
+newline. The CR was a bad token, and the grammar's error recovery
+returned what it had read so far as the whole address and reported
+success. A two-line `From:` such as `Kohl's` on one line and the
+address on the next came back as the bare name with no host, which
+the caption showed as `Kohl's@???`. The lexer now treats a CR as
+whitespace.
+
+The same lexer had a second, older-style flaw. Its helpers for
+comments and quoted names copy what they read into `yytext`, which in
+the original `lex` was an array of its own. `flex`, which replaced lex
+long ago, makes `yytext` a pointer into its input buffer unless told
+otherwise. A sender written the old way, `jdoe@example.com (Jane
+Doe)`, ends in a comment; reading it ran to the end of the buffer,
+flex moved the buffer, and the name came back as a lone `(`. One line,
+`%array`, restores lex's behavior.
+
+One hang turned out to be a new library meeting old code. Every so
+often, every open ATK window froze at the same moment, idle, with the
+X server and its `xterm` still fine. The stuck processes were all
+waiting for the X display lock inside `XRefreshKeyboardMapping`, which
+`xim.c` calls when the server reports that the keyboard or modifier map
+has changed. On a modifier change, libX11 takes the lock and then
+recomputes any keys rebound with `XRebindKeysym`. That recomputation
+asks which modifier a keysym belongs to, which fetches the map, which
+takes the same lock again. AUIS has rebound its keys with Caps Lock and
+Num Lock variants since the early 1990s. The double lock did no harm
+until libX11 1.8 turned thread locking on by default, making the lock
+real. `xim.c` now skips the call for modifier changes when XKB is
+active, since Xlib then follows the new map on its own. A no-op
+`xmodmap` command that clears and restores the Lock modifier
+reproduces the hang every time on the old code.
+
+Kohl's builds its hero picture from three slices in a row of table
+cells, each `<img width="100%">`, and the renderer drew them as
+mismatched 100px strips. The image scaling added in August read the
+width with `strtol`, which stops at the `%`, so every full-width
+image in every message had been shrunk to 100 pixels. Fixing that
+alone wasn't enough: the slices are double resolution, and
+"100% of my cell" can't be answered while the layout is being built.
+Such images now carry their percentage to a small view that scales
+them to whatever width the window gives, and a row of image-only
+cells is split by the images' own widths, as a browser does. The
+picture came together on the first live try.
+
+Bringing an Amazon shipment notice up to Thunderbird turned up two
+genuine bugs below the HTML layer. The GIF decoder, on reading a
+GIF with a local colormap, copied the global colormap a second time
+instead, so such GIFs have drawn in the wrong colors since the code
+arrived; it also skipped the extension that marks a transparent
+color, which is now drawn as the background behind the image, as
+PNG transparency already was. And rounding an image's corners, added
+the day before for LinkedIn's avatars, silently did nothing to
+palette images: `image_Expand` converts an image to true color in
+place and returns it, and the new code took that return for failure.
+Two layout bugs were the renderer's own. A full-width table row
+with a minimum width was measured at that minimum width, which
+wrapped Amazon's tracker labels into 24-pixel columns and left 86
+pixels of blank space; a one-line trace of every size query, run
+once live, pointed straight at it. And a box sized to fit its
+content asked the content's width by offering it effectively
+unlimited room, which an aligned cell answered by echoing back, so
+the Track package button filled the page.
+
+**A fix that broke every image (2026-11-30).** Trunk's filter for
+`.ez` files saved with PC line endings (2026-08-17) wrapped each file
+ez opened in a stream that turned CRLF into LF as it read. The stream
+had no way to seek, and nothing warned that it couldn't.
+`image__Read` copies an image's data to a temporary file, then seeks
+back to parse it; the seek failed quietly, the parser found itself at
+`\enddata`, and every document with an image inset failed to load,
+with a cascade of mismatched-`\enddata` warnings after it. It
+surfaced in the first ez test after merging trunk into the `html`
+branch. The filter now hands back a real file every time: the file
+itself when it has no CRLF, which is nearly always, or a temporary
+file holding the normalized text.
+
+**Space at the end of a message (2026-12-01).** In messages, space
+pages through a message and goes on to the next once the whole body
+has been seen. On HTML mail it sometimes took an extra press onto a
+blank page first. The end test asked ATK whether the document's last
+position was on screen, and two things defeated it. The body ends in a
+newline, which puts that position on an empty line that is laid out
+only when there is room for it; and a body that is one tall table,
+paged to its end, stops with its bottom at the window's full height,
+five pixels below the margin the test allows. Two fixes built on
+guesses failed in testing; a trace of the textview's line table on
+each press showed both causes at once, and that a line's recorded y
+is already its position on screen. Messages now measures how far the
+body's last line of content reaches below the window: nothing left
+goes on, less than a window scrolls exactly that far, so the last page
+ends at the bottom, and more pages as before.
 
 ## Word size issues
 
@@ -666,6 +1337,30 @@ strictly, width problems:
   converter's own output against itself on this platform until it finally
   was, byte-for-byte, against the original image.
 
+Related in spirit, though not in mechanism — a fixed width chosen once,
+long ago, that modern usage has simply outgrown — the screen-color cache
+underlying every image and colored table cell (`xcolormap`, one instance
+per X display connection, shared for the life of the process across
+every window and message) has counted its distinct allocated colors in a
+16-bit field since 1988. A live crash on 2026-09-25 traced this exactly:
+`nObservers` had reached 27,310 — comfortably past a `short`'s signed
+32,767 ceiling by the time it actually overflowed the field it shared
+with bookkeeping elsewhere in the structure — while displaying nothing
+more exotic than an ordinary sequence of photo-heavy HTML mail. Nothing
+about 1988's typical image made 32,767 distinct colors a meaningful
+limit at the time; a handful of richly-colored modern photos reaches it
+on their own. Widened to a plain `int`, which — since this field is
+embedded in a class inherited nearly everywhere in the tree — required a
+full rebuild rather than a targeted one, but removes the ceiling from
+practical reach. That fix addresses the crash, not the underlying
+growth: nothing currently releases a message's colors when a different
+message replaces it on screen, so the cache still only ever grows for as
+long as the process runs. A real fix — releasing a message's colors when
+its content is torn down, the way an already-existing (if
+narrowly-called) helper function already does for the one case that
+currently invokes it — is a separate, still-open piece of work; see
+`roadmap.md`, item 1(g).
+
 A mechanically unrelated defect, described above in "Modernizing," produced
 a very similar-looking symptom: a code generator's own choice of table
 storage width — not the processor's register width — changed underneath
@@ -758,6 +1453,26 @@ definition in it is now compiler-checked. A live, itemized table of what's
 fully working versus still rough is in `roadmap.md`, rather than repeated
 here.
 
+One rendering feature is specific to this fork rather than a restoration
+of 1994 behavior: `messages`' HTML renderer no longer crushes a `<table>`
+declaring a genuine pixel width down to whatever narrow space the
+surrounding message text happened to offer it. A table's own `width=`
+attribute is read as a statement of intent — a flowing, percentage-based
+table still reflows to fit, exactly as before, but a table with a real
+pixel-width layout now renders at that true width inside its own
+self-contained, horizontally-scrollable inset, the way a modern mail
+client (Thunderbird, for instance) handles the same email, rather than
+being squeezed into an unreadable strip. Making this work also meant
+extending AUIS's own scrollbar model — clicking or dragging a position
+in the scrollbar brings that exact row of pixels to the top of the
+window, rather than the position-based paging most other toolkits use —
+to correctly handle embedded views many times taller than a single line
+of text, a case the original 1988 design never had reason to consider.
+Both the new table rendering and the underlying scrollbar math needed
+several rounds of live-testing fixes against a genuinely nested,
+multi-table message to get right; the individual defects found along
+the way are tracked in `roadmap.md`, item 1.
+
 One deliberate scope decision from early in the project: the Console
 (terminal-emulator) subsystem is not part of this build.
 Console's interprocess-communication layer would need a rewrite of its own,
@@ -776,14 +1491,6 @@ A few problems remain unresolved, either because the root cause itself
 isn't confirmed or because a workaround is in place without a real
 upstream fix.
 
-- **A live deadlock, cause unconfirmed.** While chasing an unrelated
-  defect, a `help` window occasionally froze permanently. A debugger
-  traced this to the process's single thread trying to reacquire a lock
-  on the X display connection it already held indirectly, triggered by a
-  keyboard-layout-change notification arriving mid-operation. Whether this
-  is a genuine defect in how the toolkit calls back into the X client
-  library, or a quirk specific to this environment's X server, hasn't been
-  determined.
 - **A completely empty build directory fails on the very first build.**
   The class-system directory everything else depends on builds its own
   pieces in a fixed order, and that order builds one piece needing
@@ -805,6 +1512,49 @@ upstream fix.
   untouched by any declaration or typing fix — and predates this project;
   nobody has reported metamail working here at any point. Root cause
   identified; not yet fixed.
+- **`ez`, opened directly on a raw `.html` file, heap-corrupts in an
+  unrelated pre-existing template class — and the crash is invisible
+  under `lldb` by default.** Found live 2026-09-12 trying to re-confirm
+  the repro above: `build/bin/ez revival/tests/bookrack.html` segfaults
+  every time run directly, but appeared not to reproduce under `lldb`
+  (exited cleanly, status 0) — a false lead. Root cause of the
+  non-reproduction: `lldb` disables ASLR by default
+  (`target.disable-aslr` = `true`); `settings set target.disable-aslr
+  false` reproduces the crash immediately with a full backtrace,
+  confirming a real memory-corruption bug (`EXC_BAD_ACCESS` inside
+  `mfm_alloc`, malloc's own internals) whose visibility depends on
+  ASLR's randomized layout. More important than the ASLR wrinkle: the
+  crash isn't in the HTML-mail-rendering pipeline at all — `html.do`
+  here is `src/contrib/srctext/html/html.c`, `ez`'s own pre-existing,
+  extension-selected document template class (unrelated to
+  `atkams/messages/lib/htmlatk.c`), so opening a raw `.html` file
+  directly with `ez` was never a valid way to exercise the mail
+  renderer. Not investigated further — a real, reproducible bug, but
+  off the critical path. Full detail and backtrace:
+  `porting-assessment.md` item s.
+- **An inline image silently eats its own button-release, for any ATK
+  application, not just this one.** Wiring up click-to-launch for
+  HTML mail links (2026-09-15/16) hit a wall on image-wrapped links
+  specifically — text links worked, but nothing happened for any
+  `<a href><img></a>`. Root-caused with a live `lldb` session attached
+  to the running `messages` process, breakpointing every relevant
+  `Hit()` override down to `xim__Hit` itself (the true top-level
+  entry point every mouse event redispatches through). The trace:
+  clicking an image correctly delegates all the way down to the
+  image's own `imagev__Hit` (core ATK, `src/atk/image/imagev.c`,
+  confirmed by hand-chasing the object's `classheader` pointer chain
+  in `lldb` to the literal string `"imagev"`), which requests input
+  focus for itself on first click — and the matching button-release
+  then simply never redispatches again. Not a bug this project
+  introduced: it reproduces for any embedded `imagev` in flowing
+  text, in any ATK app, and predates this work by decades. Worked
+  around rather than fixed at the root (core class, wide blast
+  radius for one feature): the click handler now acts on mouse-down
+  instead of mouse-up specifically for a click that resolved to an
+  embedded view, since that's the only event such a click will ever
+  produce. Full trace and the two other real bugs found along the
+  way (table-cell links reaching the wrong view class; a message-line
+  word-wrap visibility issue): `porting-assessment.md` item t.
 
 ## Further reading
 

@@ -54,6 +54,7 @@ static void CharToOctal(unsigned char *s, char c);
 static void ComputeStyleItem(struct textview *self, long startPos, long endPos, long *pixelAddr, long *charAddr, struct formattinginfo *info);
 static void DrawBar(struct textview *self, struct lineitem *tt, long bx, long by, long width);
 static void DrawChangeBar(struct textview *self, struct formattinginfo *info, long by);
+static void DrawQuoteBars(struct textview *self, struct text *text, long pos, long x, long y, long height, struct formattinginfo *info);
 static void DrawStringNoTabs(struct textview *self, unsigned char *s, int ctrl);
 static void GenerateLineItems(struct textview *self, struct text *text, struct mark *currentLine, struct formattinginfo *info);
 static long GetNextTabPosition(struct textview *v, int width, struct text_statevector *sv, struct formattinginfo *info);
@@ -980,6 +981,55 @@ static void DrawChangeBar(struct textview *self, struct formattinginfo *info, lo
     }
 }
 
+/*
+ * Bars beside quoted text (style_QuoteBar; HTML mail's <blockquote>,
+ * 2026-11-30): one for each enclosing style that adds the flag, so
+ * nested quotes get one bar per level.  A bar sits just right of the
+ * left margin in effect where its style begins.  That margin isn't
+ * kept anywhere -- the state vector holds only the innermost result --
+ * so it is recomputed here by playing the styles outside that level
+ * through text_ApplyEnvironment, the same code that places the text.
+ * No depth limit and no state-vector change; the cost is a short
+ * replay per quote level, and only on lines that carry the flag.
+ * The bar covers the line's full height, spacing included, so the
+ * lines of a quote join into one bar.
+ */
+#define QUOTEBAR_WIDTH 2
+#define QUOTEBAR_GAP 4
+
+static void DrawQuoteBars(struct textview *self, struct text *text, long pos, long x, long y, long height, struct formattinginfo *info)
+{
+    struct environment *env, *parent;
+    double r, g, b;
+    int i;
+
+    for (i = 0; i < info->lineIP; i++)
+	if (info->lineItems[i].type == li_Plain
+	    && (info->lineItems[i].ti_styleFlags & style_QuoteBar))
+	    break;
+    if (i == info->lineIP || height <= 0)
+	return;
+
+    textview_GetFGColor(self, &r, &g, &b);
+    textview_SetFGColor(self, 0.6, 0.6, 0.6);
+    textview_SetTransferMode(self, graphic_COPY);
+    for (env = environment_GetInnerMost(text->rootEnvironment, pos); env != NULL; env = parent) {
+	parent = (struct environment *) env->header.nestedmark.parent;
+	if (env->type == environment_Style && env->data.style != NULL
+	    && style_IsQuoteBarAdded(env->data.style)) {
+	    struct text_statevector sv;
+	    long bx;
+
+	    text_InitStateVector(&sv);
+	    text_ApplyEnvironment(&sv, self->defaultStyle, parent);
+	    bx = x + sv.CurLeftMargin * self->ScreenScaleMul / self->ScreenScaleDiv + QUOTEBAR_GAP;
+	    text_FinalizeStateVector(&sv);
+	    textview_FillRectSize(self, bx, y, QUOTEBAR_WIDTH, height, textview_BlackPattern(self));
+	}
+    }
+    textview_SetFGColor(self, r, g, b);
+}
+
 /* Elimination of tabs from displayed strings
  * This function should be either eliminated or fixed. As far as I can tell,
  * the tab can only occur at the beginning or end of the string passed to this
@@ -1311,6 +1361,15 @@ long textview__LineRedraw(struct textview *self, enum textview_LineRedrawType ty
 	    rectangle_SetRectSize(&clearRect, 0, info->cursorY + info->lineAbove + info->lineBelow, SkipPredrawn, info->below - info->lineBelow);
 	    textview_FillRect(self, &clearRect, pat);
 	}
+	isBlack = FALSE;
+    }
+
+    /* Quote bars on every full redraw: when the caller has already
+       cleared the whole view (textv.c passes its force flag as search),
+       the clear above is skipped, but the bars are still needed. */
+    if (type == textview_FullLineRedraw) {
+	DrawQuoteBars(self, text, mark_GetPos(currentLine), x, info->cursorY,
+		      MIN(ySize, info->lineAbove + info->below), info);
 	isBlack = FALSE;
     }
 

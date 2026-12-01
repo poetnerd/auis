@@ -96,6 +96,13 @@ static int my_YY_input(buf, max_size)
 #undef unput
 %}
 
+/* yytext as a char array, as lex had it: EatComment, GetString and
+   GetDomainLit copy what they read into yytext, which in flex's default
+   (%pointer) is the input buffer itself.  When input() reached the end
+   of that buffer, as it does for a trailing "addr (Name)" comment, the
+   buffer moved and the comment came back as just "(" (2026-11-15). */
+%array
+
 LWSP			[ \t]
 ATOMCHARS		[!#-\'\*\+\-/-9=\?A-Z\^-~]
 WORD			{ATOMCHARS}+
@@ -108,6 +115,8 @@ DHACK			(({WORD}\.+)|(\.+{WORD})|(\.\.+))
 \n{LWSP}+		|
 
 {LWSP}+			;
+
+\r			;	/* CRLF mail (IMAP): a CR is just whitespace */
 
 \(			{
 			  register ADDRESS_COMMENT *c;
@@ -259,6 +268,7 @@ static bool EatComment()
 				if (c == 0) return FALSE;
 				*cbuffer++ = c;
 				break;
+	    case '\r':		break;	/* CRLF fold: drop the CR */
 	    case '\n':		c = input();
 				if (!LWSP_char(c)) return FALSE;
 				do { c = input(); } while (LWSP_char(c));
@@ -299,6 +309,7 @@ static bool GetString()
 			if (c == 0) return FALSE;
 			*next++ = c;
 			break;
+	    case '\r':		break;	/* CRLF fold: drop the CR */
 	    case '\n':	c = input();
 			if (!LWSP_char(c)) return FALSE;
 			do { c = input(); } while (LWSP_char(c));
@@ -339,6 +350,7 @@ static bool GetDomainLit()
 				if (c == 0) return FALSE;
 				*next++ = c;
 				break;
+	    case '\r':		break;	/* CRLF fold: drop the CR */
 	    case '\n':		c = input();
 				if (!LWSP_char(c)) return FALSE;
 				do { c = input(); } while (LWSP_char(c));

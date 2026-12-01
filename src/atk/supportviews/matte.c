@@ -51,6 +51,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <keymap.ih>
 
 #include <environ.ih>
+#include <image.ih>
 
 #include <matte.eh>
 static void UpdateCursors(struct matte *self);
@@ -100,35 +101,64 @@ void matte__Print(struct matte *self, FILE *file, char *processor, char *finalFo
     if(self->child) 
 	view_Print(self->child,file, processor, finalFormat, topLevel);
 }
+/* GUARD (2026-09-25, found live via lldb-equivalent crash-log reading
+   against Book Rack's deeply-nested HTML tables -- see project memory
+   project_lazy_linking_invariant.md and lsetscrlc.c's own top-of-file
+   note on this same ATK characteristic, first documented there
+   2026-09-23). self->child is only guaranteed to have a valid
+   window/graphic context (view_GetIM non-NULL) once something has
+   actually linked it in (LinkTree, or InsertView's imPtr side effect);
+   matte__LinkTree links self->child at ordinary matte-creation time,
+   which covers the common case, but a matte several real levels deep
+   inside a still-being-laid-out textview line (drawtxtv.c's
+   GenerateLineItems querying an embedded view's DesiredSize to measure
+   the line it's about to draw, itself invoked while a FullUpdate
+   cascade is still walking down through Book Rack's nested-table
+   structure) can be reached before its own LinkTree/InsertView has run.
+   Recursing into such a child's DesiredSize is not inherently unsafe --
+   it's only a problem when that recursion reaches real content that
+   assumes a valid drawable/colormap (textview__LineRedraw's color-
+   allocation calls, confirmed live: EXC_BAD_ACCESS/SIGSEGV inside
+   xcolormap__AllocColor <- SetFGColor <- xgraphic__SetForegroundColor
+   <- textview__LineRedraw <- textview__DesiredSize, reached from here).
+   Treating an unlinked child the same as no child at all -- the
+   existing, already-safe fallback below -- self-corrects on the next
+   real layout pass once this child is actually linked, same reasoning
+   as lsetscrollcontent__DesiredSize's own guard. */
+#define matte_ChildReady(s) ((s)->child && view_GetIM((s)->child))
 enum view_DSattributes matte__DesiredSize(struct matte *self, long width, long height, enum view_DSpass pass, long *dWidth, long *dHeight)
 {
     enum view_DSattributes val;
     long pwidth , pheight ;
+    /* noborder (matte.ch): HTML-table content wrapped in this matte
+       wants zero reserved border, not the usual 2px picture-frame
+       margin -- see matte.ch's own comment on the field. */
+    int border = self->noborder ? 0 : 2;
     self->sizepending = FALSE;
-    if(self->child && self->desw == UNSET && self->desh == UNSET) {
-	val = view_DesiredSize(self->child, width -2 , height -2 , pass, dWidth, dHeight);
-	*dWidth += 2;
-	*dHeight += 2;
+    if(matte_ChildReady(self) && self->desw == UNSET && self->desh == UNSET) {
+	val = view_DesiredSize(self->child, width -border , height -border , pass, dWidth, dHeight);
+	*dWidth += border;
+	*dHeight += border;
 	return val;
     }
-    pheight = (self->desh != UNSET) ? self->desh : height - 2;
-    pwidth = (self->desw != UNSET) ? self->desw : width - 2;
+    pheight = (self->desh != UNSET) ? self->desh : height - border;
+    pwidth = (self->desw != UNSET) ? self->desw : width - border;
     switch(pass){
 	case view_HeightSet:
-	    pheight = height -2;
+	    pheight = height -border;
 	    if(self->desw != UNSET){
 		*dWidth = self->desw;
 		return view_Fixed;
 	    }
 	    break;
 	case view_WidthSet:
-	    pwidth = width - 2;
+	    pwidth = width - border;
 	    if(self->desh != UNSET ){
 		*dHeight = self->desh;
 		return view_Fixed;
 	    }
 	    break;
-	case view_NoSet:	
+	case view_NoSet:
 	    if(self->desh != UNSET && self->desw != UNSET){
 		*dHeight = self->desh;
 		*dWidth = self->desw;
@@ -137,15 +167,15 @@ enum view_DSattributes matte__DesiredSize(struct matte *self, long width, long h
 	    if(self->desh != UNSET) pass = view_HeightSet;
 	    else if(self->desw != UNSET) pass = view_WidthSet;
     }
-    if(self->child )val = view_DesiredSize(self->child, pwidth , pheight , pass, dWidth, dHeight);
+    if(matte_ChildReady(self))val = view_DesiredSize(self->child, pwidth , pheight , pass, dWidth, dHeight);
     else{
 	val = view_HeightFlexible | view_WidthFlexible;
-	*dHeight = height - 2; 
-	*dWidth = width - 2;
+	*dHeight = height - border;
+	*dWidth = width - border;
     }
-    if(self->desh == UNSET) *dHeight += 2;
+    if(self->desh == UNSET) *dHeight += border;
     else  *dHeight = self->desh;
-    if(self->desw == UNSET) *dWidth += 2;
+    if(self->desw == UNSET) *dWidth += border;
     else *dWidth = self->desw;
     if(*dWidth > width) *dWidth = width;
     if(*dHeight > height ) *dHeight = height;
@@ -260,21 +290,30 @@ void matte__FullUpdate(struct matte *self, enum view_UpdateType type, long left,
     enclosingRect.top = 0; enclosingRect.left = 0;
     enclosingRect.width  = matte_GetLogicalWidth(self) -1 ;
     enclosingRect.height = matte_GetLogicalHeight(self) -1 ;
-    if(type != view_Remove){
+    if(type != view_Remove && !self->noborder){
 	UpdateCursors(self);
 	if(type != view_MoveNoRedraw){
 	    matte_SetTransferMode(self,graphic_WHITE);
 	    matte_DrawRect(self,&enclosingRect);
 	    matte_SetTransferMode(self,graphic_INVERT);
-	    if(self->drawing){ 
+	    if(self->drawing){
 		matte_DrawRect(self,&enclosingRect);
 	    }
 	    self->OldMode = self->drawing;
 	}
+    } else if(type != view_Remove) {
+	UpdateCursors(self);
     }
-    enclosingRect.top++; enclosingRect.left++;
-    enclosingRect.width--  ;
-    enclosingRect.height-- ;
+    /* noborder (matte.ch): give the child the whole rect -- no 1px
+       frame margin reserved, matching DesiredSize's border=0. */
+    if(!self->noborder) {
+	enclosingRect.top++; enclosingRect.left++;
+	enclosingRect.width--  ;
+	enclosingRect.height-- ;
+    } else {
+	enclosingRect.width++;
+	enclosingRect.height++;
+    }
 
     if(self->child) {
 	view_InsertView(self->child, self, &enclosingRect);
@@ -294,8 +333,16 @@ struct matte * matte__Create(struct classheader *classID, struct viewref *vr, st
     self->ref = vr;
     self->desh = self->ref->desh;
     self->desw = self->ref->desw;
+    /* Also no border around an image marked borderless (image.ch's
+       noBorder, set by htmlatk.c on inline HTML-mail images): the
+       matte's 1px frame showed as a white box around The Economist's
+       icons and quote mark on its dark bands (2026-11-14). */
+    self->noborder = (vr->dataObject != NULL) &&
+	(class_IsTypeByName(class_GetTypeName(vr->dataObject), "lset")
+	 || (class_IsTypeByName(class_GetTypeName(vr->dataObject), "image")
+	     && image_GetNoBorder((struct image *) vr->dataObject)));
     matte_LinkTree(self,parent);
-    
+
     if(vr->dataObject && class_IsTypeByName(class_GetTypeName(vr->dataObject), "unknown")) {
 	if(viewT==NULL || !class_IsTypeByName(viewT, "unknownv")) {
 	    viewT="unknownv";
@@ -340,6 +387,7 @@ boolean matte__InitializeObject(struct classheader *classID, struct matte *self)
     self->menus = menulist_DuplicateML(matteMenus, self);
     self->drawing = environ_GetProfileSwitch("DrawInsetBorder", DRAWING);
     self->sizepending = TRUE;
+    self->noborder = FALSE;
     return TRUE;
 }
 void matte__SetResizing(struct matte *self, long key)
