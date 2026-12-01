@@ -226,6 +226,7 @@ static char *FlagAlias[] = {
     "TabsCharacters",
     "DottedBox",
     "StrikeThrough",
+    "QuoteBar",
     NULL
 };
 
@@ -262,7 +263,8 @@ enum style_FlagIndex {
     style_KeepNextNLIndex=13,
     style_TabsCharactersIndex=14,
     style_DottedBoxIndex=15,
-    style_StrikeThroughIndex=16
+    style_StrikeThroughIndex=16,
+    style_QuoteBarIndex=17
 };
 
 /* The following must be kept in sync with the flag defs in style.ch */
@@ -1028,6 +1030,8 @@ void style__WriteAttr(struct style *self, FILE *fp)
 
 	if (style_IsStrikeThroughAdded(self))
 	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_StrikeThroughIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPSET]);
+	if (style_IsQuoteBarAdded(self))
+	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_QuoteBarIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPSET]);
 
 	if (style_IsNoWrapAdded(self))
 	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_NoWrapIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPSET]);
@@ -1082,6 +1086,8 @@ void style__WriteAttr(struct style *self, FILE *fp)
 
 	if (style_IsStrikeThroughRemoved(self))
 	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_StrikeThroughIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPCLEAR]);
+	if (style_IsQuoteBarRemoved(self))
+	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_QuoteBarIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPCLEAR]);
 
 	if (style_IsNoWrapRemoved(self))
 	    fprintf(fp, AttrS, AttributeAlias[(int) style_FlagsAttr], FlagAlias[(int) style_NoWrapIndex], OptypeAlias[(int) style_RawDots], OpcodeAlias[style_OPCLEAR]);
@@ -1554,6 +1560,10 @@ long style__ReadAttr(struct style *self, FILE *fp)
 		case style_StrikeThrough:
 		    if (operand == style_OPSET) style_AddStrikeThrough(self);
 		    if (operand == style_OPCLEAR) style_RemoveStrikeThrough(self);
+		    break;
+		case style_QuoteBar:
+		    if (operand == style_OPSET) style_AddQuoteBar(self);
+		    if (operand == style_OPCLEAR) style_RemoveQuoteBar(self);
 		    break;
 		case style_NoWrap:
 		    if (operand == style_OPSET) style_AddNoWrap(self);

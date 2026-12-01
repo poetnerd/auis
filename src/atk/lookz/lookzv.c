@@ -219,6 +219,7 @@ struct strTbl FlagNames[] = {
 		{"Tab by spaces", style_TabsCharacters},
 		{"Dotted Box", style_DottedBox},
 		{"Strike Through", style_StrikeThrough},
+		{"Quote Bar", style_QuoteBar},
 		{NULL, 0L},
 };
 /* map face names to and from face codes*/
