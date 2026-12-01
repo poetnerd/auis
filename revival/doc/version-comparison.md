@@ -18,9 +18,12 @@ to inform the decision of which codeline to revive.
 
 ### Direct-to-PostScript printing
 
-The entire print pipeline was replaced. No more dependency on troff/psdit.
-Faster formatting, smaller output files. The `preview/` directory was
-removed from ATK, presumably folded into the new printing path.
+A new print path writes PostScript directly, with no troff/psdit
+dependency: faster formatting, smaller output files. The troff path was
+kept alongside it, selected by the `PSPRINTING_ENV` build flag and the
+printer type (see postscript-printing-model.md section 1.3). The
+`preview/` directory was removed from ATK. The revival's own plan, which
+targets PDF instead, is in pdf-printing-design.md.
 
 ### Color manager
 
@@ -123,8 +126,8 @@ Most features added in the C++ versions either:
 
 1. **Solve problems that no longer exist** — The color manager dealt with
    8-bit displays and limited colormaps. Modern systems use 24-bit TrueColor.
-   The PostScript printing pipeline replaced troff, but a modern revival
-   would target PDF output anyway.
+   8.0 added direct PostScript printing but kept troff beside it, and a
+   modern revival targets PDF output instead (see pdf-printing-design.md).
 
 2. **Would be done differently today** — The ATK base class and widgets
    framework are tightly coupled to C++ idioms. A C revival could achieve

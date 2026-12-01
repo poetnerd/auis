@@ -64,6 +64,17 @@ being front-loaded here.
   (a separate `imapsync` step) — thread it into the normal workflow.
   After that, XOAUTH2 auth.
 
+### PDF printing
+
+- **Description:** Replace troff-based printing with direct PDF output
+  (PostScript as a second backend), reusing Andrew 8.0's text layout
+  engine. Branch `postscript`, checkout `~/src/AUIS/postscript/`.
+- **Design doc:** `pdf-printing-design.md`; baselines in
+  `troff-printing-model.md` (6.3.1) and `postscript-printing-model.md`
+  (8.0).
+- **Next step:** Phase 0 (`print.c` job-control fixes, PDF print and
+  preview commands, build `ezprint`), then phase 1 (`printdev`/`pdfdev`).
+
 ### HTML mail rendering
 
 - **Design doc:** `html-mail-rendering-design.md` — sanitization
