@@ -585,3 +585,37 @@ Cases:
 ```
 revival/tests/html-totext-tests
 ```
+
+## html-render-tests
+
+`html-render-tests` -- layout regression suite for `htmlatk.c`
+(`src/atkams/messages/lib`), the styled ATK renderer behind `messages`
+and `htmlprv`. It builds `htmlatktest.test`, renders each `r*` fixture
+in `html-synth/` with `htmlatktest.test dump`, and checks the dump: the
+order of rows and each row's background color, fixed height and split.
+Entirely offline. The dump loads no images, so image sizing isn't
+covered; open the fixtures in `htmlprv` to see each rule drawn.
+
+1. **Colored band row** (`r01`): a textless 4px colored row is kept as
+   a band of that color and height (Amazon's order tracker).
+2. **Empty colored cells** (`r02`, roadmap item 7): an empty colored
+   cell beside text keeps its color; with no width it is a 1px column,
+   with `width="8"` an 8px one.
+3. **Colored spacer row** (`r03`): a `height="16"` `bgcolor` spacer
+   keeps its height and color.
+4. **`<div>` paragraph spacing** (`r04`, roadmap item 12): no blank
+   line between `<div>`s, one between `<p>`s, and one for a `<div>`
+   margin of 8px (or 6pt, or half an em) or more.
+5. **Divider rule** (`r05`): a cell holding only an empty `<p>` with a
+   `border-top` is a 1px rule of the border's color.
+6. **Spacer `<div>`** (`r06`): a `<div>` with a pixel height and only
+   `&nbsp;` is a gap of that height, not a line of text.
+7. **Inline-block columns** (`r07`): MJML's `display:inline-block`
+   percentage columns render as one row, split 30/70.
+8. **Background colors** (`r08`): the `background` shorthand,
+   one-color gradients (alpha blended onto white), a real gradient's
+   fallback `background-color`, and an image background (no color).
+
+```
+revival/tests/html-render-tests
+```

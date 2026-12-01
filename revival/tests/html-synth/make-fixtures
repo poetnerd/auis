@@ -281,6 +281,113 @@ def s16():
     return (DOCTYPE + '<html><body>\n' + out + '\n</body></html>\n')
 
 
+# ---- r*: render-layout cases for html-render-tests. Each isolates one
+# layout rule of htmlatk.c, so the suite can assert on htmlatktest's
+# dump of it; open them in htmlprv to see the rule drawn. ----
+
+def page(body):
+    return '<html><body>\n' + body + '</body></html>\n'
+
+
+def table(rows):
+    return ('<table width="100%" border="0" cellpadding="0" cellspacing="0">\n'
+            + "".join('<tr>%s</tr>\n' % r for r in rows) + '</table>\n')
+
+
+@fixture("r01-colored-band-row.html")
+def r01():
+    # A textless row with a pixel height and a color is a visible band
+    # (Amazon's order tracker lines), not an empty row to drop.
+    return page(table([
+        '<td>Row above the band</td>',
+        '<td style="height:4px;background-color:#0064F9"></td>',
+        '<td>Row below the band</td>']))
+
+
+@fixture("r02-empty-colored-cells.html")
+def r02():
+    # Roadmap item 7: an empty colored cell beside text is kept, in its
+    # color; with no width it is ~1px wide, as in a browser.
+    return page(
+        table(['<td style="background-color:#CC0000"></td>'
+               '<td>Text beside an empty red cell with no width</td>'])
+        + table(['<td width="8" style="background-color:#00AA00"></td>'
+                 '<td>Text beside an empty green cell 8px wide</td>']))
+
+
+@fixture("r03-colored-spacer-row.html")
+def r03():
+    # A spacer row (height attribute, font-size:0) keeps its height and
+    # bgcolor.
+    return page(table([
+        '<td>Above the spacer</td>',
+        '<td height="16" bgcolor="#EEEEEE" style="font-size:0;line-height:0"></td>',
+        '<td>Below the spacer</td>']))
+
+
+@fixture("r04-div-paragraph-spacing.html")
+def r04():
+    # Roadmap item 12: <div>s get no blank line between them, <p>s do,
+    # and a <div> margin of 8px or more gives one.
+    return page(
+        '<div>First div paragraph.</div>\n'
+        '<div>Second div paragraph.</div>\n'
+        '<p>First p paragraph.</p>\n'
+        '<p>Second p paragraph.</p>\n'
+        '<div style="margin-bottom:16px">Div with a 16px bottom margin.</div>\n'
+        '<div>Div after the margin.</div>\n'
+        '<div style="margin:0 auto">Div with a zero, centering margin.</div>\n'
+        '<div style="margin-top:4px">Div with a 4px top margin.</div>\n'
+        '<div style="margin-top:1em">Div with a 1em top margin.</div>\n')
+
+
+@fixture("r05-divider-rule.html")
+def r05():
+    # A cell holding only a bordered, empty <p> is a rule of the
+    # border's color and thickness (Amazon's divider).
+    return page(table([
+        '<td>Above the divider</td>',
+        '<td><p style="border-top:solid 1px #BBBFBF;margin:0"></p></td>',
+        '<td>Below the divider</td>']))
+
+
+@fixture("r06-spacer-div.html")
+def r06():
+    # MJML's spacer: a <div> with a pixel height and only &nbsp; is a
+    # gap of that height, not a line of text.
+    return page(
+        '<div>Before the spacer.</div>\n'
+        '<div style="height:12px;line-height:12px;font-size:12px">&nbsp;</div>\n'
+        '<div>After the spacer.</div>\n')
+
+
+@fixture("r07-inline-block-columns.html")
+def r07():
+    # MJML's columns: sibling inline-block <div>s with percentage widths
+    # render side by side in one row.
+    return page(
+        '<div style="max-width:600px;margin:0 auto">\n'
+        '<div style="display:inline-block;width:30%;vertical-align:top">Left column text</div>'
+        '<div style="display:inline-block;width:70%;vertical-align:top">Right column text</div>\n'
+        '</div>\n')
+
+
+@fixture("r08-background-colors.html")
+def r08():
+    # The background shorthand and one-color gradients give a color; a
+    # real gradient leaves the fallback background-color; an image
+    # background gives none.
+    return page(table([
+        '<td style="background:#123456">Shorthand plain color</td>',
+        '<td style="background:linear-gradient(#ABCDEF, #ABCDEF)">One-color gradient</td>',
+        '<td style="background-image:linear-gradient(to right, rgba(0,0,0,0.5), '
+        'rgba(0,0,0,0.5))">Background-image one-color gradient</td>',
+        '<td style="background-color:#00FF00;background:linear-gradient(#FF0000, #0000FF)">'
+        'Real gradient keeps fallback</td>',
+        '<td style="background:url(https://images.example.com/bg.png)">'
+        'Image background ignored</td>']))
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

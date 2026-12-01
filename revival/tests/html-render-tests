@@ -1,0 +1,288 @@
+#!/usr/bin/env python3
+"""html-render-tests -- layout regression suite for htmlatk.c
+(src/atkams/messages/lib), Stage 3 of the HTML-mail-rendering project
+(see revival/doc/html-mail-rendering-design.md): the ATK renderer that
+turns htmlpart_Parse()'s tree into styled text with lset tables.
+html-parse-tests and html-totext-tests cover Stages 1 and 2; this
+suite covers the layout rules found while fixing real mail, which had
+no automated check.
+
+Usage:
+    revival/tests/html-render-tests
+
+Entirely offline. Each case renders one r* fixture from
+revival/tests/html-synth (written by its make-fixtures; open them in
+htmlprv to see the rule drawn) with `htmlatktest.test dump` and
+checks the dump: the order of rows, and each row's background color,
+fixed height and split. The dump loads no images, so image sizing is
+not covered here.
+
+Cases:
+
+  1. colored_band_row -- r01: a textless 4px colored row is kept as a
+     band of that color and height, between its neighbors (Amazon's
+     order tracker).
+  2. empty_colored_cells -- r02 (roadmap item 7): an empty colored
+     cell beside text is kept in its color; with no width it is a 1px
+     column, with width="8" an 8px one.
+  3. colored_spacer_row -- r03: a height="16" bgcolor spacer row keeps
+     its height and color.
+  4. div_paragraph_spacing -- r04 (roadmap item 12): no blank line
+     between <div>s, one between <p>s, and one for a <div> margin of
+     8px or 1em, not for a zero or 4px margin.
+  5. divider_rule -- r05: a cell holding only an empty <p> with a
+     border-top is a 1px rule of the border's color.
+  6. spacer_div -- r06: a <div> with a pixel height and only &nbsp; is
+     a 12px gap, not a text line.
+  7. inline_block_columns -- r07: inline-block <div>s at 30%/70% are
+     one row split 30/70.
+  8. background_colors -- r08: background shorthand, one-color
+     gradients (alpha blended onto white), a real gradient's fallback,
+     and an image background.
+
+```
+revival/tests/html-render-tests
+```
+"""
+
+import os
+import re
+import subprocess
+import sys
+
+REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+SHRLIB = os.path.join(REPO_ROOT, "src", "ams", "libs", "shr")
+HDRS = os.path.join(REPO_ROOT, "src", "ams", "libs", "hdrs")
+MSGLIB = os.path.join(REPO_ROOT, "src", "atkams", "messages", "lib")
+DRIVER = os.path.join(MSGLIB, "htmlatktest.test")
+FIXTURE_DIR = os.path.join(REPO_ROOT, "revival", "tests", "html-synth")
+
+PASS = []
+FAIL = []
+
+
+def note(msg):
+    print(msg, flush=True)
+
+
+def result(name, ok, detail=""):
+    if ok:
+        PASS.append(name)
+        note(f"PASS: {name}")
+    else:
+        FAIL.append(name)
+        note(f"FAIL: {name}" + (f" -- {detail}" if detail else ""))
+
+
+def run_make(args, cwd, what):
+    r = subprocess.run(["make"] + args, cwd=cwd, capture_output=True, text=True, timeout=300)
+    if r.returncode != 0:
+        note(r.stdout)
+        note(r.stderr)
+        sys.exit(f"html-render-tests: {what} failed in {cwd}")
+    return r
+
+
+def build_driver():
+    """Installs the parser header and library, then forces a fresh link
+    of htmlatktest.test: the .test rule has no prerequisite on
+    libmsshr.a, so a stale binary would silently survive a parser
+    change (see html-totext-tests' build_driver())."""
+    run_make(["install"], HDRS, "'make install' (htmlpart.h)")
+    run_make(["install"], SHRLIB, "'make install' (libmsshr.a)")
+    if os.path.isfile(DRIVER):
+        os.remove(DRIVER)
+    run_make(["htmlatktest.test"], MSGLIB, "'make htmlatktest.test'")
+    if not os.path.isfile(DRIVER):
+        sys.exit("html-render-tests: htmlatktest.test did not get built")
+
+
+def dump(fixture):
+    path = os.path.join(FIXTURE_DIR, fixture)
+    r = subprocess.run([DRIVER, "dump", path], capture_output=True, timeout=30)
+    return r.returncode, r.stdout.decode("latin-1")
+
+
+_KV = re.compile(r"(\w+)=(\S+)")
+_RUN = re.compile(r'RUN\[\d+,\d+\) style=\S+.*? text="(.*)"$')
+
+
+def items(text):
+    """The dump as an ordered list: ("lset", {attrs}) for each LSET line
+    and ("text", str) for each text run that isn't a view or a bare
+    newline. Attributes are the dump's key=value fields (bgcolor,
+    fixedheight, type, pct, ...)."""
+    out = []
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("LSET "):
+            out.append(("lset", dict(_KV.findall(s))))
+        else:
+            m = _RUN.match(s)
+            if m and "style=VIEW" not in s and m.group(1) != "\\n":
+                out.append(("text", m.group(1)))
+    return out
+
+
+def find(its, pred, start=0):
+    """Index of the first item at or after start satisfying pred, or -1."""
+    for i in range(start, len(its)):
+        if pred(its[i]):
+            return i
+    return -1
+
+
+def text_has(needle):
+    return lambda it: it[0] == "text" and needle in it[1]
+
+
+def lset_with(**want):
+    return lambda it: it[0] == "lset" and all(it[1].get(k) == v for k, v in want.items())
+
+
+def in_order(its, *preds):
+    """Whether items matching preds appear in this order; returns the
+    indices found (or None)."""
+    idx, at = [], 0
+    for p in preds:
+        i = find(its, p, at)
+        if i < 0:
+            return None
+        idx.append(i)
+        at = i + 1
+    return idx
+
+
+def main_text(text):
+    """The top-level text of the dump (BEGIN-CONTENT .. END-CONTENT)."""
+    m = re.search(r"BEGIN-CONTENT\n(.*?)END-CONTENT", text, re.S)
+    if not m:
+        return ""
+    return "".join(_RUN.match(l.strip()).group(1) for l in m.group(1).splitlines()
+                   if _RUN.match(l.strip()) and "style=VIEW" not in l)
+
+
+def case_colored_band_row():
+    name = "1 colored_band_row: a 4px colored textless row is kept as a band"
+    rc, text = dump("r01-colored-band-row.html")
+    its = items(text)
+    idx = in_order(its, text_has("Row above the band"),
+                   lset_with(bgcolor="#0064F9", fixedheight="4"),
+                   text_has("Row below the band"))
+    result(name, rc == 0 and idx is not None, f"rc={rc} items={its}")
+
+
+def case_empty_colored_cells():
+    name = ("2 empty_colored_cells (item 7): kept in color; no width -> 1px "
+            "column, width=8 -> 8px")
+    rc, text = dump("r02-empty-colored-cells.html")
+    its = items(text)
+    red = in_order(its, lset_with(type="11", pct="1"), lset_with(bgcolor="#CC0000"),
+                   text_has("empty red cell"))
+    green = in_order(its, lset_with(type="11", pct="8"), lset_with(bgcolor="#00AA00"),
+                     text_has("empty green cell"))
+    result(name, rc == 0 and red is not None and green is not None,
+           f"rc={rc} red={red} green={green} items={its}")
+
+
+def case_colored_spacer_row():
+    name = "3 colored_spacer_row: height=16 bgcolor spacer keeps height and color"
+    rc, text = dump("r03-colored-spacer-row.html")
+    its = items(text)
+    idx = in_order(its, text_has("Above the spacer"),
+                   lset_with(bgcolor="#EEEEEE", fixedheight="16"),
+                   text_has("Below the spacer"))
+    result(name, rc == 0 and idx is not None, f"rc={rc} items={its}")
+
+
+def case_div_paragraph_spacing():
+    name = ("4 div_paragraph_spacing (item 12): divs single-spaced, p and "
+            "div margins >= 8px/1em blank-lined")
+    rc, text = dump("r04-div-paragraph-spacing.html")
+    want = ("First div paragraph.\\nSecond div paragraph.\\n\\n"
+            "First p paragraph.\\n\\nSecond p paragraph.\\n\\n"
+            "Div with a 16px bottom margin.\\n\\nDiv after the margin.\\n"
+            "Div with a zero, centering margin.\\nDiv with a 4px top margin.\\n\\n"
+            "Div with a 1em top margin.\\n")
+    got = main_text(text)
+    result(name, rc == 0 and got == want, f"rc={rc}\n  want {want!r}\n  got  {got!r}")
+
+
+def case_divider_rule():
+    name = "5 divider_rule: an empty bordered <p> alone in a cell is a 1px rule"
+    rc, text = dump("r05-divider-rule.html")
+    its = items(text)
+    idx = in_order(its, text_has("Above the divider"),
+                   lset_with(bgcolor="#BBBFBF", fixedheight="1"),
+                   text_has("Below the divider"))
+    result(name, rc == 0 and idx is not None, f"rc={rc} items={its}")
+
+
+def case_spacer_div():
+    name = "6 spacer_div: a 12px &nbsp; div is a 12px gap, not a text line"
+    rc, text = dump("r06-spacer-div.html")
+    its = items(text)
+    gap = find(its, lset_with(fixedheight="12"))
+    got = main_text(text)
+    nbsp_line = "\xa0" in got
+    result(name, rc == 0 and gap >= 0 and not nbsp_line
+           and "Before the spacer." in got and "After the spacer." in got,
+           f"rc={rc} gap={gap} main_text={got!r}")
+
+
+def case_inline_block_columns():
+    name = "7 inline_block_columns: 30%/70% inline-block divs are one row split 30/70"
+    rc, text = dump("r07-inline-block-columns.html")
+    its = items(text)
+    idx = in_order(its, lset_with(type="1", pct="70"),
+                   text_has("Left column text"), text_has("Right column text"))
+    result(name, rc == 0 and idx is not None, f"rc={rc} items={its}")
+
+
+def case_background_colors():
+    name = ("8 background_colors: shorthand, one-color gradients, real-gradient "
+            "fallback, image background")
+    rc, text = dump("r08-background-colors.html")
+    its = items(text)
+    expect = [("#123456", "Shorthand plain color"),
+              ("#ABCDEF", "One-color gradient"),
+              ("#808080", "Background-image one-color gradient"),
+              ("#00FF00", "Real gradient keeps fallback"),
+              ("(none)", "Image background ignored")]
+    bad = []
+    for color, label in expect:
+        t = find(its, text_has(label))
+        # the cell's LSET is the nearest one before its text
+        j = t - 1
+        while j >= 0 and its[j][0] != "lset":
+            j -= 1
+        got = its[j][1].get("bgcolor") if t >= 0 and j >= 0 else None
+        if got != color:
+            bad.append(f"{label!r}: want {color}, got {got}")
+    result(name, rc == 0 and not bad, f"rc={rc} " + "; ".join(bad))
+
+
+def main():
+    if len(sys.argv) > 1:
+        sys.exit("usage: html-render-tests")
+
+    build_driver()
+    note(f"--- render fixtures from {FIXTURE_DIR} (read-only) ---")
+    case_colored_band_row()
+    case_empty_colored_cells()
+    case_colored_spacer_row()
+    case_div_paragraph_spacing()
+    case_divider_rule()
+    case_spacer_div()
+    case_inline_block_columns()
+    case_background_colors()
+
+    note("")
+    note(f"--- {len(PASS)} passed, {len(FAIL)} failed ---")
+    if FAIL:
+        note("FAILED: " + ", ".join(FAIL))
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

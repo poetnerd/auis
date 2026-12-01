@@ -201,7 +201,8 @@ def case_real_corpus_smoke():
     name = "real-corpus-smoke-all-16-fixtures-render-nonempty-no-leftover-markup"
     ok = True
     detail = []
-    files = sorted(f for f in os.listdir(FIXTURE_DIR) if f.endswith(".html"))
+    files = sorted(f for f in os.listdir(FIXTURE_DIR)
+                   if f.startswith("s") and f.endswith(".html"))  # the s* corpus; r* are render cases
     if len(files) != 16:
         ok = False
         detail.append(f"expected 16 .html fixtures, found {len(files)}")

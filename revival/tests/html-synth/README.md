@@ -1,7 +1,8 @@
 # revival/tests/html-synth
 
 Synthetic HTML mail bodies for the HTML-mail renderers and their test
-harnesses (`html-parse-tests`, `html-totext-tests`), and for viewing in
+harnesses (`html-parse-tests`, `html-totext-tests`,
+`html-render-tests`), and for viewing in
 `htmlprv`. Each fixture isolates one structural property that real
 mail has and the renderers must survive. All content is invented;
 every name is fictional and every domain is an RFC 2606 example
@@ -42,6 +43,20 @@ with the recipient's details and tracking links scrubbed.
 | `s14-plain-prose-links.html` | Plain-text-shaped HTML: no tables, `style=` or `<font>`; a link and a `mailto:` | `html-totext-tests` |
 | `s15-svg-and-webp.html` | SVG and WEBP in one message, both unsupported | |
 | `s16-deep-nesting-23-divs.html` | 23 levels alternating `<div>` and `<table>`, a second deep case unlike s01 | |
+
+The `r*` fixtures are small layout cases for `html-render-tests`, one
+rule of `htmlatk.c` each:
+
+| Fixture | Exercises |
+|---|---|
+| `r01-colored-band-row.html` | A textless 4px colored row is a band, not an empty row |
+| `r02-empty-colored-cells.html` | Empty colored cells beside text, with and without a width (roadmap item 7) |
+| `r03-colored-spacer-row.html` | A `height` + `bgcolor` spacer row |
+| `r04-div-paragraph-spacing.html` | `<div>` vs `<p>` spacing, and `<div>` margins (roadmap item 12) |
+| `r05-divider-rule.html` | An empty bordered `<p>` alone in a cell is a rule |
+| `r06-spacer-div.html` | A pixel-height `&nbsp;` `<div>` is a gap |
+| `r07-inline-block-columns.html` | Inline-block percentage columns side by side |
+| `r08-background-colors.html` | `background` shorthand, one-color gradients, real-gradient fallback |
 
 The `cid:` fixtures are bare HTML bodies with no MIME envelope, as the
 originals were, so their images are unresolved by design: they test
