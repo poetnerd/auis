@@ -409,8 +409,9 @@ being front-loaded here.
      first inside a tall table row. **FIXED 2026-11-15**,
      wdc-confirmed: `pixelsComingOffTop = units - i`, as in the
      last-line branch. Original 1994 code.
-  4. Three National Grid header-row cosmetic issues, not yet
-     investigated: a link sits too high above its divider bar, that
+  4. **RESOLVED** (wdc-confirmed against Thunderbird 2026-11-30; fixed
+     along the way by later layout work). Three National Grid
+     header-row cosmetic issues: a link sits too high above its divider bar, that
      link uses the wrong font/weight, and the divider bar is top-
      rather than vertically-centered against its icon row.
   5. Hovering a link posts a distinctive cursor (`Cursor_Gunsight`,
@@ -539,8 +540,9 @@ being front-loaded here.
         image in a fixed column, the text beside it.
       The new `lset` fields (`valign`, `minheight`, `halign`,
       `contentwidth`, `padding`) are persisted as `\V 8`.
-  11. bookrack.html differences from Thunderbird still visible after
-      item 10, none yet flagged as wanting a fix:
+  11. **RESOLVED** (wdc-confirmed against Thunderbird 2026-11-30; fixed
+      along the way by later layout work). bookrack.html differences
+      from Thunderbird still visible after item 10:
       - Featured Titles titles render smaller than Thunderbird's 20px
         Georgia.
       - `border-bottom` rules (the 4px line under each Featured card)
@@ -616,6 +618,8 @@ being front-loaded here.
         so textview still sees a tall view when paging.
       - Text sitting directly in a colored `<div>` (not in a table
         cell) stays on white, for the same reason as button links.
+        **RESOLVED** (wdc-confirmed 2026-11-30): the `<div>` block now
+        renders on its color.
       - The Insider's sponsor image ("SUPPORTED BY cisco", alt text
         "desktop") showed as `[image: desktop]`. **RESOLVED
         2026-11-16**, wdc-confirmed: its URL has literal spaces in the
@@ -746,7 +750,8 @@ being front-loaded here.
         for an image marked borderless (`image_SetNoBorder`, set on
         inline mail images), as it already did for `lset` content.
       - The quote mark draws at 32x24 from its `width="32"`; Thunderbird
-        follows its inline style, 28x20.
+        follows its inline style, 28x20. Closed 2026-11-30 at wdc's call
+        with the rest of item 15.
       - **RESOLVED 2026-11-14**, wdc-confirmed (Economist, bookrack): the
         "Vote in the poll" button's outline, a four-sided CSS `border`
         on a 258px `max-width` table. Left and right borders are now
@@ -880,8 +885,8 @@ being front-loaded here.
       - LinkedIn's logo sat 18px too low: **mostly RESOLVED
         2026-11-16**, wdc-confirmed, by the image line fix below. Card
         top to logo was 50px against Thunderbird's 32; now 36. The
-        icon column, the first suspect, wasn't it. The last 4px are
-        open and minor.
+        icon column, the first suspect, wasn't it. The last 4px:
+        dropped 2026-11-30 at wdc's call, too minor to pursue.
       - Table CSS padding: **RESOLVED 2026-11-16**, wdc-confirmed
         (LinkedIn, National Grid; Economist and bookrack unchanged). A
         table's own `padding` was ignored, on every build path: real
@@ -1128,6 +1133,13 @@ being front-loaded here.
         default there.
       Item 12's `<div>` question looks settled by this message and
       "Re: Apartment for Holly Folly": no paragraph spacing lost.
+
+  20. Support animated GIF images. Kohl's animated picture doesn't
+      load. `gif.c` reads only the first image in the file (no
+      animation), so a first frame should still show; check what
+      actually fails (a first frame smaller than the logical screen,
+      or the fetch) before deciding between fixing that and real
+      animation, which ATK images can't do today.
 
   Structural gaps, not bugs to fix — logged in the design doc's "Open
   questions" rather than here since they're undecided direction, not
