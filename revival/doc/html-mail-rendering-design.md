@@ -1040,7 +1040,9 @@ it as malformed without sending anything. `-g` (`--globoff`) keeps
 encoding is correctness, not a security filter.
 
 Already in place: only `http` and `https` are fetched (`SchemeOk`,
-checked at every redirect hop); at most 5 redirects; per-fetch and per-message time budgets and a file-size cap;
+checked at every redirect hop); at most 5 redirects; per-fetch and per-message time budgets and a file-size cap
+(16MB since 2026-11-30: an animated GIF carries every frame, and
+Kohl's 6MB hero was refused at 4MB; only the first frame is decoded);
 no cookies or Referer sent; `ams.blockbeaconimages` skips likely
 tracking pixels before any request.
 

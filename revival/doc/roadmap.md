@@ -1147,12 +1147,18 @@ being front-loaded here.
       Item 12's `<div>` question looks settled by this message and
       "Re: Apartment for Holly Folly": no paragraph spacing lost.
 
-  20. Support animated GIF images. Kohl's animated picture doesn't
-      load. `gif.c` reads only the first image in the file (no
-      animation), so a first frame should still show; check what
-      actually fails (a first frame smaller than the logical screen,
-      or the fetch) before deciding between fixing that and real
-      animation, which ATK images can't do today.
+  20. Animated GIF images.
+      - Kohl's holiday hero didn't load. **RESOLVED 2026-11-30**,
+        wdc-confirmed: not the animation. An animated GIF carries all
+        its frames, and the 1280x1120 hero is 6MB for 24; `httpimg.c`
+        refused anything over 4MB. The cap is now 16MB
+        (`HTTPIMG_MAX_BYTES`). Kohl's other two animated GIFs (1.4 and
+        1.5MB) already showed.
+      - Real animation: deferred. `gif.c` decodes only the first
+        frame, which is what Outlook for Windows shows too, so senders
+        make first frames stand alone. Animating would need every
+        frame kept, GIF disposal (how each frame replaces the last)
+        handled, and a timer in the image view to cycle them.
 
   Known limitations we're living with (not todo items; the reasoning
   is in the design doc's "Open questions"):
