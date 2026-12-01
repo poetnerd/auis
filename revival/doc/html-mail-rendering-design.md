@@ -1,7 +1,8 @@
 # HTML mail rendering — design
 
 Design doc for the project tracked in `roadmap.md` under "HTML mail
-rendering". Lives on the `html` branch.
+rendering". Developed on the `html` branch, merged into `trunk`
+2026-12-01 (`925ac8161d`); the work now lives in trunk.
 
 Not calling this "html5" — nothing here targets HTML5 conformance.
 It's a deliberately small, explicit allowlist subset aimed at what

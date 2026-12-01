@@ -2665,3 +2665,31 @@ image inset failed to load. `crlffilter_fopen` now returns the file
 itself when it holds no CRLF, else an anonymous `tmpfile()` with the
 normalized text; both are ordinary seekable, descriptor-backed
 streams. Rebuild `src/atk/support` and relink `runapp`.
+
+### 2026-12-01 — `html` merged into `trunk`, branch closed
+
+The HTML-mail-rendering project, developed on the `html` branch since
+2026-08-13, is merged into `trunk` in `925ac8161d`, after `trunk`'s one
+newer check-in (the CRLF filter, `c3d1216d8c`) was merged into `html`
+first (`336aa11760`) and tested there. Coming with it, besides the
+renderer itself (`htmlpart.c`, `htmltext.c`, `htmlatk.c`, `httpimg.c`,
+`htmlprv`):
+
+- the image work: PNG import (`png.c`), GIF transparency and local
+  colormaps, JPEG through Homebrew's libjpeg-turbo (a new build
+  prerequisite, in `quickstart.md`), Exif orientation;
+- core ATK changes: `style_QuoteBar`, `lset`/`lsetview` work (rounded
+  corners, seam and border opt-outs, natural-width probing), `txtvinfo.h`
+  installed, the Xlib display-lock deadlock fix in `xim.c`;
+- the fix to the CRLF filter itself (it broke every image inset; see
+  the 2026-11-30 entry above);
+- the test suites `html-parse-tests`, `html-totext-tests`,
+  `html-render-tests` and the synthetic fixtures in
+  `revival/tests/html-synth/`.
+
+The merged tree built clean from `make Clean; make World` in trunk and
+passed the offline suites and a GUI regression pass. Only the
+per-checkout build paths differ between the two trees:
+`src/config/site.h`'s `DEFAULT_ANDREWDIR_ENV` and the generated
+`BASEDIR` in `src/overhead/class/machdep`'s Makefiles. The `html`
+branch is closed; `trunk` is again the one canonical tree.

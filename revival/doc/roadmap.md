@@ -70,8 +70,10 @@ being front-loaded here.
   allowlist, table strategy (see below — pivoted mid-project), image
   strategy (`image__ReadOtherFormat` capability check + fallback,
   including PNG — see below), and the explicit renderer-level fallback
-  contract. Work happens on the `html` branch (`~/src/AUIS/html/`),
-  not `trunk/`.
+  contract. Developed on the `html` branch, merged into `trunk`
+  2026-12-01 (`925ac8161d`) and the branch closed; further work
+  happens in trunk, or on a new project branch for a larger
+  initiative.
 - **Status: core rendering done, verified live against real mail.**
   MIME body decoding was already solid (see `porting-changelog.md`'s
   2026-08-09/2026-08-10 entries); the actual rendering pipeline is now
@@ -459,7 +461,9 @@ being front-loaded here.
      view, so even the coarse whole-view gate doesn't apply; that case
      needs the same `DrawBar()` hook described above to be fixed at
      all, not just made precise.
-  6. *Optional, low priority:* retarget `htmlview`'s own standalone
+  6. **CLOSED 2026-11-30**, moved to the known limitations after item 21
+     (two HTML readers, by design). Original item: *optional, low
+     priority:* retarget `htmlview`'s own standalone
      viewer onto this same shared parser, so there's one HTML engine
      in the tree rather than two. `htmlview`'s composition/authoring
      side (hand-building a document, not parsing untrusted wire HTML)
@@ -1194,10 +1198,14 @@ being front-loaded here.
     coverage needs a hook in core `drawtxtv.c`.
   - Undecided, not a limitation as such: whether `font`-element
     support is worth its own code path.
-  With core rendering done and verified, the open question is whether
-  to keep hardening on the `html` branch or merge it back into `trunk`
-  at its current, already-useful state (the `andrew-6.4` precedent) and
-  pick up the rest later — not yet decided.
+  - Two HTML readers in the tree, by design (item 6, closed
+    2026-11-30): `htmlview` (the 1994 HTMLTEXT contrib) is an HTML
+    editor that round-trips HTML through its own template styles; the
+    mail renderer is one-way and display-only. Retargeting the editor
+    onto the mail parser would buy little.
+  Merged into `trunk` 2026-12-01 (`925ac8161d`), the `andrew-6.4`
+  precedent: core rendering done and verified, the rest picked up in
+  trunk.
 
 ### Coverage inventory
 
