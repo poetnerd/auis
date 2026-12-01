@@ -57,6 +57,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 #include <search.ih>
 #include <text.ih>
 #include <textv.ih>
+#include <mark.ih>
 #include <ams.ih>
 #include <amsutil.ih>
 #include <sendmsg.ih>
@@ -608,9 +609,59 @@ void captions__MarkVisibleMessageStateofSeeing(struct captions *ci, boolean HasS
 }
 
 
+/* How many pixels of the body lie below the window, for <space>'s "show
+   more or next": 0 when the whole body is on screen, -1 when the line
+   holding its end isn't laid out yet (more than a screen to go).
+   textview_Visible(len) was the old test, and it fails two ways
+   (2026-12-01).  A body that ends in a newline (every HTML body does)
+   puts len on an empty line past the last content line, laid out only
+   if there is room; and a body that is one tall table (bookrack,
+   National Grid) stops, when paged to its end, with its bottom at the
+   window's full height -- textview_MoveForward caps the scroll there --
+   which is below the top-and-bottom-border test textview_Visible
+   makes, so it never counted as seen.  Here the end is the body's last
+   character that isn't a newline, and the body is shown once the line
+   holding it ends within the window's height.  A line's y is already
+   its position on screen: negative once scrolled into (traced
+   2026-12-01). */
+static long BodyPixelsBelow(struct textview *tv, struct text *t, long len)
+{
+    long p = len, bottom;
+    int i;
+
+    while (p > 0 && text_GetChar(t, p - 1) == '\n')
+	--p;
+    if (p == 0)
+	return 0;		/* nothing but newlines */
+    for (i = 0; i < tv->nLines; i++) {
+	long start = mark_GetPos(tv->lines[i].data);
+	if (p - 1 >= start && p - 1 < start + tv->lines[i].nChars) {
+	    bottom = tv->lines[i].y + tv->lines[i].height - textview_GetLogicalHeight(tv);
+	    return bottom > 0 ? bottom : 0;
+	}
+    }
+    return -1;
+}
+
+/* Scrolls the body forward exactly px pixels (the way
+   textview-next-screen moves a page), so its end lands at the bottom
+   of the window rather than a page further, halfway up. */
+static void ScrollBodyBy(struct textview *tv, long px)
+{
+    long pos = textview_GetTopPosition(tv);
+
+    pos = textview_MoveBack(tv, pos, 0, textview_MoveByLines, 0, 0);
+    pos = textview_MoveForward(tv, pos, px, textview_MoveByPixels, 0, 0);
+    if (tv->scroll == textview_ScrollBackward)
+	tv->scroll = textview_MultipleScroll;
+    textview_SetTopOffTop(tv, pos, tv->pixelsComingOffTop);
+    textview_WantUpdate(tv, tv);
+}
+
 int captions__ShowMore(struct captions *ci, boolean MayScroll, boolean MayGoOn, boolean InsistOnMark)
 {
     int whichcaption, pos, len, thisCUID;
+    long below;
     struct environment *env;
 
     if (captions_GetDotLength(ci) > 0) {
@@ -621,9 +672,18 @@ int captions__ShowMore(struct captions *ci, boolean MayScroll, boolean MayGoOn, 
 	}
 	captions_SetDotLength(ci, 0);
     }
-    if (MayScroll && (len=text_GetLength(captions_GetBodDoc(ci))) > 0 && !t822view_Visible(captions_GetBodView(ci), len)  && (len != t822view_GetTopPosition(captions_GetBodView(ci)))) {
-	/* Scroll it forward */
-	NextTextviewScreen(captions_GetBodView(ci));
+    if (MayScroll && (len=text_GetLength(captions_GetBodDoc(ci))) > 0
+	&& (below = BodyPixelsBelow((struct textview *) captions_GetBodView(ci),
+				    (struct text *) captions_GetBodDoc(ci), len)) != 0
+	&& (len != t822view_GetTopPosition(captions_GetBodView(ci)))) {
+	/* Scroll it forward: to its end if that is less than a window
+	   away, else a page. */
+	struct textview *btv = (struct textview *) captions_GetBodView(ci);
+	long by = btv->hasApplicationLayer ? btv->by : btv->eby;
+	if (below > 0 && below < textview_GetLogicalHeight(btv) - 2 * by)
+	    ScrollBodyBy(btv, below);
+	else
+	    NextTextviewScreen(captions_GetBodView(ci));
 	return(0);
     } else {
 	/* Go on to the next one */
