@@ -615,6 +615,10 @@ covered; open the fixtures in `htmlprv` to see each rule drawn.
 8. **Background colors** (`r08`): the `background` shorthand,
    one-color gradients (alpha blended onto white), a real gradient's
    fallback `background-color`, and an image background (no color).
+9. **Blockquote quote depth** (`r09`, roadmap item 13): each run's
+   count of enclosing `QuoteBar` styles, the number of bars drawn
+   beside it, for a nested reply chain and a quote inside a list. The
+   bars themselves are drawn, not dumped.
 
 ```
 revival/tests/html-render-tests

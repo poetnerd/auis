@@ -39,6 +39,13 @@ Cases:
   8. background_colors -- r08: background shorthand, one-color
      gradients (alpha blended onto white), a real gradient's fallback,
      and an image background.
+  9. blockquote_quote_depth -- r09 (roadmap item 13): each run's count
+     of enclosing QuoteBar styles (the dump's quote=), which is the
+     number of bars drawtxtv.c draws beside it: 1, 2, 3 for a nested
+     reply chain, and 2 for a quote inside a list inside a quote; and
+     a quote ends on its last line, not the blank line after it, as
+     Thunderbird's bar does. The bars themselves are drawn, not dumped;
+     see them in htmlprv.
 
 ```
 revival/tests/html-render-tests
@@ -262,6 +269,35 @@ def case_background_colors():
     result(name, rc == 0 and not bad, f"rc={rc} " + "; ".join(bad))
 
 
+def case_blockquote_quote_depth():
+    name = ("9 blockquote_quote_depth (item 13): runs carry one QuoteBar per "
+            "enclosing <blockquote>")
+    rc, text = dump("r09-blockquote-bars.html")
+    m = re.search(r"BEGIN-CONTENT\n(.*?)END-CONTENT", text, re.S)
+    depths, raws = [], []
+    for line in (m.group(1).splitlines() if m else []):
+        r = _RUN.match(line.strip())
+        if not r:
+            continue
+        q = re.search(r" quote=(\d+)", line)
+        first = next((seg for seg in r.group(1).split("\\n") if seg), "")
+        raws.append((int(q.group(1)) if q else 0, r.group(1)))
+        depths.append((first, int(q.group(1)) if q else 0))
+    want = [("Top-level reply text.", 0),
+            ("First-level quote, first paragraph.", 1),
+            ("Second-level quote.", 2),
+            ("Third-level quote.", 3),
+            ("- List item inside the first-level quote.", 1),
+            ("Quote inside the list item.", 2),
+            ("Text after the quotes.", 0)]
+    # A quote ends on its last line: the innermost quotes' runs end in a
+    # single newline, so the blank line after them has fewer bars.
+    ends_ok = all(raw.endswith("\\n") and not raw.endswith("\\n\\n")
+                  for d, raw in raws if "Third-level" in raw or "inside the list item" in raw)
+    result(name, rc == 0 and depths == want and ends_ok,
+           f"rc={rc} ends_ok={ends_ok}\n  want {want}\n  got  {depths}\n  runs {raws}")
+
+
 def main():
     if len(sys.argv) > 1:
         sys.exit("usage: html-render-tests")
@@ -276,6 +312,7 @@ def main():
     case_spacer_div()
     case_inline_block_columns()
     case_background_colors()
+    case_blockquote_quote_depth()
 
     note("")
     note(f"--- {len(PASS)} passed, {len(FAIL)} failed ---")

@@ -388,6 +388,28 @@ def r08():
         'Image background ignored</td>']))
 
 
+@fixture("r09-blockquote-bars.html")
+def r09():
+    # Roadmap item 13: each <blockquote> level steps in a quarter inch and
+    # carries the QuoteBar flag, so drawtxtv.c draws one bar per level.
+    # A quoted reply chain three deep, Gmail-style, and a quote inside a
+    # list item inside a quote.
+    return page(
+        '<p>Top-level reply text.</p>\n'
+        '<blockquote>\n'
+        '<p>First-level quote, first paragraph.</p>\n'
+        '<p>First-level quote, second paragraph.</p>\n'
+        '<blockquote>\n'
+        '<p>Second-level quote.</p>\n'
+        '<blockquote><p>Third-level quote.</p></blockquote>\n'
+        '</blockquote>\n'
+        '<ul><li>List item inside the first-level quote.\n'
+        '<blockquote><p>Quote inside the list item.</p></blockquote>\n'
+        '</li></ul>\n'
+        '</blockquote>\n'
+        '<p>Text after the quotes.</p>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

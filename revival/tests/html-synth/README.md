@@ -57,6 +57,7 @@ rule of `htmlatk.c` each:
 | `r06-spacer-div.html` | A pixel-height `&nbsp;` `<div>` is a gap |
 | `r07-inline-block-columns.html` | Inline-block percentage columns side by side |
 | `r08-background-colors.html` | `background` shorthand, one-color gradients, real-gradient fallback |
+| `r09-blockquote-bars.html` | Nested `<blockquote>` levels, one quote bar each (roadmap item 13) |
 
 The `cid:` fixtures are bare HTML bodies with no MIME envelope, as the
 originals were, so their images are unresolved by design: they test

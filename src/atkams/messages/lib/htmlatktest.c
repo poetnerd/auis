@@ -290,6 +290,17 @@ static void PrintEffectiveColor(struct environment *e)
         }
         if (sum) printf(" script=%ld", sum);
     }
+    /* Quote depth: enclosing styles that add style_QuoteBar, each of
+       which drawtxtv.c draws as one bar; printed as quote= when
+       nonzero. */
+    {
+        int depth = 0;
+        for (e = e0; e; e = environment_GetParent(e))
+            if (e->type == environment_Style && e->data.style
+                && style_IsQuoteBarAdded(e->data.style))
+                ++depth;
+        if (depth) printf(" quote=%d", depth);
+    }
 }
 
 /* Dumps every environment_Style span (name + [start,start+length)) in

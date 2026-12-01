@@ -271,12 +271,13 @@ static void InitStyles(void)
     }
     /* <blockquote>: a quarter inch more left margin than its context
        (style_LeftMargin is relative), so each nested level of a quoted
-       reply steps in, as Thunderbird's do.  Thunderbird also draws a
-       bar beside each level; ATK text has no margin rule to draw one. */
+       reply steps in, as Thunderbird's do.  style_QuoteBar draws a bar
+       beside each level, as Thunderbird does (2026-11-30). */
     QuoteSt = style_New();
     if (QuoteSt) {
         style_SetName(QuoteSt, "htmlatk-quote");
         style_SetNewLeftMargin(QuoteSt, style_LeftMargin, (long) 16384, style_Inches);
+        style_AddQuoteBar(QuoteSt);	/* a bar per level, drawtxtv.c */
     }
     /* <sup>/<sub>: the standard template's superscript and subscript
        (default.tpl), six points up or two down, two points smaller.
@@ -889,6 +890,10 @@ static void marks_finalize(struct hax_state *st, int n)
         if (st->markcount == 0) break;
         m = st->marks[--st->markcount];
         len = st->pos - m.start;
+        /* A quote ends at its last line, not on the blank line after
+           it: that line's newline stays outside, so the quote bar
+           (style_QuoteBar) stops where Thunderbird's does. */
+        if (m.style == QuoteSt && st->trailingNL >= 2 && len > 1) --len;
         if (len <= 0) continue;
         pending_push(st, m.style, m.start, len);
     }
