@@ -2640,3 +2640,18 @@ mirroring `png`'s: a GIF's transparent color is drawn in that color
 (default white). `htmlatk.c` calls it, so `gif.ih` must be
 reinstalled before `src/atkams/messages/lib` builds: `make install`
 in `src/atk/basics/common`, or a full `make World`.
+
+### 2026-11-30: `style_QuoteBar`
+
+`style.ch` gains a style flag, `style_QuoteBar` (bit 17), with the
+usual `AddQuoteBar`/`RemoveQuoteBar`/... macros; `style.c` reads and
+writes it as `QuoteBar` (datastreams and templates), and `lookz`
+lists it as "Quote Bar". `drawtxtv.c` draws a bar beside each line
+carrying it, one per enclosing style that adds it, at the left margin
+in effect where that style begins (recomputed at draw time through
+`text_ApplyEnvironment`; `text_statevector` is unchanged). No method
+or struct changes, so existing objects stay compatible, but
+`style.ih` must be reinstalled before `src/atkams/messages/lib`
+builds (`htmlatk.c` sets the flag): `make install` in
+`src/atk/support`, then rebuild `src/atk/text` and relink `runapp`,
+or a full `make World`.

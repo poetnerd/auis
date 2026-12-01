@@ -582,12 +582,13 @@ being front-loaded here.
         for Holly Folly", and a nested test page): `<blockquote>`
         carries `htmlatk-quote`, a quarter inch of relative left margin
         (`style_LeftMargin`, as ez's Quotation style), so each nested
-        level steps in. Still open: the bar. Core ATK already has a
-        change-bar style flag (`style_ChangeBar`, drawn by
-        `DrawChangeBar` in `drawtxtv.c`), but it draws one line at the
-        view's right edge; a quote-bar flag drawn just inside the
-        line's left margin would be a small core change (rebuild
-        `libtext`, relink `runapp`), one bar at the innermost level.
+        level steps in. **Bar RESOLVED 2026-11-30**, wdc-confirmed
+        (messages and htmlprv): a new core style flag,
+        `style_QuoteBar`, set by `htmlatk-quote`, draws a 2px gray bar
+        per nesting level (`DrawQuoteBars`, `drawtxtv.c`), each at the
+        margin where its level begins; a quote's bar stops at its last
+        line, as Thunderbird's does. Locked in by `html-render-tests`
+        case 9. See the design doc's Quoted text section.
       - **RESOLVED 2026-10-25** (item 14): Gmail's narrow no-break
         space (U+202F, as in "12:25 PM") rendered as "?". The Unicode
         space characters now map to a plain space.

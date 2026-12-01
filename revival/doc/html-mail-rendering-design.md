@@ -1027,6 +1027,43 @@ so they come out serif here and in the user's own font in
 Thunderbird. That is the default working as intended, not something
 to special-case.
 
+### Quoted text: indent and bars (2026-11-30)
+
+A `<blockquote>` carries `htmlatk-quote`: a quarter inch of left
+margin relative to its context, so each nested level of a quoted reply
+steps in, and the core style flag `style_QuoteBar`, which `drawtxtv.c`
+draws as a 2px gray bar beside every line carrying it, one per
+enclosing style that adds the flag. The flag is general ATK: ez
+templates and `lookz` can use it too.
+
+A bar sits just right of the left margin in effect where its level
+begins. That margin isn't stored anywhere: the text state vector holds
+only the innermost result (where the quoted text itself starts), and
+nested quotes set the same flag again, so neither the depth nor the
+outer levels' margins can be read off a line's state. Two ways to get
+them were weighed. Storing each level's starting margin in
+`text_statevector` was rejected: it needs a fixed limit (no other
+style has one -- you can indent or shrink as often as you like) and a
+struct-size change for every user of the state vector. Instead
+`DrawQuoteBars` recomputes at draw time: it walks outward from the
+line's innermost style, and at each level that adds the flag, plays
+the styles outside it through `text_ApplyEnvironment`, the same code
+that places the text, and reads the margin. No limit, no struct
+change, no duplicated margin logic; the cost is a short replay per
+level, only on lines with the flag. Computing indent x depth was also
+rejected: the outermost quote need not start at margin 0, and other
+indentation can sit between levels.
+
+The bars are drawn on every full-line redraw, not just inside the
+per-line clear: a full repaint (textv.c's force flag, passed to
+`LineRedraw` as `search`) clears the whole view first and skips the
+per-line clear, and the first version lost its bars there.
+
+A quote's span ends at its last line: the blank line after it is left
+outside (`marks_finalize`), so its bar stops where Thunderbird's does,
+and in a nested chain the outer bar runs through the gap while the
+inner one stops.
+
 ### Fetching remote images: security and privacy (2026-11-16)
 
 `httpimg.c` fetches remote images by running `curl` from an argument
