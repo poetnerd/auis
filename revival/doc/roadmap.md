@@ -464,8 +464,12 @@ being front-loaded here.
      in the tree rather than two. `htmlview`'s composition/authoring
      side (hand-building a document, not parsing untrusted wire HTML)
      is a separate concern and doesn't need to change.
-  7. *Noticed while closing out item 2, not yet confirmed as a real
-     problem:* `NodeIsVisuallyEmpty`/`CellIsEmpty` (`htmlatk.c`) decide
+  7. **CLOSED 2026-11-30, not a bug**: `html-render-tests` case 2
+     (`r02`) shows an empty colored cell beside text kept in its
+     color, a 1px column with no width (as a browser sizes it) and its
+     declared width otherwise; colored band and spacer rows are kept
+     too (cases 1, 3). Original concern, *noticed while closing out
+     item 2:* `NodeIsVisuallyEmpty`/`CellIsEmpty` (`htmlatk.c`) decide
      "empty" purely from text/img/table content, unaware bgcolor now
      exists — their own reasoning ("this renderer has no border/
      background rendering at all, so a visually-empty cell genuinely
@@ -556,7 +560,13 @@ being front-loaded here.
       - A floated-image paragraph whose text is taller than the image
         stays in its narrower column; a browser wraps the rest under
         the image.
-  12. Validate the `<div>` change (item 10) beyond Gmail. A `div` no
+  12. **RESOLVED 2026-11-30**: a `<div>` margin of 8px (6pt, half an
+      em) or more on either side now gives a blank line there, as a
+      `<p>`'s does (`DivMarginsBlank`); zero, `auto` and small margins
+      don't. Amazon's footer gained the one blank line its
+      `margin-top:20px` asks for; the other real fixtures are
+      unchanged. Locked in by `html-render-tests` case 4 (`r04`).
+      Original item: validate the `<div>` change (item 10) beyond Gmail. A `div` no
       longer gets paragraph spacing, which is browser-correct, but a
       template that spaces paragraph `div`s with CSS `margin` (not
       honored) now shows none. It removed the most newlines from the

@@ -853,6 +853,19 @@ walked into its own text as a cell is. And every gap is a
 height and no visible content is a filler of exactly that height
 (`SpacerDivHeight`), not a blank line.
 
+A `<div>` has no margin of its own, so consecutive `<div>`s get no
+blank line between them, as in a browser; but templates space
+paragraph-like `<div>`s with a CSS margin instead. A `<div>` whose
+top or bottom margin is 8px (6pt, half an em) or more gets a blank
+line on that side, the way a `<p>`'s default margin does
+(`DivMarginsBlank`). Smaller margins, `auto` and zero stay a plain
+line break: the renderer has no sub-line spacing, and a full blank
+line for MJML's `margin:0 auto` centering or a 4px nudge would be far
+too much. Amazon's footer, `<div style="margin-top:20px">`, was the
+one real case. Rather than an exact pixel gap (a filler row, as for
+spacer `<div>`s), it is a blank line, which is what the margin is
+standing in for and keeps the text one flowing paragraph sequence.
+
 Borders on blocks other than tables and cells are still not drawn in
 general, but an empty bordered `<p>` or `<div>` is a divider and
 nothing else, so a blank row whose cell holds one becomes a rule of
