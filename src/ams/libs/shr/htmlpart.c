@@ -625,20 +625,79 @@ static const char * const hp_style_props[HP_NSTYLEPROPS] = {
     "width", "height"
 };
 
+/* A linear-gradient() whose color stops are all one color paints that
+   color: returns it as a new string, else NULL.  Senders use it to
+   force a fill some clients would otherwise invert in dark mode;
+   Amazon's product box is linear-gradient(rgba(15,17,17,0.03),
+   rgba(15,17,17,0.03)), a faint gray (2026-11-30).  A real gradient,
+   or anything after the closing parenthesis, gives NULL. */
+static char *solid_gradient_color(const char *v, const char *end)
+{
+    const char *p, *a, *col = NULL;
+    long collen = 0;
+    int depth = 0, argno = 0;
+    char *c;
+
+    while (v < end && isspace((unsigned char) *v)) ++v;
+    if (end - v < 16 || strncasecmp(v, "linear-gradient(", 16) != 0)
+        return NULL;
+    p = a = v + 16;
+    for (; p < end; ++p) {
+        if (*p == '(') { ++depth; continue; }
+        if (*p == ')' && depth > 0) { --depth; continue; }
+        if (depth == 0 && (*p == ',' || *p == ')')) {
+            /* One argument, [a, p): a direction or a color stop. */
+            const char *s = a, *e = p, *te;
+            while (s < e && isspace((unsigned char) *s)) ++s;
+            while (e > s && isspace((unsigned char) e[-1])) --e;
+            te = s;
+            if (strncasecmp(s, "rgb", 3) == 0) {
+                while (te < e && *te != ')') ++te;
+                if (te < e) ++te;
+            } else {
+                while (te < e && !isspace((unsigned char) *te)) ++te;
+            }
+            if (argno == 0 && (strncasecmp(s, "to ", 3) == 0
+                               || isdigit((unsigned char) *s) || *s == '-' || *s == '.')) {
+                /* direction or angle: no color */
+            } else if (te == s) {
+                return NULL;
+            } else if (!col) {
+                col = s; collen = te - s;
+            } else if (te - s != collen || strncasecmp(s, col, (size_t) collen) != 0) {
+                return NULL;	/* two colors: a real gradient */
+            }
+            ++argno;
+            a = p + 1;
+            if (*p == ')') break;
+        }
+    }
+    if (p >= end || !col) return NULL;
+    for (++p; p < end; ++p)
+        if (!isspace((unsigned char) *p)) return NULL;
+    c = (char *) malloc(collen + 1);
+    if (!c) return NULL;
+    memcpy(c, col, collen);
+    c[collen] = '\0';
+    return c;
+}
+
 /* The color a CSS background shorthand value gives, as a new string,
-   or NULL: a #hex or rgb()/rgba() token, or a value that is one bare
-   word (a color name).  Values with an image or a gradient give NULL
-   and are skipped entirely, so the background-color a sender gives
-   beside them as the fallback for clients without gradients
-   stands -- Amazon's header is background-color:#0264F7 then
-   background:linear-gradient(...).  Amazon draws its order tracker's
-   lines as cells styled background:#0064F9 (2026-11-16). */
+   or NULL: a #hex or rgb()/rgba() token, a value that is one bare
+   word (a color name), or a one-color gradient (solid_gradient_color).
+   Values with an image or a real gradient give NULL and are skipped
+   entirely, so the background-color a sender gives beside them as the
+   fallback for clients without gradients stands.  Amazon draws its
+   order tracker's lines as cells styled background:#0064F9
+   (2026-11-16). */
 static char *background_color(const char *v, const char *end)
 {
     const char *p, *t = NULL, *te = NULL;
     char *c;
     int words = 0;
 
+    if ((c = solid_gradient_color(v, end)) != NULL)
+        return c;
     for (p = v; p < end; ++p)
         if (*p == '(' && !(p - v >= 3 && strncasecmp(p - 3, "rgb", 3) == 0)
             && !(p - v >= 4 && strncasecmp(p - 4, "rgba", 4) == 0))
@@ -712,6 +771,16 @@ static char *filter_style(const char *raw)
                it gives a color (see background_color). */
             if (proplen == 10 && strncasecmp(propstart, "background", 10) == 0) {
                 char *c = background_color(valstart, valend);
+                if (c) {
+                    free(vals[1]);
+                    vals[1] = c;
+                }
+                if (*p == ';') ++p;
+                continue;
+            }
+            /* background-image counts only as a one-color gradient. */
+            if (proplen == 16 && strncasecmp(propstart, "background-image", 16) == 0) {
+                char *c = solid_gradient_color(valstart, valend);
                 if (c) {
                     free(vals[1]);
                     vals[1] = c;
