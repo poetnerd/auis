@@ -5648,7 +5648,42 @@ static int CssLengthIsZero(const char *v);
    does: "a" is all sides, "a b" is top/bottom a, "a b c" and
    "a b c d" have top a and bottom c. margin-top and margin-bottom
    override it. */
+static void MarginSides(const struct htmlnode *n, int (*pred)(const char *), int *top, int *bot);
+
 static void ParaMarginsZero(const struct htmlnode *n, int *topZero, int *botZero)
+{
+    MarginSides(n, CssLengthIsZero, topZero, botZero);
+}
+
+/* Whether one CSS margin length is worth a blank line: 8px or more
+   (a bare number is pixels), 6pt, or half an em.  Anything else --
+   auto, a percentage, a few pixels -- is not. */
+static int CssMarginIsBlankLine(const char *v)
+{
+    char *end;
+    double d;
+    while (*v == ' ' || *v == '\t') ++v;
+    d = strtod(v, &end);
+    if (end == v || d <= 0.0) return 0;
+    if (*end == '\0' || *end == ' ' || *end == '\t' || strncasecmp(end, "px", 2) == 0)
+        return d >= 8.0;
+    if (strncasecmp(end, "pt", 2) == 0) return d >= 6.0;
+    if (strncasecmp(end, "em", 2) == 0 || strncasecmp(end, "rem", 3) == 0) return d >= 0.5;
+    return 0;
+}
+
+/* Whether a <div>'s top and bottom margins each give a blank line.
+   A <div> has no margin of its own (item 10), but templates space
+   paragraph-like <div>s with one, style="margin-bottom:16px"; with no
+   blank line those ran together (2026-11-30). */
+static void DivMarginsBlank(const struct htmlnode *n, int *topBlank, int *botBlank)
+{
+    MarginSides(n, CssMarginIsBlankLine, topBlank, botBlank);
+}
+
+/* Applies pred to n's top and bottom margins, from the margin
+   shorthand and the margin-top/margin-bottom longhands. */
+static void MarginSides(const struct htmlnode *n, int (*pred)(const char *), int *topZero, int *botZero)
 {
     char *sv;
 
@@ -5664,15 +5699,15 @@ static void ParaMarginsZero(const struct htmlnode *n, int *topZero, int *botZero
             while (*p && *p != ' ' && *p != '\t') ++p;
         }
         if (ntok > 0) {
-            *topZero = CssLengthIsZero(tok[0]);
-            *botZero = CssLengthIsZero(tok[ntok >= 3 ? 2 : 0]);
+            *topZero = pred(tok[0]);
+            *botZero = pred(tok[ntok >= 3 ? 2 : 0]);
         }
         free(sv);
     }
     sv = htmlpart_GetStyleProp(n, "margin-top");
-    if (sv) { *topZero = CssLengthIsZero(sv); free(sv); }
+    if (sv) { *topZero = pred(sv); free(sv); }
     sv = htmlpart_GetStyleProp(n, "margin-bottom");
-    if (sv) { *botZero = CssLengthIsZero(sv); free(sv); }
+    if (sv) { *botZero = pred(sv); free(sv); }
 }
 
 /* A <div> whose only content is one <br> and whose line-height is
@@ -6511,6 +6546,11 @@ static boolean htmlatk_RenderAmbient(struct text *dest, long pos, const struct h
                         continue;
                     }
                 }
+                {
+                    int topBlank, botBlank;
+                    DivMarginsBlank(n, &topBlank, &botBlank);
+                    if (topBlank) EnsureParaBreak(&st);
+                }
                 /* Popped at the div's POST event. */
                 if (DivAmbient(n, &a) && st.ambientDepth < HAX_AMBIENT_MAX)
                     st.ambient[st.ambientDepth++] = a;
@@ -6590,7 +6630,9 @@ static boolean htmlatk_RenderAmbient(struct text *dest, long pos, const struct h
                 }
             } else if (strcmp(n->tag, "div") == 0) {
                 struct hax_ambient a;
-                EnsureLineBreak(&st);
+                int topBlank, botBlank;
+                DivMarginsBlank(n, &topBlank, &botBlank);
+                if (botBlank) EnsureParaBreak(&st); else EnsureLineBreak(&st);
                 if (st.ambientDepth > 0 && DivAmbient(n, &a)) --st.ambientDepth;
             } else if (strcmp(n->tag, "table") == 0) {
                 /* Only a flattened wrapper table gets a POST event;
