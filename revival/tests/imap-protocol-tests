@@ -23,17 +23,27 @@ traffic happens at all, and only the offline cases (8 and 14) run:
                          be a dedicated scratch folder holding no real
                          mail.
 
+Optional:
+
+    AUIS_TEST_READ_FOLDER  the folder read-only cases 4, 6, 7 and 9 use
+                         (the same small folder imap-sync-tests reads).
+                         Unset: those four cases are skipped.
+
 When no usable stanza is found, only the offline cases run, and the
 suite says so cleanly rather than failing.
 
-Cases 1-9 are strictly READ-ONLY against the mailbox: only EXAMINE and
-BODY.PEEK[] ever reach the wire. Cases 6-7 (subject search + fetch)
-rely on a message already present in INBOX with a subject containing
-STAGE-3-CUI-TEST -- the milestone 1 SMTP acceptance suite
-(revival/tools/smtp-send-test) leaves exactly such a message when run
-against the real account. If that message isn't present, cases 6-7
-are skipped with a clear note rather than failing; nothing in this
-suite ever sends mail itself.
+Cases 1-9 are strictly READ-ONLY: only EXAMINE and BODY.PEEK[] ever
+reach the wire. Cases 4, 6, 7 and 9 use AUIS_TEST_READ_FOLDER. Cases
+6-7 (subject search + fetch) need a message in that folder whose
+subject contains STAGE-3-CUI-TEST -- smtp-protocol-tests and
+revival/tools/smtp-send-test leave such messages in the INBOX of
+AUIS_TEST_ADDRESS; move one into the read folder. If none is there,
+cases 6-7 are skipped with a clear note rather than failing; nothing
+in this suite ever sends mail itself. Case 3 lists folders and checks
+that INBOX (and the read folder) exist. Case 5 runs UID SEARCH ALL on
+INBOX because it needs a large folder: it tests a SEARCH response of
+thousands of UIDs, the case that broke the milestone 2 spike. It
+fetches only UID numbers, no message content.
 
 Cases 10-13 (added for the writeback milestone's Gate 2) exercise the
 new write entry points (imap_Create/imap_UidStoreFlags/imap_UidExpunge/
@@ -74,7 +84,7 @@ MAILLIB = os.path.join(REPO_ROOT, "src", "overhead", "mail", "lib")
 IMAPTEST = os.path.join(MAILLIB, "imaptest.test")
 
 PORT = "993"
-MAILBOX = "INBOX"
+LARGE_MAILBOX = "INBOX"   # case 5 only: needs thousands of messages; reads UIDs only
 SUBJECT_MARKER = "STAGE-3-CUI-TEST"
 NETRC = os.path.expanduser("~/.netrc")
 
@@ -92,6 +102,13 @@ MACHINE = HOST
 # The one mailbox any write case in this suite is allowed to touch. See
 # imaptest_write() below.
 WRITE_MAILBOX = _env("AUIS_TEST_FOLDER")
+# The folder read-only cases 4, 6, 7, 9 use; optional. Never written to.
+MAILBOX = _env("AUIS_TEST_READ_FOLDER")
+READ_FOLDER_HELP = (
+    "Read-only cases 4, 6, 7, 9 skipped; to run them, set\n"
+    "    export AUIS_TEST_READ_FOLDER=Revival/SyncSamples\n"
+    "to a small folder of a few messages, one with STAGE-3-CUI-TEST in its subject\n"
+    "(cases 6-7 look for it). Nothing is ever written to it.")
 
 REQUIRED_VARS = (
     ("AUIS_TEST_ADDRESS", "you@example.com"),
@@ -365,7 +382,12 @@ def main():
             note(f"--- no usable netrc stanza for \"{MACHINE}\" in \"{NETRC}\" (or file absent); "
                  "running only the offline cases (8 and 14) ---")
         else:
-            note(f"--- live cases against {HOST}:{PORT}, mailbox {MAILBOX} (strictly read-only) ---")
+            note(f"--- live cases against {HOST}:{PORT}, read folder {MAILBOX or '(unset)'} "
+                 "(strictly read-only) ---")
+            if not MAILBOX:
+                note(READ_FOLDER_HELP)
+    rlive = live and bool(MAILBOX)
+    rwhy = why if not live else "AUIS_TEST_READ_FOLDER not set"
 
     # ---- case 1: Open + greeting + CAPABILITY (assert IMAP4rev1 present) ----
     if live:
@@ -387,26 +409,30 @@ def main():
     # ---- case 3: List -- INBOX present among results ----
     if live:
         r, kv = imaptest(["list", HOST, PORT, NETRC, MACHINE])
-        inbox_present = "LISTED: INBOX" in r.stdout.splitlines()
-        result("3 list -- INBOX present among results",
-               r.returncode == 0 and inbox_present, f"rc={r.returncode}")
+        listed = r.stdout.splitlines()
+        inbox_present = "LISTED: INBOX" in listed
+        read_present = not MAILBOX or f"LISTED: {MAILBOX}" in listed
+        result("3 list -- INBOX" + (f" and {MAILBOX!r}" if MAILBOX else "") + " present among results",
+               r.returncode == 0 and inbox_present and read_present,
+               f"rc={r.returncode} inbox_present={inbox_present} read_folder_present={read_present}")
     else:
         skip("3 list -- INBOX present", why)
 
-    # ---- case 4: Examine INBOX (exists>0, uidvalidity!=0, highestmodseq!=0) ----
-    if live:
+    # ---- case 4: Examine the read folder (exists>0, uidvalidity!=0, highestmodseq!=0) ----
+    if rlive:
         r, kv = imaptest(["examine", HOST, PORT, NETRC, MACHINE, MAILBOX])
         ok = (r.returncode == 0 and kv.get("EXAMINE-RC") == "0"
               and kv.get("EXISTS", "0").isdigit() and int(kv["EXISTS"]) > 0
               and kv.get("UIDVALIDITY", "0").isdigit() and int(kv["UIDVALIDITY"]) != 0
               and kv.get("HIGHESTMODSEQ", "0").isdigit() and int(kv["HIGHESTMODSEQ"]) != 0)
-        result("4 examine INBOX (exists>0, uidvalidity!=0, highestmodseq!=0 [CONDSTORE])", ok, f"kv={kv}")
+        result(f"4 examine {MAILBOX!r} (exists>0, uidvalidity!=0, highestmodseq!=0 [CONDSTORE])",
+               ok, f"kv={kv}")
     else:
-        skip("4 examine INBOX", why)
+        skip("4 examine read folder", rwhy)
 
     # ---- case 5: UID SEARCH ALL on full INBOX (the spike-breaking case) ----
     if live:
-        r, kv = imaptest(["searchall", HOST, PORT, NETRC, MACHINE, MAILBOX], timeout=180)
+        r, kv = imaptest(["searchall", HOST, PORT, NETRC, MACHINE, LARGE_MAILBOX], timeout=180)
         ok = (r.returncode == 0 and kv.get("SEARCH-RC") == "0"
               and kv.get("POST-SEARCH-EXAMINE-RC") == "0"
               and "SEARCH-COUNT" in kv and "EXAMINE-EXISTS" in kv
@@ -417,7 +443,7 @@ def main():
         skip("5 UID SEARCH ALL on full INBOX", why)
 
     # ---- cases 6-7: subject search + fetch meta + fetch body ----
-    if live:
+    if rlive:
         tmpdir = tempfile.mkdtemp(prefix="imap-protocol-tests-")
         try:
             bodyfile = os.path.join(tmpdir, "body.txt")
@@ -430,7 +456,7 @@ def main():
             elif kv.get("SEARCH-COUNT") == "0":
                 skip("6 UID SEARCH SUBJECT marker (>=1 match)",
                      f"no message with subject marker {SUBJECT_MARKER!r} in {MAILBOX} -- "
-                     "run smtp-protocol-tests (or smtp-send-test) against the real account first")
+                     "move one such message (smtp-protocol-tests leaves them in INBOX) into the read folder")
                 skip("7 fetch body of matched message", "depends on case 6")
             else:
                 count_ok = int(kv.get("SEARCH-COUNT", "0")) >= 1
@@ -452,8 +478,8 @@ def main():
         finally:
             shutil.rmtree(tmpdir, ignore_errors=True)
     else:
-        skip("6 UID SEARCH SUBJECT marker (>=1 match)", why)
-        skip("7 fetch body of matched message", why)
+        skip("6 UID SEARCH SUBJECT marker (>=1 match)", rwhy)
+        skip("7 fetch body of matched message", rwhy)
 
     # ---- case 8: canned-response unit test (ENVELOPE containing a literal) -- always runs, offline ----
     r, kv = imaptest(["canned"])
@@ -462,7 +488,7 @@ def main():
            f"rc={r.returncode} kv={kv}")
 
     # ---- case 9: reconnect drill ----
-    if live:
+    if rlive:
         r, kv = imaptest(["reconnect", HOST, PORT, NETRC, MACHINE, MAILBOX])
         ok = (r.returncode == 0 and kv.get("POSTCLOSE-EXAMINE-RC") == "3"	# IMAP_DEAD
               and kv.get("REOPEN-RC") == "0" and kv.get("REOPEN-UIDVALIDITY-MATCH") == "yes")
@@ -470,7 +496,7 @@ def main():
                "imap_Reopen restores a working session with matching UIDVALIDITY)",
                ok, f"kv={kv}")
     else:
-        skip("9 reconnect drill", why)
+        skip("9 reconnect drill", rwhy)
 
     # ---- cases 10-13: writeback milestone write entry points, all
     # confined to WRITE_MAILBOX (created if absent), and cases 11-13 only

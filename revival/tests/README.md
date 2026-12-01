@@ -13,7 +13,7 @@ export AUIS_TEST_ADDRESS=you@example.com      # your own test mailbox
 export AUIS_TEST_IMAP_HOST=imap.example.com   # IMAP suites
 export AUIS_TEST_SMTP_HOST=smtp.example.com   # smtp-protocol-tests
 export AUIS_TEST_FOLDER=Scratch/AUISTests     # IMAP folder the write cases use
-export AUIS_TEST_READ_FOLDER=Revival/SyncSamples  # imap-sync-tests' read-only cases
+export AUIS_TEST_READ_FOLDER=Revival/SyncSamples  # read-only cases (imap-sync, imap-protocol)
 ```
 
 Credentials come from `~/.netrc`, with the machine name equal to the
@@ -22,7 +22,7 @@ host you give (`machine imap.example.com`, `machine smtp.example.com`).
 | Suite | Needs |
 |---|---|
 | `smtp-protocol-tests` | `AUIS_TEST_ADDRESS` (or a recipient argument), `AUIS_TEST_SMTP_HOST` |
-| `imap-protocol-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER` |
+| `imap-protocol-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER`; `AUIS_TEST_READ_FOLDER` for cases 4, 6, 7, 9 |
 | `imap-sync-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER`; `AUIS_TEST_READ_FOLDER` for cases 1, 2, 4a, 5, 6 |
 | `imap-writeback-tests` | `AUIS_TEST_ADDRESS`, `AUIS_TEST_IMAP_HOST`, `AUIS_TEST_FOLDER` |
 
@@ -96,9 +96,9 @@ suite (see `revival/doc/claude-history/imap-protocol-prompt.md`), packaged as a
 durable regression test. It builds `imaptest.test` from
 `src/overhead/mail/lib` (a standalone ANSI C driver exercising
 `imap_prot.c`'s API) and exercises nine cases: open + greeting +
-CAPABILITY, login via netrc, LIST (INBOX present), EXAMINE INBOX
-(exists/uidvalidity/highestmodseq), `UID SEARCH ALL` on the full
-INBOX (the exact oversized-response case that broke the milestone 2
+CAPABILITY, login via netrc, LIST (INBOX and the read folder
+present), EXAMINE of the read folder (exists/uidvalidity/highestmodseq),
+`UID SEARCH ALL` on the full INBOX (the exact oversized-response case that broke the milestone 2
 spike before `tlscon_ReadLineAlloc`), `UID SEARCH SUBJECT` + fetch
 metadata, fetch body (streamed to a file, size and content verified),
 a canned-response unit test proving a literal appearing inside
@@ -113,14 +113,19 @@ its two offline cases (the canned-response case and the guard drill,
 case 14) and says so cleanly rather than failing. All numeric
 assertions are compared against what the server reports at runtime
 (e.g. EXAMINE's own EXISTS count) -- never a hardcoded mailbox size,
-since the real mailbox's message count drifts with ordinary use. The
-subject-search and fetch cases depend on a message already present in
-INBOX with a subject containing `STAGE-3-CUI-TEST` -- left there by
-`smtp-protocol-tests`/`smtp-send-test`'s own live sends -- and skip
-cleanly (rather than failing) if it isn't found.
+since the real mailbox's message count drifts with ordinary use.
 
-Cases 1-9 are strictly read-only against the mailbox: only `EXAMINE`
-and `BODY.PEEK[]` ever reach the wire.
+Cases 4, 6, 7 and 9 use `AUIS_TEST_READ_FOLDER` (the same small folder
+`imap-sync-tests` reads) and skip if it is unset. The subject-search
+and fetch cases (6-7) need a message in that folder with a subject
+containing `STAGE-3-CUI-TEST` -- `smtp-protocol-tests`/`smtp-send-test`
+leave such messages in your INBOX; move one over -- and skip cleanly
+(rather than failing) if it isn't found. Case 5 stays on INBOX because
+it needs a large folder (thousands of UIDs in one SEARCH response); it
+fetches UID numbers only, no message content.
+
+Cases 1-9 are strictly read-only: only `EXAMINE` and `BODY.PEEK[]`
+ever reach the wire.
 
 Cases 10-13 (added for the writeback milestone's Gate 2) exercise the
 new write entry points -- `imap_Create`/`imap_UidStoreFlags`/
