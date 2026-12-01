@@ -75,7 +75,12 @@ before doing anything else:**
          headers are read-only, so a plain `cp` without the `chmod`
          fails).
       4. Regenerate every subdirectory's `Makefile` so they pick up
-         the corrected `BASEDIR`: `cd src && make Makefiles`.
+         the corrected `BASEDIR`. A fresh checkout has no top-level
+         `src/Makefile` (it is generated, not tracked), so bootstrap it
+         with imake first, or `make Makefiles` stops with "No rule to
+         make target" (hit in the `postscript` checkout, 2026-12-01):
+         `cd src && imake -I. -I./config -Timake.tmpl -s Makefile
+         -DTOPDIR=. && make Makefiles`.
       5. Verify isolation before trusting it — don't just assume the
          fix took: `grep BASEDIR` in some subdirectory's freshly
          regenerated `Makefile` (e.g.
