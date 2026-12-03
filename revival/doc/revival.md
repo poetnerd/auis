@@ -1228,6 +1228,35 @@ body's last line of content reaches below the window: nothing left
 goes on, less than a window scrolls exactly that far, so the last page
 ends at the bottom, and more pages as before.
 
+**A class that was built but never installed (2026-12-03).** Three help
+files (`hlptext.help`, `rawtext.help`, `srctext.help`) are stored as
+`hlptext`, a text subclass from the source-editing package. The
+package's Imakefile has built `hlptext.do` since 1994, but it was left
+out of the list of objects to install, in both the 6.3 and 6.3.1
+releases; 8.0's Imakefile has it. Nothing noticed because `help` and
+`ez` choose a document's class from its file name, and `.help` maps to
+plain `text`. `ezprint`, built for the first time in the revival during
+the PDF printing work, takes the class from the file's own
+`\begindata` header instead, failed to load `hlptext`, and crashed on
+the NULL it got back. The class is now installed, and `ezprint` falls
+back to `text` for any class it cannot load.
+
+**Error messages sent to a stranger (2026-12-03).** A firewall prompt
+asked why `ez` wanted to send a UDP packet to 16.2.0.0 while printing.
+At startup `ez` redirects its stderr over UDP to a "console" error-log
+server on the display's host, a CMU-era feature that was on by default
+(`ErrorsToConsole`). With `DISPLAY=:0` there is no host name, so it
+asked `getaddr()` for this machine's own address. `getaddr()` walked
+the `SIOCGIFCONF` interface list as an array of fixed-size records, but
+on BSD-derived systems, macOS among them, the records vary in length,
+so after the first one it read from the wrong offsets. It took its
+"address" from the first four bytes of the next record's socket
+address, `10 02 00 00` (length 16, family `AF_INET`), which is
+16.2.0.0. Every later stderr line from such an `ez` went there. The
+same garbage address also fed AMS message-ID generation and the other
+`getaddr()` callers. `getaddr()` now uses `getifaddrs()`, and
+`ErrorsToConsole` defaults to off.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

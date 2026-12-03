@@ -2693,3 +2693,29 @@ per-checkout build paths differ between the two trees:
 `src/config/site.h`'s `DEFAULT_ANDREWDIR_ENV` and the generated
 `BASEDIR` in `src/overhead/class/machdep`'s Makefiles. The `html`
 branch is closed; `trunk` is again the one canonical tree.
+
+### 2026-12-03 — `hlptext` installed
+
+`src/atk/srctext/Imakefile` built `hlptext.do` but omitted it from
+`DOBJS`, so it was never installed or indexed (true of the original
+6.3 and 6.3.1 releases as well). Found when `ezprint -t` segfaulted
+on `hlptext.help`, `rawtext.help` and `srctext.help` on the
+`postscript` branch: `ezprint` reads the class name from the file's
+`\begindata` header, and did not check `class_NewObject`'s result. The
+Imakefile fix is on trunk and the `postscript` branch; the `ezprint`
+fallback to `text` is on the `postscript` branch, where `ezprint` is
+first built. See `revival.md`, "Old bugs never found till now".
+
+### 2026-12-03 — `getaddr()` and `ErrorsToConsole`
+
+`overhead/util/lib/getaddr.c` walked `SIOCGIFCONF`'s buffer with a
+fixed `struct ifreq` stride. On macOS the records are variable-length,
+so it returned bytes from the middle of a record: 16.2.0.0. `xim.c`
+used it to aim `ez`'s stderr at a UDP console server whenever
+`DISPLAY` had no host part (`:0`), so error messages went to that
+address; `genid.c`, `dropoff.c`, `btw.c`, `locname.c`, `image.c` and
+`cuilib.c` also got the bad value. `getaddr()` is rewritten with
+`getifaddrs()` (first IPv4 interface that is up and not loopback), and
+`ErrorsToConsole` now defaults to off (`xim.c`, `xprefs.pr`,
+`prefs.help`). See `revival.md`, "Old bugs never found till now".
+
