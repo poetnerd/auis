@@ -261,6 +261,7 @@ EXAMPLES = examples
 SUBDIRS = $(BASICS) \
 	$(APT) \
 	image \
+	printdev \
 	$(ORG) \
 	$(BUSH) \
 	$(CHART) \
