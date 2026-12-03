@@ -75,8 +75,11 @@ being front-loaded here.
 - **Done:** phase 0 (2026-12-03): `print.c` job-control fixes, PDF
   print/preview procedures, `ezprint` built (see
   `claude-history/print-phase0-REPORT.md`).
-- **Next step:** phase 1, `printdev`/`pdfdev`/`psdev`/`printfont` and
-  a standalone test program.
+- **Done:** phase 1 (2026-12-03): `src/atk/printdev/` (`printfont`,
+  `printdev`, `pdfdev`, `psdev`, `printdevtest`), Adobe Core 14 AFMs
+  (see `claude-history/print-phase1-REPORT.md`).
+- **Next step:** phase 2, the `view` print API (`view.ch`, full
+  rebuild) and print-job wiring in `print.c`.
 
 ### HTML mail rendering
 
