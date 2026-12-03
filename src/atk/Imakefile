@@ -258,10 +258,12 @@ EXAMPLES = examples
 #endif
 /* ============================================================ */
 
-SUBDIRS = $(BASICS) \
+/* printdev first: print.c and the raster inset need its installed headers,
+   and it needs only the class system and util headers. */
+SUBDIRS = printdev \
+	$(BASICS) \
 	$(APT) \
 	image \
-	printdev \
 	$(ORG) \
 	$(BUSH) \
 	$(CHART) \

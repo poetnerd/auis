@@ -101,6 +101,64 @@ void matte__Print(struct matte *self, FILE *file, char *processor, char *finalFo
     if(self->child) 
 	view_Print(self->child,file, processor, finalFormat, topLevel);
 }
+
+/* The print methods pass straight through to the single child. */
+void matte__PrintDevDoc(struct matte *self, struct printdev *d, long pagew, long pageh)
+{
+    if (self->child != NULL)
+	view_PrintDevDoc(self->child, d, pagew, pageh);
+}
+
+void matte__PrintDevRect(struct matte *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    if (self->child != NULL)
+	view_PrintDevRect(self->child, d, logw, logh, visrect);
+}
+
+void *matte__GetDevPrintInterface(struct matte *self, char *type)
+{
+    if (self->child != NULL)
+	return view_GetDevPrintInterface(self->child, type);
+    return NULL;
+}
+
+void matte__DesiredPrintSize(struct matte *self, long w, long h, enum view_DSpass pass, long *dw, long *dh)
+{
+    if (self->child != NULL)
+	view_DesiredPrintSize(self->child, w, h, pass, dw, dh);
+    else
+	super_DesiredPrintSize(self, w, h, pass, dw, dh);
+}
+
+void matte__GetPrintOrigin(struct matte *self, long w, long h, long *x, long *y)
+{
+    if (self->child != NULL)
+	view_GetPrintOrigin(self->child, w, h, x, y);
+    else
+	super_GetPrintOrigin(self, w, h, x, y);
+}
+
+struct view_printoptlist *matte__PrintOptions(struct matte *self)
+{
+    if (self->child != NULL)
+	return view_PrintOptions(self->child);
+    return super_PrintOptions(self);
+}
+
+long matte__GetPrintOption(struct matte *self, struct atom *opt)
+{
+    if (self->child != NULL)
+	return view_GetPrintOption(self->child, opt);
+    return super_GetPrintOption(self, opt);
+}
+
+void matte__SetPrintOption(struct matte *self, struct view_printopt *opt, long value)
+{
+    if (self->child != NULL)
+	view_SetPrintOption(self->child, opt, value);
+    else
+	super_SetPrintOption(self, opt, value);
+}
 /* GUARD (2026-09-25, found live via lldb-equivalent crash-log reading
    against Book Rack's deeply-nested HTML tables -- see project memory
    project_lazy_linking_invariant.md and lsetscrlc.c's own top-of-file

@@ -47,6 +47,14 @@ overrides:
     ObservedChanged (struct observable *changed, long value);
     LinkTree(struct view *parent);
     InitChildren();
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    GetPrintOrigin(long w, long h, long *x, long *y);
+    PrintOptions() returns struct view_printoptlist *;
+    GetPrintOption(struct atom *opt) returns long;
+    SetPrintOption(struct view_printopt *opt, long value);
 methods:
     SetResizing(long key);
 classprocedures:

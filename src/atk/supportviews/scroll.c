@@ -1864,3 +1864,61 @@ void scroll__UnlinkNotification(struct scroll *self, struct view *unlinkedTree)
     updatelist_DeleteTree(self->updatelist, unlinkedTree);
     super_UnlinkNotification(self, unlinkedTree);
 }
+
+/* The print methods pass straight through to the single child. */
+void scroll__PrintDevDoc(struct scroll *self, struct printdev *d, long pagew, long pageh)
+{
+    if (self->scrollee != NULL)
+	view_PrintDevDoc(self->scrollee, d, pagew, pageh);
+}
+
+void scroll__PrintDevRect(struct scroll *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    if (self->scrollee != NULL)
+	view_PrintDevRect(self->scrollee, d, logw, logh, visrect);
+}
+
+void *scroll__GetDevPrintInterface(struct scroll *self, char *type)
+{
+    if (self->scrollee != NULL)
+	return view_GetDevPrintInterface(self->scrollee, type);
+    return NULL;
+}
+
+void scroll__DesiredPrintSize(struct scroll *self, long w, long h, enum view_DSpass pass, long *dw, long *dh)
+{
+    if (self->scrollee != NULL)
+	view_DesiredPrintSize(self->scrollee, w, h, pass, dw, dh);
+    else
+	super_DesiredPrintSize(self, w, h, pass, dw, dh);
+}
+
+void scroll__GetPrintOrigin(struct scroll *self, long w, long h, long *x, long *y)
+{
+    if (self->scrollee != NULL)
+	view_GetPrintOrigin(self->scrollee, w, h, x, y);
+    else
+	super_GetPrintOrigin(self, w, h, x, y);
+}
+
+struct view_printoptlist *scroll__PrintOptions(struct scroll *self)
+{
+    if (self->scrollee != NULL)
+	return view_PrintOptions(self->scrollee);
+    return super_PrintOptions(self);
+}
+
+long scroll__GetPrintOption(struct scroll *self, struct atom *opt)
+{
+    if (self->scrollee != NULL)
+	return view_GetPrintOption(self->scrollee, opt);
+    return super_GetPrintOption(self, opt);
+}
+
+void scroll__SetPrintOption(struct scroll *self, struct view_printopt *opt, long value)
+{
+    if (self->scrollee != NULL)
+	view_SetPrintOption(self->scrollee, opt, value);
+    else
+	super_SetPrintOption(self, opt, value);
+}
