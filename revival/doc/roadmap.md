@@ -82,7 +82,14 @@ being front-loaded here.
   friends), print jobs and PDF mode in `print.c`, File > Print/Preview
   (`PrintMethod` preference), `matte`/`scroll` delegation, `rasterview`
   printing (see `claude-history/print-phase2-REPORT.md`).
-- **Next step:** phase 3, port 8.0's `txtvps` text layout.
+- **Done:** phase 3a (2026-12-03): 8.0's text layout ported to C
+  (`src/atk/text/txtvps.c`): paragraphs, styles incl. colour,
+  pagination, `bp` page breaks, default page number at bottom centre,
+  placeholder boxes for insets that can't print yet (see
+  `claude-history/print-phase3a-REPORT.md`).
+- **Next step:** phase 3b, footnotes and endnotes, running headers and
+  footers (with `bp` page-number resets), then embedded insets and the
+  table of contents and index.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
   and clear old ones at the next preview.

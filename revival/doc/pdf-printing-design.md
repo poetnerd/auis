@@ -440,10 +440,11 @@ dependency. Skip it unless a phase-3 layout question needs an oracle.
 - **Footnote insets:** `texttagv`/`textrefv` inherit fnotev's interface
   in 8.0 and print as footnotes (P§9). Give them explicit null
   interfaces.
-- **Baseline placement:** 8.0's line height is a fixed heuristic
-  (ascent = size, descent = size/6, P§2.6). Use AFM ascender and
-  descender, but compare against 8.0's output so pagination does not
-  change unexpectedly.
+- **Line height:** *decided 2026-12-03: keep 8.0's heuristic* (ascent =
+  size, descent = size/6, about 1.17x the type size) plus the style's
+  interline and interparagraph spacing, as 8.0 does. AFM ascender plus
+  descender measures the glyphs, not the leading, and would print
+  cramped and vary by family.
 - **LP64:** watch for `(int)` casts of the option "rock" pointer
   (8.0's `framecmds.C:1594`), `%d` with long arguments in any ported
   `printf`/`scanf`, and any pointer-returning helper called without a
