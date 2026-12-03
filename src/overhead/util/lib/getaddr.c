@@ -38,51 +38,33 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 
 #include <andrewos.h>		/* types.h */
 #include <sys/socket.h>
-#include <net/if.h>
 #include <netinet/in.h>
-#include <sys/ioctl.h>
-#ifdef SOLARIS /* (was SY_U54... If we're SVR4 we need this. */
-#include <sys/sockio.h>
-#endif
+#include <net/if.h>
+#include <ifaddrs.h>
 
-#if defined(_IBMR2) && !defined(AF_LINK)
-/* For binary compatibility with AIX 3.2... */
-#define	AF_LINK		18		/* Link layer interface */
-#endif
-
-#define NIFS		6
-
-/* Return our internet address as a long in network byte order.  Returns zero if it can't find one. */
-unsigned long getaddr ()
+/* Return the IPv4 address of the first interface that is up and is not a
+   loopback, as a long in network byte order.  Returns zero if there is
+   none.  getifaddrs() is used rather than walking SIOCGIFCONF's buffer as
+   an array: on BSD-derived systems that buffer holds variable-length
+   records, and a fixed stride reads addresses from the wrong offsets. */
+unsigned long getaddr(void)
 {
-    int     s;
-    int     i, len;
-    struct ifconf   ifc;
-    struct ifreq    ifs[NIFS];
-    struct sockaddr_in *a;
+    struct ifaddrs *list, *ifa;
+    unsigned long addr = 0;
 
-    s = socket(AF_INET, SOCK_DGRAM, 0);
-    if (s < 0)
+    if (getifaddrs(&list) != 0)
 	return 0;
-    ifc.ifc_len = sizeof(ifs);
-    ifc.ifc_buf = (caddr_t) ifs;
-    i = ioctl(s, SIOCGIFCONF, &ifc);
-    close(s);
-    if (i < 0)
-	return 0;
-    len = ifc.ifc_len / sizeof(struct ifreq);
-    if (len > NIFS)
-	len = NIFS;
-    for (i = 0; i < len; ++i) {
-	a = (struct sockaddr_in *) &ifs[i].ifr_addr;
-#ifdef _IBMR2
-	if (a->sin_family == AF_LINK)
-	    continue;	/* Skip <link> addresses */
-#endif
-	if (a->sin_addr.s_addr != 0 && strcmp(ifs[i].ifr_name, "lo0") != 0)
-	    return a->sin_addr.s_addr;
+    for (ifa = list; ifa != NULL; ifa = ifa->ifa_next) {
+	if (ifa->ifa_addr == NULL || ifa->ifa_addr->sa_family != AF_INET)
+	    continue;
+	if (!(ifa->ifa_flags & IFF_UP) || (ifa->ifa_flags & IFF_LOOPBACK))
+	    continue;
+	addr = ((struct sockaddr_in *) ifa->ifa_addr)->sin_addr.s_addr;
+	if (addr != 0)
+	    break;
     }
-    return 0;
+    freeifaddrs(list);
+    return addr;
 }
 
 #ifdef TESTINGONLYTESTING
@@ -93,6 +75,6 @@ int main(int argc, char *argv[])
   struct in_addr a;
 
   a.s_addr = getaddr();
-  printf("%ul == %s\n", a.s_addr, inet_ntoa(a));
+  printf("%u == %s\n", (unsigned) a.s_addr, inet_ntoa(a));
 }
 #endif /* TESTINGONLYTESTING */

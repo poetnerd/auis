@@ -810,7 +810,9 @@ static void xim_EstablishConsole(char *xhost)
 
     if (! established)  {
 
-	if(!environ_GetProfileSwitch("ErrorsToConsole", TRUE)) {
+	/* Off by default: it sends stderr over UDP to a console server that
+	   few systems run.  Turn it on with the ErrorsToConsole preference. */
+	if(!environ_GetProfileSwitch("ErrorsToConsole", FALSE)) {
 	    established=TRUE;
 	    return;
 	}
@@ -826,7 +828,7 @@ static void xim_EstablishConsole(char *xhost)
 	}
 	/* get address of host */
 	if ((i==0) || (strcmp("unix",tmpHostName)==0)) {
-	    long getaddr();
+	    unsigned long getaddr(void);
 	    hostaddr = getaddr();
 	}
 	else {

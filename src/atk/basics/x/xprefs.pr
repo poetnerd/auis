@@ -252,7 +252,7 @@ the host foo, at port 9000.
 
 #~endhelp
 
-ErrorsToConsole: yes
+ErrorsToConsole: no
 
 
 #~type boolean

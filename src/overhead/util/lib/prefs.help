@@ -1479,7 +1479,7 @@ the X server's font path to try to get the Andrew fonts.
 
 }}
 \indent{\bold{ErrorsToConsole\leftindent{\quotation{:} 
-\italic{yes}}}\leftindent{\quotation{
+\italic{no}}}\leftindent{\quotation{
 
 }This is used by the X11 version of ATK to decide whether or not to 
 redirect error messages printed to stderr to the ATK console program or 
