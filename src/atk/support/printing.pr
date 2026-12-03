@@ -60,5 +60,28 @@ Add this preference only when you need to include one of the troff pre-processor
 #~endhelp
 formatcommand: troff  -T$PRINTERTYPE /tmp/%s.n |
 
+#~type string
+#~views string
+#~help
+PDFPrintCommand and PDFPreviewCommand give the commands that print or preview a finished PDF file.  A %s in the command stands for the file name; without one, the file name is added at the end.  The defaults are "lpr" (with -P for the current printer) and "open" (xdg-open on systems other than macOS).
+#~endhelp
+PDFPrintCommand:
+
+PDFPreviewCommand:
+
+#~type string
+#~views string
+#~help
+PaperSize is the paper used for PDF output: a name (letter, legal, a4, a3, a5, ...) or a size such as 8.5x11 (inches), 21x29.7cm, 210x297mm or 612x792pt.  The default is letter.
+#~endhelp
+PaperSize:
+
+#~type string
+#~views string
+#~help
+PrintMethod chooses how File Print and File Preview produce output: pdf, troff, or auto.  Auto prints through PDF and uses troff only when a document cannot be printed as PDF and a troff program is installed.  The default is auto.
+#~endhelp
+PrintMethod: auto
+
 #~shadow
 Printer:

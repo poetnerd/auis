@@ -1594,6 +1594,7 @@ void frame_PrintCmd(struct frame *self)
 {
 
     struct buffer *buf;
+    int result;
 
     im_SetProcessCursor(waitCursor);
     message_DisplayString(self, 0, "Processing print request.");
@@ -1605,8 +1606,13 @@ void frame_PrintCmd(struct frame *self)
         return;
     }
     buf = frame_GetBuffer(self);
-    print_ProcessView(frame_GetView(self), 1, 1, buffer_GetFilename(buf), "");
-    message_DisplayString(self, 0, "Print request submitted.");
+    result = print_ProcessView(frame_GetView(self), print_PRINTAUTO, 1, buffer_GetFilename(buf), "");
+    if (result == 0)
+	message_DisplayString(self, 0, "Print request submitted.");
+    else if (result == print_NOPAGES)
+	message_DisplayString(self, 0, "This document cannot be printed as PDF yet.");
+    else
+	message_DisplayString(self, 0, "Print request failed.");
     im_SetProcessCursor(NULL);
 }
 
@@ -1614,6 +1620,7 @@ void frame_PreviewCmd(struct frame *self)
 {
 
     struct buffer *buf;
+    int result;
 
     im_SetProcessCursor(waitCursor);
     message_DisplayString(self, 0, "Processing preview request.");
@@ -1626,8 +1633,13 @@ void frame_PreviewCmd(struct frame *self)
         return;
     }
     buf = frame_GetBuffer(self);
-    print_ProcessView(frame_GetView(self), 0, 1, buffer_GetFilename(buf), "");
-    message_DisplayString(self, 0, "Preview window should appear soon.");
+    result = print_ProcessView(frame_GetView(self), print_PREVIEWAUTO, 1, buffer_GetFilename(buf), "");
+    if (result == 0)
+	message_DisplayString(self, 0, "Preview window should appear soon.");
+    else if (result == print_NOPAGES)
+	message_DisplayString(self, 0, "This document cannot be previewed as PDF yet.");
+    else
+	message_DisplayString(self, 0, "Preview request failed.");
     im_SetProcessCursor(NULL);
 }
 

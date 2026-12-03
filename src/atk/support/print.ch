@@ -39,6 +39,15 @@
 #define print_PRINTTROFF 1	/* send through troff and print  (default) */
 #define print_PREVIEWTROFF 0	/* send through troff and preview */
 
+struct printdev;
+
+#define print_BACKENDPDF 0	/* BeginJob backends */
+#define print_BACKENDPS 1
+#define print_PRINTAUTO 4	/* ProcessView: PDF or troff as the PrintMethod preference says */
+#define print_PREVIEWAUTO 5
+#define print_NOPAGES (-2)	/* ProcessView result: the view printed no pages */
+#define print_UsualPageNumbering (-32767)	/* NewPage: number pages by ordinal */
+
 package print {
 classprocedures:
     ProcessView(struct view *v,int print,int dofork,char *DocumentName,char *prarg) returns int;
@@ -47,4 +56,10 @@ classprocedures:
     LookUpColor(char *name, double *rval, double *gval, double *bval) returns boolean;
     GetPDFCmd(int mode) returns char *;
     ProcessPDF(char *pdffile, int mode, int dofork, char *prarg, boolean removewhendone) returns int;
+    BeginJob(struct view *v, int backend, char *filename, char *title) returns struct printdev *;
+    NewPage(long pagenum) returns boolean;
+    EndJob() returns boolean;
+    GetPageSize(long *w, long *h);
+    PageCount() returns long;
+    RegisterCleanup(void (*func)(void *rock), void *rock);
 };
