@@ -182,6 +182,7 @@ can handle the args as they come */
 			default:
 			    environ_Delete("Endnotes");
 		    }
+		    break;
 		case 'c':
 		    val = "";
 		    if(argv[i][2] != '\0')
@@ -236,7 +237,7 @@ can handle the args as they come */
 		    }
 		    {
 		    char buff[128];
-		    sprintf(buff,"-n%s",val);
+		    snprintf(buff,sizeof(buff),"-n%s",val);
 		    environ_Put("TroffArgs",buff);
 		    }
 		    break;
@@ -363,11 +364,14 @@ spoolers */
 		    environ_Put("PRINTER",printer);
                 }
 		if(objectName == NULL) d = (struct dataobject *) text_New();
-		else d = (struct dataobject *) class_NewObject(objectName);
+		else if ((d = (struct dataobject *) class_NewObject(objectName)) == NULL) {
+		    fprintf(stderr, "ezprint: cannot load class %s for %s; printing it as text\n", objectName, currentfile);
+		    d = (struct dataobject *) text_New();
+		}
 		dataobject_Read(d,f,objectID);
 		viewName = dataobject_ViewName(d);
-		if(viewName == NULL) v = (struct view *) textview_New();
-		else v =(struct view *) class_NewObject(viewName);
+		if(viewName == NULL || (v = (struct view *) class_NewObject(viewName)) == NULL)
+		    v = (struct view *) textview_New();
 		view_SetDataObject(v,d);
 		view_LinkTree(v,ff);
 		if (ScribeVersion) {
@@ -452,7 +456,7 @@ spoolers */
 		}
 	return TRUE;
 }
-ezprintapp__Run(self)
+int ezprintapp__Run(self)
 struct ezprintapp *self;
 {   /* we are already done */
     exit(0);
