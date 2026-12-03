@@ -523,3 +523,7 @@ build/help/rawtext.help`-style class-load tracing (see the ez invocation
 note, `-d` before the app name) if allowed. Likely one-line fix, not
 applied: add `hlptext.do` to `DOBJS` in `atk/srctext/Imakefile`, plus a
 NULL check on `d` in `ezprinta.c`.
+
+### Final verification (wdc, 2026-12-03)
+
+After `hlptext.do` was installed (`c5ddb72ecf`), `ezprint -t` on `hlptext.help`, `rawtext.help` and `srctext.help` exits 0 (3873, 6836 and 24534 bytes of troff). All 182 help files now print with `ezprint -t`.
