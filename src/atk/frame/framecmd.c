@@ -58,6 +58,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/fram
 #include <class.h>
 #include <frame.ih>
 #include <view.ih>
+#include <atom.ih>
 #include <dataobj.ih>
 #include <buffer.ih>
 #include <im.ih>
@@ -1590,6 +1591,29 @@ boolean frame_cd(struct frame *self, char *arg)
     }
 }
 
+/* How many insets the last print left as placeholders; the text
+   printer leaves the count on the document's data object. */
+static long UnprintedInsets(struct frame *self)
+{
+    struct view *v = frame_GetView(self);
+
+    if (v == NULL)
+	return 0;
+    return view_GetPrintOption(v, atom_Intern("printinsetsskipped"));
+}
+
+static void ReportRequest(struct frame *self, char *done)
+{
+    char msg[200];
+    long n = UnprintedInsets(self);
+
+    if (n > 0)
+	sprintf(msg, "%s (%ld inset%s could not be printed).", done, n, n == 1 ? "" : "s");
+    else
+	sprintf(msg, "%s.", done);
+    message_DisplayString(self, 0, msg);
+}
+
 void frame_PrintCmd(struct frame *self)
 {
 
@@ -1608,7 +1632,7 @@ void frame_PrintCmd(struct frame *self)
     buf = frame_GetBuffer(self);
     result = print_ProcessView(frame_GetView(self), print_PRINTAUTO, 1, buffer_GetFilename(buf), "");
     if (result == 0)
-	message_DisplayString(self, 0, "Print request submitted.");
+	ReportRequest(self, "Print request submitted");
     else if (result == print_NOPAGES)
 	message_DisplayString(self, 0, "This document cannot be printed as PDF yet.");
     else
@@ -1635,7 +1659,7 @@ void frame_PreviewCmd(struct frame *self)
     buf = frame_GetBuffer(self);
     result = print_ProcessView(frame_GetView(self), print_PREVIEWAUTO, 1, buffer_GetFilename(buf), "");
     if (result == 0)
-	message_DisplayString(self, 0, "Preview window should appear soon.");
+	ReportRequest(self, "Preview window should appear soon");
     else if (result == print_NOPAGES)
 	message_DisplayString(self, 0, "This document cannot be previewed as PDF yet.");
     else

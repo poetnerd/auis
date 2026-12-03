@@ -67,7 +67,7 @@ static struct famentry famtable[] = {
     {"symbola", FAM_SYMBOL},
     {"zapfdingbats", FAM_ZAPF},
     {"dingbats", FAM_ZAPF},
-    {NULL, FAM_COURIER}
+    {NULL, FAM_TIMES}
 };
 
 struct glyph {
@@ -235,6 +235,24 @@ struct printfont *printfont__LookupByName(struct classheader *classID, char *bas
     return f;
 }
 
+/* A family name the table does not know: monospace-looking names get
+   Courier, sans-looking names Helvetica, everything else Times. The
+   name is already lower case. */
+static int GuessFamily(char *name)
+{
+    static char *mono[] = {"type", "mono", "fixed", "courier", NULL};
+    static char *sans[] = {"sans", "helvetica", "arial", NULL};
+    int i;
+
+    for (i = 0; mono[i] != NULL; i++)
+	if (strstr(name, mono[i]) != NULL)
+	    return FAM_COURIER;
+    for (i = 0; sans[i] != NULL; i++)
+	if (strstr(name, sans[i]) != NULL)
+	    return FAM_HELV;
+    return FAM_TIMES;
+}
+
 struct printfont *printfont__Lookup(struct classheader *classID, char *family, long style)
 {
     char buf[128];
@@ -248,6 +266,8 @@ struct printfont *printfont__Lookup(struct classheader *classID, char *family, l
 	if (strcmp(buf, e->xname) == 0)
 	    break;
     fam = e->fam;
+    if (e->xname == NULL)
+	fam = GuessFamily(buf);
     face = 0;
     if (style & printfont_ITALIC)
 	face |= 1;
