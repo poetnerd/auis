@@ -44,7 +44,7 @@ overrides:
 classprocedures:
 	InitializeClass() returns boolean;
 	InitializeObject(self) returns boolean;
-	FinalizeObject(self);
+	FinalizeObject(struct nullapp *self);
 
 data:
 	char *inputfile;

@@ -74,6 +74,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/crea
  * Copied from /usr/andrew/lib/genericinset
  */
 
+#include <string.h>
+#include <stdlib.h>
 #include <dataobj.ih>
 /* $$$ include  xxx.ih  for any routine called below as xxx_routine() */
 
@@ -209,7 +211,7 @@ null__Read(self, file, id)
 			*nl = '\0';	/* delete newline*/
 
 		/* $$$ process an input line of the data stream */
-		sscanf(s, "%d %d", &x, &y);
+		sscanf(s, "%ld %ld", &x, &y);
 		null_AddDot(self, x, y);
 
 	}
@@ -220,7 +222,7 @@ null__Read(self, file, id)
 	len = strlen("\\enddata{null,");
 	if (result == dataobject_NOREADERROR &&
 			( strncmp(s, "\\enddata{null,", len) != 0
-			  || sscanf(s+len, "%d}\n", &eid) != 1
+			  || sscanf(s+len, "%ld}\n", &eid) != 1
 			  || eid != sid
 			) ) 
 		result = dataobject_MISSINGENDDATAMARKER;
@@ -263,7 +265,7 @@ null__Write(self, file, writeID, level)
 		/* $$$ output lines of data stream */
 		for (d = null_GetFirstDot(self);  d != NULL; 
 				d = null_GetNextDot(self, d))  
-			fprintf(file, "%d %d\n", null_GetDotX(self, d),
+			fprintf(file, "%ld %ld\n", null_GetDotX(self, d),
 					null_GetDotY(self, d));
 
 
