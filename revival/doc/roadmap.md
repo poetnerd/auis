@@ -72,8 +72,11 @@ being front-loaded here.
 - **Design doc:** `pdf-printing-design.md`; baselines in
   `troff-printing-model.md` (6.3.1) and `postscript-printing-model.md`
   (8.0).
-- **Next step:** Phase 0 (`print.c` job-control fixes, PDF print and
-  preview commands, build `ezprint`), then phase 1 (`printdev`/`pdfdev`).
+- **Done:** phase 0 (2026-12-03): `print.c` job-control fixes, PDF
+  print/preview procedures, `ezprint` built (see
+  `claude-history/print-phase0-REPORT.md`).
+- **Next step:** phase 1, `printdev`/`pdfdev`/`psdev`/`printfont` and
+  a standalone test program.
 
 ### HTML mail rendering
 
