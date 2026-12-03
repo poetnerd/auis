@@ -34,6 +34,8 @@
 
 #define print_PRINTPOSTSCRIPT 129 /*  send postscript directly to printer */
 #define print_PREVIEWPOSTSCRIPT  128 /* preview postscript */
+#define print_PREVIEWPDF 3	/* hand a finished PDF file to the preview command */
+#define print_PRINTPDF 2	/* hand a finished PDF file to the print command */
 #define print_PRINTTROFF 1	/* send through troff and print  (default) */
 #define print_PREVIEWTROFF 0	/* send through troff and preview */
 
@@ -43,4 +45,6 @@ classprocedures:
     InitializeClass() returns boolean;
     GetPrintCmd(int print) returns char *;
     LookUpColor(char *name, double *rval, double *gval, double *bval) returns boolean;
+    GetPDFCmd(int mode) returns char *;
+    ProcessPDF(char *pdffile, int mode, int dofork, char *prarg, boolean removewhendone) returns int;
 };
