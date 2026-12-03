@@ -27,6 +27,12 @@ TESTSYSLIBS =
 printdevtest.test: printdevtest.c
 TestingOnlyTestingRule($(TESTLIBS),$(TESTSYSLIBS))
 
+/* printjobtest.test -- standalone driver for print jobs: prints null and
+   raster insets through the print package.  Needs the installed .ih files
+   of print, null, raster, scroll and matte, and their .do files at run
+   time; see revival/tests/print-tests/run-printjobtest. */
+printjobtest.test: printjobtest.c
+
 DependTarget()
 
 InstallClassFiles($(DOBJS),$(IHFILES))

@@ -1,0 +1,71 @@
+#!/bin/bash
+# GUI test of File > Print and File > Preview for PDF output.
+# Run from Terminal.app (not an IDE terminal), with XQuartz running.
+#
+#   ez-print-gui-test setup     create the scratch area and print the steps
+#   ez-print-gui-test run       start ez on the raster document, then the text one
+#   ez-print-gui-test check     report what arrived
+#
+# Everything happens under one scratch directory with its own HOME, so your
+# real ~/preferences and ~/.ezinit are never read or changed.  The print and
+# preview commands only copy the PDF; nothing goes to a printer and Preview.app
+# is not opened.
+
+TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
+SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-gui-test}"
+export ANDREWDIR="$TREE/build"
+# Keep the X server's authorization cookie reachable after HOME is swapped.
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+
+setup() {
+    mkdir -p "$SCR/home" "$SCR/out"
+    rm -f "$SCR"/out/*
+    rm -f "$SCR/cube.raster"
+    cp "$TREE/build/lib/rasters/cube.raster" "$SCR/cube.raster"
+    printf 'This is a plain text document.\nIt has no PDF printing yet.\n' > "$SCR/plain.txt"
+    cat > "$SCR/home/preferences" <<PREFS
+PDFPrintCommand: cp %s $SCR/out/printed-\$\$.pdf
+PDFPreviewCommand: cp %s $SCR/out/previewed-\$\$.pdf
+PrintMethod: auto
+PREFS
+    echo "Scratch area: $SCR"
+}
+
+run() {
+    setup
+    cat <<MSG
+
+Step 1: ez opens cube.raster.  Choose File > Print, wait for the message
+        "Print request submitted.", then File > Preview ("Preview window
+        should appear soon.").  Quit ez (File > Quit).
+Step 2: ez opens plain.txt.  Choose File > Print: the message should be
+        "This document cannot be printed as PDF yet."  Same for Preview.
+        Quit ez.
+Then run:  $0 check
+
+MSG
+    ( export HOME="$SCR/home"; DISPLAY=:0; cd "$SCR" && "$TREE/build/bin/ez" "$SCR/cube.raster" )
+    ( export HOME="$SCR/home"; DISPLAY=:0; cd "$SCR" && "$TREE/build/bin/ez" "$SCR/plain.txt" )
+}
+
+check() {
+    echo "Files in $SCR/out:"
+    ls -l "$SCR/out"
+    for f in "$SCR"/out/*.pdf; do
+        [ -f "$f" ] || { echo "no PDFs arrived"; break; }
+        pages=$(grep -a -c "/Type /Page " "$f")
+        err=$(gs -dNOPAUSE -dBATCH -dQUIET -sDEVICE=nullpage "$f" 2>&1 >/dev/null)
+        echo "$(basename "$f"): pages=$pages gs-stderr='${err}'"
+    done
+    echo "Expected: one printed-*.pdf and one previewed-*.pdf, each 1 page, empty gs stderr,"
+    echo "          and nothing for plain.txt."
+    echo "Leftover temporary PDFs (print mode removes its own; preview mode leaves its file):"
+    ls -l /tmp/*.????.pdf /tmp/*.??????.pdf 2>/dev/null | grep -E "cube|plain" || echo "  none for cube/plain"
+}
+
+case "${1:-}" in
+    setup) setup ;;
+    run) run ;;
+    check) check ;;
+    *) sed -n 2,9p "$0"; exit 2 ;;
+esac

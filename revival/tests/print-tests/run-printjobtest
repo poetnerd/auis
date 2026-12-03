@@ -1,0 +1,38 @@
+#!/bin/bash
+# Runs printjobtest.test and checks every PDF and PostScript file it wrote
+# with Ghostscript.  Usage: run-printjobtest [outdir [raster-file]]
+#
+# Needs a built tree: make install in src/atk/printdev, and the null inset
+# (src/atk/createinset/null) installed.  Uses a scratch HOME so the real
+# ~/preferences is never read or changed.
+
+set -u
+TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
+OUT="${1:-$TREE/print-tests-out}"
+export ANDREWDIR="$TREE/build"
+export SOURCE_DATE_EPOCH=1700000000
+
+mkdir -p "$OUT/home"
+export HOME="$OUT/home"
+printf 'PDFPrintCommand: cp %%s %s/via-pv.pdf\n' "$OUT" > "$HOME/preferences"
+
+TEST="$TREE/src/atk/printdev/printjobtest.test"
+[ -x "$TEST" ] || { echo "missing $TEST (cd src/atk/printdev && make printjobtest.test)"; exit 2; }
+
+"$TEST" "$OUT" ${2:+"$2"}
+rc=$?
+
+echo "--- Ghostscript validity (exit status and empty stderr expected)"
+bad=0
+for f in "$OUT"/*.pdf "$OUT"/*.ps; do
+    [ -f "$f" ] || continue
+    case "$f" in */fail*|*/cleanup.pdf) continue;; esac  # failed-write and zero-page outputs are not valid documents
+    err=$(gs -dNOPAUSE -dBATCH -dQUIET -sDEVICE=nullpage "$f" 2>&1 >/dev/null)
+    if [ $? -ne 0 ] || [ -n "$err" ]; then
+        echo "FAIL  gs $(basename "$f"): $err"
+        bad=1
+    else
+        echo "PASS  gs $(basename "$f")"
+    fi
+done
+exit $((rc != 0 || bad))
