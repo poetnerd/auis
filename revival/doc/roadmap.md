@@ -78,8 +78,14 @@ being front-loaded here.
 - **Done:** phase 1 (2026-12-03): `src/atk/printdev/` (`printfont`,
   `printdev`, `pdfdev`, `psdev`, `printdevtest`), Adobe Core 14 AFMs
   (see `claude-history/print-phase1-REPORT.md`).
-- **Next step:** phase 2, the `view` print API (`view.ch`, full
-  rebuild) and print-job wiring in `print.c`.
+- **Done:** phase 2 (2026-12-03): `view` print API (`PrintDevDoc` and
+  friends), print jobs and PDF mode in `print.c`, File > Print/Preview
+  (`PrintMethod` preference), `matte`/`scroll` delegation, `rasterview`
+  printing (see `claude-history/print-phase2-REPORT.md`).
+- **Next step:** phase 3, port 8.0's `txtvps` text layout.
+- **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
+  returns before Preview reads it). Keep them in one private directory
+  and clear old ones at the next preview.
 
 ### HTML mail rendering
 
