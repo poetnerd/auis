@@ -42,7 +42,8 @@ DOBJS = asmtext.do asmtextv.do \
         modtext.do modtextv.do \
         mtext.do mtextv.do \
         rawtext.do rawtextv.do \
-        srctext.do srctextv.do
+        srctext.do srctextv.do \
+        hlptext.do
 
 IHFILES = asmtext.ih asmtextv.ih \
         compress.ih compressv.ih \
