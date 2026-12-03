@@ -85,8 +85,18 @@ before doing anything else:**
          fix took: `grep BASEDIR` in some subdirectory's freshly
          regenerated `Makefile` (e.g.
          `src/ams/libs/shr/Makefile`) and confirm it names this
-         checkout's own `build/`, not `trunk/build`. Only after that
-         should you build/test anything for real.
+         checkout's own `build/`, not `trunk/build`.
+      6. Rebuild everything: `cd src && make Clean && make World`
+         (about 4 minutes). The binaries copied in step 3 still have
+         trunk's path compiled in as their `ANDREWDIR` fallback, so
+         until this rebuild `build/bin/runapp` (and so `ez`, `help`,
+         `messages`) loads trunk's `.do` files and data at run time,
+         even though installs already land in this checkout's
+         `build/`. Found in the `postscript` checkout, 2026-12-02, when
+         a test of a freshly installed `print.do` silently ran trunk's
+         old copy. Verify afterwards: `strings build/bin/runapp | grep
+         src/AUIS` must name this checkout, not `trunk`. Only after
+         that should you build/test anything for real.
       One caveat that's expected, not a bug: XQuartz's X11 font path is
       a server-wide resource, not per-checkout, and will refuse to
       register a second directory of same-named fonts. Whichever
