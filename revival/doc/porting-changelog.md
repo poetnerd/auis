@@ -2706,3 +2706,16 @@ Imakefile fix is on trunk and the `postscript` branch; the `ezprint`
 fallback to `text` is on the `postscript` branch, where `ezprint` is
 first built. See `revival.md`, "Old bugs never found till now".
 
+### 2026-12-03 — `getaddr()` and `ErrorsToConsole`
+
+`overhead/util/lib/getaddr.c` walked `SIOCGIFCONF`'s buffer with a
+fixed `struct ifreq` stride. On macOS the records are variable-length,
+so it returned bytes from the middle of a record: 16.2.0.0. `xim.c`
+used it to aim `ez`'s stderr at a UDP console server whenever
+`DISPLAY` had no host part (`:0`), so error messages went to that
+address; `genid.c`, `dropoff.c`, `btw.c`, `locname.c`, `image.c` and
+`cuilib.c` also got the bad value. `getaddr()` is rewritten with
+`getifaddrs()` (first IPv4 interface that is up and not loopback), and
+`ErrorsToConsole` now defaults to off (`xim.c`, `xprefs.pr`,
+`prefs.help`). See `revival.md`, "Old bugs never found till now".
+

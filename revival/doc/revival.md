@@ -1241,6 +1241,22 @@ the PDF printing work, takes the class from the file's own
 the NULL it got back. The class is now installed, and `ezprint` falls
 back to `text` for any class it cannot load.
 
+**Error messages sent to a stranger (2026-12-03).** A firewall prompt
+asked why `ez` wanted to send a UDP packet to 16.2.0.0 while printing.
+At startup `ez` redirects its stderr over UDP to a "console" error-log
+server on the display's host, a CMU-era feature that was on by default
+(`ErrorsToConsole`). With `DISPLAY=:0` there is no host name, so it
+asked `getaddr()` for this machine's own address. `getaddr()` walked
+the `SIOCGIFCONF` interface list as an array of fixed-size records, but
+on BSD-derived systems, macOS among them, the records vary in length,
+so after the first one it read from the wrong offsets. It took its
+"address" from the first four bytes of the next record's socket
+address, `10 02 00 00` (length 16, family `AF_INET`), which is
+16.2.0.0. Every later stderr line from such an `ez` went there. The
+same garbage address also fed AMS message-ID generation and the other
+`getaddr()` callers. `getaddr()` now uses `getifaddrs()`, and
+`ErrorsToConsole` defaults to off.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
