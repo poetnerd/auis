@@ -1,0 +1,13 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{subscript
+attr:[Script PreviousScriptMovement Point 2]
+attr:[FontSize PreviousFontSize Point -2]}
+\define{superscript
+attr:[Script PreviousScriptMovement Point -6]
+attr:[FontSize PreviousFontSize Point -2]}
+Subscript and superscript: H\subscript{2}O and x\superscript{2} on a line.
+
+
+\enddata{text,100}

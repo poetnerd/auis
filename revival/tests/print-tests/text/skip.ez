@@ -1,0 +1,19 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Text before the first inset.
+
+A sentence with a footnote\begindata{fnote,9001}
+\begindata{text,9002}
+\textdsversion{12}
+\define{global
+}
+The footnote body.
+\enddata{text,9002}
+\enddata{fnote,9001}
+\view{fnotev,9001,9003,0,0} in the middle, then more text after it.
+
+Text after.
+
+
+\enddata{text,100}

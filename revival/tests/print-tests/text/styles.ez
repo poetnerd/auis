@@ -1,0 +1,116 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{underline
+attr:[Flags Underline Int Set]}
+\define{overbar
+attr:[Flags OverBar Int Set]}
+\define{strikethrough
+attr:[Flags StrikeThrough Int Set]}
+\define{dottedbox
+attr:[Flags DottedBox Int Set]}
+\define{hidden
+attr:[Flags Hidden Int Set]}
+\define{bolditalic
+attr:[FontFace Bold Int Set]
+attr:[FontFace Italic Int Set]}
+\define{redtext
+attr:['color' 'Red']}
+\define{bluetext
+attr:['color' '#0000ff']}
+\define{andysans
+attr:[FontFamily AndySans Int 0]}
+\define{indent1in
+attr:[LeftMargin LeftMargin Inch 65536]}
+\define{hanging
+attr:[LeftMargin LeftMargin Inch 32768]
+attr:[Indent LeftMargin Inch -32768]}
+\define{narrow
+attr:[LeftMargin LeftMargin Inch 65536]
+attr:[RightMargin RightMargin Inch 65536]}
+\define{spaced
+attr:[Spacing InterlineSpacing Point 8]}
+\define{parasp
+attr:[Spread InterparagraphSpacing Point 18]}
+\define{leader
+attr:[Tabs AllClear Point 0]
+attr:[Tabs RightAligned Point 396]
+attr:['tabfill' '.']}
+\define{big
+attr:[FontSize ConstantFontSize Point 20]}
+\define{justboth
+attr:[Justification LeftAndRightJustified Point 0]}
+\center{\majorheading{Styles}}
+
+
+
+\bold{Bold}, \italic{italic}, \bolditalic{bold italic}, \typewriter{typewriter}, \andysans{sans serif}, and \bigger{bigger} or \smaller{smaller} text on one line.
+
+
+
+\big{Twenty point text} and normal text again on a line together.
+
+
+
+\flushleft{Left justified. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\flushright{Right justified. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\center{Centered. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\justboth{Both justified. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump! The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\indent1in{One inch left indent. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump! The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\hanging{Hanging indent: the first line starts at the margin and the rest are indented half an inch. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump! The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\narrow{Margins of one inch on both sides. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump! The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\spaced{Extra interline spacing of eight points. The quick brown fox jumps over the lazy dog while the five boxing wizards jump quickly and pack my box with five dozen liquor jugs. Sphinx of black quartz, judge my vow. How vexingly quick daft zebras jump!}
+
+
+
+\parasp{Paragraph spacing: this paragraph is followed by extra space.}
+
+This paragraph follows it.
+
+
+
+\underline{Underlined text}, \overbar{overbar text}, \strikethrough{struck out text}, and \dottedbox{a dotted box} in a row.
+
+
+
+\redtext{Red text}, \bluetext{blue text}, and black text. \underline{\redtext{Red and underlined.}}
+
+
+
+Hidden text follows:\hidden{ zzhiddenone zzhiddentwo} and here it ends.
+
+
+
+\leader{Chapter one	page 1
+
+}\leader{Chapter two	page 17
+
+}
+
+\example{Fixed width example
+
+  indented line
+
+}
+\enddata{text,100}

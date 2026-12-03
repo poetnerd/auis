@@ -33,6 +33,11 @@ TestingOnlyTestingRule($(TESTLIBS),$(TESTSYSLIBS))
    time; see revival/tests/print-tests/run-printjobtest. */
 printjobtest.test: printjobtest.c
 
+/* printtexttest.test -- standalone driver that prints ATK text files
+   through textview's PrintDevDoc; see
+   revival/tests/print-tests/run-printtexttest. */
+printtexttest.test: printtexttest.c
+
 DependTarget()
 
 InstallClassFiles($(DOBJS),$(IHFILES))
