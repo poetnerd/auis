@@ -34,6 +34,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <andrewos.h>
 #include <class.h>
 #include <view.ih>
+#include <txtvpse.h>
 #include <bpv.eh>
 
 enum view_DSattributes bpv__DesiredSize(struct bpv *self, long width, long height, enum view_DSpass pass, long *desiredwidth, long *desiredheight)
@@ -57,6 +58,16 @@ void bpv__Print(struct bpv *self, FILE *f, char *process, char *final, boolean t
 {
 	fputs(".OC\n.bp\n",f);
     }
+void *bpv__GetDevPrintInterface(struct bpv *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_NewPage;
+    data.u.NewPage = self;
+    return (void *) &data;
+}
 boolean bpv__InitializeObject(classID,self)
 struct classheader *classID;
 struct bpv *self;

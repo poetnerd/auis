@@ -1,0 +1,68 @@
+#ifndef _txtvpse_H
+#define _txtvpse_H
+/* The text-printing interface: what an inset hands to a textview that is
+   laying out a document for a printdev. A view returns a pointer to one of
+   these from GetDevPrintInterface("text"). */
+
+struct style;
+struct bpv;
+struct fnotev;
+struct textview;
+
+enum textview_insettype {
+    textview_StitchText,	/* lay out a textview inline, as if part of the parent */
+    textview_StitchString,	/* lay out a malloc'd string inline */
+    textview_Layout,		/* supply a page layout plan */
+    textview_NewPage,		/* page break */
+    textview_Footnote,
+    textview_Header
+};
+
+struct textview_getstring {
+    char *(*func)(void *rock, struct style **sty);
+    void *rock;
+};
+
+struct textps_layout_plan;
+struct textview_getlayout {
+    struct textps_layout_plan *(*func)(void *rock, long pagew, long pageh);
+    void *rock;
+};
+
+struct textview_insetdata {
+    enum textview_insettype type;
+    union {
+	struct textview *StitchText;
+	struct textview_getstring StitchString;
+	struct textview_getlayout Layout;
+	struct bpv *NewPage;
+	struct fnotev *Footnote;
+    } u;
+};
+
+/* Layout plans, all in points. A column is a vertical stack of bands. */
+#define textview_coltag_NewPage 1	/* column starts a new physical page */
+#define textview_coltag_FootNotes 2	/* footnotes may go here */
+#define textview_coltag_PageBreak 4	/* a page break skips forward to such a column */
+
+struct textps_layout_block {
+    long x1, x2;
+    long height;
+};
+
+struct textps_layout_column {
+    short coltags;
+    long x, y;			/* y is the top edge */
+    long w, h;
+    int numparts;
+    struct textps_layout_block *parts;
+};
+
+struct textps_layout_plan {
+    long planid;
+    long numcols;
+    struct textps_layout_column *cols;
+    long repeat;		/* 0: end after the last column; N: repeat the last N forever */
+};
+
+#endif

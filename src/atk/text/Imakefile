@@ -86,6 +86,7 @@ OBJS = be1be2.o \
 	text.o \
 	txttroff.o \
 	textv.o \
+	txtvps.o \
 	txtvcmds.o \
 	txtvcmod.o \
 	txtvcmv.o \
@@ -116,7 +117,7 @@ DynamicObject(tabs, ${UTILLIB},)
 DynamicObject(txttroff, ${UTILLIB},)
 DynamicObject(readscr,, ${BSDLIB})
 DynamicMultiObject(text.do, text.o tpllist.o,${UTILLIB},)
-DynamicMultiObject(textv.do, textv.o drawtxtv.o txtvcmds.o txtvcmod.o txtvcmv.o txtvcmsc.o txtvcsrch.o txtvcsty.o ,,)
+DynamicMultiObject(textv.do, textv.o drawtxtv.o txtvps.o txtvcmds.o txtvcmod.o txtvcmv.o txtvcmsc.o txtvcsrch.o txtvcsty.o ,,)
 
 InstallClassFiles($(DOBJS),$(IHFILES))
 InstallDocs(pcompch.pr, ${DESTDIR}/lib/prs)
@@ -153,6 +154,7 @@ install.doc::
 
 InstallFile(txtstvec.h, ${INSTINCFLAGS}, ${DESTDIR}/include/atk)
 InstallFile(txtvinfo.h, ${INSTINCFLAGS}, ${DESTDIR}/include/atk)
+InstallFile(txtvpse.h, ${INSTINCFLAGS}, ${DESTDIR}/include/atk)
 
 DependTarget()
 

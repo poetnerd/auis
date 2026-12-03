@@ -35,6 +35,7 @@ overrides:
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
     DesiredSize(long width, long height, enum view_DSpass pass, long *dWidth, long *dheight) returns enum view_DSattributes;
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
 methods:
 classprocedures:
 data:

@@ -162,6 +162,10 @@ overrides:
     CanView(char *TypeName) returns boolean;
     WriteSelection(File *out) returns long;
     LoseSelectionOwnership();
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
     
 methods:
     SetDotPosition(long newPosition);
