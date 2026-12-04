@@ -87,9 +87,14 @@ being front-loaded here.
   pagination, `bp` page breaks, default page number at bottom centre,
   placeholder boxes for insets that can't print yet (see
   `claude-history/print-phase3a-REPORT.md`).
-- **Next step:** phase 3b, footnotes and endnotes, running headers and
-  footers (with `bp` page-number resets), then embedded insets and the
-  table of contents and index.
+- **Done:** phase 3b (2026-12-03): footnotes and endnotes ("Notes"
+  heading), footnotes reopened after printing, running headers and
+  footers through `headrtv` (title page stays clean), `bp` page-number
+  resets with a Pagebreak menu (see
+  `claude-history/print-phase3b-REPORT.md`).
+- **Next step:** phase 3c, embedded insets through `PrintDevRect`
+  (replacing the placeholder boxes), then the table of contents and
+  index.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
   and clear old ones at the next preview.
