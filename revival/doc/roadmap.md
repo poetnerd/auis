@@ -92,9 +92,17 @@ being front-loaded here.
   footers through `headrtv` (title page stays clean), `bp` page-number
   resets with a Pagebreak menu (see
   `claude-history/print-phase3b-REPORT.md`).
-- **Next step:** phase 3c, embedded insets through `PrintDevRect`
-  (replacing the placeholder boxes), then the table of contents and
-  index.
+- **Done:** phase 3c (2026-12-04): embedded insets that can print
+  themselves (raster, embedded text) drawn in place, tall insets sliced
+  across pages; table of contents (after a title page, unnumbered,
+  right-aligned page numbers) and index (letter heads, page ranges),
+  enabled by `PrintContents`/`PrintIndex`; `$chapter`/`$section` in
+  headers (dictionary convention) (see
+  `claude-history/print-phase3c-REPORT.md`).
+- **Next step:** phase 4, each inset's own printing (design section
+  7): image, table, fig, eq, zip, the aptv family (tree, org, chart,
+  calc), then the small ones; until then they print as placeholders.
+- **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
   and clear old ones at the next preview.
