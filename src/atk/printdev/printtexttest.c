@@ -28,6 +28,7 @@
 #include <text.ih>
 #include <printfont.ih>
 #include <envrment.ih>
+#include <style.ih>
 #include <viewref.ih>
 #include <fnote.ih>
 
@@ -91,7 +92,26 @@ static struct text *ReadText(char *path)
     return t;
 }
 
-/* the text's own characters, without the inset placeholder bytes */
+/* TRUE when pos lies in formatnote (PassThru) text, which the layout leaves
+   out: the innermost style that sets or clears the flag decides */
+static boolean InPassThru(struct text *t, long pos)
+{
+    struct environment *env = (struct environment *) environment_GetInnerMost(t->rootEnvironment, pos);
+    struct style *sty;
+
+    for (; env != NULL; env = (struct environment *) environment_GetParent(env)) {
+	if (env->type != environment_Style || (sty = env->data.style) == NULL)
+	    continue;
+	if (sty->AddMiscFlags & style_PassThru)
+	    return TRUE;
+	if (!(sty->OutMiscFlags & style_PassThru))
+	    return FALSE;
+    }
+    return FALSE;
+}
+
+/* the text's own characters, without the inset placeholder bytes or
+   formatnote text */
 static void WriteExpected(struct text *t, char *path)
 {
     FILE *f = fopen(path, "w");
@@ -102,7 +122,7 @@ static void WriteExpected(struct text *t, char *path)
 	return;
     for (i = 0; i < len; i++) {
 	c = text_GetUnsignedChar(t, i);
-	if (c == 0377)
+	if (c == 0377 || InPassThru(t, i))
 	    continue;
 	if (c >= 32 || c == '\n' || c == '\t')
 	    fputc(c, f);

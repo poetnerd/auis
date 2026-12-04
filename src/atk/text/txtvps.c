@@ -361,6 +361,8 @@ static void PushStyle(struct textps_slurp *slurp, void *pushval, int pushtype)
 	cx = style_GetName(sty);
 	if (cx != NULL && strcmp(cx, "indexi") == 0)
 	    tsnew->miscflags |= style_Hidden;	/* invisible index entries never print */
+	if (tsnew->miscflags & style_PassThru)
+	    tsnew->miscflags |= style_Hidden;	/* formatnote: raw troff, meant for the formatter only */
 
 	Just = style_GetJustification(sty);
 	if (Just == style_PreviousJustification)
