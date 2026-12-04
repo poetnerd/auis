@@ -7,6 +7,25 @@
 #define textps_DefaultMargin (72)	/* points */
 
 #define RESOLUTION 10
+
+/* Headings (contents) and index terms found while the text is slurped.
+   Each is tied to the style run it covers; linenum gets the layout line
+   the run first appears on, and pagenum the page number printed there. */
+#define locatag_Undef (-99999)
+#define locatag_Content 1
+#define locatag_Index 2
+#define textps_NUMLEV 24
+struct textps_locatag {
+    int type;
+    int level;			/* position of the style in the contents list, or 1/2 for index/indexi */
+    int rank;			/* contents: 1 for the top level used in the document */
+    struct textps_locatag *waiting;	/* the next tag waiting on the same word */
+    char *name;
+    char *numstr;		/* contents: the heading's number, "1.2" */
+    long linenum;
+    long pagenum;
+    struct textps_locatag *next;
+};
 #define dRESOLUTION 10.0
 #define NULLINT (-9999999)
 #define ToPS(val) (((double)(val)) / dRESOLUTION)
@@ -16,6 +35,7 @@
 #define textps_FootnoteGap (18)	/* points between the text and the notes */
 #define lineflag_Footnote (-1)	/* numwords of the rule line above the notes */
 
+#define wordflag_View (-2)	/* an inset that draws itself through PrintDevRect */
 #define wordflag_Spec (-3)	/* a textview_insetdata word; only page breaks so far */
 
 struct textps_word {
@@ -24,6 +44,13 @@ struct textps_word {
     long width;			/* not including spaces */
     int run;
     int placeholder;		/* an inset that cannot be printed */
+    struct textps_locatag *tag;	/* headings and index terms that belong to this word */
+    struct view *v;		/* wordflag_View words */
+    long deswidth;		/* logical width given to the view */
+    long vheight;		/* its height */
+    long voff;			/* part of it above the baseline */
+    long viewskip;		/* part of the height already shown on earlier pages */
+    long visheight;		/* height of the part of the view this line shows */
     struct textview_insetdata inset;
 };
 
@@ -37,6 +64,9 @@ struct textps_tmp_word {
     int breakable;		/* 0 no, 1 may, 2 end of line, 3 end of column, 4 end of page, 5 end of file */
     long footnotenumber;	/* footnote words */
     int placeholder;
+    struct textps_locatag *tag;
+    struct view *v;		/* wordflag_View words */
+    long deswidth, desheight, askw;	/* size the view asked for, and the width it was asked at */
     struct textview_insetdata inset;
 };
 
@@ -62,6 +92,9 @@ struct textps_layout {
     int lines_size;
     struct textps_srunlist runs;
     struct textps_line **lines;
+    struct textps_locatag *tags;	/* a top-level layout's headings and index terms */
+    struct textview **owned;	/* temporary textviews whose inset views the lines use */
+    int numowned, ownedsize;
 };
 
 struct textps_tabentry {
@@ -166,6 +199,16 @@ struct textps_slurp {
     int footnotenumber;		/* notes counted so far */
     boolean notesok;		/* footnote space exists: a top-level text */
     struct textps_layout_history *history;
+
+    boolean contents;		/* collect headings and index terms: the main text of a document */
+    boolean enumerate;		/* number the headings in the printed text */
+    struct textps_locatag *tags, **tagtail;
+    struct textps_locatag *pend;	/* headings seen, waiting for the next word to belong to */
+    long lastline;		/* index of the last line laid out, or -1 */
+    int rankof[textps_NUMLEV];	/* rank of each contents level among the levels in use */
+    long counters[textps_NUMLEV + 3];
+    int lastlev, curlev;
+    char *pendingnum;		/* number to show at the start of the heading just entered */
 };
 
 /* Notes that were open on screen when printing began, and the texts that

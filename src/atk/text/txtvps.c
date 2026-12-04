@@ -7,9 +7,11 @@
    Internal units are 1/10 point (RESOLUTION per point); the printdev
    interface takes points. Font metrics come from printfont.
 
-   Insets other than page breaks are not printed; a dashed placeholder
-   naming the inset's class takes their place, and the number of them is
-   left on the data object as the "printinsetsskipped" property. */
+   An inset that can draw itself (it answers "generic") is sized,
+   placed and drawn inside its line; one that cannot gets a dashed
+   placeholder naming its class, and the number of them is left on the
+   data object as the "printinsetsskipped" property. A document can also
+   print a table of contents before its body and an index after it. */
 
 #include <andrewos.h>
 #include <stdlib.h>
@@ -356,6 +358,9 @@ static void PushStyle(struct textps_slurp *slurp, void *pushval, int pushtype)
 	    tsnew->font = ts->font;
 
 	tsnew->miscflags = (ts->miscflags | sty->AddMiscFlags) & sty->OutMiscFlags;
+	cx = style_GetName(sty);
+	if (cx != NULL && strcmp(cx, "indexi") == 0)
+	    tsnew->miscflags |= style_Hidden;	/* invisible index entries never print */
 
 	Just = style_GetJustification(sty);
 	if (Just == style_PreviousJustification)
@@ -534,6 +539,206 @@ static void PopStyle(struct textps_slurp *slurp)
     slurp->curstyle = slurp->stylestack[slurp->stylestack_num];
 }
 
+/* ---- headings and index terms ---- */
+
+static char *contentnames[48];
+static int contentcount = -1;
+static char defaultcontentlist[] = "chapter,section,subsection,paragraph,function";
+
+/* the styles that mark a heading, from the ContentsList setting */
+static void InitContentNames(void)
+{
+    char *p, *q;
+
+    if (contentcount >= 0)
+	return;
+    contentcount = 0;
+    p = environ_Get("ContentsList");
+    if (p == NULL)
+	p = environ_GetProfile("ContentsList");
+    if (p == NULL)
+	p = defaultcontentlist;
+    q = NewString(p);
+    while (*q != '\0' && contentcount < 48) {
+	contentnames[contentcount++] = q;
+	while (*q != '\0' && *q != ',')
+	    q++;
+	if (*q == ',')
+	    *q++ = '\0';
+    }
+}
+
+/* 1 for the first style of the contents list, and so on; 0 if the style
+   is not a heading style */
+static int ContentLevel(char *name)
+{
+    int i;
+
+    if (name == NULL)
+	return 0;
+    InitContentNames();
+    for (i = 0; i < contentcount; i++)
+	if (strcmp(contentnames[i], name) == 0)
+	    return i + 1;
+    return 0;
+}
+
+/* 1 for "index", 2 for "indexi", else 0 */
+static int IndexLevel(char *name)
+{
+    if (name == NULL)
+	return 0;
+    if (strcmp(name, "index") == 0)
+	return 1;
+    if (strcmp(name, "indexi") == 0)
+	return 2;
+    return 0;
+}
+
+static boolean PrescanEnv(void *rock, struct text *t, long pos, struct environment *env)
+{
+    int *present = (int *) rock;
+    int lev;
+
+    if (env->type == environment_Style && env->data.style != NULL) {
+	lev = ContentLevel(style_GetName(env->data.style));
+	if (lev > 0 && lev < textps_NUMLEV)
+	    present[lev] = 1;
+    }
+    return FALSE;
+}
+
+/* "1" or "1.2" or "1.2.3" from the counters of the levels in use */
+static char *ChapNote(long *ip)
+{
+    static char ret[128];
+    char *c = ret;
+
+    snprintf(ret, sizeof(ret), "%ld", *ip++);
+    while (*ip > 0 || ip[1] > 0 || ip[2] > 0) {
+	while (*c != '\0')
+	    c++;
+	snprintf(c, sizeof(ret) - (c - ret), ".%ld", *ip++);
+    }
+    return ret;
+}
+
+/* The text of a heading or index term: no leading blanks, cut at the
+   first newline, no trailing blanks, no inset characters. NULL if nothing
+   is left. */
+static char *HeadingText(struct text *txt, long pos, long len)
+{
+    char *buf, *p, *q;
+
+    if (len > 255)
+	len = 255;
+    if (len <= 0)
+	return NULL;
+    buf = (char *) malloc(len + 1);
+    text_CopySubString(txt, pos, len, buf, FALSE);
+    buf[len] = '\0';
+    for (p = buf; *p == ' ' || *p == '\t' || *p == '\n' || *p == '\r'; p++)
+	;
+    for (q = p; *q != '\0' && *q != '\n' && *q != '\r'; q++)
+	;
+    while (q > p && (q[-1] == ' ' || q[-1] == '\t'))
+	q--;
+    *q = '\0';
+    for (q = p; *q != '\0'; q++)
+	if ((unsigned char) *q == 0377)
+	    *q = ' ';
+    if (*p == '\0') {
+	free(buf);
+	return NULL;
+    }
+    p = NewString(p);
+    free(buf);
+    return p;
+}
+
+/* A style environment has just been pushed. If it marks a heading or an
+   index term of the document's own text, remember it, tied to the style
+   run just made. A heading gets its number here when numbering. */
+static void NoteTag(struct textps_slurp *slurp, struct environment *env)
+{
+    struct textps_lexstate_text *clex;
+    struct textps_locatag *tag;
+    char *nm, *name;
+    int lev, ilev, i;
+
+    if (!slurp->contents || env == NULL || env->type != environment_Style || env->data.style == NULL)
+	return;
+    clex = &(slurp->lexers[slurp->lexernum]);
+    if (slurp->lexernum != 0 || clex->type != textps_lexer_Text)
+	return;
+    nm = style_GetName(env->data.style);
+    lev = ContentLevel(nm);
+    ilev = lev ? 0 : IndexLevel(nm);
+    if (!lev && !ilev)
+	return;
+    name = HeadingText(clex->txt, environment_Eval(env), environment_GetLength(env));
+    if (name == NULL)
+	return;
+    tag = (struct textps_locatag *) malloc(sizeof(struct textps_locatag));
+    tag->type = lev ? locatag_Content : locatag_Index;
+    tag->level = lev ? lev : ilev;
+    tag->rank = 0;
+    tag->waiting = NULL;
+    tag->name = name;
+    tag->numstr = NULL;
+    tag->linenum = locatag_Undef;
+    tag->pagenum = locatag_Undef;
+    tag->next = NULL;
+    *slurp->tagtail = tag;
+    slurp->tagtail = &tag->next;
+    if (lev) {
+	int rank = (lev < textps_NUMLEV) ? slurp->rankof[lev] : 1;
+
+	if (rank < 1)
+	    rank = 1;
+	tag->rank = rank;
+	if (lev != slurp->lastlev) {
+	    slurp->curlev = rank - 1;
+	    for (i = rank; i < textps_NUMLEV; i++)
+		slurp->counters[i] = 0;
+	    slurp->lastlev = lev;
+	}
+	slurp->counters[slurp->curlev]++;
+	tag->numstr = NewString(ChapNote(slurp->counters));
+	if (slurp->enumerate) {
+	    char *num = (char *) malloc(strlen(tag->numstr) + 3);
+
+	    sprintf(num, "%s  ", tag->numstr);
+	    free(slurp->pendingnum);
+	    slurp->pendingnum = num;
+	}
+    }
+    if (lev) {
+	/* a heading belongs to the next word of the text */
+	tag->waiting = slurp->pend;
+	slurp->pend = tag;
+    }
+    else if (slurp->numwords > 0) {
+	/* an index term marks the word before it */
+	tag->waiting = slurp->tmpwords[slurp->numwords - 1].tag;
+	slurp->tmpwords[slurp->numwords - 1].tag = tag;
+    }
+    else
+	tag->linenum = (slurp->lastline < 0) ? 0 : slurp->lastline;
+}
+
+static void FreeTags(struct textps_locatag *t)
+{
+    struct textps_locatag *next;
+
+    for (; t != NULL; t = next) {
+	next = t->next;
+	free(t->name);
+	free(t->numstr);
+	free(t);
+    }
+}
+
 /* ---- lexers ---- */
 
 static struct textps_lexstate_text *AddNewLexer(struct textps_slurp *slurp)
@@ -570,6 +775,7 @@ static void InitLexer(struct textps_slurp *slurp, struct textps_lexstate_text *c
 	    ex = environment_GetChild(curenv, clex->pos);
 	    while (ex) {
 		PushStyle(slurp, ex, textps_pushtype_Env);
+		NoteTag(slurp, ex);
 		curenv = ex;
 		ex = environment_GetChild(curenv, clex->pos);
 	    }
@@ -622,10 +828,12 @@ static int LexerGetChar(struct textps_lexstate_text *clex)
     }
 }
 
+static void StartTextLexer(struct textps_slurp *slurp, struct textview *txtv);
+static void PushHeadingNumber(struct textps_slurp *slurp);
+
 static struct textps_slurp *InitWordSlurper(struct textview *txtv)
 {
     struct textps_slurp *slurp;
-    struct textps_lexstate_text *clex;
 
     slurp = (struct textps_slurp *) malloc(sizeof(struct textps_slurp));
     slurp->tmpwords_size = 20;
@@ -645,6 +853,17 @@ static struct textps_slurp *InitWordSlurper(struct textview *txtv)
     slurp->footnotenumber = 0;
     slurp->notesok = FALSE;
     slurp->history = NULL;
+    slurp->contents = FALSE;
+    slurp->enumerate = FALSE;
+    slurp->tags = NULL;
+    slurp->tagtail = &slurp->tags;
+    slurp->pend = NULL;
+    slurp->lastline = (-1);
+    memset(slurp->rankof, 0, sizeof(slurp->rankof));
+    memset(slurp->counters, 0, sizeof(slurp->counters));
+    slurp->lastlev = 0;
+    slurp->curlev = 0;
+    slurp->pendingnum = NULL;
 
     slurp->stylestack_num = 0;
     slurp->stylestack[0] = AllocStyle(slurp);
@@ -656,15 +875,24 @@ static struct textps_slurp *InitWordSlurper(struct textview *txtv)
     slurp->lexers = (struct textps_lexstate_text *) malloc(sizeof(struct textps_lexstate_text) * slurp->lexers_size);
     slurp->lexernum = -1;
 
-    if (txtv) {
-	clex = AddNewLexer(slurp);
-	clex->type = textps_lexer_Text;
-	clex->txt = (struct text *) view_GetDataObject((struct view *) txtv);
-	clex->txtv = txtv;
-	clex->len = text_GetLength(clex->txt);
-	InitLexer(slurp, clex);
-    }
+    if (txtv)
+	StartTextLexer(slurp, txtv);
     return slurp;
+}
+
+/* Starts the slurper on the text of txtv. */
+static void StartTextLexer(struct textps_slurp *slurp, struct textview *txtv)
+{
+    struct textps_lexstate_text *clex;
+
+    clex = AddNewLexer(slurp);
+    clex->type = textps_lexer_Text;
+    clex->txt = (struct text *) view_GetDataObject((struct view *) txtv);
+    clex->txtv = txtv;
+    clex->len = text_GetLength(clex->txt);
+    InitLexer(slurp, clex);
+    if (slurp->pendingnum != NULL)
+	PushHeadingNumber(slurp);
 }
 
 static void FinalizeWordSlurper(struct textps_slurp *slurp)
@@ -680,6 +908,8 @@ static void FinalizeWordSlurper(struct textps_slurp *slurp)
 	free(slurp->runs.r);
     if (slurp->lexers)
 	free(slurp->lexers);
+    free(slurp->pendingnum);
+    FreeTags(slurp->tags);
     free(slurp);
 }
 
@@ -696,20 +926,58 @@ static void GrowLetters(struct textps_slurp *slurp, long need)
    environment. Views are created only for the kinds that have one (notes
    and their look-alikes); a page break needs no view. Returns FALSE for
    any other inset. */
-static boolean InsetTextInterface(struct textps_slurp *slurp, struct viewref *vref, struct textview_insetdata *insdat)
+#define INSET_NONE 0
+#define INSET_TEXT 1
+#define INSET_VIEW 2
+
+/* View types that must not be created while printing. Populated only
+   if a headless sweep finds a type that fails on creation. */
+static char *NoPrintViews[] = { NULL };
+
+static boolean DeniedView(char *vt)
+{
+    int i;
+
+    for (i = 0; NoPrintViews[i] != NULL; i++)
+	if (strcmp(NoPrintViews[i], vt) == 0)
+	    return TRUE;
+    return FALSE;
+}
+
+/* Puts the pending heading number in front of the text, as a lexer of
+   its own. */
+static void PushHeadingNumber(struct textps_slurp *slurp)
+{
+    struct textps_lexstate_text *nlex;
+
+    nlex = AddNewLexer(slurp);
+    nlex->type = textps_lexer_CharArray;
+    nlex->str = slurp->pendingnum;
+    slurp->pendingnum = NULL;
+    nlex->sty = NULL;
+    nlex->len = strlen(nlex->str);
+    InitLexer(slurp, nlex);
+}
+
+/* Finds what an inset offers the printer: INSET_TEXT with *insdat filled
+   in, INSET_VIEW with *vout set to its view (it answers "generic"), or
+   INSET_NONE. A view is created through a matte, like the screen does,
+   for any viewtype that loads and is a view (this also keeps matte_Create
+   from prompting for a view name). */
+static int InsetView(struct textps_slurp *slurp, struct viewref *vref, struct textview_insetdata *insdat, struct view **vout)
 {
     struct view *v = NULL;
     struct textview_insetdata *dat;
     struct textview *parview = slurp->lexers[slurp->lexernum].txtv;
     char *vt;
 
+    *vout = NULL;
     if (vref == NULL)
-	return FALSE;
+	return INSET_NONE;
     vt = vref->viewType;
     v = (struct view *) dictionary_LookUp(parview, (char *) vref);
-    if (v == NULL && vt != NULL && parview != NULL
-	&& (strcmp(vt, "fnotev") == 0 || strcmp(vt, "texttagv") == 0 || strcmp(vt, "textrefv") == 0
-	    || strcmp(vt, "bpv") == 0 || strcmp(vt, "headrtv") == 0)) {
+    if (v == NULL && vt != NULL && parview != NULL && !DeniedView(vt)
+	&& class_IsTypeByName(vt, "view")) {
 	v = (struct view *) matte_Create(vref, (struct view *) parview);
 	if (v != NULL) {
 	    dictionary_Insert(parview, (char *) vref, (char *) v);
@@ -722,18 +990,22 @@ static boolean InsetTextInterface(struct textps_slurp *slurp, struct viewref *vr
 	dat = (struct textview_insetdata *) view_GetDevPrintInterface(v, "text");
 	if (dat != NULL) {
 	    *insdat = *dat;
-	    return TRUE;
+	    return INSET_TEXT;
 	}
-	return FALSE;
+	if (view_GetDevPrintInterface(v, "generic") != NULL) {
+	    *vout = v;
+	    return INSET_VIEW;
+	}
+	return INSET_NONE;
     }
     if (vt != NULL && strcmp(vt, "bpv") == 0) {
 	insdat->type = textview_NewPage;
 	insdat->u.NewPage.view = NULL;
 	insdat->u.NewPage.haspagenum = 0;
 	insdat->u.NewPage.pagenum = 0;
-	return TRUE;
+	return INSET_TEXT;
     }
-    return FALSE;
+    return INSET_NONE;
 }
 
 /* The style of a footnote reference mark in the body: raised, and
@@ -816,6 +1088,7 @@ static void SlurpWord(struct textps_slurp *slurp)
 		    ex = environment_GetChild(slurp->curstyle->env, clex->pos);
 		    while (ex) {
 			PushStyle(slurp, ex, textps_pushtype_Env);
+			NoteTag(slurp, ex);
 			ex = environment_GetChild(slurp->curstyle->env, clex->pos);
 		    }
 		}
@@ -823,11 +1096,18 @@ static void SlurpWord(struct textps_slurp *slurp)
 	    }
 	    else
 		clex->nextenvpos = clex->len + 2;
+	    if (slurp->pendingnum != NULL) {
+		/* a numbered heading starts with its number, in the heading's style */
+		PushHeadingNumber(slurp);
+		continue;
+	    }
 	}
 
 	thisword = slurp->numwords;
 	wordpt = &slurp->tmpwords[thisword];
 	wordpt->placeholder = 0;
+	wordpt->v = NULL;
+	wordpt->tag = NULL;
 	wordpt->inset.type = textview_Header;
 	wordpt->inset.u.NewPage.view = NULL;
 	hidden = FALSE;
@@ -838,6 +1118,8 @@ static void SlurpWord(struct textps_slurp *slurp)
 	    /* an inset */
 	    struct viewref *vref = NULL;
 	    struct textview_insetdata insdat;
+	    struct view *iview = NULL;
+	    int kind = INSET_NONE;
 
 	    clex->pos = slurp->curstyle->endpos;
 	    slurp->curstyle->usage |= textps_style_inline;
@@ -851,7 +1133,22 @@ static void SlurpWord(struct textps_slurp *slurp)
 		wordpt->width = 0;
 		wordpt->spaces = 0;
 	    }
-	    else if (InsetTextInterface(slurp, vref, &insdat)) {
+	    else if ((kind = InsetView(slurp, vref, &insdat, &iview)) == INSET_VIEW) {
+		/* an inset that draws itself; its size is asked for while the
+		   line is measured */
+		wordpt->start = wordflag_View;
+		wordpt->len = 0;
+		wordpt->width = 0;
+		wordpt->spaces = 0;
+		wordpt->v = iview;
+		wordpt->deswidth = 0;
+		wordpt->desheight = 0;
+		wordpt->askw = (-1);
+		wordpt->run = slurp->curstyle->runnum;
+		wordpt->style = slurp->curstyle;
+		breakable = 1;
+	    }
+	    else if (kind == INSET_TEXT) {
 		wordpt->start = wordflag_Spec;
 		wordpt->len = 0;
 		wordpt->width = 0;
@@ -1017,6 +1314,10 @@ static void SlurpWord(struct textps_slurp *slurp)
 	    slurp->numwords--;
 	    continue;
 	}
+	if (slurp->pend != NULL) {
+	    wordpt->tag = slurp->pend;
+	    slurp->pend = NULL;
+	}
 	return;
     }
 }
@@ -1102,6 +1403,28 @@ static int PurgeSlurpedWords(struct textps_slurp *slurp, int eattoword)
 }
 
 /* ---- line breaking ---- */
+
+/* Asks a view word how big it wants to be on a line linewidth wide (in
+   RESOLUTION units): once for each width. The view is asked for its print
+   size only; it has already said it can draw itself. */
+static void MeasureView(struct textps_slurp *slurp, struct textps_tmp_word *wd, long linewidth)
+{
+    long w = 0, h = 0, pageh = 792;
+
+    if (wd->askw != linewidth) {
+	if (slurp->history != NULL && slurp->history->pageh > 0)
+	    pageh = slurp->history->pageh;
+	view_DesiredPrintSize(wd->v, linewidth / RESOLUTION, pageh, view_NoSet, &w, &h);
+	if (w < 0)
+	    w = 0;
+	if (h < 0)
+	    h = 0;
+	wd->deswidth = w * RESOLUTION;
+	wd->desheight = h * RESOLUTION;
+	wd->askw = linewidth;
+    }
+    wd->width = wd->deswidth;
+}
 
 static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long columnwidth, int *wordatptr, boolean firstlineinpara, boolean *lastlineinparaptr, int *breakableptr, int *eattowordptr, struct textps_simple_layout_state *stat)
 {
@@ -1201,6 +1524,10 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 			    }
 			}
 			break;
+		    case wordflag_View:
+			MeasureView(slurp, thiswd, linewidth);
+			wordwidth = thiswd->width;
+			break;
 		    default:
 			wordwidth = 0;
 			break;
@@ -1223,6 +1550,17 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 		/* the first unbreakable string does not fit: break it here */
 		if (slurp->tmpwords[wordat - 1].start == wordflag_Tab
 		    || slurp->tmpwords[wordat - 1].placeholder) {
+		    eattoword = wordat;
+		    lastlineinpara = FALSE;
+		    breakable = 1;
+		    widthsofar = linewidth;
+		    break;
+		}
+		else if (slurp->tmpwords[wordat - 1].start == wordflag_View) {
+		    /* an inset wider than the line is cut at the margin, not scaled */
+		    long splitlen = linewidth - (widthsofar + unbrokenlength - wordwidth);
+
+		    slurp->tmpwords[wordat - 1].width = splitlen;
 		    eattoword = wordat;
 		    lastlineinpara = FALSE;
 		    breakable = 1;
@@ -1332,7 +1670,23 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 
 	for (ix = firstwordat; ix < eattoword; ix++) {
 	    wsty = slurp->tmpwords[ix].style;
-	    if (slurp->tmpwords[ix].start < 0) {
+	    if (slurp->tmpwords[ix].start == wordflag_View) {
+		/* the part of the inset above the baseline comes from the
+		   view's print origin (the screen rule: none unless it says
+		   so, so an inset hangs below the baseline) */
+		struct textps_tmp_word *vw = &(slurp->tmpwords[ix]);
+		long xoff = 0, yoff = 0;
+
+		view_GetPrintOrigin(vw->v, vw->deswidth / RESOLUTION, vw->desheight / RESOLUTION, &xoff, &yoff);
+		if (yoff < 0)
+		    yoff = 0;
+		if (yoff * RESOLUTION > vw->desheight)
+		    yoff = vw->desheight / RESOLUTION;
+		vw->tmptabnum = yoff * RESOLUTION;	/* the voff, kept until the line is built */
+		tmpbelow = vw->desheight - vw->tmptabnum + wsty->baselineoffset;
+		tmpabove = vw->desheight - tmpbelow;
+	    }
+	    else if (slurp->tmpwords[ix].start < 0) {
 		tmpabove = 0;
 		tmpbelow = 0;
 	    }
@@ -1398,6 +1752,9 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 
 	wd->style->usage &= (~textps_style_inline);
 	ln->words[lix].placeholder = wd->placeholder;
+	ln->words[lix].v = NULL;
+	ln->words[lix].tag = wd->tag;
+	ln->words[lix].viewskip = 0;
 	ln->words[lix].inset = wd->inset;
 	if (wd->start >= 0) {
 	    ln->words[lix].start = wd->start - copyletstart;
@@ -1415,6 +1772,14 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    ln->words[lix].xpos = wix + wd->tmppos;
 	    ln->words[lix].run = wd->run;
 	    ln->words[lix].width = wd->width;
+	    ln->words[lix].v = wd->v;
+	    if (wd->start == wordflag_View) {
+		ln->words[lix].deswidth = wd->deswidth;
+		ln->words[lix].vheight = wd->desheight;
+		ln->words[lix].voff = wd->tmptabnum;
+		ln->words[lix].viewskip = 0;
+		ln->words[lix].visheight = wd->desheight;
+	    }
 	    if (wd->start == wordflag_Spec && wd->inset.type == textview_Footnote && stat != NULL)
 		AddFootnote(stat, wd, columnwidth);
 	    lix++;
@@ -1597,6 +1962,10 @@ static struct textps_layout *Layout_New(void)
     ly->numlines = 0;
     ly->lines_size = 32;
     ly->lines = (struct textps_line **) malloc(sizeof(struct textps_line *) * ly->lines_size);
+    ly->tags = NULL;
+    ly->owned = NULL;
+    ly->numowned = 0;
+    ly->ownedsize = 0;
     return ly;
 }
 
@@ -1611,6 +1980,11 @@ static void Layout_Free(struct textps_layout *ly)
     free(ly->lines);
     if (ly->runs.r)
 	free(ly->runs.r);
+    FreeTags(ly->tags);
+    for (lx = 0; lx < ly->numowned; lx++)
+	textview_Destroy(ly->owned[lx]);
+    if (ly->owned != NULL)
+	free(ly->owned);
     free(ly);
 }
 
@@ -1771,7 +2145,11 @@ static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct tex
     }
 }
 
-static void SimpleLayoutTextFinal(struct textps_simple_layout_state *stat)
+/* Frees the notes layout state. The temporary textviews on the note
+   bodies hold the views of any insets in the notes, which the copied
+   lines still refer to, so when keep is given the textviews pass to that
+   layout (freed with it) instead of being destroyed here. */
+static void SimpleLayoutTextFinal(struct textps_simple_layout_state *stat, struct textps_layout *keep)
 {
     int ix;
 
@@ -1781,8 +2159,17 @@ static void SimpleLayoutTextFinal(struct textps_simple_layout_state *stat)
 	Layout_Free(stat->footnotes);
 	stat->footnotes = NULL;
     }
-    for (ix = 0; ix < stat->numowned; ix++)
-	textview_Destroy(stat->owned[ix]);
+    for (ix = 0; ix < stat->numowned; ix++) {
+	if (keep != NULL) {
+	    if (keep->numowned >= keep->ownedsize) {
+		keep->ownedsize = keep->ownedsize ? keep->ownedsize * 2 : 8;
+		keep->owned = (struct textview **) realloc(keep->owned, sizeof(struct textview *) * keep->ownedsize);
+	    }
+	    keep->owned[keep->numowned++] = stat->owned[ix];
+	}
+	else
+	    textview_Destroy(stat->owned[ix]);
+    }
     if (stat->owned != NULL)
 	free(stat->owned);
     free(stat);
@@ -1986,6 +2373,62 @@ static struct style *NotesHeadingStyle(void)
     return sty;
 }
 
+/* A yes/no print option: the property on the data object, else the
+   environment variable (n or N means no), else the preference. */
+static boolean BoolOption(struct dataobject *dobj, char *optname, char *envname, boolean dflt)
+{
+    struct atom *type = NULL;
+    long value = 0;
+    char *str;
+
+    if (dobj != NULL && dataobject_Get(dobj, atom_Intern(optname), &type, &value))
+	return value != 0;
+    str = environ_Get(envname);
+    if (str != NULL)
+	return !(*str == 'n' || *str == 'N');
+    return environ_GetProfileSwitch(envname, dflt);
+}
+
+/* number the headings: the enumcontents option, else AutoEnumerate or
+   InitialChapNumber being set */
+static boolean EnumerateOption(struct textview *txtv)
+{
+    struct dataobject *dobj = view_GetDataObject((struct view *) txtv);
+    struct atom *type = NULL;
+    long value = 0;
+
+    if (dobj != NULL && dataobject_Get(dobj, atom_Intern("enumcontents"), &type, &value))
+	return value != 0;
+    return environ_Get("AutoEnumerate") != NULL || environ_GetProfileSwitch("AutoEnumerate", FALSE)
+	|| environ_Get("InitialChapNumber") != NULL || environ_GetProfileSwitch("InitialChapNumber", FALSE);
+}
+
+/* One more slice of an inset taller than a column: a line holding only
+   that inset, showing the part of it from `shown` down, as much as fits a
+   column. *breakable is 3 while more remains (the next slice starts a
+   column), else endbreak (5 when the text ended with the inset). */
+static struct textps_line *SliceLine(struct textps_word *wd, long shown, long remaining, long colheight, int endbreak, int *breakable)
+{
+    struct textps_line *ln;
+    long h = (remaining < colheight) ? remaining : colheight;
+
+    ln = (struct textps_line *) malloc(sizeof(struct textps_line));
+    ln->words = (struct textps_word *) malloc(sizeof(struct textps_word));
+    ln->words[0] = *wd;
+    ln->words[0].viewskip = shown;
+    ln->words[0].voff = 0;
+    ln->words[0].visheight = h;
+    ln->numwords = 1;
+    ln->lineheight = h;
+    ln->baseline = 0;
+    ln->clipline = (-1);
+    ln->colnum = (-1);
+    ln->firstword = 0;
+    ln->letters = (char *) malloc(1);
+    *breakable = (remaining > h) ? 3 : endbreak;
+    return ln;
+}
+
 /* Lays the text out into the columns the history supplies. *skipped
    gets the number of insets that were replaced by placeholders. A top
    level text also lays out its notes: at the foot of the pages that
@@ -2012,6 +2455,10 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     boolean useendnotes = FALSE, footsthispage = FALSE;
     long footlines = 0, footheight = 0, oldfootlines = 0, oldfootheight = 0;
     long footlimnum = (-1);
+    long sliceremain = 0, sliceshown = 0;	/* a tall inset still being shown, a column at a time */
+    int sliceend = 0;
+    struct textps_word slicewd;
+    boolean isslice;
 
     ly = Layout_New();
     History_NextColumn(history);	/* the first column */
@@ -2023,14 +2470,39 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     lastlineinpara = TRUE;
     wordat = 0;
 
-    slurp = InitWordSlurper(txtv);
+    slurp = InitWordSlurper(NULL);
     slurp->history = history;
     if (toplevel) {
+	int present[textps_NUMLEV], lev, rank = 0, ix2;
+	char *p;
+	struct text *doc = (struct text *) view_GetDataObject((struct view *) txtv);
+
 	stat = SimpleLayoutTextInit();
-	CloseNotes(&stat->reopen, (struct text *) view_GetDataObject((struct view *) txtv));
+	CloseNotes(&stat->reopen, doc);
 	slurp->notesok = TRUE;
 	useendnotes = UseEndnotes(txtv);
+
+	/* headings and index terms are collected for the contents, the
+	   index and the running $chapter and $section; the rank of each
+	   heading level counts only the levels the document uses */
+	slurp->contents = TRUE;
+	slurp->enumerate = EnumerateOption(txtv);
+	memset(present, 0, sizeof(present));
+	text_EnumerateEnvironments(doc, 0, text_GetLength(doc), PrescanEnv, present);
+	for (lev = 1; lev < textps_NUMLEV; lev++) {
+	    if (present[lev])
+		rank++;
+	    slurp->rankof[lev] = rank;
+	}
+	p = environ_Get("InitialChapNumber");
+	if (p == NULL)
+	    p = environ_GetProfile("InitialChapNumber");
+	if (p != NULL && *p >= '1' && *p <= '9') {
+	    ix2 = (int) strtol(p, NULL, 10);
+	    slurp->counters[0] = ix2 - 1;
+	}
     }
+    StartTextLexer(slurp, txtv);
 
     while (TRUE) {
 	thiscol = history->cols[history->numcols - 1];
@@ -2056,7 +2528,13 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	newwordat = wordat;
 	newlastline = lastlineinpara;
 	clipline = (-1);
-	ln = LayoutOneLine(slurp, colwidth, &newwordat, firstlineinpara, &newlastline, &breakable, &eattoword, stat);
+	isslice = (sliceremain > 0);
+	if (isslice) {
+	    ln = SliceLine(&slicewd, sliceshown, sliceremain, colheight, sliceend, &breakable);
+	    eattoword = 0;
+	}
+	else
+	    ln = LayoutOneLine(slurp, colwidth, &newwordat, firstlineinpara, &newlastline, &breakable, &eattoword, stat);
 	oldfootlines = footlines;
 	oldfootheight = footheight;
 	if (stat == NULL || stat->footnotes == NULL)
@@ -2109,6 +2587,23 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    }
 	    else if (overend && partnum == 0 && colypos == 0) {
 		/* first line of the column: keep it, clipped, and move on */
+		if (!isslice && ln->lineheight > colheight) {
+		    /* an inset taller than a column: show it a column at a time */
+		    int wx;
+
+		    for (wx = 0; wx < ln->numwords; wx++)
+			if (ln->words[wx].start == wordflag_View && ln->words[wx].vheight > 0
+			    && ln->words[wx].vheight - (colheight - ln->baseline + ln->words[wx].voff) > 0) {
+			    long shown = colheight - ln->baseline + ln->words[wx].voff;
+
+			    ln->words[wx].visheight = shown;
+			    slicewd = ln->words[wx];
+			    sliceshown = shown;
+			    sliceremain = ln->words[wx].vheight - shown;
+			    sliceend = (breakable == 5) ? 5 : 0;
+			    break;
+			}
+		}
 		if (breakable < 3)
 		    breakable = 3;
 		clipline = colheight;
@@ -2168,6 +2663,10 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	if (usethisline) {
 	    ln->clipline = clipline;
 	    ln->colnum = history->numcols - 1;
+	    if (isslice) {
+		sliceshown += ln->lineheight;
+		sliceremain -= ln->lineheight;
+	    }
 	    for (ix = 0; ix < ln->numwords; ix++)
 		ln->words[ix].xpos += partstart;
 	    colypos += ln->lineheight;
@@ -2177,6 +2676,18 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    if (ly->numlines >= ly->lines_size) {
 		ly->lines_size *= 2;
 		ly->lines = (struct textps_line **) realloc(ly->lines, sizeof(struct textps_line *) * ly->lines_size);
+	    }
+	    if (toplevel) {
+		/* a heading or index term lives on the line of the word it
+		   belongs to */
+		int wx;
+		struct textps_locatag *tg;
+
+		for (wx = 0; wx < ln->numwords; wx++)
+		    for (tg = ln->words[wx].tag; tg != NULL; tg = tg->waiting)
+			if (tg->linenum == locatag_Undef)
+			    tg->linenum = ly->numlines;
+		slurp->lastline = ly->numlines;
 	    }
 	    ly->lines[ly->numlines] = ln;
 	    ly->numlines++;
@@ -2281,7 +2792,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		CopyLinesToLayout(ly, &(slurp->runs), hstat->footnotes, &(hstat->slurp->runs), 0, hstat->footnotes->numlines, history->numcols - 1, -1);
 		AddSpecialLineToLayout(ly, 0, 6 * RESOLUTION, history->numcols - 1);
 		headheight += 6 * RESOLUTION;
-		SimpleLayoutTextFinal(hstat);
+		SimpleLayoutTextFinal(hstat, NULL);
 	    }
 	    footypos = headheight;
 	    for (footlimnum = 0; footlimnum < stat->footnotes->numlines; footlimnum++) {
@@ -2302,10 +2813,12 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     slurp->runs.size = 0;
     if (skipped)
 	*skipped = slurp->skipped;
+    ly->tags = slurp->tags;	/* the layout takes the headings and index terms */
+    slurp->tags = NULL;
     FinalizeWordSlurper(slurp);
     if (stat != NULL) {
 	ReopenNotes(&stat->reopen);
-	SimpleLayoutTextFinal(stat);
+	SimpleLayoutTextFinal(stat, ly);
     }
     return ly;
 }
@@ -2360,6 +2873,31 @@ static void DrawPlaceholder(struct printdev *d, double x, double y, double w, in
     printdev_Restore(d);
 }
 
+/* Draws an inset that prints itself. (x, y) is the word's left edge and
+   the baseline; ytop and lineh give the line's box, all in points. The
+   view gets its whole logical size and the part to show as the visrect;
+   the clip trims a view that ignores the visrect, and the part cut off
+   at the right margin is simply outside the clip. Nothing is scaled. */
+static void DrawViewWord(struct printdev *d, struct textps_word *w, double x, double y, double ytop, double lineh)
+{
+    double logw = ToPS(w->deswidth), logh = ToPS(w->vheight), cutw = ToPS(w->width);
+    struct rectangle vis;
+
+    if (w->v == NULL || logw < 1.0 || logh < 1.0 || cutw <= 0.0)
+	return;
+    printdev_Save(d);
+    if (w->viewskip > 0)
+	printdev_ClipRect(d, x, ytop - lineh, cutw, lineh);
+    printdev_Translate(d, x, y - (logh - ToPS(w->voff)) + ToPS(w->viewskip));
+    printdev_ClipRect(d, 0.0, 0.0, cutw, logh);
+    vis.left = 0;
+    vis.top = (long) (logh - ToPS(w->viewskip) + 0.5);
+    vis.width = (long) (cutw + 0.5);
+    vis.height = (long) (ToPS(w->visheight) + 0.5);
+    view_PrintDevRect(w->v, d, (long) (logw + 0.5), (long) (logh + 0.5), &vis);
+    printdev_Restore(d);
+}
+
 /* Draws the lines of one column, starting at line startline; returns
    the index of the first line after it. */
 /* What changes as a document is printed page by page: the number of the
@@ -2368,7 +2906,34 @@ static void DrawPlaceholder(struct printdev *d, double x, double y, double w, in
 struct textps_pagestate {
     long nextpagenum;
     char *strings[2][3];
+    int titlepages;			/* leading pages that carry no number and are not counted */
+    boolean defaultfooter;		/* the footer is the default "- N -" */
+    struct textps_locatag *nexttag;	/* the next heading not yet passed */
+    char *chapter, *section;		/* the headings in force: $chapter and $section */
 };
+
+/* Takes in the headings of every line before line lx. The chapter is the
+   top-level heading; a new one clears the section. */
+static void AdvanceHeadings(struct textps_pagestate *ps, long lx)
+{
+    struct textps_locatag *t;
+
+    while ((t = ps->nexttag) != NULL && (t->linenum == locatag_Undef || t->linenum < lx)) {
+	if (t->type == locatag_Content && t->linenum != locatag_Undef) {
+	    if (t->rank == 1) {
+		free(ps->chapter);
+		ps->chapter = NewString(t->name);
+		free(ps->section);
+		ps->section = NULL;
+	    }
+	    else if (t->rank == 2) {
+		free(ps->section);
+		ps->section = NewString(t->name);
+	    }
+	}
+	ps->nexttag = t->next;
+    }
+}
 
 /* A page break with a number, or a header or footer, met while a column
    is printed. */
@@ -2430,7 +2995,7 @@ static void DrawHeaderFooter(struct printdev *d, struct textps_pagestate *ps, in
 
 	if (str == NULL || str[0] == '\0')
 	    continue;
-	cap = strlen(str) * strlen(num) + 1;
+	cap = strlen(str) * (strlen(num) + (ps->chapter ? strlen(ps->chapter) : 0) + (ps->section ? strlen(ps->section) : 0)) + 1;
 	buf = (char *) malloc(cap);
 	if (buf == NULL)
 	    continue;
@@ -2441,6 +3006,13 @@ static void DrawHeaderFooter(struct printdev *d, struct textps_pagestate *ps, in
 	    if (c == (unsigned char) textview_PAGENUMCHAR) {
 		strcpy(q, num);
 		q += strlen(num);
+	    }
+	    else if (c == (unsigned char) textview_CHAPTERCHAR || c == (unsigned char) textview_SECTIONCHAR) {
+		unsigned char *hp = (unsigned char *) (c == (unsigned char) textview_CHAPTERCHAR ? ps->chapter : ps->section);
+
+		for (; hp != NULL && *hp != '\0'; hp++)
+		    if (*hp >= 32 && *hp != 127)
+			*q++ = (char) *hp;
 	    }
 	    else if (c >= 32 && c != 127)
 		*q++ = (char) c;
@@ -2517,6 +3089,11 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 		    miscflags = 0;	/* underlines break at tabs */
 		else if (tlin->words[wx].start == wordflag_Spec && ps != NULL)
 		    HandleSpecWord(ps, &tlin->words[wx]);
+		else if (tlin->words[wx].start == wordflag_View) {
+		    DrawViewWord(d, &tlin->words[wx], ToPS(pageposx + tlin->words[wx].xpos), y, ToPS(pageposy), ToPS(tlin->lineheight));
+		    miscflags = 0;	/* no such thing as an underlined inset */
+		    curfont = NULL;	/* the view may have set its own font */
+		}
 	    }
 	    else if (tlin->words[wx].placeholder) {
 		DrawPlaceholder(d, ToPS(pageposx + tlin->words[wx].xpos), y, ToPS(tlin->words[wx].width), srun->fontsize, tlin->letters + tlin->words[wx].start, tlin->words[wx].len);
@@ -2650,6 +3227,358 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 
 /* ---- the textview methods ---- */
 
+
+/* ---- contents and index ---- */
+
+/* The page each heading and index term is printed on, as its page number
+   is printed: the pages are counted as the page loop does, a page ending
+   where a column asks for a new page, a numbered page break fixing the
+   number of the page after it. Also finds the end of a title page: a page
+   break before the first heading. *titlepages gets the number of pages
+   up to and including the page that holds that break, or 0. The first
+   `skip` pages are left out of the numbering. */
+static void AssignPageNumbers(struct textps_layout *ly, struct textps_layout_history *history, long *titlepages, long skip)
+{
+    struct textps_locatag *tag = ly->tags, *firstc = NULL;
+    long lx = 0, colnum = 0, pagenum, nextnum = 1, pages = 0, wx;
+    long firstbpline = (-1), bppage = 0;
+
+    *titlepages = 0;
+    for (tag = ly->tags; tag != NULL; tag = tag->next)
+	if (tag->type == locatag_Content && tag->linenum != locatag_Undef) {
+	    firstc = tag;
+	    break;
+	}
+    tag = ly->tags;
+    while (lx < ly->numlines && colnum < history->numcols) {
+	pagenum = nextnum;
+	if (pages >= skip)		/* the first `skip` pages (a title page) are not counted */
+	    nextnum = pagenum + 1;
+	pages++;
+	while (lx < ly->numlines && colnum < history->numcols) {
+	    while (lx < ly->numlines && ly->lines[lx]->colnum == colnum) {
+		struct textps_line *tlin = ly->lines[lx];
+
+		for (wx = 0; wx < tlin->numwords; wx++)
+		    if (tlin->words[wx].start == wordflag_Spec && tlin->words[wx].inset.type == textview_NewPage) {
+			if (firstbpline < 0) {
+			    firstbpline = lx;
+			    bppage = pages;
+			}
+			if (tlin->words[wx].inset.u.NewPage.haspagenum)
+			    nextnum = tlin->words[wx].inset.u.NewPage.pagenum;
+		    }
+		lx++;
+	    }
+	    while (tag != NULL && (tag->linenum == locatag_Undef || tag->linenum < lx)) {
+		tag->pagenum = (tag->linenum == locatag_Undef) ? locatag_Undef : pagenum;
+		tag = tag->next;
+	    }
+	    colnum++;
+	    if (colnum < history->numcols && (history->cols[colnum]->coltags & textview_coltag_NewPage))
+		break;
+	}
+    }
+    if (firstc != NULL && firstbpline >= 0 && firstbpline < firstc->linenum)
+	*titlepages = bppage;
+}
+
+/* The styles of the contents and index pages. */
+static struct style *MakeStyle(char *name, long size, int bold, long leftpt, long righttab)
+{
+    struct style *sty = style_New();
+
+    style_SetName(sty, name);
+    if (size > 0)
+	style_SetFontSize(sty, style_ConstantFontSize, size);
+    if (bold)
+	style_AddNewFontFace(sty, fontdesc_Bold);
+    style_SetJustification(sty, style_LeftJustified);
+    if (leftpt > 0)
+	style_SetNewLeftMargin(sty, style_LeftEdge, leftpt, style_Points);
+    if (righttab > 0) {
+	/* the page number ends on a right tab at the right margin, with a
+	   dotted leader running up to it */
+	style_AddTabChange(sty, style_AllClear, 0, style_Points);
+	style_AddTabChange(sty, style_RightAligned, righttab, style_Points);
+	style_AddAttribute(sty, "tabfill", ". ");
+    }
+    return sty;
+}
+
+/* Appends str to t, in sty when given. */
+static void AppendStyled(struct text *t, char *str, struct style *sty)
+{
+    long pos = text_GetLength(t), len = strlen(str);
+    struct environment *env;
+
+    text_InsertCharacters(t, pos, str, len);
+    if (sty != NULL && len > 0) {
+	env = text_AlwaysAddStyle(t, pos, len, sty);
+	if (env != NULL)
+	    environment_SetStyle(env, FALSE, FALSE);
+    }
+}
+
+/* The table of contents: "Contents", then a line for each heading, indented
+   by its rank, with its number when numbering, a tab and its page, which
+   ends at the right margin (linewidth points from the left one).
+   Returns NULL when there are no headings. */
+static struct text *BuildContentsText(struct textps_locatag *tags, boolean enumerate, long linewidth)
+{
+    static struct style *headstyle = NULL, *entrystyle[6];
+    static long stylewidth = 0;
+    struct textps_locatag *t;
+    struct text *res;
+    char buf[300];
+    int n = 0, r;
+
+    if (headstyle == NULL || stylewidth != linewidth) {
+	stylewidth = linewidth;
+	headstyle = MakeStyle("contentshead", 14, 1, 0, 0);
+	for (r = 0; r < 6; r++)
+	    entrystyle[r] = MakeStyle("contentsentry", 12, 0, 14 * r, linewidth - 14 * r);	/* tabs count from the indent */
+    }
+    for (t = tags; t != NULL; t = t->next)
+	if (t->type == locatag_Content && t->pagenum != locatag_Undef)
+	    n++;
+    if (n == 0)
+	return NULL;
+    res = text_New();
+    AppendStyled(res, "Contents\n", headstyle);
+    AppendStyled(res, "\n", NULL);
+    for (t = tags; t != NULL; t = t->next) {
+	if (t->type != locatag_Content || t->pagenum == locatag_Undef)
+	    continue;
+	r = t->rank - 1;
+	if (r < 0)
+	    r = 0;
+	if (r > 5)
+	    r = 5;
+	if (enumerate && t->numstr != NULL)
+	    snprintf(buf, sizeof(buf), "%s  %s\t%ld\n", t->numstr, t->name, t->pagenum);
+	else
+	    snprintf(buf, sizeof(buf), "%s\t%ld\n", t->name, t->pagenum);
+	AppendStyled(res, buf, entrystyle[r]);
+    }
+    return res;
+}
+
+struct indexent {
+    struct textps_locatag *tag;
+    char *term, *subterm;
+};
+
+static int IndexEntCompare(const void *p1, const void *p2)
+{
+    const struct indexent *a = (const struct indexent *) p1, *b = (const struct indexent *) p2;
+    int res = strcasecmp(a->term, b->term);
+
+    if (res != 0)
+	return res;
+    if (a->subterm == NULL && b->subterm != NULL)
+	return -1;
+    if (a->subterm != NULL && b->subterm == NULL)
+	return 1;
+    if (a->subterm != NULL) {
+	res = strcasecmp(a->subterm, b->subterm);
+	if (res != 0)
+	    return res;
+    }
+    if (a->tag->pagenum != b->tag->pagenum)
+	return (a->tag->pagenum < b->tag->pagenum) ? -1 : 1;
+    return 0;
+}
+
+/* The index: "Index", a "- A -" head for each initial letter, one line
+   for each term with its pages, "term, 3, 5-7" (consecutive pages merged,
+   a page once), subterms (written term++subterm) indented under a line
+   for the term. Returns NULL when there are no index terms. */
+static struct text *BuildIndexText(struct textps_locatag *tags)
+{
+    static struct style *headstyle = NULL, *bodystyle = NULL, *letterstyle = NULL, *substyle = NULL;
+    struct textps_locatag *t;
+    struct indexent *ents;
+    struct text *res;
+    int n = 0, i, j, k, kk, cap = 8;
+    char curchar = 0, thischar, *curterm = NULL, buf[300], *cx;
+
+    ents = (struct indexent *) malloc(sizeof(struct indexent) * cap);
+    for (t = tags; t != NULL; t = t->next) {
+	char *term, *subterm = NULL;
+
+	if (t->type != locatag_Index || t->pagenum == locatag_Undef)
+	    continue;
+	if (n >= cap) {
+	    cap *= 2;
+	    ents = (struct indexent *) realloc(ents, sizeof(struct indexent) * cap);
+	}
+	cx = strstr(t->name, "++");
+	if (cx == NULL)
+	    term = NewString(t->name);
+	else {
+	    term = (char *) malloc(cx - t->name + 1);
+	    memcpy(term, t->name, cx - t->name);
+	    term[cx - t->name] = '\0';
+	    subterm = NewString(cx + 2);
+	}
+	if (islower((unsigned char) *term))
+	    *term = toupper((unsigned char) *term);
+	ents[n].tag = t;
+	ents[n].term = term;
+	ents[n].subterm = subterm;
+	n++;
+    }
+    if (n == 0) {
+	free(ents);
+	return NULL;
+    }
+    qsort(ents, n, sizeof(struct indexent), IndexEntCompare);
+    if (headstyle == NULL) {
+	headstyle = MakeStyle("indexhead", 14, 1, 0, 0);
+	bodystyle = MakeStyle("indexbody", 10, 0, 0, 0);
+	letterstyle = MakeStyle("indexletter", 11, 1, 0, 0);
+	substyle = MakeStyle("indexsub", 10, 0, 18, 0);
+    }
+    res = text_New();
+    AppendStyled(res, "Index\n", headstyle);
+    for (i = 0; i < n;) {
+	thischar = ents[i].term[0];
+	if (!isupper((unsigned char) thischar))
+	    thischar = 0;
+	if (thischar != curchar) {
+	    curchar = thischar;
+	    if (curchar) {
+		snprintf(buf, sizeof(buf), "\n- %c -\n", curchar);
+		AppendStyled(res, buf, letterstyle);
+	    }
+	}
+	if (curterm == NULL || strcasecmp(ents[i].term, curterm) != 0) {
+	    curterm = ents[i].term;
+	    if (ents[i].subterm != NULL) {
+		/* a term that has only subterms gets a line of its own, no pages */
+		snprintf(buf, sizeof(buf), "%s\n", curterm);
+		AppendStyled(res, buf, bodystyle);
+	    }
+	}
+	for (j = i + 1; j < n; j++)
+	    if (strcasecmp(ents[i].term, ents[j].term) != 0
+		|| (ents[i].subterm == NULL) != (ents[j].subterm == NULL)
+		|| (ents[i].subterm != NULL && strcasecmp(ents[i].subterm, ents[j].subterm) != 0))
+		break;
+	buf[0] = '\0';
+	snprintf(buf, sizeof(buf), "%s", ents[i].subterm != NULL ? ents[i].subterm : ents[i].term);
+	for (k = i; k < j;) {
+	    long beg = ents[k].tag->pagenum, end = beg;
+	    char piece[48];
+
+	    kk = k;
+	    while (kk < j && ents[kk].tag->pagenum <= end + 1) {
+		end = ents[kk].tag->pagenum;
+		kk++;
+	    }
+	    if (beg == end)
+		snprintf(piece, sizeof(piece), ", %ld", beg);
+	    else
+		snprintf(piece, sizeof(piece), ", %ld-%ld", beg, end);
+	    if (strlen(buf) + strlen(piece) + 2 < sizeof(buf))
+		strcat(buf, piece);
+	    k = kk;
+	}
+	strcat(buf, "\n");
+	AppendStyled(res, buf, ents[i].subterm != NULL ? substyle : bodystyle);
+	i = j;
+    }
+    for (i = 0; i < n; i++) {
+	free(ents[i].term);
+	free(ents[i].subterm);
+    }
+    free(ents);
+    return res;
+}
+
+/* ---- the document ---- */
+
+/* the column plan and history of a document's pages */
+static struct textps_layout_history *DocHistory(long width, long height, struct textps_layout_plan **planp)
+{
+    struct textps_layout_history *history;
+    long margin = textps_DefaultMargin;
+
+    if (width < 4 * margin || height < 4 * margin)
+	margin = 0;
+    *planp = CreateColumnPlan(margin, height - margin, width - 2 * margin, height - 2 * margin, 1);
+    history = History_New(width, height);
+    History_PushNewPlan(history, *planp);
+    return history;
+}
+
+struct textps_pageloop {
+    long lx, colnum;
+};
+
+/* Prints up to maxpages pages (all of them when maxpages is negative) of a
+   layout from where pl left off. The header is drawn before the page's
+   columns and the footer after them. */
+static void PrintPages(struct printdev *d, struct textps_layout *ly, struct textps_layout_history *history, struct textps_pagestate *ps, long width, long height, struct textps_pageloop *pl, long maxpages)
+{
+    long done = 0, pagenum;
+
+    while (pl->lx < ly->numlines && pl->colnum < history->numcols && (maxpages < 0 || done < maxpages)) {
+	boolean title = (ps->titlepages > 0);
+
+	pagenum = ps->nextpagenum;
+	if (title)
+	    ps->titlepages--;		/* a leading title page is not counted */
+	else
+	    ps->nextpagenum = pagenum + 1;	/* a break with a number may change it below */
+	print_NewPage(pagenum);
+	AdvanceHeadings(ps, pl->lx);
+	DrawHeaderFooter(d, ps, 0, width, height, pagenum);
+	while (pl->lx < ly->numlines && pl->colnum < history->numcols) {
+	    pl->lx = PrintColumn(d, pl->lx, ly, pl->colnum, history->cols[pl->colnum], ps);
+	    pl->colnum++;
+	    if (pl->colnum < history->numcols && (history->cols[pl->colnum]->coltags & textview_coltag_NewPage))
+		break;
+	}
+	AdvanceHeadings(ps, pl->lx);
+	if (!(title && ps->defaultfooter))	/* and carries no default page number */
+	    DrawHeaderFooter(d, ps, 1, width, height, pagenum);
+	done++;
+    }
+}
+
+/* Lays out and prints a built text (the contents or the index) as pages
+   of its own. With cont NULL they carry no running header or footer and no
+   page number (the contents); otherwise they carry on the document's. */
+static void PrintBuiltText(struct printdev *d, struct text *t, long width, long height, struct textps_pagestate *cont)
+{
+    struct textview *tv = (struct textview *) class_NewObject("textview");
+    struct textps_layout_plan *plan;
+    struct textps_layout_history *history;
+    struct textps_layout *ly;
+    struct textps_pagestate blank, *use = cont;
+    struct textps_pageloop pl;
+
+    if (tv == NULL)
+	return;
+    view_SetDataObject((struct view *) tv, (struct dataobject *) t);
+    history = DocHistory(width, height, &plan);
+    ly = LayoutText(tv, history, NULL, FALSE);
+    if (use == NULL) {
+	memset(&blank, 0, sizeof(blank));
+	blank.nextpagenum = 1;
+	use = &blank;
+    }
+    pl.lx = 0;
+    pl.colnum = 0;
+    PrintPages(d, ly, history, use, width, height, &pl, -1);
+    Layout_Free(ly);
+    History_Free(history);
+    Plan_Free(plan);
+    textview_Destroy(tv);
+}
+
 static struct atom *A_skipped = NULL;
 
 void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width, long height)
@@ -2658,8 +3587,10 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
     struct textps_layout_plan *layoutplan;
     struct textps_layout_history *history;
     struct dataobject *dobj;
-    long colnum, lx, pagenum, margin, skipped = 0;
+    long skipped = 0, titlepages = 0;
     struct textps_pagestate ps;
+    struct textps_pageloop pl;
+    struct text *contentstext = NULL, *indextext = NULL;
 
     if (A_skipped == NULL)
 	A_skipped = atom_Intern("printinsetsskipped");
@@ -2668,17 +3599,12 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
 	return;
     dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), 0L);
 
-    margin = textps_DefaultMargin;
-    if (width < 4 * margin || height < 4 * margin)
-	margin = 0;
-    layoutplan = CreateColumnPlan(margin, height - margin, width - 2 * margin, height - 2 * margin, 1);
-    history = History_New(width, height);
-    History_PushNewPlan(history, layoutplan);
-
+    history = DocHistory(width, height, &layoutplan);
     ly = LayoutText(self, history, &skipped, TRUE);
 
     memset(&ps, 0, sizeof(ps));
     ps.nextpagenum = 1;
+    ps.nexttag = ly->tags;
     /* Without a footer of its own a document gets "- N -" at the foot of
        every page. A document that has a footer object anywhere gets no
        default at all, so a title page before the object stays clean. */
@@ -2698,8 +3624,29 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
 
 	    snprintf(dflt, sizeof(dflt), "- %c -", textview_PAGENUMCHAR);
 	    ps.strings[1][1] = NewString(dflt);
+	    ps.defaultfooter = TRUE;
 	}
     }
+
+    /* the pages of the headings and index terms, then the two built texts */
+    AssignPageNumbers(ly, history, &titlepages, 0);
+    if (BoolOption(dobj, "docontents", "PrintContents", FALSE)) {
+	long linew = (width < 4 * textps_DefaultMargin || height < 4 * textps_DefaultMargin) ? width : width - 2 * textps_DefaultMargin;
+
+	contentstext = BuildContentsText(ly->tags, EnumerateOption(self), linew);
+	if (contentstext != NULL && titlepages > 0) {
+	    /* The title page that the contents follow carries no page number
+	       and is not counted: the page after the contents is page 1. */
+	    long dummy;
+
+	    AssignPageNumbers(ly, history, &dummy, titlepages);
+	    text_Destroy(contentstext);
+	    contentstext = BuildContentsText(ly->tags, EnumerateOption(self), linew);
+	    ps.titlepages = (int) titlepages;
+	}
+    }
+    if (BoolOption(dobj, "doindex", "PrintIndex", FALSE))
+	indextext = BuildIndexText(ly->tags);
 
     if (ly->numlines <= 0) {
 	/* an empty text prints one blank page */
@@ -2707,28 +3654,35 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
 	DrawHeaderFooter(d, &ps, 1, width, height, 1);
     }
     else {
-	lx = 0;
-	colnum = 0;
-	while (lx < ly->numlines && colnum < history->numcols) {
-	    pagenum = ps.nextpagenum;
-	    ps.nextpagenum = pagenum + 1;	/* a break with a number may change it below */
-	    print_NewPage(pagenum);
-	    DrawHeaderFooter(d, &ps, 0, width, height, pagenum);
-	    while (lx < ly->numlines && colnum < history->numcols) {
-		lx = PrintColumn(d, lx, ly, colnum, history->cols[colnum], &ps);
-		colnum++;
-		if (colnum < history->numcols && (history->cols[colnum]->coltags & textview_coltag_NewPage))
-		    break;
-	    }
-	    DrawHeaderFooter(d, &ps, 1, width, height, pagenum);
+	pl.lx = 0;
+	pl.colnum = 0;
+	/* a title page, if the text starts with one, comes before the contents */
+	PrintPages(d, ly, history, &ps, width, height, &pl, contentstext != NULL ? titlepages : -1);
+	if (contentstext != NULL) {
+	    PrintBuiltText(d, contentstext, width, height, NULL);
+	    PrintPages(d, ly, history, &ps, width, height, &pl, -1);
+	}
+	if (indextext != NULL) {
+	    /* the index is a chapter of its own for the running header */
+	    free(ps.chapter);
+	    ps.chapter = NewString("Index");
+	    free(ps.section);
+	    ps.section = NULL;
+	    PrintBuiltText(d, indextext, width, height, &ps);
 	}
     }
+    if (contentstext != NULL)
+	text_Destroy(contentstext);
+    if (indextext != NULL)
+	text_Destroy(indextext);
     {
 	int wh, pt;
 
 	for (wh = 0; wh < 2; wh++)
 	    for (pt = 0; pt < 3; pt++)
 		free(ps.strings[wh][pt]);
+	free(ps.chapter);
+	free(ps.section);
     }
 
     dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), skipped);
@@ -2748,8 +3702,11 @@ void textview__PrintDevRect(struct textview *self, struct printdev *d, long widt
 
     if (view_GetDataObject((struct view *) self) == NULL)
 	return;
-    layoutplan = CreateColumnPlan(0, height, width, height, 0);
-    history = History_New(width, height);
+    /* a line that exactly fills the rectangle does not "fit" by the
+       column rule, so the plan is a point taller than the rectangle; the
+       caller's clip trims it */
+    layoutplan = CreateColumnPlan(0, height, width, height + 1, 0);
+    history = History_New(width, height + 1);
     History_PushNewPlan(history, layoutplan);
 
     ly = LayoutText(self, history, NULL, FALSE);

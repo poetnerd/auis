@@ -791,6 +791,13 @@ static char *ExpandHeaderString(char *string, int *haspage)
 		for (ix = hvarcount - 1; ix >= 0; ix--)
 		    if (strncmp(rest, hvars[ix], strlen(hvars[ix])) == 0) {
 			pos += strlen(hvars[ix]);
+			if (ix == 0 || ix == 1) {
+			    /* $chapter and $section: the printer puts in the
+			       headings in force on the page */
+			    piece[0] = (ix == 0) ? textview_CHAPTERCHAR : textview_SECTIONCHAR;
+			    piece[1] = '\0';
+			    add = piece;
+			}
 			break;
 		    }
 	    }

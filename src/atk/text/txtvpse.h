@@ -30,6 +30,11 @@ struct textview_getstring {
    func; the expansion of $page is the single character
    textview_PAGENUMCHAR, which the printer replaces with each page's number. */
 #define textview_PAGENUMCHAR '\001'
+/* $chapter and $section expand to these characters, which the printer
+   replaces with the text of the heading in force on the page: the
+   top-level heading and the next level down, without their numbers. */
+#define textview_CHAPTERCHAR '\002'
+#define textview_SECTIONCHAR '\003'
 struct textview_getheader {
     int isfooter;		/* 0: a running header, 1: a running footer */
     char *(*func)(void *rock, int pos, int *haspage);

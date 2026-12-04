@@ -152,6 +152,10 @@ ComputeArea(self)
 
 	if (self->sizeknown)
 		return;
+	/* A view that is not attached to an interaction manager (printing
+	   without a display) has no usable drawable: keep the preset size. */
+	if (view_GetIM((struct view *) self) == NULL)
+		return;
 
 	g = (struct graphic *)nullview_GetDrawable(self);
 	fd = nullview_GetFont(self);
