@@ -1,0 +1,18 @@
+#!/usr/bin/env python3
+"""Rewrites the object ids in an ATK datastream to 1, 2, 3 ... in order of
+first appearance, so that two writes of the same document can be compared.
+usage: normalize-ez file   (writes to stdout; run with python3 -I)"""
+import re, sys
+
+def normalize(text):
+    ids = {}
+    def num(n):
+        return ids.setdefault(n, str(len(ids) + 1))
+    text = re.sub(r"\\(begindata|enddata)\{(\w+),(\d+)\}",
+                  lambda m: "\\%s{%s,%s}" % (m.group(1), m.group(2), num(m.group(3))), text)
+    text = re.sub(r"\\view\{(\w+),(\d+),(\d+),",
+                  lambda m: "\\view{%s,%s,V," % (m.group(1), num(m.group(2))), text)
+    return text
+
+if __name__ == "__main__":
+    sys.stdout.write(normalize(open(sys.argv[1], encoding="latin-1").read()))

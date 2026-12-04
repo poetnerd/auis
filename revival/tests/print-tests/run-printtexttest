@@ -15,12 +15,16 @@ SOURCE_DATE_EPOCH=1700000000
 export SOURCE_DATE_EPOCH
 HOME=$out
 export HOME
-files="$here/text/plain.ez $here/text/styles.ez $here/text/script.ez $here/text/pages.ez $here/text/skip.ez $here/text/empty.ez"
+TZ=UTC
+export TZ
+files="$here/text/plain.ez $here/text/styles.ez $here/text/script.ez $here/text/pages.ez $here/text/skip.ez $here/text/empty.ez $here/text/notes.ez $here/text/notes-endnotes.ez $here/text/anchors.ez $here/text/pagenum.ez $here/text/hdrftr.ez $here/text/title.ez"
 for h in ez text ezstyle fnote figure eq prefs zip raster table setup msgs; do
     files="$files $root/build/help/$h.help"
 done
 "$root/src/atk/printdev/printtexttest.test" "$out" $files 2>"$out/driver.stderr" | tee "$out/driver.log"
 "$root/src/atk/printdev/printtexttest.test" -rect "$out" "$here/text/plain.ez" | tee -a "$out/driver.log"
+"$root/src/atk/printdev/printtexttest.test" -openclose "$out" "$here/text/notes-open.ez" | tee -a "$out/driver.log"
+"$root/src/atk/printdev/printtexttest.test" -roundtrip "$out" "$here/text/pagenum.ez" "$here/text/pages.ez" | tee -a "$out/driver.log"
 echo "--- driver stderr:"; cat "$out/driver.stderr"
-stems="plain styles script pages skip empty ez text ezstyle fnote figure eq prefs zip raster table setup msgs"
+stems="notes-open roundtrip plain styles script pages skip empty notes notes-endnotes anchors pagenum hdrftr title ez text ezstyle fnote figure eq prefs zip raster table setup msgs"
 python3 -I "$here/check-text.py" "$out" $stems

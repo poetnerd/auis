@@ -1,0 +1,26 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+First paragraph with an open note openref\footnote{\
+\begindata{fnote,9001}
+\textdsversion{12}
+openbody one two three\
+\enddata{fnote,9001}
+\view{fnotev,9001,9002,0,0}} and more words after it.
+
+
+Second paragraph with a closed note closedref\footnote{\
+\begindata{fnote,9003}
+\textdsversion{12}
+closedbody four five six\
+\enddata{fnote,9003}
+\view{fnotev,9003,9004,0,0}} and the last words.
+
+
+\enddata{text,100}

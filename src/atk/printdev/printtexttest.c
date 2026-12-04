@@ -27,6 +27,9 @@
 #include <printdev.ih>
 #include <text.ih>
 #include <printfont.ih>
+#include <envrment.ih>
+#include <viewref.ih>
+#include <fnote.ih>
 
 extern char *AndrewDir(char *str);
 
@@ -131,6 +134,9 @@ static void PrintOne(char *file)
     if (v == NULL)
 	return;
     view_SetDataObject(v, (struct dataobject *) t);
+    /* a stem ending in -endnotes asks for the notes to go at the end */
+    if (strlen(stem) > 9 && strcmp(stem + strlen(stem) - 9, "-endnotes") == 0)
+	dataobject_Put((struct dataobject *) t, atom_Intern("endnotes"), atom_Intern("printoption"), 1L);
     snprintf(name, sizeof(name), "%s/%s.expected", outdir, stem);
     WriteExpected(t, name);
 
@@ -211,11 +217,147 @@ static void CheckFamilyFallback(void)
     }
 }
 
+
+/* ---- notes that are open on screen survive a print unchanged ---- */
+
+#define MAXNOTES 16
+static struct fnote *notelist[MAXNOTES];
+static int numnotes;
+
+static boolean CollectNote(void *rock, struct text *t, long pos, struct environment *env)
+{
+    if (env->type == environment_View && env->data.viewref != NULL && env->data.viewref->dataObject != NULL
+	&& class_IsTypeByName(class_GetTypeName(env->data.viewref->dataObject), "fnote") && numnotes < MAXNOTES)
+	notelist[numnotes++] = (struct fnote *) env->data.viewref->dataObject;
+    return FALSE;
+}
+
+static long WriteSnapshot(struct text *t, char *path, long id)
+{
+    FILE *f = fopen(path, "w");
+
+    if (f == NULL)
+	return -1;
+    text_Write(t, f, id, 0);
+    fclose(f);
+    return 0;
+}
+
+static int SameFile(char *a, char *b)
+{
+    FILE *fa = fopen(a, "rb"), *fb = fopen(b, "rb");
+    int ca, cb, same = (fa != NULL && fb != NULL);
+
+    while (same) {
+	ca = getc(fa);
+	cb = getc(fb);
+	if (ca != cb)
+	    same = 0;
+	if (ca == EOF)
+	    break;
+    }
+    if (fa)
+	fclose(fa);
+    if (fb)
+	fclose(fb);
+    return same;
+}
+
+/* The first note is opened, the second left closed; the document is
+   printed; afterwards the first must still be open, the second closed,
+   the text byte-for-byte what it was and its modified state unchanged. */
+static void OpenClose(char *file)
+{
+    char stem[256], name[1300], before[1300], after[1300];
+    struct text *t = ReadText(file);
+    struct view *v;
+    struct printdev *d;
+    long w, h, mod0, mod1, len0, len1;
+
+    Check(t != NULL, file);
+    if (t == NULL)
+	return;
+    Stem(file, stem, sizeof(stem));
+    v = (struct view *) class_NewObject("textview");
+    view_SetDataObject(v, (struct dataobject *) t);
+    numnotes = 0;
+    text_EnumerateEnvironments(t, 0, text_GetLength(t), (procedure) CollectNote, NULL);
+    Check(numnotes == 2, "two notes found");
+    if (numnotes != 2)
+	return;
+    Check(!fnote_IsOpen(notelist[0]) && !fnote_IsOpen(notelist[1]), "both notes start closed");
+    fnote_Open(notelist[0], t);
+    Check(fnote_IsOpen(notelist[0]) && !fnote_IsOpen(notelist[1]), "first note opened, second closed");
+    text_SetModified(t);
+    text_RestoreModified(t, 0L);
+    mod0 = text_GetModified(t);
+    len0 = text_GetLength(t);
+    snprintf(before, sizeof(before), "%s/%s-before.ez", outdir, stem);
+    snprintf(after, sizeof(after), "%s/%s-after.ez", outdir, stem);
+    WriteSnapshot(t, before, 1001L);
+
+    snprintf(name, sizeof(name), "%s/%s.pdf", outdir, stem);
+    d = print_BeginJob(v, 0, name, stem);
+    Check(d != NULL, "job begun");
+    if (d == NULL)
+	return;
+    print_GetPageSize(&w, &h);
+    view_PrintDevDoc(v, d, w, h);
+    Check(print_EndJob(), "job ended without a write error");
+
+    mod1 = text_GetModified(t);
+    len1 = text_GetLength(t);
+    WriteSnapshot(t, after, 1002L);
+    Check(fnote_IsOpen(notelist[0]), "the first note is open again after printing");
+    Check(!fnote_IsOpen(notelist[1]), "the second note is still closed after printing");
+    Check(len0 == len1, "the text has the same length after printing");
+    Check(SameFile(before, after), "the text written after printing is byte-identical to before");
+    Check(mod0 == mod1, "the modified state is unchanged by printing");
+}
+
+/* Writes a document, reads what was written and writes that again, so
+   the checker can compare the two (object ids differ from read to read
+   and are normalised there). */
+static void RoundTrip(char *file)
+{
+    char stem[256], w1[1300], w2[1300];
+    struct text *t = ReadText(file), *t2;
+
+    Check(t != NULL, file);
+    if (t == NULL)
+	return;
+    Stem(file, stem, sizeof(stem));
+    snprintf(w1, sizeof(w1), "%s/%s-w1.ez", outdir, stem);
+    snprintf(w2, sizeof(w2), "%s/%s-w2.ez", outdir, stem);
+    Check(WriteSnapshot(t, w1, 1L) == 0, "document written");
+    t2 = ReadText(w1);
+    Check(t2 != NULL, "what was written reads back");
+    if (t2 != NULL)
+	Check(WriteSnapshot(t2, w2, 2L) == 0, "the second document written");
+}
+
 int main(int argc, char **argv)
 {
     int i, first = 2;
     boolean rect = FALSE;
 
+    if (argc >= 4 && strcmp(argv[1], "-roundtrip") == 0) {
+	int k;
+
+	outdir = argv[2];
+	class_Init(AndrewDir("/dlib/atk"));
+	for (k = 3; k < argc; k++)
+	    RoundTrip(argv[k]);
+	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
+	return failures ? 1 : 0;
+    }
+    if (argc >= 4 && strcmp(argv[1], "-openclose") == 0) {
+	outdir = argv[2];
+	class_Init(AndrewDir("/dlib/atk"));
+	OpenClose(argv[3]);
+	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
+	return failures ? 1 : 0;
+    }
     if (argc >= 2 && strcmp(argv[1], "-rect") == 0) {
 	rect = TRUE;
 	first = 3;

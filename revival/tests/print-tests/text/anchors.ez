@@ -1,0 +1,19 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the tag.
+
+A word\begindata{texttag,9001}
+\textdsversion{12}
+mytag\
+\enddata{texttag,9001}
+\view{texttagv,9001,9002,0,0} then the reference\begindata{textref,9003}
+\textdsversion{12}
+mytag\
+\enddata{textref,9003}
+\view{textrefv,9003,9004,0,0} and the end of the sentence.
+
+After the anchors.
+
+
+\enddata{text,100}
