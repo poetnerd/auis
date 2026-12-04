@@ -1,0 +1,16 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the embedded text inset.
+
+A paragraph with an inset \begindata{text,9301}
+\textdsversion{12}
+\template{default}
+Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty.
+
+\enddata{text,9301}
+\view{textview,9301,9302,0,0} continuing after it.
+
+After the embedded text.
+
+\enddata{text,100}

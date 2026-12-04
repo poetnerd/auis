@@ -137,6 +137,14 @@ static void PrintOne(char *file)
     /* a stem ending in -endnotes asks for the notes to go at the end */
     if (strlen(stem) > 9 && strcmp(stem + strlen(stem) - 9, "-endnotes") == 0)
 	dataobject_Put((struct dataobject *) t, atom_Intern("endnotes"), atom_Intern("printoption"), 1L);
+    /* a stem with "contents" in it asks for the contents and the index,
+       one with "numbered" for numbered headings */
+    if (strstr(stem, "contents") != NULL) {
+	dataobject_Put((struct dataobject *) t, atom_Intern("docontents"), atom_Intern("printoption"), 1L);
+	dataobject_Put((struct dataobject *) t, atom_Intern("doindex"), atom_Intern("printoption"), 1L);
+    }
+    if (strstr(stem, "numbered") != NULL)
+	dataobject_Put((struct dataobject *) t, atom_Intern("enumcontents"), atom_Intern("printoption"), 1L);
     snprintf(name, sizeof(name), "%s/%s.expected", outdir, stem);
     WriteExpected(t, name);
 

@@ -3,7 +3,7 @@
 # Run from Terminal.app (not an IDE terminal), with XQuartz running.
 #
 #   ez-print-text-gui-test setup     create the scratch area
-#   ez-print-text-gui-test run       start ez on seven documents, one after another
+#   ez-print-text-gui-test run       start ez on ten documents, one after another
 #   ez-print-text-gui-test check     report what arrived
 #
 # Everything happens under one scratch directory with its own HOME, so your
@@ -14,7 +14,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-DOCS="styles pages skip notes hdrftr title pagenum"
+DOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text contents"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
 export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
@@ -30,6 +30,9 @@ setup() {
 PDFPrintCommand: cp %s $SCR/out/printed-\$\$.pdf
 PDFPreviewCommand: cp %s $SCR/out/previewed-\$\$.pdf
 PrintMethod: pdf
+PrintContents: yes
+PrintIndex: yes
+AutoEnumerate: yes
 PREFS
     echo "Scratch area: $SCR"
 }
@@ -47,7 +50,7 @@ run() {
     setup
     cat <<MSG
 
-Seven documents open in turn.  In each: File > Print, wait for the message
+Ten documents open in turn.  In each: File > Print, wait for the message
 line, then File > Preview, wait for its message line, then File > Quit.
 (ez is started with -d so that it stays in the foreground.)
 
@@ -71,6 +74,18 @@ line, then File > Preview, wait for its message line, then File > Quit.
        20, and see the bar grow and read "Next page number: 20".  Then Print
        and Preview as above.  The footers read "- 1 -", "- 2 -", "- 10 -",
        "- 1 -", "- 20 -".  Quit without saving.
+  8. inset-raster.ez (1 page: a picture in the middle of a paragraph, hanging
+       below its line)
+       same two messages as styles.ez.
+  9. inset-text.ez   (1 page: a text inset that wraps inside the paragraph)
+       same two messages.
+ 10. contents.ez     (8 pages: title page, then the table of contents, then
+       the body from "- 1 -", then the index).  The scratch preferences turn
+       on PrintContents, PrintIndex and AutoEnumerate, so headings are numbered
+       in the body and in the contents.  The running header shows the chapter
+       and the section in force at the top of each page; the contents pages
+       carry no page number, the index page continues the numbering.
+       same two messages.
 
 Then run:  $0 check
 
@@ -94,14 +109,14 @@ check() {
 	    echo "$d-$kind.pdf: pages=$pages gs-stderr='${err}'"
 	done
     done
-    echo "Expected: fourteen PDFs; page counts 2, 4, 1, 6, 4, 4, 5; empty gs stderr."
+    echo "Expected: twenty PDFs; page counts 2, 4, 1, 6, 4, 4, 5, 1, 1, 8; empty gs stderr."
     echo "Text of each printed PDF (look for the page numbers and, in skip, the placeholder):"
     for d in $DOCS; do
 	echo "== $d"
-	gs -q -dNOPAUSE -dBATCH -sDEVICE=txtwrite -sOutputFile=- "$SCR/out/$d-printed.pdf" 2>/dev/null | grep -E -- "- [0-9]+ -|could not be printed|Header|Page [0-9]|Running head|Notes" 
+	gs -q -dNOPAUSE -dBATCH -sDEVICE=txtwrite -sOutputFile=- "$SCR/out/$d-printed.pdf" 2>/dev/null | grep -E -- "- [0-9]+ -|could not be printed|Header|Page [0-9]|Running head|Notes|Contents|Index|^ *[0-9.]+ +[A-Z][a-z]+$" 
     done
     echo "Leftover temporary PDFs (print mode removes its own; preview mode leaves its file):"
-    ls -l /tmp/*.pdf /tmp/*/*.pdf "${TMPDIR:-/tmp}"/*.pdf 2>/dev/null | grep -E "styles|pages|skip|notes|hdrftr|title|pagenum" || echo "  none"
+    ls -l /tmp/*.pdf /tmp/*/*.pdf "${TMPDIR:-/tmp}"/*.pdf 2>/dev/null | grep -E "styles|pages|skip|notes|hdrftr|title|pagenum|inset-|contents" || echo "  none"
 }
 
 case "${1:-}" in
