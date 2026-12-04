@@ -47,6 +47,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <fnote.ih>
 #include <envrment.ih>
 #include <txttroff.ih>
+#include <txtvpse.h>
 #include <fnotev.eh>
 static int DoUpdate();
 static struct impair * findwindow(struct fnotev *self, struct text *pc);
@@ -463,3 +464,18 @@ void fnotev__ReceiveInputFocus(struct fnotev *self)
 	}
 }
 
+
+/* The text printer's interface: a footnote: its note is laid out at the foot of the page or at the end.
+   (the marks of other kinds of note inherit from fnotev and must say so
+   themselves). */
+void *fnotev__GetDevPrintInterface(struct fnotev *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_Footnote;
+    data.u.Footnote = NULL;
+    data.u.Footnote = (struct fnotev *) self;
+    return (void *) &data;
+}

@@ -33,11 +33,22 @@
 class bpv: view {
 overrides:
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
+    Update();
     DesiredSize(long width, long height, enum view_DSpass pass, long *dWidth, long *dheight) returns enum view_DSattributes;
+    SetDataObject(struct dataobject *dobj);
+    ObservedChanged(struct observable *obs, long status);
+    Hit(enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
+    ReceiveInputFocus();
+    LoseInputFocus();
+    PostMenus(struct menulist *ml);
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
     GetDevPrintInterface(char *type) returns void *;
 methods:
 classprocedures:
+    InitializeClass() returns boolean;
+    InitializeObject(struct bpv *self) returns boolean;
 data:
+    boolean HasInputFocus;
+    boolean NowBig;		/* showing the next page number */
+    struct menulist *Menus;
 };
-

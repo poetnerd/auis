@@ -15,11 +15,25 @@ enum textview_insettype {
     textview_Layout,		/* supply a page layout plan */
     textview_NewPage,		/* page break */
     textview_Footnote,
-    textview_Header
+    textview_Header,
+    textview_TextTag,		/* an invisible anchor: lays out as nothing */
+    textview_TextRef
 };
 
 struct textview_getstring {
     char *(*func)(void *rock, struct style **sty);
+    void *rock;
+};
+
+/* Running headers and footers. The text printer asks for each of the three
+   parts (0 left, 1 centre, 2 right) of a header or footer object through
+   func; the expansion of $page is the single character
+   textview_PAGENUMCHAR, which the printer replaces with each page's number. */
+#define textview_PAGENUMCHAR '\001'
+struct textview_getheader {
+    int isfooter;		/* 0: a running header, 1: a running footer */
+    char *(*func)(void *rock, int pos, int *haspage);
+				/* returns a malloc'd string, or NULL when the part is empty */
     void *rock;
 };
 
@@ -35,7 +49,12 @@ struct textview_insetdata {
 	struct textview *StitchText;
 	struct textview_getstring StitchString;
 	struct textview_getlayout Layout;
-	struct bpv *NewPage;
+	struct {
+	    struct bpv *view;
+	    int haspagenum;
+	    long pagenum;
+	} NewPage;
+	struct textview_getheader Header;
 	struct fnotev *Footnote;
     } u;
 };

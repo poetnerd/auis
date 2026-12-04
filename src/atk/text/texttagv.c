@@ -36,6 +36,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <texttag.ih>
 #include <environ.ih>
 #include <fontdesc.ih>
+#include <txtvpse.h>
 #include <texttagv.eh>
 
 #define DataObject(A) (A->header.view.dataobject)
@@ -69,4 +70,18 @@ boolean texttagv__InitializeObject(struct classheader *classID, struct texttagv 
 boolean texttagv__InitializeClass(struct classheader *classID)
 {
     return TRUE;
+}
+
+/* The text printer's interface: an anchor that prints nothing and takes no room.
+   (the marks of other kinds of note inherit from fnotev and must say so
+   themselves). */
+void *texttagv__GetDevPrintInterface(struct texttagv *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_TextTag;
+    data.u.Footnote = NULL;
+    return (void *) &data;
 }

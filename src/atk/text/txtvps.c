@@ -25,6 +25,8 @@
 #include <view.ih>
 #include <dict.ih>
 #include <viewref.ih>
+#include <matte.ih>
+#include <fnote.ih>
 #include <dataobj.ih>
 #include <atom.ih>
 #include <environ.ih>
@@ -35,6 +37,8 @@
 #include <txtvps.h>
 #define AUXMODULE 1
 #include <textv.eh>
+
+static void AddFootnote(struct textps_simple_layout_state *stat, struct textps_tmp_word *wd, long columnwidth);
 
 /* ---- fonts and widths ---- */
 
@@ -638,6 +642,8 @@ static struct textps_slurp *InitWordSlurper(struct textview *txtv)
     slurp->runs.r = (struct textps_stylerun *) malloc(sizeof(struct textps_stylerun) * slurp->runs.size);
     slurp->runs.num = 0;
     slurp->skipped = 0;
+    slurp->footnotenumber = 0;
+    slurp->notesok = FALSE;
     slurp->history = NULL;
 
     slurp->stylestack_num = 0;
@@ -686,31 +692,91 @@ static void GrowLetters(struct textps_slurp *slurp, long need)
     }
 }
 
-/* Classifies the inset in the current view environment: returns TRUE if
-   it is a page break. Nothing is created for any other kind of inset. */
-static boolean InsetIsPageBreak(struct textps_slurp *slurp, struct viewref *vref, struct textview_insetdata *insdat)
+/* Finds the "text" interface of the inset in the current view
+   environment. Views are created only for the kinds that have one (notes
+   and their look-alikes); a page break needs no view. Returns FALSE for
+   any other inset. */
+static boolean InsetTextInterface(struct textps_slurp *slurp, struct viewref *vref, struct textview_insetdata *insdat)
 {
     struct view *v = NULL;
     struct textview_insetdata *dat;
     struct textview *parview = slurp->lexers[slurp->lexernum].txtv;
+    char *vt;
 
     if (vref == NULL)
 	return FALSE;
+    vt = vref->viewType;
     v = (struct view *) dictionary_LookUp(parview, (char *) vref);
+    if (v == NULL && vt != NULL && parview != NULL
+	&& (strcmp(vt, "fnotev") == 0 || strcmp(vt, "texttagv") == 0 || strcmp(vt, "textrefv") == 0
+	    || strcmp(vt, "bpv") == 0 || strcmp(vt, "headrtv") == 0)) {
+	v = (struct view *) matte_Create(vref, (struct view *) parview);
+	if (v != NULL) {
+	    dictionary_Insert(parview, (char *) vref, (char *) v);
+	    viewref_AddObserver(vref, parview);
+	}
+	else
+	    dictionary_Insert(parview, (char *) vref, (char *) textview_UNKNOWNVIEW);
+    }
     if (v != NULL && v != (struct view *) textview_UNKNOWNVIEW) {
 	dat = (struct textview_insetdata *) view_GetDevPrintInterface(v, "text");
-	if (dat != NULL && dat->type == textview_NewPage) {
+	if (dat != NULL) {
 	    *insdat = *dat;
 	    return TRUE;
 	}
 	return FALSE;
     }
-    if (vref->viewType != NULL && strcmp(vref->viewType, "bpv") == 0) {
+    if (vt != NULL && strcmp(vt, "bpv") == 0) {
 	insdat->type = textview_NewPage;
-	insdat->u.NewPage = NULL;
+	insdat->u.NewPage.view = NULL;
+	insdat->u.NewPage.haspagenum = 0;
+	insdat->u.NewPage.pagenum = 0;
 	return TRUE;
     }
     return FALSE;
+}
+
+/* The style of a footnote reference mark in the body: raised, and
+   smaller than the surrounding text. If the mark sits inside a
+   one-character "footnote" style, that style's own effects are undone. */
+static struct style *MagicFootnoteStyle(struct textps_slurp *slurp)
+{
+    static struct style *sty = NULL;
+    struct textps_style *tmpsty = NULL;
+    long val;
+    enum style_FontSize RefBasis;
+    struct style *prevsty;
+    char *name;
+
+    if (sty == NULL) {
+	sty = style_New();
+	style_SetName(sty, "footnotebody");
+	style_SetFontScript(sty, style_PreviousScriptMovement, -6, style_Points);
+    }
+    if (slurp->stylestack_num > 0)
+	tmpsty = slurp->stylestack[slurp->stylestack_num - 1];
+    if (tmpsty != NULL
+	&& tmpsty->pushtype == textps_pushtype_Style
+	&& tmpsty->env != NULL
+	&& tmpsty->env->type == environment_Style
+	&& tmpsty->env->data.style != NULL
+	&& environment_GetLength(tmpsty->env) == 1
+	&& (name = style_GetName(tmpsty->env->data.style)) != NULL
+	&& strcmp(name, "footnote") == 0) {
+	prevsty = tmpsty->env->data.style;
+	if (style_IsOverBarAdded(prevsty))
+	    style_RemoveOverBar(sty);
+	else
+	    style_UseOldOverBar(sty);
+	style_GetFontSize(prevsty, &RefBasis, &val);
+	val = (-val) - 4;
+	style_SetFontSize(sty, style_PreviousFontSize, val);
+    }
+    else {
+	style_UseOldOverBar(sty);
+	style_SetFontSize(sty, style_PreviousFontSize, -4);
+    }
+    return sty;
 }
 
 /* Brings one more word into the slurp buffer. */
@@ -763,7 +829,7 @@ static void SlurpWord(struct textps_slurp *slurp)
 	wordpt = &slurp->tmpwords[thisword];
 	wordpt->placeholder = 0;
 	wordpt->inset.type = textview_Header;
-	wordpt->inset.u.NewPage = NULL;
+	wordpt->inset.u.NewPage.view = NULL;
 	hidden = FALSE;
 	breakable = 0;
 
@@ -785,13 +851,57 @@ static void SlurpWord(struct textps_slurp *slurp)
 		wordpt->width = 0;
 		wordpt->spaces = 0;
 	    }
-	    else if (InsetIsPageBreak(slurp, vref, &insdat)) {
+	    else if (InsetTextInterface(slurp, vref, &insdat)) {
 		wordpt->start = wordflag_Spec;
 		wordpt->len = 0;
 		wordpt->width = 0;
 		wordpt->spaces = 0;
 		wordpt->inset = insdat;
-		breakable = 4;
+		wordpt->run = slurp->curstyle->runnum;
+		wordpt->style = slurp->curstyle;
+		switch (insdat.type) {
+		    case textview_NewPage:
+			breakable = 4;
+			break;
+		    case textview_Header:
+			if (slurp->notesok)
+			    breakable = 1;
+			else
+			    hidden = TRUE;
+			break;
+		    case textview_Footnote:
+			if (slurp->notesok) {
+			    /* the word itself is a mark: a raised number in the
+			       body, from a lexer pushed on top of the text */
+			    struct style *styx = MagicFootnoteStyle(slurp);
+			    struct textps_lexstate_text *nlex;
+
+			    slurp->footnotenumber++;
+			    wordpt->footnotenumber = slurp->footnotenumber;
+			    wordpt->breakable = 0;
+			    slurp->numwords++;
+			    nlex = AddNewLexer(slurp);
+			    nlex->type = textps_lexer_CharArray;
+			    nlex->str = (char *) malloc(16);
+			    snprintf(nlex->str, 16, "%d", slurp->footnotenumber);
+			    nlex->sty = styx;
+			    nlex->len = strlen(nlex->str);
+			    InitLexer(slurp, nlex);
+			    return;
+			}
+			/* not top level: no room for notes, and no mark */
+			hidden = TRUE;
+			break;
+		    default:
+			/* anchors and anything else that prints nothing */
+			hidden = TRUE;
+			break;
+		}
+		if (hidden) {
+		    wordpt->start = slurp->letters_pt;
+		    wordpt->inset.type = textview_Header;
+		    wordpt->inset.u.NewPage.view = NULL;
+		}
 	    }
 	    else {
 		/* cannot be printed here: a placeholder line stands in */
@@ -993,7 +1103,7 @@ static int PurgeSlurpedWords(struct textps_slurp *slurp, int eattoword)
 
 /* ---- line breaking ---- */
 
-static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long columnwidth, int *wordatptr, boolean firstlineinpara, boolean *lastlineinparaptr, int *breakableptr, int *eattowordptr)
+static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long columnwidth, int *wordatptr, boolean firstlineinpara, boolean *lastlineinparaptr, int *breakableptr, int *eattowordptr, struct textps_simple_layout_state *stat)
 {
     int wordat;
     boolean lastlineinpara;
@@ -1305,6 +1415,8 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    ln->words[lix].xpos = wix + wd->tmppos;
 	    ln->words[lix].run = wd->run;
 	    ln->words[lix].width = wd->width;
+	    if (wd->start == wordflag_Spec && wd->inset.type == textview_Footnote && stat != NULL)
+		AddFootnote(stat, wd, columnwidth);
 	    lix++;
 	}
     }
@@ -1502,9 +1614,383 @@ static void Layout_Free(struct textps_layout *ly)
     free(ly);
 }
 
+/* ---- notes ---- */
+
+/* ---- closing and reopening notes ---- */
+
+/* an EnumerateEnvironments callback: notes that are open */
+static boolean RecordOpenNote(struct textps_openlist *ol, struct text *text, long pos, struct environment *env)
+{
+    struct viewref *vr;
+    char *name;
+
+    if (env->type != environment_View)
+	return FALSE;
+    vr = env->data.viewref;
+    if (vr == NULL || vr->dataObject == NULL)
+	return FALSE;
+    name = class_GetTypeName(vr->dataObject);
+    if (name == NULL || !class_IsTypeByName(name, "fnote"))
+	return FALSE;
+    if (!fnote_IsOpen((struct fnote *) vr->dataObject))
+	return FALSE;
+    if (ol->numopen >= ol->openalloc) {
+	ol->openalloc = ol->openalloc ? ol->openalloc * 2 : 8;
+	ol->open = (struct textps_openrec *) realloc(ol->open, sizeof(struct textps_openrec) * ol->openalloc);
+    }
+    ol->open[ol->numopen].note = vr->dataObject;
+    ol->open[ol->numopen].owner = text;
+    ol->numopen++;
+    return FALSE;
+}
+
+/* Closes every note in text (an open note is part of the text's own
+   characters, which layout must not see), remembering which were open
+   and whether the text counted as modified. */
+static void CloseNotes(struct textps_openlist *ol, struct text *text)
+{
+    if (ol->numowners >= ol->owneralloc) {
+	ol->owneralloc = ol->owneralloc ? ol->owneralloc * 2 : 8;
+	ol->owners = (struct textps_ownerrec *) realloc(ol->owners, sizeof(struct textps_ownerrec) * ol->owneralloc);
+    }
+    ol->owners[ol->numowners].owner = text;
+    ol->owners[ol->numowners].modified = text_GetModified(text);
+    ol->numowners++;
+    text_EnumerateEnvironments(text, 0, text_GetLength(text), (procedure) RecordOpenNote, (void *) ol);
+    fnote_CloseAll(text);
+}
+
+/* Reopens the notes that CloseNotes closed, last first, and restores the
+   modified state of the texts. */
+static void ReopenNotes(struct textps_openlist *ol)
+{
+    int ix;
+
+    for (ix = ol->numopen - 1; ix >= 0; ix--)
+	fnote_Open((struct fnote *) ol->open[ix].note, ol->open[ix].owner);
+    for (ix = ol->numowners - 1; ix >= 0; ix--)
+	text_RestoreModified(ol->owners[ix].owner, ol->owners[ix].modified);
+    if (ol->open)
+	free(ol->open);
+    if (ol->owners)
+	free(ol->owners);
+    ol->open = NULL;
+    ol->owners = NULL;
+    ol->numopen = ol->numowners = 0;
+}
+
+static struct textps_simple_layout_state *SimpleLayoutTextInit(void)
+{
+    struct textps_simple_layout_state *stat;
+
+    stat = (struct textps_simple_layout_state *) malloc(sizeof(struct textps_simple_layout_state));
+    stat->slurp = InitWordSlurper(NULL);
+    stat->footnotes = NULL;
+    stat->owned = NULL;
+    stat->numowned = 0;
+    stat->ownedsize = 0;
+    memset(&stat->reopen, 0, sizeof(stat->reopen));
+    return stat;
+}
+
+/* A layout of the lines of the notes so far, at layoutwidth points.
+   With isnew, the text txtv (if any) and the string prependstring (if
+   any, in prependstyle, laid out ahead of the text) are added after
+   what is there. Without it, the words still pending are laid out
+   again, as when the column width changes. prependstring is freed by
+   the layout. */
+static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct textview *txtv, boolean isnew, long layoutwidth, char *prependstring, struct style *prependstyle)
+{
+    struct textps_slurp *slurp = stat->slurp;
+    struct textps_layout *ly;
+    struct textps_line *ln;
+    boolean lastlineinpara, firstlineinpara;
+    int wordat, breakable, eattoword, newwordat;
+    boolean newlastline;
+
+    if (!isnew && slurp->numwords == 0) {
+	if (stat->footnotes != NULL) {
+	    Layout_Free(stat->footnotes);
+	    stat->footnotes = NULL;
+	}
+	return;
+    }
+
+    if (!isnew || stat->footnotes == NULL) {
+	if (stat->footnotes != NULL)
+	    Layout_Free(stat->footnotes);
+	stat->footnotes = Layout_New();
+    }
+    ly = stat->footnotes;
+
+    lastlineinpara = TRUE;
+    firstlineinpara = TRUE;
+    if (isnew) {
+	wordat = slurp->numwords;
+	if (wordat > 0)
+	    slurp->tmpwords[wordat - 1].breakable = 2;	/* the previous note ended a line */
+	if (txtv != NULL) {
+	    struct textps_lexstate_text *clex = AddNewLexer(slurp);
+
+	    clex->type = textps_lexer_Text;
+	    clex->txt = (struct text *) view_GetDataObject((struct view *) txtv);
+	    clex->txtv = txtv;
+	    clex->len = text_GetLength(clex->txt);
+	    InitLexer(slurp, clex);
+	}
+	if (prependstring != NULL) {
+	    struct textps_lexstate_text *clex = AddNewLexer(slurp);
+
+	    clex->type = textps_lexer_CharArray;
+	    clex->str = prependstring;
+	    clex->sty = prependstyle;
+	    clex->len = strlen(prependstring);
+	    InitLexer(slurp, clex);
+	}
+    }
+    else
+	wordat = 0;
+
+    for (;;) {
+	newwordat = wordat;
+	newlastline = lastlineinpara;
+	ln = LayoutOneLine(slurp, layoutwidth, &newwordat, firstlineinpara, &newlastline, &breakable, &eattoword, NULL);
+	ln->clipline = (-1);
+	ln->colnum = 0;
+	wordat = newwordat;
+	lastlineinpara = newlastline;
+	if (ly->numlines >= ly->lines_size) {
+	    ly->lines_size *= 2;
+	    ly->lines = (struct textps_line **) realloc(ly->lines, sizeof(struct textps_line *) * ly->lines_size);
+	}
+	ly->lines[ly->numlines] = ln;
+	ly->numlines++;
+	firstlineinpara = lastlineinpara;
+	if (breakable >= 3)
+	    break;
+    }
+}
+
+static void SimpleLayoutTextFinal(struct textps_simple_layout_state *stat)
+{
+    int ix;
+
+    FinalizeWordSlurper(stat->slurp);
+    stat->slurp = NULL;
+    if (stat->footnotes != NULL) {
+	Layout_Free(stat->footnotes);
+	stat->footnotes = NULL;
+    }
+    for (ix = 0; ix < stat->numowned; ix++)
+	textview_Destroy(stat->owned[ix]);
+    if (stat->owned != NULL)
+	free(stat->owned);
+    free(stat);
+}
+
+static void AddFootnote(struct textps_simple_layout_state *stat, struct textps_tmp_word *wd, long columnwidth)
+{
+    struct view *fv = (struct view *) wd->inset.u.Footnote;
+    struct dataobject *fn;
+    struct textview *tv;
+    char *numbuf;
+    static struct style *fstyle = NULL;
+
+    if (fv == NULL)
+	return;
+    fn = view_GetDataObject(fv);
+    if (fn == NULL)
+	return;
+    if (fstyle == NULL) {
+	fstyle = style_New();
+	style_SetName(fstyle, "footnotetag");
+	style_SetFontSize(fstyle, style_PreviousFontSize, -4);
+	style_SetFontScript(fstyle, style_PreviousScriptMovement, -6, style_Points);
+    }
+    numbuf = (char *) malloc(24);
+    snprintf(numbuf, 24, "%ld", wd->footnotenumber);
+    tv = (struct textview *) class_NewObject("textview");
+    if (tv == NULL) {
+	free(numbuf);
+	return;
+    }
+    view_SetDataObject((struct view *) tv, fn);
+    if (stat->numowned >= stat->ownedsize) {
+	stat->ownedsize = stat->ownedsize ? stat->ownedsize * 2 : 8;
+	stat->owned = (struct textview **) realloc(stat->owned, sizeof(struct textview *) * stat->ownedsize);
+    }
+    stat->owned[stat->numowned++] = tv;
+    CloseNotes(&stat->reopen, (struct text *) fn);
+    SimpleLayoutText(stat, tv, TRUE, columnwidth, numbuf, fstyle);
+}
+
+/* deletes the lines from endln on, and the words they came from */
+static void DeleteLinesFromFootThing(struct textps_simple_layout_state *stat, long endln)
+{
+    struct textps_slurp *slurp = stat->slurp;
+    struct textps_line *ln;
+    int eatat, ix;
+    long eatletterat;
+    long lx;
+
+    if (stat->footnotes == NULL || endln >= stat->footnotes->numlines)
+	return;
+    ln = stat->footnotes->lines[endln];
+    eatat = ln->firstword - slurp->wordseaten;
+    if (eatat < 0)
+	eatat = 0;
+    eatletterat = (-1);
+    for (ix = eatat; ix < slurp->numwords; ix++)
+	if (slurp->tmpwords[ix].start >= 0) {
+	    eatletterat = slurp->tmpwords[ix].start;
+	    break;
+	}
+    if (eatletterat >= 0)
+	slurp->letters_pt = eatletterat;
+    slurp->numwords = eatat;
+    if (eatat > 0)
+	slurp->tmpwords[eatat - 1].breakable = 5;
+    for (lx = endln; lx < stat->footnotes->numlines; lx++) {
+	DestroyLine(stat->footnotes->lines[lx]);
+	stat->footnotes->lines[lx] = NULL;
+    }
+    stat->footnotes->numlines = endln;
+}
+
+/* drops the words of the lines before startln */
+static void DeleteWordsFromFootThing(struct textps_simple_layout_state *stat, long startln)
+{
+    int numtoeat;
+
+    if (startln >= stat->footnotes->numlines)
+	numtoeat = stat->slurp->numwords;
+    else
+	numtoeat = stat->footnotes->lines[startln]->firstword - stat->slurp->wordseaten;
+    PurgeSlurpedWords(stat->slurp, numtoeat);
+}
+
+/* a line with no words: lineflag_Footnote, or 0 for blank space */
+static void AddSpecialLineToLayout(struct textps_layout *dest, long lineflag, long lineheight, long colnum)
+{
+    struct textps_line *destln;
+
+    destln = (struct textps_line *) malloc(sizeof(struct textps_line));
+    destln->colnum = colnum;
+    destln->lineheight = lineheight;
+    destln->baseline = 0;
+    destln->clipline = (-1);
+    destln->firstword = 0;
+    destln->numwords = lineflag;
+    destln->words = NULL;
+    destln->letters = NULL;
+    if (dest->numlines >= dest->lines_size) {
+	dest->lines_size *= 2;
+	dest->lines = (struct textps_line **) realloc(dest->lines, dest->lines_size * sizeof(struct textps_line *));
+    }
+    dest->lines[dest->numlines++] = destln;
+}
+
+/* Copies lines startline..endline-1 of src onto the end of dest, into
+   column colnum. The style runs go onto destrunlist and the copied words
+   refer to them. A line that would pass trimpt (when not negative) from
+   the first copied line is clipped. */
+static void CopyLinesToLayout(struct textps_layout *dest, struct textps_srunlist *destrunlist, struct textps_layout *src, struct textps_srunlist *srcrunlist, long startline, long endline, long colnum, long trimpt)
+{
+    long runnew, lx, wx, sx, letsize, letend, hgtsofar;
+    struct textps_line *destln, *srcln;
+
+    if (destrunlist->size == 0) {
+	destrunlist->size = 4;
+	destrunlist->r = (struct textps_stylerun *) malloc(destrunlist->size * sizeof(struct textps_stylerun));
+	destrunlist->num = 0;
+    }
+    runnew = destrunlist->num;
+
+    hgtsofar = 0;
+    for (lx = startline; lx < endline; lx++) {
+	if (dest->numlines >= dest->lines_size) {
+	    dest->lines_size *= 2;
+	    dest->lines = (struct textps_line **) realloc(dest->lines, dest->lines_size * sizeof(struct textps_line *));
+	}
+	destln = (struct textps_line *) malloc(sizeof(struct textps_line));
+	dest->lines[dest->numlines++] = destln;
+	srcln = src->lines[lx];
+	*destln = *srcln;
+	destln->colnum = colnum;
+	if (trimpt >= 0 && hgtsofar + destln->lineheight > trimpt) {
+	    destln->clipline = trimpt - hgtsofar;
+	    if (destln->clipline < 0)
+		destln->clipline = 0;
+	}
+	hgtsofar += destln->lineheight;
+	if (srcln->numwords > 0) {
+	    destln->words = (struct textps_word *) malloc(srcln->numwords * sizeof(struct textps_word));
+	    letsize = 0;
+	    for (wx = 0; wx < srcln->numwords; wx++) {
+		destln->words[wx] = srcln->words[wx];
+		destln->words[wx].run += runnew;
+		if (destln->words[wx].start >= 0) {
+		    letend = destln->words[wx].start + destln->words[wx].len;
+		    if (letend > letsize)
+			letsize = letend;
+		}
+	    }
+	    destln->letters = (char *) malloc(letsize > 0 ? letsize : 1);
+	    if (letsize)
+		memcpy(destln->letters, srcln->letters, letsize);
+	}
+	else {
+	    destln->words = NULL;
+	    destln->letters = NULL;
+	}
+    }
+
+    for (sx = 0; sx < srcrunlist->num; sx++) {
+	if (sx + runnew >= destrunlist->size) {
+	    destrunlist->size *= 2;
+	    destrunlist->r = (struct textps_stylerun *) realloc(destrunlist->r, destrunlist->size * sizeof(struct textps_stylerun));
+	}
+	destrunlist->r[sx + runnew] = srcrunlist->r[sx];
+	destrunlist->num++;
+    }
+}
+
+static struct atom *A_endnotes = NULL;
+
+/* notes at the end instead of the bottom of each page */
+static boolean UseEndnotes(struct textview *txtv)
+{
+    struct dataobject *dobj = view_GetDataObject((struct view *) txtv);
+    struct atom *type = NULL;
+    long value = 0;
+
+    if (A_endnotes == NULL)
+	A_endnotes = atom_Intern("endnotes");
+    if (dobj != NULL && dataobject_Get(dobj, A_endnotes, &type, &value))
+	return value != 0;
+    return environ_GetProfileSwitch("Endnotes", FALSE);
+}
+
+/* The heading of the pages of endnotes: bold, 14 pt, flush left. */
+static struct style *NotesHeadingStyle(void)
+{
+    static struct style *sty = NULL;
+
+    if (sty == NULL) {
+	sty = style_New();
+	style_SetName(sty, "notesheading");
+	style_AddNewFontFace(sty, fontdesc_Bold);
+	style_SetFontSize(sty, style_ConstantFontSize, 14);
+	style_SetJustification(sty, style_LeftJustified);
+    }
+    return sty;
+}
+
 /* Lays the text out into the columns the history supplies. *skipped
-   gets the number of insets that were replaced by placeholders. */
-static struct textps_layout *LayoutText(struct textview *txtv, struct textps_layout_history *history, long *skipped)
+   gets the number of insets that were replaced by placeholders. A top
+   level text also lays out its notes: at the foot of the pages that
+   refer to them, or after the text when the endnotes option is on. */
+static struct textps_layout *LayoutText(struct textview *txtv, struct textps_layout_history *history, long *skipped, boolean toplevel)
 {
     int ix;
     struct textps_slurp *slurp;
@@ -1522,6 +2008,10 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     long clipline;
     boolean usethisline;
     long getnextpart;
+    struct textps_simple_layout_state *stat = NULL;
+    boolean useendnotes = FALSE, footsthispage = FALSE;
+    long footlines = 0, footheight = 0, oldfootlines = 0, oldfootheight = 0;
+    long footlimnum = (-1);
 
     ly = Layout_New();
     History_NextColumn(history);	/* the first column */
@@ -1535,9 +2025,16 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 
     slurp = InitWordSlurper(txtv);
     slurp->history = history;
+    if (toplevel) {
+	stat = SimpleLayoutTextInit();
+	CloseNotes(&stat->reopen, (struct text *) view_GetDataObject((struct view *) txtv));
+	slurp->notesok = TRUE;
+	useendnotes = UseEndnotes(txtv);
+    }
 
     while (TRUE) {
 	thiscol = history->cols[history->numcols - 1];
+	footsthispage = (!useendnotes && (thiscol->coltags & textview_coltag_FootNotes));
 	colheight = RESOLUTION * thiscol->h;
 	tmppart = &(thiscol->parts[partnum]);
 	partheightsofar = partheightabove + RESOLUTION * tmppart->height;
@@ -1559,7 +2056,20 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	newwordat = wordat;
 	newlastline = lastlineinpara;
 	clipline = (-1);
-	ln = LayoutOneLine(slurp, colwidth, &newwordat, firstlineinpara, &newlastline, &breakable, &eattoword);
+	ln = LayoutOneLine(slurp, colwidth, &newwordat, firstlineinpara, &newlastline, &breakable, &eattoword, stat);
+	oldfootlines = footlines;
+	oldfootheight = footheight;
+	if (stat == NULL || stat->footnotes == NULL)
+	    footlines = 0;
+	else
+	    footlines = stat->footnotes->numlines;
+	if (footlines > oldfootlines) {
+	    for (ix = oldfootlines; ix < footlines; ix++) {
+		if (ix == 0)
+		    footheight += textps_FootnoteGap * RESOLUTION;	/* room for the rule */
+		footheight += stat->footnotes->lines[ix]->lineheight;
+	    }
+	}
 
 	usethisline = TRUE;
 	getnextpart = 0;
@@ -1614,6 +2124,47 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    }
 	}
 
+	/* the notes would collide with this line */
+	if (footsthispage && usethisline && footlines
+	    && colypos + ln->lineheight >= colheight - footheight) {
+	    if ((partnum == 0 && colypos == 0)
+		|| (footlimnum < 0
+		    && (colheight - (colypos + oldfootheight) > 2 * 72 * RESOLUTION)
+		    && (colypos + ln->lineheight + textps_FootnoteGap * RESOLUTION + stat->footnotes->lines[0]->lineheight) < colheight)) {
+		/* Keep the line and cut the notes: leave a grace distance (3 in
+		   for the first line of a column, 1 in otherwise, at least a
+		   line) between the line and the notes, and at least one note
+		   line. The rest of the notes goes on to the next column. */
+		long grace, footsofar;
+		int flx;
+
+		if (partnum == 0 && colypos == 0)
+		    grace = 3 * 72 * RESOLUTION;
+		else
+		    grace = 1 * 72 * RESOLUTION;
+		if (grace < ln->lineheight)
+		    grace = ln->lineheight;
+		grace = colypos + grace;
+		footsofar = textps_FootnoteGap * RESOLUTION;
+		for (flx = 0;
+		     flx < footlines && grace + footsofar + stat->footnotes->lines[flx]->lineheight < colheight;
+		     flx++)
+		    footsofar += stat->footnotes->lines[flx]->lineheight;
+		if (flx == 0) {
+		    footsofar += stat->footnotes->lines[flx]->lineheight;
+		    flx++;
+		}
+		if (footlimnum < 0) {
+		    footheight = footsofar;
+		    footlimnum = flx;
+		}
+	    }
+	    else {
+		breakable = 3;
+		usethisline = FALSE;
+	    }
+	}
+
 	if (usethisline) {
 	    ln->clipline = clipline;
 	    ln->colnum = history->numcols - 1;
@@ -1633,8 +2184,13 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    wordat -= PurgeSlurpedWords(slurp, eattoword);
 	    firstlineinpara = lastlineinpara;
 	}
-	else
+	else {
 	    DestroyLine(ln);
+	    footlines = oldfootlines;
+	    footheight = oldfootheight;
+	    if (stat != NULL)
+		DeleteLinesFromFootThing(stat, footlines);
+	}
 
 	if (breakable >= 3 || getnextpart > 0) {
 	    if (breakable < 3 && partnum + getnextpart < thiscol->numparts) {
@@ -1644,8 +2200,29 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		}
 	    }
 	    else {
+		/* end of the column: set out the notes that belong on this page */
+		if (footsthispage && footheight > 0) {
+		    long gapwid, trimpt;
+
+		    if (footlimnum < 0)
+			footlimnum = stat->footnotes->numlines;
+		    footheight = 0;
+		    for (ix = 0; ix < footlimnum; ix++)
+			footheight += stat->footnotes->lines[ix]->lineheight;
+		    gapwid = (colheight - colypos) - footheight;
+		    if (gapwid < textps_FootnoteGap * RESOLUTION)
+			gapwid = textps_FootnoteGap * RESOLUTION;
+		    AddSpecialLineToLayout(ly, lineflag_Footnote, gapwid, history->numcols - 1);
+		    trimpt = colheight - (gapwid + colypos);
+		    if (trimpt < 0)
+			trimpt = 0;
+		    CopyLinesToLayout(ly, &(slurp->runs), stat->footnotes, &(stat->slurp->runs), 0, footlimnum, history->numcols - 1, trimpt);
+		    DeleteWordsFromFootThing(stat, footlimnum);
+		}
+
 		if (breakable == 5)
 		    break;
+
 		/* on to the next column; a page break skips to a PageBreak column */
 		do {
 		    thiscol = History_NextColumn(history);
@@ -1657,8 +2234,65 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		partnum = 0;
 		partheightabove = 0;
 		colypos = 0;
+
+		/* the notes that did not fit are laid out again at this column's width */
+		footlimnum = (-1);
+		footlines = 0;
+		footheight = 0;
+		if (stat != NULL) {
+		    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL);
+		    if (stat->footnotes != NULL) {
+			footlines = stat->footnotes->numlines;
+			for (ix = 0; ix < stat->footnotes->numlines; ix++) {
+			    if (ix == 0)
+				footheight += RESOLUTION * textps_FootnoteGap;
+			    footheight += stat->footnotes->lines[ix]->lineheight;
+			}
+		    }
+		}
 	    }
 	    extraparts = 0;
+	}
+    }
+
+    /* Notes still waiting after the text: endnotes, and notes that did
+       not fit on the last page. Each extra column starts a new page; the
+       first one of endnotes begins with a heading. */
+    if (stat != NULL) {
+	boolean heading = useendnotes;
+	struct textps_simple_layout_state *hstat = NULL;
+
+	while (stat->slurp->numwords > 0) {
+	    long footypos, headheight = 0, nl;
+
+	    thiscol = History_NextColumn(history);
+	    if (!thiscol)
+		break;
+	    colheight = RESOLUTION * thiscol->h;
+	    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL);
+	    if (stat->footnotes == NULL || stat->footnotes->numlines == 0)
+		break;
+	    if (heading) {
+		heading = FALSE;
+		hstat = SimpleLayoutTextInit();
+		SimpleLayoutText(hstat, NULL, TRUE, thiscol->w, strdup("Notes"), NotesHeadingStyle());
+		for (nl = 0; nl < hstat->footnotes->numlines; nl++)
+		    headheight += hstat->footnotes->lines[nl]->lineheight;
+		CopyLinesToLayout(ly, &(slurp->runs), hstat->footnotes, &(hstat->slurp->runs), 0, hstat->footnotes->numlines, history->numcols - 1, -1);
+		AddSpecialLineToLayout(ly, 0, 6 * RESOLUTION, history->numcols - 1);
+		headheight += 6 * RESOLUTION;
+		SimpleLayoutTextFinal(hstat);
+	    }
+	    footypos = headheight;
+	    for (footlimnum = 0; footlimnum < stat->footnotes->numlines; footlimnum++) {
+		if (footypos + stat->footnotes->lines[footlimnum]->lineheight >= colheight)
+		    break;
+		footypos += stat->footnotes->lines[footlimnum]->lineheight;
+	    }
+	    if (footlimnum == 0)
+		footlimnum++;
+	    CopyLinesToLayout(ly, &(slurp->runs), stat->footnotes, &(stat->slurp->runs), 0, footlimnum, history->numcols - 1, colheight - headheight);
+	    DeleteWordsFromFootThing(stat, footlimnum);
 	}
     }
 
@@ -1669,6 +2303,10 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     if (skipped)
 	*skipped = slurp->skipped;
     FinalizeWordSlurper(slurp);
+    if (stat != NULL) {
+	ReopenNotes(&stat->reopen);
+	SimpleLayoutTextFinal(stat);
+    }
     return ly;
 }
 
@@ -1724,7 +2362,105 @@ static void DrawPlaceholder(struct printdev *d, double x, double y, double w, in
 
 /* Draws the lines of one column, starting at line startline; returns
    the index of the first line after it. */
-static long PrintColumn(struct printdev *d, long startline, struct textps_layout *ly, long colnum, struct textps_layout_column *col)
+/* What changes as a document is printed page by page: the number of the
+   next page, and the strings of the running header and footer (index 0
+   and 1; left, centre and right). */
+struct textps_pagestate {
+    long nextpagenum;
+    char *strings[2][3];
+};
+
+/* A page break with a number, or a header or footer, met while a column
+   is printed. */
+static void HandleSpecWord(struct textps_pagestate *ps, struct textps_word *w)
+{
+    int part, haspage, which;
+    char *str;
+
+    switch (w->inset.type) {
+	case textview_NewPage:
+	    if (w->inset.u.NewPage.haspagenum)
+		ps->nextpagenum = w->inset.u.NewPage.pagenum;
+	    break;
+	case textview_Header:
+	    if (w->inset.u.Header.func == NULL)
+		break;
+	    which = w->inset.u.Header.isfooter ? 1 : 0;
+	    for (part = 0; part < 3; part++) {
+		/* a part left empty keeps what was there; "$blank" clears it */
+		str = (*w->inset.u.Header.func)(w->inset.u.Header.rock, part, &haspage);
+		if (str != NULL) {
+		    free(ps->strings[which][part]);
+		    ps->strings[which][part] = str;
+		}
+	    }
+	    break;
+	default:
+	    break;
+    }
+}
+
+/* Draws the three parts of the running header (which 0) or footer
+   (which 1): 10 pt Times, baselines 36 pt from the page edge, left part
+   at the left margin, centre part centred on the page, right part ending
+   at the right margin. */
+static void DrawHeaderFooter(struct printdev *d, struct textps_pagestate *ps, int which, long width, long height, long pagenum)
+{
+    struct printfont *f = FontFor("andy", printfont_PLAIN);
+    double y = which ? 36.0 : (double) height - 36.0;
+    double left = textps_DefaultMargin, right = (double) width - textps_DefaultMargin;
+    char num[24];
+    int part;
+    boolean any = FALSE;
+
+    for (part = 0; part < 3; part++)
+	if (ps->strings[which][part] != NULL && ps->strings[which][part][0] != '\0')
+	    any = TRUE;
+    if (!any)
+	return;
+    snprintf(num, sizeof(num), "%ld", pagenum);
+    printdev_Save(d);
+    printdev_ClipRect(d, left, y - 6.0, right - left, 20.0);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_SetFont(d, f, 10.0);
+    for (part = 0; part < 3; part++) {
+	char *str = ps->strings[which][part], *buf, *q;
+	size_t n, cap;
+	double w, x;
+
+	if (str == NULL || str[0] == '\0')
+	    continue;
+	cap = strlen(str) * strlen(num) + 1;
+	buf = (char *) malloc(cap);
+	if (buf == NULL)
+	    continue;
+	q = buf;
+	for (n = 0; str[n] != '\0'; n++) {
+	    unsigned char c = (unsigned char) str[n];
+
+	    if (c == (unsigned char) textview_PAGENUMCHAR) {
+		strcpy(q, num);
+		q += strlen(num);
+	    }
+	    else if (c >= 32 && c != 127)
+		*q++ = (char) c;
+	}
+	*q = '\0';
+	w = printfont_StringWidth(f, buf, (long) (q - buf), 10.0);
+	if (part == 0)
+	    x = left;
+	else if (part == 1)
+	    x = ((double) width - w) / 2.0;
+	else
+	    x = right - w;
+	if (q > buf)
+	    printdev_ShowText(d, x, y, buf, (long) (q - buf));
+	free(buf);
+    }
+    printdev_Restore(d);
+}
+
+static long PrintColumn(struct printdev *d, long startline, struct textps_layout *ly, long colnum, struct textps_layout_column *col, struct textps_pagestate *ps)
 {
     long lx, wx;
     long tmp, tmp2, miscflags;
@@ -1761,6 +2497,15 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 	    printdev_ClipRect(d, 0.0, ToPS(pageposy - tlin->clipline), (double) col->x + (double) col->w + 1000.0, ToPS(tlin->clipline));
 	}
 
+	if (tlin->numwords == lineflag_Footnote) {
+	    /* the rule above the notes: 72 pt long, just above the bottom of the gap line */
+	    double ry = ToPS(pageposy - tlin->lineheight) + 1.0;
+
+	    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+	    st.r = st.g = st.b = 0.0;
+	    DrawRule(d, ToPS(pageposx), ToPS(pageposx) + 72.0, ry, 1.0);
+	}
+
 	for (wx = 0; wx < tlin->numwords; wx++) {
 	    srun = &ly->runs.r[tlin->words[wx].run];
 	    y = ToPS(pageposy - (tlin->baseline + srun->baselineoffset));
@@ -1770,6 +2515,8 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 	    if (tlin->words[wx].start < 0) {
 		if (tlin->words[wx].start == wordflag_Tab)
 		    miscflags = 0;	/* underlines break at tabs */
+		else if (tlin->words[wx].start == wordflag_Spec && ps != NULL)
+		    HandleSpecWord(ps, &tlin->words[wx]);
 	    }
 	    else if (tlin->words[wx].placeholder) {
 		DrawPlaceholder(d, ToPS(pageposx + tlin->words[wx].xpos), y, ToPS(tlin->words[wx].width), srun->fontsize, tlin->letters + tlin->words[wx].start, tlin->words[wx].len);
@@ -1901,21 +2648,6 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
     return lx;
 }
 
-/* The default page number, "- N -", centred at the bottom of the page.
-   Kept separate so that running footers can replace it. */
-static void DrawDefaultFooter(struct printdev *d, long width, long pagenum)
-{
-    char buf[40];
-    struct printfont *f = FontFor("andy", printfont_PLAIN);
-    double w;
-
-    snprintf(buf, sizeof(buf), "- %ld -", pagenum);
-    w = printfont_StringWidth(f, buf, (long) strlen(buf), 10.0);
-    printdev_SetRGB(d, 0.0, 0.0, 0.0);
-    printdev_SetFont(d, f, 10.0);
-    printdev_ShowText(d, ((double) width - w) / 2.0, 36.0, buf, (long) strlen(buf));
-}
-
 /* ---- the textview methods ---- */
 
 static struct atom *A_skipped = NULL;
@@ -1927,6 +2659,7 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
     struct textps_layout_history *history;
     struct dataobject *dobj;
     long colnum, lx, pagenum, margin, skipped = 0;
+    struct textps_pagestate ps;
 
     if (A_skipped == NULL)
 	A_skipped = atom_Intern("printinsetsskipped");
@@ -1942,28 +2675,60 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
     history = History_New(width, height);
     History_PushNewPlan(history, layoutplan);
 
-    ly = LayoutText(self, history, &skipped);
+    ly = LayoutText(self, history, &skipped, TRUE);
+
+    memset(&ps, 0, sizeof(ps));
+    ps.nextpagenum = 1;
+    /* Without a footer of its own a document gets "- N -" at the foot of
+       every page. A document that has a footer object anywhere gets no
+       default at all, so a title page before the object stays clean. */
+    {
+	boolean anyfooter = FALSE;
+	long ix, wx;
+
+	for (ix = 0; ix < ly->numlines && !anyfooter; ix++)
+	    for (wx = 0; wx < ly->lines[ix]->numwords; wx++) {
+		struct textps_word *w = &ly->lines[ix]->words[wx];
+
+		if (w->start == wordflag_Spec && w->inset.type == textview_Header && w->inset.u.Header.isfooter)
+		    anyfooter = TRUE;
+	    }
+	if (!anyfooter) {
+	    char dflt[8];
+
+	    snprintf(dflt, sizeof(dflt), "- %c -", textview_PAGENUMCHAR);
+	    ps.strings[1][1] = NewString(dflt);
+	}
+    }
 
     if (ly->numlines <= 0) {
 	/* an empty text prints one blank page */
 	print_NewPage(print_UsualPageNumbering);
-	DrawDefaultFooter(d, width, 1);
+	DrawHeaderFooter(d, &ps, 1, width, height, 1);
     }
     else {
 	lx = 0;
 	colnum = 0;
-	pagenum = 1;
 	while (lx < ly->numlines && colnum < history->numcols) {
-	    print_NewPage(print_UsualPageNumbering);
+	    pagenum = ps.nextpagenum;
+	    ps.nextpagenum = pagenum + 1;	/* a break with a number may change it below */
+	    print_NewPage(pagenum);
+	    DrawHeaderFooter(d, &ps, 0, width, height, pagenum);
 	    while (lx < ly->numlines && colnum < history->numcols) {
-		lx = PrintColumn(d, lx, ly, colnum, history->cols[colnum]);
+		lx = PrintColumn(d, lx, ly, colnum, history->cols[colnum], &ps);
 		colnum++;
 		if (colnum < history->numcols && (history->cols[colnum]->coltags & textview_coltag_NewPage))
 		    break;
 	    }
-	    DrawDefaultFooter(d, width, pagenum);
-	    pagenum++;
+	    DrawHeaderFooter(d, &ps, 1, width, height, pagenum);
 	}
+    }
+    {
+	int wh, pt;
+
+	for (wh = 0; wh < 2; wh++)
+	    for (pt = 0; pt < 3; pt++)
+		free(ps.strings[wh][pt]);
     }
 
     dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), skipped);
@@ -1987,9 +2752,9 @@ void textview__PrintDevRect(struct textview *self, struct printdev *d, long widt
     history = History_New(width, height);
     History_PushNewPlan(history, layoutplan);
 
-    ly = LayoutText(self, history, NULL);
+    ly = LayoutText(self, history, NULL, FALSE);
     if (history->numcols > 0)
-	PrintColumn(d, 0, ly, 0, history->cols[0]);
+	PrintColumn(d, 0, ly, 0, history->cols[0], NULL);
 
     Layout_Free(ly);
     History_Free(history);
@@ -2019,7 +2784,7 @@ void textview__DesiredPrintSize(struct textview *self, long width, long height, 
     layoutplan = CreateColumnPlan(0, 100000, width, 100000, 0);
     history = History_New(width, 100000);
     History_PushNewPlan(history, layoutplan);
-    ly = LayoutText(self, history, NULL);
+    ly = LayoutText(self, history, NULL, FALSE);
     for (lx = 0; lx < ly->numlines; lx++)
 	total += ly->lines[lx]->lineheight;
     *dh = (total + RESOLUTION - 1) / RESOLUTION;

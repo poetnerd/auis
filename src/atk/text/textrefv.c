@@ -41,6 +41,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <envrment.ih>
 #include <texttag.ih>
 #include <fontdesc.ih>
+#include <txtvpse.h>
 #include <textrefv.eh>
 static boolean findtag(struct textrefv *self, struct text *text, long pos, struct environment *env);
 
@@ -136,4 +137,18 @@ boolean textrefv__InitializeObject(struct classheader *classID, struct textrefv 
 boolean textrefv__InitializeClass(struct classheader *classID)
 {   
     return TRUE;
+}
+
+/* The text printer's interface: an anchor that prints nothing and takes no room.
+   (the marks of other kinds of note inherit from fnotev and must say so
+   themselves). */
+void *textrefv__GetDevPrintInterface(struct textrefv *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_TextRef;
+    data.u.Footnote = NULL;
+    return (void *) &data;
 }

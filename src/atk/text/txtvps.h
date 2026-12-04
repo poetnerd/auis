@@ -13,6 +13,9 @@
 
 /* special word types (the start field of a word) */
 #define wordflag_Tab  (-1)
+#define textps_FootnoteGap (18)	/* points between the text and the notes */
+#define lineflag_Footnote (-1)	/* numwords of the rule line above the notes */
+
 #define wordflag_Spec (-3)	/* a textview_insetdata word; only page breaks so far */
 
 struct textps_word {
@@ -32,6 +35,7 @@ struct textps_tmp_word {
     long spaces;
     long tmppos, tmptabnum;
     int breakable;		/* 0 no, 1 may, 2 end of line, 3 end of column, 4 end of page, 5 end of file */
+    long footnotenumber;	/* footnote words */
     int placeholder;
     struct textview_insetdata inset;
 };
@@ -159,7 +163,35 @@ struct textps_slurp {
     int lexernum, lexers_size;
 
     long skipped;		/* insets that could not be printed */
+    int footnotenumber;		/* notes counted so far */
+    boolean notesok;		/* footnote space exists: a top-level text */
     struct textps_layout_history *history;
+};
+
+/* Notes that were open on screen when printing began, and the texts that
+   had notes closed, so that both can be put back. */
+struct textps_openrec {
+    struct dataobject *note;
+    struct text *owner;
+};
+struct textps_ownerrec {
+    struct text *owner;
+    long modified;
+};
+struct textps_openlist {
+    struct textps_openrec *open;
+    int numopen, openalloc;
+    struct textps_ownerrec *owners;
+    int numowners, owneralloc;
+};
+
+/* the notes of a text, laid out as they are met */
+struct textps_simple_layout_state {
+    struct textps_slurp *slurp;
+    struct textps_layout *footnotes;
+    struct textview **owned;	/* temporary textviews on the note bodies */
+    int numowned, ownedsize;
+    struct textps_openlist reopen;
 };
 
 #endif
