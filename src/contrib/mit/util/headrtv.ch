@@ -35,6 +35,7 @@ classprocedures:
 overrides:
     PostKeyState(struct keystate *);
     Print(FILE *file,char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
     WantInputFocus(struct view *requestor);
     LinkTree(struct view *parent);
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;

@@ -50,9 +50,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <rect.h>
 
 #include <header.ih>
+#include <txtvpse.h>
 #include <headrtv.eh>
 
 #include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
+#include <stdio.h>
+#include <time.h>
 
 #include <pcompch.ih>
 static void DrawBorder(struct headrtv *self, struct rectangle *vb);
@@ -658,4 +663,191 @@ boolean headrtv__InitializeClass(struct classheader *classID)
     keymap_BindToKey(newKeymap,"\r",tempProc,0);
     InstallHeaderVariables();
     return TRUE;
+}
+
+/* ---- the text printer's interface ---- */
+
+/* The time the printed date fields use: SOURCE_DATE_EPOCH when it is set
+   (so printed output can be reproduced exactly), else now. */
+static struct tm *ExpandTime(void)
+{
+    time_t t;
+    char *e = getenv("SOURCE_DATE_EPOCH");
+
+    t = (e != NULL && *e != '\0') ? (time_t) strtol(e, NULL, 10) : time(NULL);
+    return localtime(&t);
+}
+
+/* Appends what $keywords[ix] stands for to buf (size n). */
+static void KeywordText(int ix, char *buf, size_t n, int *haspage)
+{
+    struct tm *lt = ExpandTime();
+    int h;
+
+    switch (ix) {
+	case 0:		/* 24hourtime */
+	    snprintf(buf, n, "%d:%02d", lt->tm_hour, lt->tm_min);
+	    break;
+	case 1:		/* blank */
+	    buf[0] = '\0';
+	    break;
+	case 2:		/* date */
+	    snprintf(buf, n, "%s %d, %d", months[lt->tm_mon], lt->tm_mday, BASEYEAR + lt->tm_year);
+	    break;
+	case 3:		/* Edate */
+	    snprintf(buf, n, "%d %s %d", lt->tm_mday, months[lt->tm_mon], BASEYEAR + lt->tm_year);
+	    break;
+	case 4:		/* Fdate */
+	    snprintf(buf, n, "%d %s %d", lt->tm_mday, fmonths[lt->tm_mon], BASEYEAR + lt->tm_year);
+	    break;
+	case 5:		/* day */
+	    snprintf(buf, n, "%s", day[lt->tm_wday]);
+	    break;
+	case 6:		/* Fday */
+	    snprintf(buf, n, "%s", fday[lt->tm_wday]);
+	    break;
+	case 7:		/* month */
+	    snprintf(buf, n, "%s", months[lt->tm_mon]);
+	    break;
+	case 8:		/* Fmonth */
+	    snprintf(buf, n, "%s", fmonths[lt->tm_mon]);
+	    break;
+	case 9:		/* page */
+	    snprintf(buf, n, "%c", textview_PAGENUMCHAR);
+	    *haspage = TRUE;
+	    break;
+	case 10:	/* shortyear: the last two digits */
+	    snprintf(buf, n, "%02d", (BASEYEAR + lt->tm_year) % 100);
+	    break;
+	case 11:	/* time: date and time, Unix style */
+	    {
+		time_t t = mktime(lt);
+		char *ct = ctime(&t), *nl;
+
+		snprintf(buf, n, "%s", ct);
+		nl = strchr(buf, '\n');
+		if (nl != NULL)
+		    *nl = '\0';
+	    }
+	    break;
+	case 12:	/* timeofday */
+	    h = lt->tm_hour;
+	    snprintf(buf, n, "%d:%02d %s", (h % 12 == 0) ? 12 : h % 12, lt->tm_min, h >= 12 ? "PM" : "AM");
+	    break;
+	case 13:	/* year */
+	    snprintf(buf, n, "%d", BASEYEAR + lt->tm_year);
+	    break;
+	default:
+	    buf[0] = '\0';
+	    break;
+    }
+}
+
+/* Expands the $ fields of one part of a header or footer: a new
+   malloc'd string. Newlines are dropped; $$ is a dollar sign; the
+   variables from the "headervars" preference (and $chapter, $section)
+   have no text outside troff and print nothing. */
+static char *ExpandHeaderString(char *string, int *haspage)
+{
+    size_t len = strlen(string), cap = len * 2 + 64, used = 0, pos;
+    char *out = (char *) malloc(cap), piece[128];
+    int ix;
+
+    if (out == NULL)
+	return NULL;
+    *haspage = FALSE;
+    out[0] = '\0';
+    for (pos = 0; pos < len; pos++) {
+	char c = string[pos];
+	char *add = NULL;
+	size_t addlen = 0;
+
+	piece[0] = '\0';
+	if (c == '\n')
+	    continue;
+	if (c != '$') {
+	    piece[0] = c;
+	    piece[1] = '\0';
+	    add = piece;
+	}
+	else if (pos + 1 < len && string[pos + 1] == '$') {
+	    piece[0] = '$';
+	    piece[1] = '\0';
+	    add = piece;
+	    pos++;
+	}
+	else {
+	    char *rest = string + pos + 1;
+
+	    for (ix = NKEYWORDS - 1; ix >= 0; ix--)
+		if (strncmp(rest, keywords[ix], strlen(keywords[ix])) == 0)
+		    break;
+	    if (ix >= 0) {
+		KeywordText(ix, piece, sizeof(piece), haspage);
+		add = piece;
+		pos += strlen(keywords[ix]);
+	    }
+	    else {
+		for (ix = hvarcount - 1; ix >= 0; ix--)
+		    if (strncmp(rest, hvars[ix], strlen(hvars[ix])) == 0) {
+			pos += strlen(hvars[ix]);
+			break;
+		    }
+	    }
+	}
+	if (add != NULL) {
+	    addlen = strlen(add);
+	    if (used + addlen + 1 > cap) {
+		cap = (used + addlen + 1) * 2;
+		out = (char *) realloc(out, cap);
+		if (out == NULL)
+		    return NULL;
+	    }
+	    memcpy(out + used, add, addlen + 1);
+	    used += addlen;
+	}
+    }
+    return out;
+}
+
+/* The callback behind the "text" interface: part pos (0 left, 1 centre,
+   2 right) of the header or footer, expanded, or NULL when it is empty. */
+static char *headrtv_Expand(void *rock, int pos, int *haspage)
+{
+    struct headrtv *self = (struct headrtv *) rock;
+    char *string, *res;
+
+    if (haspage != NULL)
+	*haspage = FALSE;
+    if (pos < 0 || pos >= header_TEXTS)
+	return NULL;
+    string = headrtv_GetInput(Text(self, pos));
+    if (string == NULL)
+	return NULL;
+    if (*string == '\0') {
+	free(string);
+	return NULL;
+    }
+    {
+	int hp = FALSE;
+
+	res = ExpandHeaderString(string, &hp);
+	if (haspage != NULL)
+	    *haspage = hp;
+    }
+    free(string);
+    return res;
+}
+
+void *headrtv__GetDevPrintInterface(struct headrtv *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_Header;
+    data.u.Header.isfooter = (Data(self) != NULL && Data(self)->where == header_FOOTER);
+    data.u.Header.func = headrtv_Expand;
+    data.u.Header.rock = (void *) self;
+    return (void *) &data;
 }
