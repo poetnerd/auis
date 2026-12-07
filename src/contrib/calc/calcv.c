@@ -628,7 +628,7 @@ static void Operator(struct calcv *self, long area)
           }
 	sprintf( Expression, "%f", value );
         Shrink( Expression );
-        strcpy( Operand1, Expression );
+        snprintf( Operand1, sizeof(self->operand_1), "%s", Expression );
         *Operand2 = 0;
         }
         else  sprintf( Expression, "%s", Operand1 );
