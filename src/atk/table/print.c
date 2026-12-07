@@ -505,7 +505,7 @@ static boolean TPLayout(struct spread *V, struct tplayout *L)
     for (r = 0; r < L->rows; r++)
 	rh[r] = L->asc + L->desc + 2 * spread_CELLMARGIN + spread_SPACING;
     for (r = 0; r < L->rows; r++)
-	for (c = 0; c < L->cols; c++) {
+	for (c = 0; table_RowHeight(T, r) <= 0 && c < L->cols; c++) {	/* a set row height is used as is, as on screen */
 	    struct cell *cell = table_GetCell(T, r, c);
 
 	    if (cell->celltype == table_ImbeddedObject && !table_IsJoinedToAnother(T, r, c)) {
@@ -524,12 +524,16 @@ static boolean TPLayout(struct spread *V, struct tplayout *L)
 		    rh[r] = need;
 	    }
 	}
+    for (r = 0; r < L->rows; r++)
+	if (table_RowHeight(T, r) > 0)
+	    rh[r] = table_RowHeight(T, r);
     L->rowy[0] = 0.0;
     for (r = 0; r < L->rows; r++)
 	L->rowy[r + 1] = L->rowy[r] + rh[r];
     free(rh);
-    L->w = L->colx[L->cols] + 2 * spread_LINEWIDTH;
-    L->h = L->rowy[L->rows] + 2 * spread_LINEWIDTH;
+    /* the screen keeps spread_BORDER above and left of cell (0,0) for the labels */
+    L->w = spread_BORDER + L->colx[L->cols] + 2 * spread_LINEWIDTH;
+    L->h = spread_BORDER + L->rowy[L->rows] + 2 * spread_LINEWIDTH;
     return TRUE;
 }
 
@@ -657,7 +661,7 @@ static void TPSkipped(struct table *T)
 {
     static struct atom *A_skipped = NULL;
     struct dataobject *dobj = (struct dataobject *) T;
-    struct atom *type;
+    struct atom *type = NULL;
     long n = 0;
 
     if (A_skipped == NULL)
@@ -683,6 +687,7 @@ void spread__PrintDevRect(struct spread *self, struct printdev *d, long logw, lo
     printdev_Save(d);
     printdev_Translate(d, 0.0, (double) logh);
     printdev_Scale(d, s, s);
+    printdev_Translate(d, (double) spread_BORDER, (double) -spread_BORDER);
     printdev_SetRGB(d, 0.0, 0.0, 0.0);
     printdev_SetLineWidth(d, (double) spread_LINEWIDTH);
 
@@ -774,6 +779,20 @@ void spread__PrintDevRect(struct spread *self, struct printdev *d, long logw, lo
 			printdev_ClipRect(d, 0.0, 0.0, (double) dw, (double) dh);
 			view_PrintDevRect(child, d, dw, dh, &vis);
 			printdev_Restore(d);
+			/* placeholders the child drew inside itself (a table or figure in the cell) */
+			if (cell->interior.ImbeddedObject.data != NULL) {
+			    struct atom *ctype = NULL;
+			    long cn = 0;
+
+			    if (dataobject_Get(cell->interior.ImbeddedObject.data, atom_Intern("printinsetsskipped"), &ctype, &cn) && cn > 0) {
+				struct atom *type = NULL;
+				long n = 0;
+
+				if (!dataobject_Get((struct dataobject *) T, atom_Intern("printinsetsskipped"), &type, &n))
+				    n = 0;
+				dataobject_Put((struct dataobject *) T, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), n + cn);
+			    }
+			}
 		    }
 		    else {
 			char *name = cell->interior.ImbeddedObject.data != NULL ? class_GetTypeName(cell->interior.ImbeddedObject.data) : "unknown";

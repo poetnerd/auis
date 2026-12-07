@@ -55,6 +55,7 @@ class figotext : figobj {
       GetCanonicalHandles() returns long *;
 
     methods:
+      PrintDevExtent(struct figview *v, double *right, double *bottom);
 
     macromethods:
       Text()  ((self)->text)

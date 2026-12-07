@@ -901,6 +901,61 @@ void figotext__PrintDevObject(struct figotext *self, struct figview *v, struct p
     printdev_Restore(d);
 }
 
+/* the right and bottom edges of the text as PrintDevObject draws it, in
+   device points. The bounds the figure keeps come from screen font metrics,
+   which a figure that was never displayed does not have. */
+void figotext__PrintDevExtent(struct figotext *self, struct figview *v, double *right, double *bottom)
+{
+    struct figattr *va = figotext_GetVAttributes(self), *iva = figotext_GetIVAttributes(self);
+    char *fam, *p, *start;
+    long style, textpos, pfstyle = 0;
+    double size, x, y, lead, maxw = 0.0;
+    int count = 0;
+    struct printfont *font;
+
+    *right = *bottom = 0.0;
+    if (self->text == NULL)
+	return;
+    fam = figattr_GetFontFamily(va, iva);
+    size = figview_DevW(v, figattr_GetFontSize(va, iva) * figview_FigUPerPix);
+    style = figattr_GetFontStyle(va, iva);
+    textpos = figattr_GetTextPos(va, iva);
+    if (size < 1.0)
+	size = 1.0;
+    if (style & fontdesc_Bold)
+	pfstyle |= printfont_BOLD;
+    if (style & fontdesc_Italic)
+	pfstyle |= printfont_ITALIC;
+    font = printfont_Lookup(fam != NULL ? fam : "andysans", pfstyle);
+    if (font == NULL)
+	font = printfont_Lookup("andysans", pfstyle);
+    if (font == NULL)
+	return;
+    lead = size + figotext_Leading;
+    x = figview_DevX(v, figotext_PosX(self));
+    y = figview_DevY(v, figotext_PosY(self));
+    start = self->text;
+    for (p = start; ; p++) {
+	if (*p == '\0' || *p == '\n') {
+	    double w = printfont_StringWidth(font, start, (long) (p - start), size);
+
+	    if (w > maxw)
+		maxw = w;
+	    if (*p == '\0')
+		break;
+	    count++;
+	    start = p + 1;
+	}
+    }
+    if (textpos == figattr_PosRight)
+	*right = x;
+    else if (textpos == figattr_PosLeft)
+	*right = x + maxw;
+    else
+	*right = x + maxw / 2.0;
+    *bottom = y + count * lead + size * 0.3;
+}
+
 void figotext__PrintObject(struct figotext *self, struct figview *v, FILE *file, char *prefix)
 {
     int ix, ch, count;
