@@ -1279,6 +1279,16 @@ was cut to 32 bits. It is now a true variadic function using
 `vsnprintf`. Found by the K&R prototype pass described under "Migrating
 to ANSI C", the moment the function had a real prototype.
 
+**A calculator that overflowed on big numbers (2026-12-08).** The
+calculator inset keeps the number being typed in a 25-byte buffer. Any
+value above about 10^17, whether loaded from a document or produced by
+a calculation, needed more room once printed in full, and ran off the
+end of it. Its operator keys had a second fault: they built the display
+by formatting the old display text into the same buffer it was being
+read from, one of the overlapping-copy errors that modern libraries
+catch and abort on. Both turned up while writing test documents for PDF
+printing, and both are fixed with bounded copies.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

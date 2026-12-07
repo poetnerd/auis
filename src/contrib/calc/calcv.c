@@ -266,7 +266,8 @@ void calcv__SetDataObject(struct calcv *self, struct dataobject *data)
   IN(calcv_SetDataObject);
   super_SetDataObject( self, data );
   DEBUGgt(Value,calc_Value( Data ));
-  sprintf( Operand1, "%f", calc_Value( Data ) );
+  /* operand_1 holds 25 bytes: a value above ~1e17 printed with %f overflowed it */
+  snprintf( Operand1, sizeof(self->operand_1), "%f", calc_Value( Data ) );
   Shrink( Operand1 );
   strcpy( Expression, Operand1 );
   strcpy( PriorExpression, Expression );
@@ -361,7 +362,7 @@ void calcv__ObservedChanged(struct calcv *self, struct observable *changed, long
     case calc_value_changed:
 	sprintf( Expression, "%f", calc_Value( Data ) );
       Shrink( Expression );
-      strcpy( Operand1, Expression );
+      snprintf( Operand1, sizeof(self->operand_1), "%s", Expression );
       *Operand2 = 0;
       PendingDisplay = true;
       calcv_WantUpdate( self, self );
@@ -521,14 +522,18 @@ static void Operator(struct calcv *self, long area)
           }
 	sprintf( Expression, "%f", value );
         Shrink( Expression );
-        strcpy( Operand1, Expression );
+        snprintf( Operand1, sizeof(self->operand_1), "%s", Expression );
         *Operand2 = 0;
         }
         else  sprintf( Expression, "%s", Operand1 );
       }
     if ( *AreaString(area) != '=' )
       {
-      sprintf( Expression, "%s %s ", Expression, AreaString(area) );
+      {
+      /* append " op "; sprintf into its own source overlaps */
+      size_t len = strlen( Expression );
+      snprintf( Expression + len, sizeof(self->expression) - len, " %s ", AreaString(area) );
+      }
       PendingDisplay = true;
       calcv_WantUpdate( self, self );
       }

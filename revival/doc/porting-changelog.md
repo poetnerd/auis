@@ -2760,3 +2760,15 @@ called `view_InsertView` through NULL; `ez` crashed opening
 `WantNewSize` now returns at once for a split or a cell with no child;
 `Update` also guards a NULL child. See `revival.md`, "Old bugs never
 found till now".
+
+### 2026-12-08 — `calc` buffer overflow and overlapping `sprintf`
+
+`contrib/calc/calcv.c`: the view keeps its operand in a 25-byte
+`operand_1` and its display text in a 50-byte `expression`. A stored or
+computed value above about 1e17, formatted with `%f`, overflowed
+`operand_1` (in `SetDataObject`, `ObservedChanged` and after an
+operation in `Operator`); all three now use a bounded `snprintf`. And
+`Operator()` appended the operator with `sprintf(Expression, "%s %s ",
+Expression, ...)`, reading its own destination; it now appends at
+`strlen(Expression)`. Found by the PDF printing work's calc fixtures on
+the `postscript` branch.
