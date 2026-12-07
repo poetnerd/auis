@@ -1,0 +1,36 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the zip drawing.
+
+A drawing with lines, shapes and a label\begindata{zip,9700}
+%ViewWidth 426
+%ViewHeight 512
+*D;-1000,1400
+N8.5X11
+>-1000,1400
+*C;-800,-600
+>800,-600
+*C;-800,-600
+>-800,600
+*G;-600,-300
+>-100,300
+*J;300,200
+>500,200
+*L;300,-300
+>350,200
+*O;-100,-500
+>200,-100
+*A;-350,0
+TZipboxlabel
+MCM
+*A;300,-300
+TEllipsenote
+MCM
+
+\enddata{zip,9700}
+\view{zipview,9700,9701,0,0} in the middle, then more text after it.
+
+After the zip drawing.
+
+\enddata{text,100}

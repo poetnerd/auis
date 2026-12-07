@@ -3,23 +3,12 @@
 \template{default}
 Text before the first inset.
 
-A sentence with a drawing\begindata{zip,9001}
-%ViewWidth 426
-%ViewHeight 512
-*D;-1000,1400
-N8.5X11
->-1000,1400
-*G;-1128,798
->674,-61
-*A;-185,392
-THello in a box
-MCM
-*A;-144,1163
-T|
-MCM
-
-\enddata{zip,9001}
-\view{zipview,9001,9003,0,0} in the middle, then more text after it.
+A sentence with a drawing\begindata{calc,9001}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,9001}
+\view{calcv,9001,9003,0,0} in the middle, then more text after it.
 
 Text after.
 

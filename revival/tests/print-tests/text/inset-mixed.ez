@@ -458,23 +458,12 @@ ZZZP80 |
 \enddata{raster,9620}
 \view{rasterview,9620,9621,0,0} inline.
 
-Drawing \begindata{zip,9630}
-%ViewWidth 426
-%ViewHeight 512
-*D;-1000,1400
-N8.5X11
->-1000,1400
-*G;-1128,798
->674,-61
-*A;-185,392
-THello in a box
-MCM
-*A;-144,1163
-T|
-MCM
-
-\enddata{zip,9630}
-\view{zipview,9630,9631,0,0} stays a placeholder.
+Drawing \begindata{calc,9630}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,9630}
+\view{calcv,9630,9631,0,0} stays a placeholder.
 
 Embedded \begindata{text,9640}
 \textdsversion{12}

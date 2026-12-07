@@ -1,0 +1,263 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Formats: \begindata{table,30001}
+\cols 150 190 50 20
+-	-	-	-
+| 'general F4	| {G4} 3.14159	| {F8} 3.14159265	| {F2} 123456789	| 
+-	-	-	-
+| 'general trims zeros	| {G4} 2.5	| 
+| 'fixed F3	| {F3} 2.5	| 
+| 'exponential E2	| {E2} 1234.5	| 
+| 'percent %1	| {%1} 0.256	| 
+| 'currency	| $1234.5	| 
+| 'currency 0 places	| {$0} 1234.7	| 
+| 'date dd mmm yyyy	| {Q} 35000	| 
+| 'date mmm yyyy	| {R} 35000	| 
+| 'date dd mmm	| {S} 35000	| 
+| 'default precision	| 3.14159	| 
+| 'hbar 0.5	| {H} 0.5	| 
+| 'hbar -0.25	| {H} -0.25	| 
+| 'hbar 3 (clamped)	| {H} 3	| 
+| 'vbar 0.75	| {V} 0.75	| 
+| 'vbar -0.5	| {V} -0.5	| 
+| 'vbar -3 (clamped)	| {V} -3	| 
+| 'sum	| {F1} =sum([5,2]:[6,2])	| 
+| 'max minus min	| {F0} =max([5,2]:[6,2])-min([5,2]:[6,2])	| 
+| 'functions	| {F0} =sqrt(16)+abs(-2)+floor(2.7)+mod(7,3)	| 
+| 'division by zero	| =1/0	| 
+| 'syntax error	| =1+	| 
+| 'unknown function	| =nosuchfun(1)	| 
+| 'error function	| =error()	| 
+| 'square root of minus one	| =sqrt(-1)	| 
+| 'text reference	| =[1,1]+1	| 
+| 'locked cell	| {G L} 7	| 
+-	-	-	-
+\enddata{table,30001}
+\view{spread,30001,30002,0,0}
+
+Justify: \begindata{table,30003}
+\cols 100 100 100
+-	-	-
+| 'Left	| ^Center	| "Right	| 
+-	-	-
+| Plain	| ^Mid	| "End	| 
+| 'a	| ^b	| "c	| 
+-	-	-
+\enddata{table,30003}
+\view{spread,30003,30004,0,0}
+
+Clip: \begindata{table,30005}
+\cols 40 40
+-	-
+| 'Overflowing text is clipped here	| "Right overflow text is clipped	| 
+-	-
+\enddata{table,30005}
+\view{spread,30005,30006,0,0}
+
+Joined: \begindata{table,30007}
+\cols 90 90 90
+-	-	-
+| ^Joined across three	= 	= 	| 
+-	-	-
+| 'Tall joined	| 'b1	| 'c1	| 
+=	-	-
+| 	| 'b2	| 'c2	| 
+-	-	-
+| ^Block	= 	| 'x	| 
+=	=	-
+| 	= 	| 'y	| 
+-	-	-
+\enddata{table,30007}
+\view{spread,30007,30008,0,0}
+
+Rules: \begindata{table,30009}
+\cols 70 70 70
+-		-
+| 'r1c1	'r1c2	| 'r1c3
+		-
+'r2c1	| 'r2c2	'r2c3	| 
+	-
+'r3c1	'r3c2	'r3c3
+\enddata{table,30009}
+\view{spread,30009,30010,0,0}
+
+Ghost: \begindata{table,30011}
+\cols 70 70 70
+'no	'rules	'at all
+'in	'this	'table
+\enddata{table,30011}
+\view{spread,30011,30012,0,0}
+
+Sizes: \begindata{table,30013}
+\rows 0 40 0
+\cols 50 100 180
+-	-	-
+| 'narrow	| 'medium width	| 'a wide column holds this	| 
+-	-	-
+| 'tall	| 'row	| 'height 40	| 
+-	-	-
+| 'after	| 'the	| 'tall row	| 
+-	-	-
+\enddata{table,30013}
+\view{spread,30013,30014,0,0}
+
+Wide: \begindata{table,30015}
+\cols 200 200 200
+-	-	-
+| 'WideLeftCell	| ^WideMiddleCell	| "WideRightCell	| 
+-	-	-
+\enddata{table,30015}
+\view{spread,30015,30016,0,0}
+
+Insets: \begindata{table,30026}
+\cols 90 175
+-	-	
+| 'TextInset	| \begindata{text,30017}
+\textdsversion{12}
+\template{default}
+Cell text inset.
+\enddata{text,30017}
+	| 
+-	-	
+| 'FigureInset	| \begindata{figure,30018}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,30019}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,30019}
+\begindata{figorect,30020}
+\figattr{
+shade:3
+color:black
+linewidth:1
+}
+$ 100 100
+$ 400 200
+$endatt
+\enddata{figorect,30020}
+\begindata{figotext,30021}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 120 300
+$ 0 0
+CellFig=000
+$endatt
+\enddata{figotext,30021}
+#end
+\enddata{figure,30018}
+	| 
+-	-	
+| 'NestedTable	| \begindata{table,30025}
+\cols 60 60
+-	-	
+| 'InnerA	| \begindata{calc,30023}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,30023}
+	| 
+-	-	
+\enddata{table,30025}
+	| 
+-	-	
+| 'CalcInset	| \begindata{calc,30024}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,30024}
+	| 
+-	-	
+\enddata{table,30026}
+\view{spread,30026,30027,0,0}
+
+Tall: \begindata{table,30028}
+\cols 100 60
+-	-
+| 'TallRow01	| {F0} 10	| 
+| 'TallRow02	| {F0} 20	| 
+| 'TallRow03	| {F0} 30	| 
+| 'TallRow04	| {F0} 40	| 
+| 'TallRow05	| {F0} 50	| 
+| 'TallRow06	| {F0} 60	| 
+| 'TallRow07	| {F0} 70	| 
+| 'TallRow08	| {F0} 80	| 
+| 'TallRow09	| {F0} 90	| 
+| 'TallRow10	| {F0} 100	| 
+| 'TallRow11	| {F0} 110	| 
+| 'TallRow12	| {F0} 120	| 
+| 'TallRow13	| {F0} 130	| 
+| 'TallRow14	| {F0} 140	| 
+| 'TallRow15	| {F0} 150	| 
+| 'TallRow16	| {F0} 160	| 
+| 'TallRow17	| {F0} 170	| 
+| 'TallRow18	| {F0} 180	| 
+| 'TallRow19	| {F0} 190	| 
+| 'TallRow20	| {F0} 200	| 
+| 'TallRow21	| {F0} 210	| 
+| 'TallRow22	| {F0} 220	| 
+| 'TallRow23	| {F0} 230	| 
+| 'TallRow24	| {F0} 240	| 
+| 'TallRow25	| {F0} 250	| 
+| 'TallRow26	| {F0} 260	| 
+| 'TallRow27	| {F0} 270	| 
+| 'TallRow28	| {F0} 280	| 
+| 'TallRow29	| {F0} 290	| 
+| 'TallRow30	| {F0} 300	| 
+| 'TallRow31	| {F0} 310	| 
+| 'TallRow32	| {F0} 320	| 
+| 'TallRow33	| {F0} 330	| 
+| 'TallRow34	| {F0} 340	| 
+| 'TallRow35	| {F0} 350	| 
+| 'TallRow36	| {F0} 360	| 
+| 'TallRow37	| {F0} 370	| 
+| 'TallRow38	| {F0} 380	| 
+| 'TallRow39	| {F0} 390	| 
+| 'TallRow40	| {F0} 400	| 
+| 'TallRow41	| {F0} 410	| 
+| 'TallRow42	| {F0} 420	| 
+| 'TallRow43	| {F0} 430	| 
+| 'TallRow44	| {F0} 440	| 
+| 'TallRow45	| {F0} 450	| 
+| 'TallRow46	| {F0} 460	| 
+| 'TallRow47	| {F0} 470	| 
+| 'TallRow48	| {F0} 480	| 
+| 'TallRow49	| {F0} 490	| 
+| 'TallRow50	| {F0} 500	| 
+| 'TallRow51	| {F0} 510	| 
+| 'TallRow52	| {F0} 520	| 
+| 'TallRow53	| {F0} 530	| 
+| 'TallRow54	| {F0} 540	| 
+| 'TallRow55	| {F0} 550	| 
+| 'TallRow56	| {F0} 560	| 
+| 'TallRow57	| {F0} 570	| 
+| 'TallRow58	| {F0} 580	| 
+| 'TallRow59	| {F0} 590	| 
+| 'TallRow60	| {F0} 600	| 
+| 'TallRow61	| {F0} 610	| 
+| 'TallRow62	| {F0} 620	| 
+| 'TallRow63	| {F0} 630	| 
+| 'TallRow64	| {F0} 640	| 
+| 'TallRow65	| {F0} 650	| 
+| 'TallRow66	| {F0} 660	| 
+| 'TallRow67	| {F0} 670	| 
+| 'TallRow68	| {F0} 680	| 
+| 'TallRow69	| {F0} 690	| 
+| 'TallRow70	| {F0} 700	| 
+-	-
+\enddata{table,30028}
+\view{spread,30028,30029,0,0}
+
+The end of the tables.
+\enddata{text,100}

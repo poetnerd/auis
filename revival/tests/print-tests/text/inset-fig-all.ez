@@ -1,0 +1,1035 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Shapes: \begindata{figure,20035}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20036}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20036}
+\begindata{figorect,20001}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 100 100
+$ 250 250
+$endatt
+\enddata{figorect,20001}
+\begindata{figorect,20002}
+\figattr{
+shade:0
+color:black
+linewidth:1
+}
+$ 430 100
+$ 250 250
+$endatt
+\enddata{figorect,20002}
+\begindata{figorect,20003}
+\figattr{
+shade:1
+color:black
+linewidth:1
+}
+$ 760 100
+$ 250 250
+$endatt
+\enddata{figorect,20003}
+\begindata{figorect,20004}
+\figattr{
+shade:2
+color:black
+linewidth:1
+}
+$ 1090 100
+$ 250 250
+$endatt
+\enddata{figorect,20004}
+\begindata{figorect,20005}
+\figattr{
+shade:3
+color:black
+linewidth:1
+}
+$ 1420 100
+$ 250 250
+$endatt
+\enddata{figorect,20005}
+\begindata{figorect,20006}
+\figattr{
+shade:4
+color:black
+linewidth:1
+}
+$ 1750 100
+$ 250 250
+$endatt
+\enddata{figorect,20006}
+\begindata{figorect,20007}
+\figattr{
+shade:5
+color:black
+linewidth:1
+}
+$ 2080 100
+$ 250 250
+$endatt
+\enddata{figorect,20007}
+\begindata{figorect,20008}
+\figattr{
+shade:6
+color:black
+linewidth:1
+}
+$ 2410 100
+$ 250 250
+$endatt
+\enddata{figorect,20008}
+\begindata{figorect,20009}
+\figattr{
+shade:7
+color:black
+linewidth:1
+}
+$ 2740 100
+$ 250 250
+$endatt
+\enddata{figorect,20009}
+\begindata{figorect,20010}
+\figattr{
+shade:8
+color:black
+linewidth:1
+}
+$ 3070 100
+$ 250 250
+$endatt
+\enddata{figorect,20010}
+\begindata{figorect,20011}
+\figattr{
+shade:8
+color:red
+linewidth:1
+}
+$ 100 450
+$ 250 250
+$endatt
+\enddata{figorect,20011}
+\begindata{figorect,20012}
+\figattr{
+shade:4
+color:blue
+linewidth:1
+}
+$ 430 450
+$ 250 250
+$endatt
+\enddata{figorect,20012}
+\begindata{figorect,20013}
+\figattr{
+shade:2
+color:green
+linewidth:1
+}
+$ 760 450
+$ 250 250
+$endatt
+\enddata{figorect,20013}
+\begindata{figorect,20014}
+\figattr{
+shade:-1
+color:red
+linewidth:3
+}
+$ 1090 450
+$ 250 250
+$endatt
+\enddata{figorect,20014}
+\begindata{figorect,20015}
+\figattr{
+shade:-1
+color:black
+linewidth:0
+}
+$ 1500 450
+$ 250 250
+$endatt
+\enddata{figorect,20015}
+\begindata{figorect,20016}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 1830 450
+$ 250 250
+$endatt
+\enddata{figorect,20016}
+\begindata{figorect,20017}
+\figattr{
+shade:-1
+color:black
+linewidth:3
+}
+$ 2160 450
+$ 250 250
+$endatt
+\enddata{figorect,20017}
+\begindata{figorect,20018}
+\figattr{
+shade:-1
+color:black
+linewidth:8
+}
+$ 2490 450
+$ 250 250
+$endatt
+\enddata{figorect,20018}
+\begindata{figorect,20019}
+\figattr{
+shade:1
+color:black
+linewidth:1
+}
+$ 3350 700
+$ -250 -250
+$endatt
+\enddata{figorect,20019}
+\begindata{figorrec,20020}
+\figattr{
+shade:-1
+color:black
+linewidth:2
+rrectcorner:0
+}
+$ 100 800
+$ 400 250
+$endatt
+\enddata{figorrec,20020}
+\begindata{figorrec,20021}
+\figattr{
+shade:-1
+color:black
+linewidth:2
+rrectcorner:4
+}
+$ 600 800
+$ 400 250
+$endatt
+\enddata{figorrec,20021}
+\begindata{figorrec,20022}
+\figattr{
+shade:-1
+color:black
+linewidth:2
+rrectcorner:12
+}
+$ 1100 800
+$ 400 250
+$endatt
+\enddata{figorrec,20022}
+\begindata{figorrec,20023}
+\figattr{
+shade:2
+color:black
+linewidth:2
+rrectcorner:100
+}
+$ 1600 800
+$ 400 250
+$endatt
+\enddata{figorrec,20023}
+\begindata{figoell,20024}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 2200 800
+$ 250 250
+$endatt
+\enddata{figoell,20024}
+\begindata{figoell,20025}
+\figattr{
+shade:4
+color:black
+linewidth:1
+}
+$ 2550 800
+$ 500 200
+$endatt
+\enddata{figoell,20025}
+\begindata{figoell,20026}
+\figattr{
+shade:-1
+color:blue
+linewidth:2
+}
+$ 3150 800
+$ 200 300
+$endatt
+\enddata{figoell,20026}
+\begindata{figoplin,20027}
+\figattr{
+shade:-1
+color:black
+linewidth:0
+}
+$$ 0 3 0 0
+$ 100 1250
+$ 300 200
+$ 600 0
+$endatt
+\enddata{figoplin,20027}
+\begindata{figoplin,20028}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$$ 0 4 0 0
+$ 800 1250
+$ 200 200
+$ 400 0
+$ 600 200
+$endatt
+\enddata{figoplin,20028}
+\begindata{figoplin,20029}
+\figattr{
+shade:2
+color:black
+linewidth:1
+}
+$$ 1 3 0 0
+$ 1500 1450
+$ 300 0
+$ 150 -200
+$endatt
+\enddata{figoplin,20029}
+\begindata{figoplin,20030}
+\figattr{
+shade:6
+color:green
+linewidth:3
+}
+$$ 1 5 0 0
+$ 2000 1250
+$ 300 0
+$ 400 150
+$ 150 250
+$ -50 150
+$endatt
+\enddata{figoplin,20030}
+\begindata{figoplin,20031}
+\figattr{
+shade:-1
+color:black
+linewidth:2
+}
+$$ 1 4 0 0
+$ 2600 1250
+$ 300 0
+$ 300 200
+$ 0 200
+$endatt
+\enddata{figoplin,20031}
+\begindata{figospli,20032}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$$ 0 5 0 0
+$ 100 1750
+$ 200 -150
+$ 400 150
+$ 600 -50
+$ 800 100
+$endatt
+\enddata{figospli,20032}
+\begindata{figospli,20033}
+\figattr{
+shade:3
+color:black
+linewidth:1
+}
+$$ 1 5 0 0
+$ 1100 1700
+$ 300 -100
+$ 600 50
+$ 400 250
+$ 150 200
+$endatt
+\enddata{figospli,20033}
+\begindata{figospli,20034}
+\figattr{
+shade:-1
+color:blue
+linewidth:4
+}
+$$ 0 4 0 0
+$ 1900 1850
+$ 300 -200
+$ 600 100
+$ 900 -150
+$endatt
+\enddata{figospli,20034}
+#end
+\enddata{figure,20035}
+\view{figview,20035,20097,416,301}
+
+
+Text: \begindata{figure,20055}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20056}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20056}
+\begindata{figotext,20037}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andy
+textpos:1
+}
+$ 100 200
+$ 0 0
+Fam0=040abc=000
+$endatt
+\enddata{figotext,20037}
+\begindata{figotext,20038}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 1000 200
+$ 0 0
+Fam1=040abc=000
+$endatt
+\enddata{figotext,20038}
+\begindata{figotext,20039}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andytype
+textpos:1
+}
+$ 1900 200
+$ 0 0
+Fam2=040abc=000
+$endatt
+\enddata{figotext,20039}
+\begindata{figotext,20040}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysymbol
+textpos:1
+}
+$ 2800 200
+$ 0 0
+Fam3=040abc=000
+$endatt
+\enddata{figotext,20040}
+\begindata{figotext,20041}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 100 450
+$ 0 0
+Style0=000
+$endatt
+\enddata{figotext,20041}
+\begindata{figotext,20042}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:1
+fontfamily:andysans
+textpos:1
+}
+$ 1000 450
+$ 0 0
+Style1=000
+$endatt
+\enddata{figotext,20042}
+\begindata{figotext,20043}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:2
+fontfamily:andysans
+textpos:1
+}
+$ 1900 450
+$ 0 0
+Style2=000
+$endatt
+\enddata{figotext,20043}
+\begindata{figotext,20044}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:3
+fontfamily:andysans
+textpos:1
+}
+$ 2800 450
+$ 0 0
+Style3=000
+$endatt
+\enddata{figotext,20044}
+\begindata{figotext,20045}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:8
+fontstyle:0
+fontfamily:andy
+textpos:1
+}
+$ 100 750
+$ 0 0
+Size8=000
+$endatt
+\enddata{figotext,20045}
+\begindata{figotext,20046}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andy
+textpos:1
+}
+$ 1000 750
+$ 0 0
+Size12=000
+$endatt
+\enddata{figotext,20046}
+\begindata{figotext,20047}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:18
+fontstyle:0
+fontfamily:andy
+textpos:1
+}
+$ 1900 750
+$ 0 0
+Size18=000
+$endatt
+\enddata{figotext,20047}
+\begindata{figotext,20048}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:24
+fontstyle:0
+fontfamily:andy
+textpos:1
+}
+$ 2800 750
+$ 0 0
+Size24=000
+$endatt
+\enddata{figotext,20048}
+\begindata{figotext,20049}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 1800 1000
+$ 0 0
+LeftAlign=000
+$endatt
+\enddata{figotext,20049}
+\begindata{figotext,20050}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:0
+fontfamily:andysans
+textpos:0
+}
+$ 1800 1250
+$ 0 0
+CenterAlign=000
+$endatt
+\enddata{figotext,20050}
+\begindata{figotext,20051}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:0
+fontfamily:andysans
+textpos:2
+}
+$ 1800 1500
+$ 0 0
+RightAlign=000
+$endatt
+\enddata{figotext,20051}
+\begindata{figotext,20052}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:14
+fontstyle:0
+fontfamily:andy
+textpos:0
+}
+$ 500 1000
+$ 0 0
+Multi=040one=012Multi=040two=012Multi=040three=000
+$endatt
+\enddata{figotext,20052}
+\begindata{figotext,20053}
+\figattr{
+shade:0
+color:red
+linewidth:1
+fontsize:16
+fontstyle:1
+fontfamily:andysans
+textpos:1
+}
+$ 2600 1000
+$ 0 0
+Red=040words=000
+$endatt
+\enddata{figotext,20053}
+\begindata{figotext,20054}
+\figattr{
+shade:0
+color:blue
+linewidth:1
+fontsize:16
+fontstyle:2
+fontfamily:andysans
+textpos:1
+}
+$ 2600 1300
+$ 0 0
+Blue=040words=000
+$endatt
+\enddata{figotext,20054}
+#end
+\enddata{figure,20055}
+\view{figview,20055,20098,416,301}
+
+
+Groups: \begindata{figure,20064}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20065}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20065}
+\begindata{figogrp,20062}
+\figattr{
+shade:3
+color:red
+linewidth:2
+rrectcorner:20
+}
+$ 0 100 200 1900 800
+$endatt
+\enddata{figogrp,20062}
+\begindata{figorect,20059}
+\figattr{
+}
+$ 100 200
+$ 500 400
+$endatt
+\enddata{figorect,20059}
+\begindata{figoell,20060}
+\figattr{
+}
+$ 700 200
+$ 500 400
+$endatt
+\enddata{figoell,20060}
+\begindata{figorect,20061}
+\figattr{
+color:blue
+}
+$ 1300 200
+$ 500 400
+$endatt
+\enddata{figorect,20061}
+\begindata{figogrp,20058}
+\figattr{
+shade:6
+}
+$ 0 1500 700 500 300
+$endatt
+\enddata{figogrp,20058}
+\begindata{figorrec,20057}
+\figattr{
+}
+$ 1500 700
+$ 500 300
+$endatt
+\enddata{figorrec,20057}
+#end
+#end
+\begindata{figorect,20063}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 2200 200
+$ 500 400
+$endatt
+\enddata{figorect,20063}
+#end
+\enddata{figure,20064}
+\view{figview,20064,20099,416,301}
+
+
+Empty: \begindata{figure,20066}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20067}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20067}
+#end
+\enddata{figure,20066}
+\view{figview,20066,20100,416,301}
+
+
+Printscale: \begindata{figure,20070}
+$origin 800 800
+$printscale 0.500000 0.500000
+#none
+\begindata{figogrp,20071}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20071}
+\begindata{figorect,20068}
+\figattr{
+shade:2
+color:black
+linewidth:1
+}
+$ 1000 1000
+$ 800 400
+$endatt
+\enddata{figorect,20068}
+\begindata{figotext,20069}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 1000 1600
+$ 0 0
+Half=040size=000
+$endatt
+\enddata{figotext,20069}
+#end
+\enddata{figure,20070}
+\view{figview,20070,20101,416,301}
+
+
+Wide: \begindata{figure,20075}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20076}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20076}
+\begindata{figorect,20072}
+\figattr{
+shade:1
+color:black
+linewidth:1
+}
+$ 100 100
+$ 6200 300
+$endatt
+\enddata{figorect,20072}
+\begindata{figotext,20073}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:2
+}
+$ 6100 600
+$ 0 0
+WideRightEnd=000
+$endatt
+\enddata{figotext,20073}
+\begindata{figotext,20074}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 200 600
+$ 0 0
+WideLeftEnd=000
+$endatt
+\enddata{figotext,20074}
+#end
+\enddata{figure,20075}
+\view{figview,20075,20102,416,301}
+
+
+Tall: \begindata{figure,20080}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20081}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20081}
+\begindata{figotext,20077}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 200 200
+$ 0 0
+TallTopMark=000
+$endatt
+\enddata{figotext,20077}
+\begindata{figorect,20078}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 100 100
+$ 800 7000
+$endatt
+\enddata{figorect,20078}
+\begindata{figotext,20079}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 200 6900
+$ 0 0
+TallBottomMark=000
+$endatt
+\enddata{figotext,20079}
+#end
+\enddata{figure,20080}
+\view{figview,20080,20103,416,301}
+
+
+Insets: \begindata{figure,20095}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20096}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20096}
+\begindata{figoins,20090}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 200 200
+$ 1200 400
+\begindata{text,20082}
+\textdsversion{12}
+\template{default}
+Inner words in the figure.
+\enddata{text,20082}
+$endatt
+\enddata{figoins,20090}
+\begindata{figoins,20091}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 1600 200
+$ 1400 700
+\begindata{figure,20087}
+$origin 0 0
+$printscale 1.000000 1.000000
+#none
+\begindata{figogrp,20088}
+\figattr{
+}
+$ 0 0 0 0 0
+$endatt
+\enddata{figogrp,20088}
+\begindata{figorect,20084}
+\figattr{
+shade:1
+color:black
+linewidth:1
+}
+$ 100 100
+$ 1200 500
+$endatt
+\enddata{figorect,20084}
+\begindata{figotext,20085}
+\figattr{
+shade:0
+color:black
+linewidth:1
+fontsize:12
+fontstyle:0
+fontfamily:andysans
+textpos:1
+}
+$ 150 400
+$ 0 0
+Deep=040label=000
+$endatt
+\enddata{figotext,20085}
+\begindata{figoins,20086}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 150 450
+$ 600 150
+\begindata{calc,20083}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,20083}
+$endatt
+\enddata{figoins,20086}
+#end
+\enddata{figure,20087}
+$endatt
+\enddata{figoins,20091}
+\begindata{figoins,20093}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 200 800
+$ 1200 300
+\begindata{calc,20092}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,20092}
+$endatt
+\enddata{figoins,20093}
+\begindata{figoins,20094}
+\figattr{
+shade:-1
+color:black
+linewidth:1
+}
+$ 200 1250
+$ 1500 300
+\begindata{table,20089}
+\cols 60 60
+-	-	
+| ^TblA	| ^TblB	| 
+-	-	
+\enddata{table,20089}
+$endatt
+\enddata{figoins,20094}
+#end
+\enddata{figure,20095}
+\view{figview,20095,20104,416,301}
+
+
+The end of the figures.
+\enddata{text,100}

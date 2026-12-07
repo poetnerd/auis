@@ -67,22 +67,11 @@ VyqdxzhLplm+xwQp0z+yQAaXswIIZg9D5GNCVYUTkC1CkR8bJjx603odQCqYiFeX5Hs6Q/CA
 ndg/i9BQEuMCHPBcvBYCcPBhpxgK2gEU2+Mu04JAGiB34DOLluRwCYUEnpGLuriLESAx7qJp
 QlQAQ3UAxTgBQQAAOw==
 \enddata{image,9510}
-	| \begindata{zip,9511}
-%ViewWidth 426
-%ViewHeight 512
-*D;-1000,1400
-N8.5X11
->-1000,1400
-*G;-1128,798
->674,-61
-*A;-185,392
-THello in a box
-MCM
-*A;-144,1163
-T|
-MCM
-
-\enddata{zip,9511}
+	| \begindata{calc,9511}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,9511}
 	| 'ok	| 
 -	-	-	
 \enddata{table,9500}
