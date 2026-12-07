@@ -108,11 +108,10 @@ being front-loaded here.
   `claude-history/print-phase4-image-REPORT.md`).
 - **Done:** phase 4, table (2026-12-07): `spread` prints cell text,
   formatted numbers, formulas, rules and joined cells, scaled down to fit
-  (see `claude-history/print-phase4-table-REPORT.md`). Open: a line that
-  breaks before an inset is fully justified (`txtvps.c`); placeholders
-  inside table cells don't reach the document's skipped-inset count;
-  insets in cells untested; a trailing `|` on a table row reads as a
-  stray "SYNTAX!" cell.
+  (see `claude-history/print-phase4-table-REPORT.md`). Follow-ups done
+  the same day: a line cut short by an inset is no longer justified;
+  skipped insets inside a child view (e.g. table cells) count toward the
+  document's total; insets in cells tested.
 - **Next step:** the rest of phase 4, each inset's own printing (design
   section 7): fig, zip, the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
