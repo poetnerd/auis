@@ -674,6 +674,8 @@ void spread__PrintDevRect(struct spread *self, struct printdev *d, long logw, lo
     double s = 1.0;
     int r, c, r2, c2, r0, c0;
 
+    /* every call draws the whole table, so the count restarts each call */
+    dataobject_Put((struct dataobject *) T, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), 0L);
     if (logw <= 0 || logh <= 0 || !TPLayout(self, &L))
 	return;
     if (L.w > (double) logw)

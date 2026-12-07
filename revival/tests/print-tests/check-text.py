@@ -20,11 +20,12 @@ CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
 NOTES = {"notes", "notes-endnotes"}
-INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-table"}
+INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-table", "inset-table-cells"}
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
     "inset-text": ["Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."],
     "inset-table": ["ItemQtyTotalApples1230Pears820Sum2050"],
+    "inset-table-cells": ["PictureDrawingNoteAzipinsetok"],
     "inset-mixed": ["Inner text of the mixed document.", "1Note body words nb1 nb2 nb3 nb4 nb5.", ("mixr11", "mixr1")],
 }
 # documents printed only to prove that creating every kind of inset view
@@ -383,6 +384,16 @@ def inset_layout(stem, base, pages):
         check("Sum" in alltxt and "20" in alltxt and "50" in alltxt, "inset-table: the formulas print their values (20, 50)")
         cells = [s for s in sp if s[4].strip() in ("Item", "Total", "Apples")]
         check(all(s[0] >= 71.5 and s[1] <= 540.5 for s in cells), "inset-table: the table lies inside the margins")
+    elif stem == "inset-table-cells":
+        log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        check(re.search(r"INFO  inset-table-cells\.pdf: \d+ page\(s\), 1 inset\(s\) not printed", log) is not None, "inset-table-cells: the zip in a cell is in the document's skipped count")
+        sp = [s for pg in spans(base + ".pdf") for s in pg]
+        alltxt = squeeze("".join(s[4] for s in sp))
+        check("Azipinset" in alltxt, "inset-table-cells: the zip cell draws its placeholder")
+        check(len(flat) == 1, "inset-table-cells: one image drawn")
+        hd = {s[4].strip(): s for s in sp if s[4].strip() in ("Picture", "Drawing", "Note")}
+        im = flat[0]
+        check(len(hd) == 3 and im["bbox"][0] >= 71.5 and im["bbox"][2] <= hd["Drawing"][0] + 1, "inset-table-cells: the image lies inside its (first) cell")
     elif stem == "inset-wide":
         check(len(flat) == 1, "inset-wide: one image")
         im = flat[0]

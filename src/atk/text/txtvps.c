@@ -1585,7 +1585,8 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 		lastlineinpara = FALSE;
 		breakable = 1;
 		/* a line cut short by a placeholder is not stretched to full width */
-		beforeplaceholder = slurp->tmpwords[eattoword].placeholder;
+		beforeplaceholder = slurp->tmpwords[eattoword].placeholder
+		  || slurp->tmpwords[eattoword].start == wordflag_View;
 		if (slurp->tmpwords[eattoword - 1].start >= 0)
 		    widthsofar -= slurp->tmpwords[eattoword - 1].spaces;
 		break;
@@ -2880,6 +2881,38 @@ static void DrawPlaceholder(struct printdev *d, double x, double y, double w, in
    view gets its whole logical size and the part to show as the visrect;
    the clip trims a view that ignores the visrect, and the part cut off
    at the right margin is simply outside the clip. Nothing is scaled. */
+/* Placeholders a child view drew inside itself (a table cell, say) are
+   reported by the child as its "printinsetsskipped" property, which it
+   resets on every PrintDevRect call. A view drawn in several page slices
+   reports its whole count each time, so the last report per view is kept
+   and the document total adds one entry per distinct view. */
+struct childskip { struct view *v; long n; };
+static struct childskip *childskips = NULL;
+static long nchildskips = 0, maxchildskips = 0;
+
+static void NoteChildSkips(struct view *v)
+{
+    static struct atom *A = NULL;
+    long n, i;
+
+    if (A == NULL)
+	A = atom_Intern("printinsetsskipped");
+    n = view_GetPrintOption(v, A);
+    for (i = 0; i < nchildskips; i++)
+	if (childskips[i].v == v) {
+	    childskips[i].n = n;
+	    return;
+	}
+    if (n == 0)
+	return;
+    if (nchildskips >= maxchildskips) {
+	maxchildskips = maxchildskips ? 2 * maxchildskips : 16;
+	childskips = (struct childskip *) realloc(childskips, maxchildskips * sizeof(*childskips));
+    }
+    childskips[nchildskips].v = v;
+    childskips[nchildskips++].n = n;
+}
+
 static void DrawViewWord(struct printdev *d, struct textps_word *w, double x, double y, double ytop, double lineh)
 {
     double logw = ToPS(w->deswidth), logh = ToPS(w->vheight), cutw = ToPS(w->width);
@@ -2897,6 +2930,7 @@ static void DrawViewWord(struct printdev *d, struct textps_word *w, double x, do
     vis.width = (long) (cutw + 0.5);
     vis.height = (long) (ToPS(w->visheight) + 0.5);
     view_PrintDevRect(w->v, d, (long) (logw + 0.5), (long) (logh + 0.5), &vis);
+    NoteChildSkips(w->v);
     printdev_Restore(d);
 }
 
@@ -3600,6 +3634,7 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
     if (dobj == NULL)
 	return;
     dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), 0L);
+    nchildskips = 0;
 
     history = DocHistory(width, height, &layoutplan);
     ly = LayoutText(self, history, &skipped, TRUE);
@@ -3687,6 +3722,13 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
 	free(ps.section);
     }
 
+    {
+	long i;
+
+	for (i = 0; i < nchildskips; i++)
+	    skipped += childskips[i].n;
+	nchildskips = 0;
+    }
     dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), skipped);
     if (skipped > 0)
 	fprintf(stderr, "print: %ld inset%s could not be printed\n", skipped, skipped == 1 ? "" : "s");
