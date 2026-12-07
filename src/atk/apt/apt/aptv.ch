@@ -185,6 +185,7 @@ methods:
   SetPrintFont( char *font_name );
   ResetPrintFont( );
   PrintString( long x1, long y1, char *string, long mode );
+  PrintDevFit( struct printdev *d, long logw, long logh, long pixel_width, long pixel_height, void (*printer)() );
 
   SetHelpString( char *string );
   SetHelpFileName( char *file_name);
