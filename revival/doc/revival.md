@@ -1257,6 +1257,28 @@ same garbage address also fed AMS message-ID generation and the other
 `getaddr()` callers. `getaddr()` now uses `getifaddrs()`, and
 `ErrorsToConsole` defaults to off.
 
+**A layout cell asked to update a view it never had (2026-12-07).**
+Opening the `launchapp` tour's "Layout" page crashed `ez` at once. An
+`lset` (the inset that divides a space into rows and columns of cells)
+can be a split, which only holds other lsets, or a deliberately empty
+cell; neither has a child view. `lsetview__WantNewSize` nonetheless put
+every cell that received it into "update" mode, and the next update
+called through the missing child. That page has 13 empty cells and 48
+splits, more than any other document in the tree, which is why nothing
+else tripped it. `WantNewSize` now ignores splits and empty cells, and
+`Update` refuses a missing child as a backstop. The first, narrower fix
+(guarding only `Update`) turned the crash into an endless redraw loop,
+since `WantNewSize` kept re-arming the cell.
+
+**`.ezinit` errors reported through a 32-bit hole (2026-12-07).**
+`init.c`'s `ErrorMsg`, which reports mistakes in a user's `.ezinit`,
+was declared as taking a format and four `int`s, and callers passed it
+strings for `%s`. On a 32-bit machine an `int` and a pointer were the
+same size; on arm64 every file name or command name in such a message
+was cut to 32 bits. It is now a true variadic function using
+`vsnprintf`. Found by the K&R prototype pass described under "Migrating
+to ANSI C", the moment the function had a real prototype.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
@@ -1481,7 +1503,13 @@ codebase, each having turned up several of the decades-old defects
 described above. A follow-on tree-wide census closed the one remaining blind
 spot the four milestones couldn't see on their own — stale argument-less
 forward declarations shadowing correctly-typed real definitions — and is
-described in its own entry above.
+described in its own entry above. That census deliberately left alone
+declarations whose real definition was itself still K&R, since typing
+those meant converting the definition. A December 2026 pass finished
+that remainder after one of them, zip's 11-argument `Draw_Symbol`,
+crashed `ez` (see "Word size issues"): about 400 functions in 45 built
+directories now have ANSI definitions and real prototypes. It found one
+more real bug, the `.ezinit` error reporter described above.
 
 ## Where things stand today
 
