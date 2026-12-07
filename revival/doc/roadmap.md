@@ -99,8 +99,12 @@ being front-loaded here.
   enabled by `PrintContents`/`PrintIndex`; `$chapter`/`$section` in
   headers (dictionary convention) (see
   `claude-history/print-phase3c-REPORT.md`).
-- **Next step:** phase 4, each inset's own printing (design section
-  7): image, table, fig, eq, zip, the aptv family (tree, org, chart,
+- **Done:** phase 4, eq (2026-12-06): equations print inline and as
+  documents of their own (`src/atk/eq/eqprint.c`, its own layout on AFM
+  metrics, following the screen's rules); `zip` is now the test
+  placeholder inset (see `claude-history/print-phase4-eq-REPORT.md`).
+- **Next step:** the rest of phase 4, each inset's own printing (design
+  section 7): image, table, fig, zip, the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
