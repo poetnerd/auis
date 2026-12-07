@@ -841,6 +841,15 @@ void lsetview__Update(struct lsetview *self)
 	    {
 	    struct rectangle rr;
 	    long foo1,foo2;
+	    /* A cell with no child view (empty viewname, or its view
+	       class failed to load) can still be told to update, e.g.
+	       by WantNewSize; draw it empty, not through a NULL app. */
+	    if(self->app == NULL){
+		self->mode = lsetview_Initialized;
+		lsetview_SetTransferMode(self,graphic_WHITE);
+		lsetview_EraseVisualRect(self);
+		return;
+	    }
 	    /* Logical bounds, as FullUpdate uses: a leaf first drawn while
 	       partly clipped by the cell holding it got a child too short
 	       for its one line, and LinkedIn's white buttons showed their
@@ -1155,6 +1164,13 @@ void lsetview__LinkTree(struct lsetview *self, struct view *parent)
    identical problem in a sibling class. */
 void lsetview__WantNewSize(struct lsetview *self, struct view *requestor)
 {
+	/* A split (its children are the lsetviews) or a cell with no child
+	   view (empty cell) has no self->app to reinsert and redraw;
+	   switching it to UpdateView clobbered a split's IsSplit mode and
+	   sent Update through a NULL app (ez crash/redraw loop on launchapp's
+	   Layout page, 13 empty cells). Nothing to do. */
+	if (self->mode == lsetview_IsSplit || self->app == NULL)
+	    return;
 	self->mode = lsetview_UpdateView;
 	lsetview_WantUpdate(self,self);
 	/* Debounced exactly like celview__WantNewSize (celv.c) -- omitting
