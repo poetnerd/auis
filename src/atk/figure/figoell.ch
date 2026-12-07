@@ -33,6 +33,7 @@ class figoell : figorect {
 
     overrides:
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       ToolName(struct figtoolview *v, long rock) returns char *;
       HitMe(long x, long y, long delta, long *ptref) returns enum figobj_HitVal;
       Draw(struct figview *v); 

@@ -611,3 +611,7 @@ long figobj__Read(struct figobj *self, FILE *fp, long id)
 void figobj__PrintObject(struct figobj *self, struct figview *v, FILE *file, char *prefix)
 {
 }
+
+void figobj__PrintDevObject(struct figobj *self, struct figview *v, struct printdev *d)
+{
+}

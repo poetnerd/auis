@@ -33,6 +33,8 @@ char *figorect_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <figtoolv.ih>
 #include <message.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include "figpdev.h"
 
 #include <rect.h>
 #include <figorect.eh>
@@ -441,6 +443,26 @@ long figorect__ReadBody(struct figorect *self, FILE *fp, boolean recompute)
 }
 
 #define FadeColor(col, shad)  (1.0 - (1.0-(shad)) * (1.0-(col)))
+
+static void RectDevBuild(struct printdev *d, struct figview *v, void *rock)
+{
+    double *r = (double *) rock;
+    printdev_Rect(d, r[0], r[1], r[2], r[3]);
+}
+
+void figorect__PrintDevObject(struct figorect *self, struct figview *v, struct printdev *d)
+{
+    double r[4];
+    double w = figview_DevW(v, figorect_PosW(self)), h = figview_DevW(v, figorect_PosH(self));
+
+    r[0] = figview_DevX(v, figorect_PosX(self));
+    r[1] = figview_DevY(v, figorect_PosY(self));
+    if (w < 0) { r[0] += w; w = -w; }
+    if (h < 0) { r[1] += h; h = -h; }
+    r[2] = w;
+    r[3] = h;
+    FigDevPaint(d, v, figorect_GetVAttributes(self), figorect_GetIVAttributes(self), TRUE, RectDevBuild, r);
+}
 
 void figorect__PrintObject(struct figorect *self, struct figview *v, FILE *file, char *prefix)
 {

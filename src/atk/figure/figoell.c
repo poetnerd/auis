@@ -33,6 +33,8 @@ char *figoell_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/
 #include <figtoolv.ih>
 #include <figattr.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include "figpdev.h"
 
 boolean figoell__InitializeObject(struct classheader *ClassID, struct figoell *self)
 {
@@ -167,6 +169,26 @@ void figoell__Sketch(struct figoell *self, struct figview *v)
 }
 
 #define FadeColor(col, shad)  (1.0 - (1.0-(shad)) * (1.0-(col)))
+
+static void EllDevBuild(struct printdev *d, struct figview *v, void *rock)
+{
+    double *r = (double *) rock;
+    printdev_Ellipse(d, r[0], r[1], r[2], r[3]);
+}
+
+void figoell__PrintDevObject(struct figoell *self, struct figview *v, struct printdev *d)
+{
+    double r[4];
+    double w = figview_DevW(v, figoell_PosW(self)), h = figview_DevW(v, figoell_PosH(self));
+
+    r[0] = figview_DevX(v, figoell_PosX(self));
+    r[1] = figview_DevY(v, figoell_PosY(self));
+    if (w < 0) { r[0] += w; w = -w; }
+    if (h < 0) { r[1] += h; h = -h; }
+    r[2] = w < 1.0 ? 1.0 : w;
+    r[3] = h < 1.0 ? 1.0 : h;
+    FigDevPaint(d, v, figoell_GetVAttributes(self), figoell_GetIVAttributes(self), TRUE, EllDevBuild, r);
+}
 
 void figoell__PrintObject(struct figoell *self, struct figview *v, FILE *file, char *prefix)
 {

@@ -20,12 +20,13 @@ CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
 NOTES = {"notes", "notes-endnotes"}
-INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-table", "inset-table-cells"}
+INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-fig", "inset-table", "inset-table-cells"}
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
     "inset-text": ["Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."],
     "inset-table": ["ItemQtyTotalApples1230Pears820Sum2050"],
     "inset-table-cells": ["PictureDrawingNoteAzipinsetok"],
+    "inset-fig": ["Figure label"],
     "inset-mixed": ["Inner text of the mixed document.", "1Note body words nb1 nb2 nb3 nb4 nb5.", ("mixr11", "mixr1")],
 }
 # documents printed only to prove that creating every kind of inset view
@@ -374,8 +375,16 @@ def inset_layout(stem, base, pages):
         im = flat[0]
         check(near(im["vis"], im["bbox"]) and im["bbox"][0] >= 71.5 and im["bbox"][2] <= 540.5, "inset-image: the image lies inside the margins, unclipped")
         check(abs((im["bbox"][2] - im["bbox"][0]) - 64) < 2 and abs((im["bbox"][3] - im["bbox"][1]) - 64) < 2, "inset-image: 64 x 64 pixel image prints at 64 x 64 pt")
-    elif stem == "inset-table":
+    elif stem == "inset-fig":
         log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        check(re.search(r"INFO  inset-fig\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-fig: no inset is skipped")
+        sp = [s for pg in spans(base + ".pdf") for s in pg]
+        alltxt = squeeze("".join(s[4] for s in sp))
+        check("Figurelabel" in alltxt, "inset-fig: the figure's text is present")
+        lab = [s for s in sp if "Figure" in s[4]]
+        check(len(lab) >= 1 and all(s[0] >= 71.5 and s[1] <= 540.5 for s in lab), "inset-fig: the figure's text lies inside the margins")
+    elif stem == "inset-table":
+        log =open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
         check(re.search(r"INFO  inset-table\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-table: no inset is skipped")
         sp = [s for pg in spans(base + ".pdf") for s in pg]
         alltxt = squeeze("".join(s[4] for s in sp))

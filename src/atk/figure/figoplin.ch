@@ -40,6 +40,7 @@ class figoplin : figobj {
 
     overrides:
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       ToolName(struct figtoolview *v, long rock) returns char *;
       ToolModify(struct figtoolview *v, long rock); 
       Instantiate(struct figtoolview *v, long rock) returns struct figobj *;  

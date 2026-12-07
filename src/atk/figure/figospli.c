@@ -36,6 +36,8 @@ char *figospli_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <figtoolv.ih>
 #include <message.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include "figpdev.h"
 static int FindLineHit();
 static void SetNumCubits(struct figospli *self, long inum);
 static void spline(struct point *pts, int n, struct figospli_cubit *cubit, boolean closed);
@@ -466,6 +468,42 @@ R = (dx+cx+bx+ax, dy+cy+by+ay)
   and then
 P Q R curveto
 */
+static void SpliDevBuild(struct printdev *d, struct figview *v, void *rock)
+{
+    struct figospli *self = (struct figospli *) rock;
+    long ix, nump = figospli_NumPts(self);
+    struct point *pts = figospli_Pts(self);
+    struct figospli_cubit *cb;
+    long Px, Py, Qx, Qy, Rx, Ry;
+
+    if (figospli_Closed(self))
+	nump++;
+    printdev_MoveTo(d, figview_DevX(v, pts[0].x), figview_DevY(v, pts[0].y));
+    for (ix = 0; ix < nump - 1; ix++) {
+	cb = &(self->cubit[ix]);
+	Px = cb->xd + cb->xc/3;
+	Py = cb->yd + cb->yc/3;
+	Qx = Px + (cb->xc + cb->xb)/3;
+	Qy = Py + (cb->yc + cb->yb)/3;
+	Rx = (cb->xa + cb->xb + cb->xc + cb->xd);
+	Ry = (cb->ya + cb->yb + cb->yc + cb->yd);
+	printdev_CurveTo(d, figview_DevX(v, Px), figview_DevY(v, Py), figview_DevX(v, Qx), figview_DevY(v, Qy), figview_DevX(v, Rx), figview_DevY(v, Ry));
+    }
+    if (figospli_Closed(self))
+	printdev_ClosePath(d);
+}
+
+void figospli__PrintDevObject(struct figospli *self, struct figview *v, struct printdev *d)
+{
+    long nump = figospli_NumPts(self);
+
+    if (figospli_Closed(self))
+	nump++;
+    if (nump < 2)
+	return;
+    FigDevPaint(d, v, figospli_GetVAttributes(self), figospli_GetIVAttributes(self), figospli_Closed(self), SpliDevBuild, self);
+}
+
 void figospli__PrintObject(struct figospli *self, struct figview *v, FILE *file, char *prefix)
 {
     long ix, x, y, xbase, ybase, nump;

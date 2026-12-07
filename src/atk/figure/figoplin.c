@@ -37,6 +37,8 @@ char *figoplin_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <figtoolv.ih>
 #include <message.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include "figpdev.h"
 
 #include <rect.h>
 #include <figoplin.eh>
@@ -1055,6 +1057,27 @@ long figoplin__ReadBody(struct figoplin *self, FILE *fp, boolean recompute)
 }
 
 #define FadeColor(col, shad)  (1.0 - (1.0-(shad)) * (1.0-(col)))
+
+static void PlinDevBuild(struct printdev *d, struct figview *v, void *rock)
+{
+    struct figoplin *self = (struct figoplin *) rock;
+    long ix, nump = figoplin_NumPts(self);
+    struct point *pts = figoplin_Pts(self);
+    long xbase = pts[0].x, ybase = pts[0].y;
+
+    printdev_MoveTo(d, figview_DevX(v, xbase), figview_DevY(v, ybase));
+    for (ix = 1; ix < nump; ix++)
+	printdev_LineTo(d, figview_DevX(v, pts[ix].x + xbase), figview_DevY(v, pts[ix].y + ybase));
+    if (figoplin_Closed(self))
+	printdev_ClosePath(d);
+}
+
+void figoplin__PrintDevObject(struct figoplin *self, struct figview *v, struct printdev *d)
+{
+    if (figoplin_NumPts(self) < 2)
+	return;
+    FigDevPaint(d, v, figoplin_GetVAttributes(self), figoplin_GetIVAttributes(self), figoplin_Closed(self), PlinDevBuild, self);
+}
 
 void figoplin__PrintObject(struct figoplin *self, struct figview *v, FILE *file, char *prefix)
 {

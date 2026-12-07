@@ -33,6 +33,7 @@ class figorrec : figorect {
 
     overrides:
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       ToolName(struct figtoolview *v, long rock) returns char *;
       Draw(struct figview *v); 
       Sketch(struct figview *v); 

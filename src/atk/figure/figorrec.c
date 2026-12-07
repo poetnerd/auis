@@ -33,6 +33,8 @@ char *figorrec_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <figtoolv.ih>
 #include <figattr.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include "figpdev.h"
 
 boolean figorrec__InitializeObject(struct classheader *ClassID, struct figorrec *self)
 {
@@ -138,6 +140,48 @@ void figorrec__Sketch(struct figorrec *self, struct figview *v)
 }
 
 #define FadeColor(col, shad)  (1.0 - (1.0-(shad)) * (1.0-(col)))
+
+static void RRecDevBuild(struct printdev *d, struct figview *v, void *rock)
+{
+    double *r = (double *) rock;	/* x, y, w, h, corner radius */
+    double x = r[0], y = r[1], w = r[2], h = r[3], c = r[4];
+    double k = 0.5522847498 * c;
+
+    if (c <= 0.0) {
+	printdev_Rect(d, x, y, w, h);
+	return;
+    }
+    printdev_MoveTo(d, x + c, y);
+    printdev_LineTo(d, x + w - c, y);
+    printdev_CurveTo(d, x + w - c + k, y, x + w, y + c - k, x + w, y + c);
+    printdev_LineTo(d, x + w, y + h - c);
+    printdev_CurveTo(d, x + w, y + h - c + k, x + w - c + k, y + h, x + w - c, y + h);
+    printdev_LineTo(d, x + c, y + h);
+    printdev_CurveTo(d, x + c - k, y + h, x, y + h - c + k, x, y + h - c);
+    printdev_LineTo(d, x, y + c);
+    printdev_CurveTo(d, x, y + c - k, x + c - k, y, x + c, y);
+    printdev_ClosePath(d);
+}
+
+void figorrec__PrintDevObject(struct figorrec *self, struct figview *v, struct printdev *d)
+{
+    double r[5];
+    double w = figview_DevW(v, figorrec_PosW(self)), h = figview_DevW(v, figorrec_PosH(self));
+    double corn = (double) figattr_GetRRectCorner(figorrec_GetVAttributes(self), figorrec_GetIVAttributes(self));
+
+    r[0] = figview_DevX(v, figorrec_PosX(self));
+    r[1] = figview_DevY(v, figorrec_PosY(self));
+    if (w < 0) { r[0] += w; w = -w; }
+    if (h < 0) { r[1] += h; h = -h; }
+    if (w < 1.0) w = 1.0;
+    if (h < 1.0) h = 1.0;
+    if (corn > w / 2.0) corn = w / 2.0;	/* oversize corners make an oval/stadium */
+    if (corn > h / 2.0) corn = h / 2.0;
+    r[2] = w;
+    r[3] = h;
+    r[4] = corn;
+    FigDevPaint(d, v, figorrec_GetVAttributes(self), figorrec_GetIVAttributes(self), TRUE, RRecDevBuild, r);
+}
 
 void figorrec__PrintObject(struct figorrec *self, struct figview *v, FILE *file, char *prefix)
 {

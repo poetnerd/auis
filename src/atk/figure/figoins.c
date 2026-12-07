@@ -31,6 +31,7 @@ char *figoins_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/
 #include <view.ih>
 #include <dataobj.ih>
 #include <figv.ih>
+#include <printdev.ih>
 #include <figtoolv.ih>
 #include <figattr.ih>
 #include <text.ih>
@@ -243,6 +244,28 @@ long figoins__ReadBody(struct figoins *self, FILE *fp, boolean recompute)
     }
 
     return dataobject_NOREADERROR;
+}
+
+/* the frame and white backing only; figview prints the inner view over it */
+void figoins__PrintDevObject(struct figoins *self, struct figview *v, struct printdev *d)
+{
+    double x = figview_DevX(v, figoins_PosX(self)), y = figview_DevY(v, figoins_PosY(self));
+    double w = figview_DevW(v, figoins_PosW(self)), h = figview_DevW(v, figoins_PosH(self));
+
+    if (w < 0) { x += w; w = -w; }
+    if (h < 0) { y += h; h = -h; }
+    x -= 1.0;
+    y -= 1.0;
+    w += 2.0;
+    h += 2.0;
+    printdev_Rect(d, x, y, w, h);
+    printdev_SetRGB(d, 1.0, 1.0, 1.0);
+    printdev_Fill(d);
+    printdev_Rect(d, x, y, w, h);
+    printdev_SetLineWidth(d, 1.0);
+    printdev_SetDash(d, 0.0, 0.0);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_Stroke(d);
 }
 
 void figoins__PrintObject(struct figoins *self, struct figview *v, FILE *file, char *prefix)
