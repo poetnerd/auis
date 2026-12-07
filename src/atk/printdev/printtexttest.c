@@ -5,6 +5,7 @@
 
    Usage:  printtexttest.test outdir file...
 	   printtexttest.test -rect outdir file
+           printtexttest.test -eq outdir eqfile...
    The -rect form prints the file's text into a 300 x 200 point
    rectangle on one page, through PrintDevRect, and reports
    DesiredPrintSize.
@@ -143,14 +144,16 @@ static void PrintOne(char *file)
     int backend;
     char *ext[2] = {"pdf", "ps"};
     long pages[2] = {0, 0};
+    boolean istext;
 
     Stem(file, stem, sizeof(stem));
     t = ReadText(file);
     Check(t != NULL, file);
     if (t == NULL)
 	return;
-    v = (struct view *) class_NewObject("textview");
-    Check(v != NULL, "textview created");
+    istext = class_IsTypeByName(class_GetTypeName(t), "text");
+    v = (struct view *) class_NewObject(istext ? "textview" : dataobject_ViewName((struct dataobject *) t));
+    Check(v != NULL, "view created");
     if (v == NULL)
 	return;
     view_SetDataObject(v, (struct dataobject *) t);
@@ -166,7 +169,14 @@ static void PrintOne(char *file)
     if (strstr(stem, "numbered") != NULL)
 	dataobject_Put((struct dataobject *) t, atom_Intern("enumcontents"), atom_Intern("printoption"), 1L);
     snprintf(name, sizeof(name), "%s/%s.expected", outdir, stem);
-    WriteExpected(t, name);
+    if (istext)
+	WriteExpected(t, name);
+    else {
+	FILE *ef = fopen(name, "w");	/* no document text: an empty expectation */
+
+	if (ef != NULL)
+	    fclose(ef);
+    }
 
     for (backend = 0; backend < 2; backend++) {
 	struct printdev *d;
@@ -364,6 +374,34 @@ static void RoundTrip(char *file)
 	Check(WriteSnapshot(t2, w2, 2L) == 0, "the second document written");
 }
 
+/* Size and print origin of a top-level equation file, asked of the view
+   with no window and no interaction manager anywhere in the process. */
+static void EqHeadless(char *file)
+{
+    struct text *t = ReadText(file);
+    struct view *v;
+    long w = -1, h = -1, ox = -1, oy = -1;
+    char stem[256];
+
+    Stem(file, stem, sizeof(stem));
+    Check(t != NULL, file);
+    if (t == NULL)
+	return;
+    Check(class_IsTypeByName(class_GetTypeName(t), "eq"), "the file is an equation");
+    v = (struct view *) class_NewObject("eqview");
+    Check(v != NULL, "eqview created");
+    if (v == NULL)
+	return;
+    view_SetDataObject(v, (struct dataobject *) t);
+    Check(view_GetDevPrintInterface(v, "generic") == (void *) v, "eqview answers the generic print interface");
+    Check(view_GetDevPrintInterface(v, "text") == NULL, "eqview has no text interface");
+    view_DesiredPrintSize(v, 72L, 72L, view_NoSet, &w, &h);
+    view_GetPrintOrigin(v, w, h, &ox, &oy);
+    Check(w > 0 && h > 0, "the equation has a size");
+    Check(oy > 0 && oy < h && ox == 0, "the baseline lies inside the box");
+    printf("EQ  %s: size %ld x %ld origin %ld %ld\n", stem, w, h, ox, oy);
+}
+
 int main(int argc, char **argv)
 {
     int i, first = 2;
@@ -383,6 +421,16 @@ int main(int argc, char **argv)
 	outdir = argv[2];
 	class_Init(AndrewDir("/dlib/atk"));
 	OpenClose(argv[3]);
+	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
+	return failures ? 1 : 0;
+    }
+    if (argc >= 3 && strcmp(argv[1], "-eq") == 0) {
+	int k;
+
+	outdir = argv[2];
+	class_Init(AndrewDir("/dlib/atk"));
+	for (k = 3; k < argc; k++)
+	    EqHeadless(argv[k]);
 	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
 	return failures ? 1 : 0;
     }

@@ -45,6 +45,11 @@ overrides:
     Hit (enum view_MouseAction action, long x, long y, long clicks) returns struct eqview *;
     SetDataObject(struct dataobject *dataObject);
     Print(FILE *f, char *process, char *final, int toplevel);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    GetPrintOrigin(long w, long h, long *x, long *y);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
 
 methods:
     Draw(struct eq *eqptr, struct formula *f, long x, long y) returns struct formula *;
