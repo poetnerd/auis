@@ -38,3 +38,19 @@
 
 - Should arrowhead and dash attributes be added to the figure model? That is a data-format change, so it is probably out of scope.
 - Inset objects holding a figview are covered by code only. The fixture has no nested inset.
+
+## Coverage pass
+
+Fixture `text/inset-fig-all.ez` (generated, 8 figures, 4 pages) with `check-cover.py` (new, imported by `check-text.py`): every figobj class and every figattr attribute is drawn and checked exactly from the PDF content stream (fill colour from shade and colour, stroke colour, line width incl. 0 = 0.5 pt hairline, shape size, curve and line counts, rrect corner incl. clamp). Covered: rect, rrect (corners 0, 4, 12, clamped 100), ellipse, open/closed polyline, open/closed spline, backwards rect, shades -1..8, red/blue/green, line widths 0/1/3/8; text in andy/andysans/andytype/andysymbol, plain/bold/italic/bold-italic, 8/12/14/16/18/24 pt, left/centre/right (one anchor), multi-line, coloured; groups nested two deep with colour, shade, width and corner inherited; empty figure; printscale 0.5 with an origin offset; a figure wider than the page (scaled, text shrinks with it); a figure taller than a page (two slices adding to the natural height); inset objects: text, table, a figure inside a figure, and calcs (dashed placeholders, count 2 in the document).
+
+Bugs found and fixed:
+1. Uninitialised `type` before `dataobject_Get` (figv.c, two sites; also `table/print.c`): set to NULL.
+2. Text bounds of a figure that was never displayed: `figotext` keeps its width from screen font metrics (10 pt with no window), so `FigDevNatural` cut text off at the right edge. New `figotext_PrintDevExtent` (printfont widths); `FigDevNatural` unions it with the overall bounds.
+3. `DesiredPrintSize` rounded to nearest, so a figure could be offered a size up to half a point smaller than it needed and be shrunk by that (12 pt text printed at 11.99). Now rounds up.
+4. A figure inset's skipped count came only from nested figviews; any child that sets "printinsetsskipped" (table, zip, figure) is now added.
+
+Not printable: arrowheads, dashes, join and cap styles have no attribute in the 6.3.1 figure model. A calc inside a figure gets a dashed box with no label text (a table cell and the text layer do label it). Untested: an unprintable inset inside a text inset inside a figure or cell (textview's PrintDevRect sets no count property; static text code, left alone).
+
+Test: `run-printtexttest` ALL PASSED (`scratchpad/ptt-cov7`). PNGs: `scratchpad/png/cov-fig-all-1..4.png`. wdc must relink nothing; figure is dynamic (`make dependInstall` in `src/atk/figure` done).
+
+Follow-up: figure and zip placeholders for unprintable insets now carry the label "A <class> inset", clipped to the box (figv.c, zipoimbd.c); check-text.py oracle for inset-zip-more allows it.

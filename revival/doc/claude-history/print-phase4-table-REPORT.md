@@ -58,3 +58,18 @@ produced a stray "SYNTAX!" fourth cell (reader quirk, not investigated).
 
 Builds: `src/atk/text` and `src/atk/table` dependInstall done. wdc must
 relink runapp: `cd /Users/wdc/src/AUIS/postscript/src/atk/apps && make dependInstall`.
+
+## Coverage pass
+
+Fixture `text/inset-table-all.ez` (generated, 9 tables, 4 pages) with `check-cover.py`. Covered and checked from the content stream (positions relative to the table's own left edge, so independent of page layout): general, fixed, exponential, percent, currency (default and 0 places), the three date formats, default and explicit precision, precision shrinking and the `*` overflow, horizontal and vertical bars (positive, negative, clamped), formulas (sum, max, min, sqrt, abs, floor, mod), error cells (SYNTAX!, ERROR!, NOVAL!, and inf and nan which the screen shows the same way); `'` `^` `"` and unprefixed justification; long text clipped to a 38 pt cell interior; joined columns, joined rows and a 2 x 2 block (text centred over the block, rules skip joined edges); black, ghost (not drawn) and missing edges on every side; column widths; an explicit row height; a table wider than the page (scaled 0.766, text shrinks, inside margins); insets in cells: text, figure, a table holding a calc, and a calc (dashed placeholders, document count 2); a 70-row table taller than a page (every row visible on exactly one of two pages).
+
+Bugs found and fixed in `src/atk/table/print.c`:
+1. Uninitialised `type` before `dataobject_Get`: NULL.
+2. Explicit row heights (`\rows`, set by dragging a row border) were ignored; the screen uses them as is. `TPLayout` now does too.
+3. Skipped insets inside a table nested in a cell, or a figure in a cell, were not in the document count; the cell's child dataobject property is now added to the table's.
+
+Behaviour to know: a table taller than a page is sliced by the text layer, so a row can be cut across the page boundary (clipped, drawn whole on neither page). Exponential format prints as fixed because the screen does ("not implemented" in the menu). Date 35000 prints 29 Oct 1995, which is `table_FormatDate`'s result on screen too. `ARITH!` for NaN is dead code on this platform (screen and print show `nan` and `inf`).
+
+Test: `run-printtexttest` ALL PASSED (`scratchpad/ptt-cov7`). PNGs: `scratchpad/png/cov-table-all-1..4.png`. Nothing static changed; `make dependInstall` in `src/atk/table` done.
+
+Follow-up: print now keeps the screen's spread_BORDER (20 pt) above and left of cell (0,0), in the layout size and the drawing, so tables sit where they do on screen in text, figures and cells (print.c); inset-table-all nested-table column widened to fit.
