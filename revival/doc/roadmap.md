@@ -103,8 +103,18 @@ being front-loaded here.
   documents of their own (`src/atk/eq/eqprint.c`, its own layout on AFM
   metrics, following the screen's rules); `zip` is now the test
   placeholder inset (see `claude-history/print-phase4-eq-REPORT.md`).
+- **Done:** phase 4, image (2026-12-07): `imagev` prints through one
+  `printdev_Image` call, 1 px = 1 pt, scaled down to fit (see
+  `claude-history/print-phase4-image-REPORT.md`).
+- **Done:** phase 4, table (2026-12-07): `spread` prints cell text,
+  formatted numbers, formulas, rules and joined cells, scaled down to fit
+  (see `claude-history/print-phase4-table-REPORT.md`). Open: a line that
+  breaks before an inset is fully justified (`txtvps.c`); placeholders
+  inside table cells don't reach the document's skipped-inset count;
+  insets in cells untested; a trailing `|` on a table row reads as a
+  stray "SYNTAX!" cell.
 - **Next step:** the rest of phase 4, each inset's own printing (design
-  section 7): image, table, fig, zip, the aptv family (tree, org, chart,
+  section 7): fig, zip, the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
