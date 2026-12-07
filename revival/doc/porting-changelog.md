@@ -2719,3 +2719,17 @@ address; `genid.c`, `dropoff.c`, `btw.c`, `locname.c`, `image.c` and
 `ErrorsToConsole` now defaults to off (`xim.c`, `xprefs.pr`,
 `prefs.help`). See `revival.md`, "Old bugs never found till now".
 
+
+### 2026-12-07 — zip symbols crashed `ez`
+
+`contrib/zip/lib/ziposym.c` declared `Draw_Symbol` untyped (`static int
+Draw_Symbol();`). It takes 11 arguments, so the last three go on the
+stack, and arm64 packs unprototyped stack arguments by their natural
+size: a caller passing `1, 1, false` as `int`s and a callee reading
+`long x_factor, y_factor` disagreed about where `print` was. On screen
+`print` read as true, the print branch ran, and `Print` was NULL: any
+zip drawing with a symbol segfaulted `ez` when it was displayed.
+`Draw_Symbol` now has a full ANSI prototype and definition. Variant #2
+(stack spill) in plain C rather than through class dispatch. Found by
+the PDF printing work's zip coverage fixture; see `revival.md`, "Word
+size issues".
