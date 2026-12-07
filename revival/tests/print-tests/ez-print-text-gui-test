@@ -74,71 +74,72 @@ collect() {
     done
 }
 
+# The instructions for one document: what it shows, anything to do before
+# printing, and the two messages to expect.  Each entry stands alone, so a
+# run of only some documents shows only their steps.
+OK_PRINT='Print:   "Print request submitted."'
+OK_PREVIEW='Preview: "Preview window should appear soon."'
+steps() {
+    case "$1" in
+	styles) echo "styles.ez (2 pages: fonts, sizes, indents, colours, rules)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pages) echo 'pages.ez (4 pages: two page breaks; "- N -" at the bottom centre)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	skip) echo "skip.ez (one calc inset, which cannot be printed yet)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	notes) echo "notes.ez (6 pages: footnotes at the foot of the pages)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	hdrftr) echo "hdrftr.ez (4 pages: header and footer objects; none on page 1)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	title) echo "title.ez (4 pages: a clean title page, footer from page 2)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pagenum) echo "pagenum.ez (5 pages; its breaks already carry the numbers 10 and 1)"
+	    echo "  BEFORE printing: click the grey bar of the LAST page break (below"
+	    echo '  "P4 line 3"), choose Pagebreak > Set Page Number, enter 20, and see'
+	    echo '  the bar grow and read "Next page number: 20".  The printed footers'
+	    echo '  read "- 1 -", "- 2 -", "- 10 -", "- 1 -", "- 20 -".  Quit without saving.'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-raster) echo "inset-raster.ez (1 page: a picture in a paragraph, hanging below its line)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-text) echo "inset-text.ez (1 page: a text inset that wraps inside the paragraph)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	contents) echo "contents.ez (8 pages: title page, table of contents, body from"
+	    echo '  "- 1 -", then the index; headings numbered; the running header shows'
+	    echo "  the chapter and section; contents pages carry no page number)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-inline) echo "eq-inline.ez (1 page: an equation mid-sentence and a fraction, each"
+	    echo "  on its line's baseline)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-all) echo "eq-all.ez (1 page: one equation per construct eq has; compare each"
+	    echo "  with the screen)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-doc) echo "eq-doc.ez (only an equation: ez opens an equation window; 1 page,"
+	    echo "  the equation at the top left)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	eq-wide) echo "eq-wide.ez (an equation wider than the text area: 1 page, scaled"
+	    echo "  down to fit between the margins, none of it cut off)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+    esac
+}
+
 run() {
     choose_docs "$@"
     setup
     echo "$DOCS" > "$SCR/docs"
-    cat <<MSG
-
-The documents open in turn.  In each: File > Print, wait for the message
-line, then File > Preview, wait for its message line, then File > Quit.
-(ez is started with -d so that it stays in the foreground.)
-
-  1. styles.ez  (2 pages: fonts, sizes, indents, colours, rules)
-       Print:   "Print request submitted."
-       Preview: "Preview window should appear soon."
-  2. pages.ez   (4 pages: two page breaks; "- N -" at the bottom centre)
-       same two messages.
-  3. skip.ez    (one drawing (zip) inset, which cannot be printed yet)
-       Print:   "Print request submitted (1 inset could not be printed)."
-       Preview: "Preview window should appear soon (1 inset could not be printed)."
-  4. notes.ez   (6 pages: footnotes at the foot of the pages)
-       same two messages as styles.ez.
-  5. hdrftr.ez  (4 pages: header and footer objects; none on page 1)
-       same two messages.
-  6. title.ez   (4 pages: a clean title page, footer from page 2)
-       same two messages.
-  7. pagenum.ez (5 pages; its breaks already carry the numbers 10 and 1).
-       BEFORE printing, click the grey bar of the LAST page break (below
-       "P4 line 3"), choose Pagebreak > Set Page Number in the menus, enter
-       20, and see the bar grow and read "Next page number: 20".  Then Print
-       and Preview as above.  The footers read "- 1 -", "- 2 -", "- 10 -",
-       "- 1 -", "- 20 -".  Quit without saving.
-  8. inset-raster.ez (1 page: a picture in the middle of a paragraph, hanging
-       below its line)
-       same two messages as styles.ez.
-  9. inset-text.ez   (1 page: a text inset that wraps inside the paragraph)
-       same two messages.
- 10. contents.ez     (8 pages: title page, then the table of contents, then
-       the body from "- 1 -", then the index).  The scratch preferences turn
-       on PrintContents, PrintIndex and AutoEnumerate, so headings are numbered
-       in the body and in the contents.  The running header shows the chapter
-       and the section in force at the top of each page; the contents pages
-       carry no page number, the index page continues the numbering.
-       same two messages.
- 11. eq-inline.ez    (1 page: an equation in the middle of a sentence and a
-       fraction in a second paragraph; each sits on its line's baseline)
-       same two messages as styles.ez.
- 12. eq-all.ez       (1 page: one equation for every construct eq has: scripts,
-       fractions, roots, brackets, sums and integrals, piles, Greek letters,
-       arrows and the rest)  Compare each with the equation on screen.
-       same two messages.
- 13. eq-doc.ez       (a document that is only an equation: ez opens it as an
-       equation window; 1 page with the equation at the top left)
-       Print:   "Print request submitted."  (not "cannot be printed as PDF yet")
-       Preview: "Preview window should appear soon."
- 14. eq-wide.ez      (an equation wider than the page text area: 1 page, scaled
-       down so that it fits between the margins, none of it cut off)
-       same two messages as eq-doc.ez.
-
-Then run:  $0 check
-
-MSG
-    if [ "$DOCS" != "$ALLDOCS" ]; then
-	echo "*** Only these documents open this time: $DOCS"
-	echo "*** (follow just their steps above)"
-	echo
-    fi
+    echo
+    echo "These documents open in turn.  In each: File > Print, wait for the"
+    echo "message line, then File > Preview, wait for its message line, then"
+    echo "File > Quit.  (ez is started with -d so it stays in the foreground.)"
+    echo
+    n=0
+    for d in $DOCS; do
+	n=$((n + 1))
+	printf '%3d. ' "$n"; steps "$d" | sed '2,$s/^/     /'
+    done
+    echo
+    echo "Then run:  $0 check"
+    echo
     for d in $DOCS; do
 	echo "--- opening $d.ez"
 	( export HOME="$SCR/home"; DISPLAY=:0; cd "$SCR" && "$TREE/build/bin/ez" -d "$SCR/$d.ez" )
