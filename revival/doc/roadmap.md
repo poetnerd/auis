@@ -130,6 +130,14 @@ being front-loaded here.
   an inset to offer break points: a `view`/`txtvps.c` change); an
   unprintable inset inside a text inset inside a figure or table cell
   isn't counted (needs a `text` change).
+- **Done:** phase 4, calc (2026-12-08): the aptv print stream gained a
+  `printdev` mode (`aptv_PrintDevFit` and every `Print*` primitive), and
+  `calcv` prints through it; two old calc crashes fixed (a stored value
+  overflowing `operand_1`, and `Operator()`'s overlapping `sprintf`),
+  also on trunk. `fad` is now the test placeholder inset (see
+  `claude-history/print-phase4-calc-REPORT.md`). tree, org and chart can
+  use the aptv layer; each still needs its view methods, and titles and
+  legends need sizes from font metrics rather than a drawable.
 - **Next step:** the rest of phase 4, each inset's own printing (design
   section 7): the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
