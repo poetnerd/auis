@@ -112,8 +112,13 @@ being front-loaded here.
   the same day: a line cut short by an inset is no longer justified;
   skipped insets inside a child view (e.g. table cells) count toward the
   document's total; insets in cells tested.
+- **Done:** phase 4, fig (2026-12-07): a new `figobj` method
+  `PrintDevObject` in every figure object class draws shapes, splines,
+  shades, colour, line widths, text and inner insets (see
+  `claude-history/print-phase4-fig-REPORT.md`). The figure format has no
+  arrow or dash attributes (zip-imported arrowheads become polylines).
 - **Next step:** the rest of phase 4, each inset's own printing (design
-  section 7): fig, zip, the aptv family (tree, org, chart,
+  section 7): zip, the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
