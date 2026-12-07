@@ -20,10 +20,11 @@ CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
 NOTES = {"notes", "notes-endnotes"}
-INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image"}
+INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-table"}
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
     "inset-text": ["Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."],
+    "inset-table": ["ItemQtyTotalApples1230Pears820Sum2050"],
     "inset-mixed": ["Inner text of the mixed document.", "1Note body words nb1 nb2 nb3 nb4 nb5.", ("mixr11", "mixr1")],
 }
 # documents printed only to prove that creating every kind of inset view
@@ -372,6 +373,16 @@ def inset_layout(stem, base, pages):
         im = flat[0]
         check(near(im["vis"], im["bbox"]) and im["bbox"][0] >= 71.5 and im["bbox"][2] <= 540.5, "inset-image: the image lies inside the margins, unclipped")
         check(abs((im["bbox"][2] - im["bbox"][0]) - 64) < 2 and abs((im["bbox"][3] - im["bbox"][1]) - 64) < 2, "inset-image: 64 x 64 pixel image prints at 64 x 64 pt")
+    elif stem == "inset-table":
+        log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        check(re.search(r"INFO  inset-table\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-table: no inset is skipped")
+        sp = [s for pg in spans(base + ".pdf") for s in pg]
+        alltxt = squeeze("".join(s[4] for s in sp))
+        for w in ("Item", "Qty", "Total", "Apples", "Pears", "Sum", "12", "30", "20"):
+            check(w in alltxt, "inset-table: cell text %r is present" % w)
+        check("Sum" in alltxt and "20" in alltxt and "50" in alltxt, "inset-table: the formulas print their values (20, 50)")
+        cells = [s for s in sp if s[4].strip() in ("Item", "Total", "Apples")]
+        check(all(s[0] >= 71.5 and s[1] <= 540.5 for s in cells), "inset-table: the table lies inside the margins")
     elif stem == "inset-wide":
         check(len(flat) == 1, "inset-wide: one image")
         im = flat[0]

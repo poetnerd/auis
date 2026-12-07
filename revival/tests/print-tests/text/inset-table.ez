@@ -1,0 +1,19 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A short paragraph before the table, then a table inset \begindata{table,9400}
+\cols 90 60 60
+-	-	-	
+| ^Item	| ^Qty	| ^Total	| 
+-	-	-	
+| Apples	| 12	| 30	| 
+| Pears	| 8	| 20	| 
+-	-	-	
+| 'Sum	| =[2,2]+[3,2]	| =[2,3]+[3,3]
+-	-	-	
+\enddata{table,9400}
+\view{spread,9400,9401,0,0} continuing after it.
+
+After the table.
+
+\enddata{text,100}

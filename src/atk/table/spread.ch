@@ -78,6 +78,9 @@ class spread: view {
 
 overrides:
   Print(FILE *f, char *processor, char *format, boolean toplevel);
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
   FullUpdate(enum view_UpdateType how, long left, long top, long width, long height);
   Update();
   WantUpdate(struct view *requestor);
