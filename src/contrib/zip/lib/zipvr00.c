@@ -187,6 +187,113 @@ static char					  ZIP_postscript_header2[] =
 \\!% Begin Zip Drawing\n\
 ";
 
+
+/* ---- printdev mode: coordinates are 1/100 point, y down; the caller has
+   set up a y-down point space (see zipview__PrintDevRect) ---- */
+#include "printdev.ih"
+#include "printfont.ih"
+#include "fontdesc.ih"
+
+#define DK_RECT 0
+#define DK_RRECT 1
+#define DK_ELL 2
+#define DK_POLY 3
+
+static void DevLineAttrs(struct zipprint *self)
+  {
+  struct printdev *d = self->dev;
+  char *pat = Printing->zip_printing_line_dash_pattern;
+
+  printdev_SetLineWidth( d, (double) Printing->zip_printing_line_width );
+  if ( pat != NULL && pat[0] != 0 )
+    printdev_SetDash( d, (double) pat[0], (double) (pat[1] ? pat[1] : pat[0]) );
+  else printdev_SetDash( d, 0.0, 0.0 );
+  }
+
+static void DevBuild(struct zipprint *self, int kind, double *a, zip_type_point_pairs pts, int n)
+  {
+  struct printdev *d = self->dev;
+  int i;
+
+  switch ( kind )
+    {
+    case DK_RECT:
+      printdev_Rect( d, a[0], a[1], a[2] - a[0], a[3] - a[1] );
+      break;
+    case DK_RRECT:
+      {
+      double l = a[0], t = a[1], r = a[2], b = a[3], rx = a[4], ry = a[5], k = 0.5523;
+      if ( rx > (r - l) / 2.0 )  rx = (r - l) / 2.0;
+      if ( ry > (b - t) / 2.0 )  ry = (b - t) / 2.0;
+      printdev_MoveTo( d, l + rx, t );
+      printdev_LineTo( d, r - rx, t );
+      printdev_CurveTo( d, r - rx + k*rx, t, r, t + ry - k*ry, r, t + ry );
+      printdev_LineTo( d, r, b - ry );
+      printdev_CurveTo( d, r, b - ry + k*ry, r - rx + k*rx, b, r - rx, b );
+      printdev_LineTo( d, l + rx, b );
+      printdev_CurveTo( d, l + rx - k*rx, b, l, b - ry + k*ry, l, b - ry );
+      printdev_LineTo( d, l, t + ry );
+      printdev_CurveTo( d, l, t + ry - k*ry, l + rx - k*rx, t, l + rx, t );
+      printdev_ClosePath( d );
+      break;
+      }
+    case DK_ELL:
+      printdev_Ellipse( d, a[0] - a[2], a[1] - a[3], 2.0 * a[2], 2.0 * a[3] );
+      break;
+    case DK_POLY:
+      /* like the PostScript zip_Poly_Line: from the origin (a[1], a[2])
+	 through every point */
+      printdev_MoveTo( d, a[1], a[2] );
+      for ( i = 0; i < n; i++ )
+	printdev_LineTo( d, pts->zip_points[i].zip_point_x / 100.0,
+			 pts->zip_points[i].zip_point_y / 100.0 );
+      if ( a[0] != 0.0 )  printdev_ClosePath( d );
+      break;
+    }
+  }
+
+/* fill with the current shade (when fill_ok), then stroke with the current line width */
+static void DevShape(struct zipprint *self, int kind, double *a, zip_type_point_pairs pts, int n, int fill_ok)
+  {
+  struct printdev *d = self->dev;
+  double shade = Printing->zip_printing_shade;
+
+  if ( fill_ok && shade > 0.0 )
+    {
+    printdev_SetRGB( d, shade, shade, shade );
+    DevBuild( self, kind, a, pts, n );
+    printdev_Fill( d );
+    }
+  if ( Printing->zip_printing_line_width )
+    {
+    DevLineAttrs( self );
+    printdev_SetRGB( d, 0.0, 0.0, 0.0 );
+    DevBuild( self, kind, a, pts, n );
+    printdev_Stroke( d );
+    }
+  }
+
+static void DevDrawString(struct zipprint *self, int x, int y, char *string, long mode, int force_centered)
+  {
+  struct printdev *d = self->dev;
+  double px = x / 100.0, py = y / 100.0, size = self->devfontsize, w;
+  long len = strlen( string );
+
+  if ( self->devfont == NULL )  return;
+  w = printfont_StringWidth( self->devfont, string, len, size );
+  if ( force_centered || (mode & zip_center) )  px -= w / 2.0;
+  else if ( mode & zip_right )  px -= w;
+  if ( force_centered || (mode & zip_middle) )  py += size / 2.0;
+  else if ( mode & zip_bottom )  py += size;
+  printdev_Save( d );
+  printdev_Translate( d, px, py );
+  printdev_Scale( d, 1.0, -1.0 );	/* the page space is y down; text is drawn y up */
+  printdev_SetFont( d, self->devfont, size );
+  printdev_SetRGB( d, 0.0, 0.0, 0.0 );
+  printdev_ShowText( d, 0.0, 0.0, string, len );
+  printdev_Restore( d );
+  }
+
 int zipprint_Write_Print_Datastream_Header(struct zipprint *self)
   {
   register int				  status = zip_ok;
@@ -196,6 +303,7 @@ int zipprint_Write_Print_Datastream_Header(struct zipprint *self)
   char					  *ZIP_postscript_header;
 
   IN(zipprint_Write_Print_Datastream_Header);
+  if ( self->dev )  return status;
   if ( PostScriptLanguage )
     {
     if ( PrintOrientation == zip_landscape )
@@ -259,6 +367,7 @@ int zipprint_Write_Print_Datastream_Trailer(struct zipprint *self)
   register int				  status = zip_ok;
 
   IN(zipprint_Write_Print_Datastream_Trailer);
+  if ( self->dev )  return status;
   if ( PostScriptLanguage )
     {
     fprintf( PrintFile, "%s grestore  %% Restore Environment Around Zip Drawing\n",
@@ -376,6 +485,7 @@ long zipprint__Set_Shade(struct zipprint *self, long shade)
 long zipprint__Move_To(struct zipprint *self, int x, int y)
   {
   IN(zipprint__Move_To);
+  if ( self->dev ) { printdev_MoveTo( self->dev, x/100.0, y/100.0 ); return zip_ok; }
   if ( PostScriptLanguage )
     fprintf( PrintFile, "%s newpath %.2f %.2f moveto\n", PrintPrefix, x/100.0, y/100.0 );
   OUT(zipprint__Move_To);
@@ -384,6 +494,7 @@ long zipprint__Move_To(struct zipprint *self, int x, int y)
 long zipprint__Draw_To(struct zipprint *self, long x, long y)
   {
   IN(zipprint__Draw_To);
+  if ( self->dev ) { printdev_LineTo( self->dev, x/100.0, y/100.0 ); return zip_ok; }
   if ( PostScriptLanguage )
     fprintf( PrintFile, "%s %.2f %.2f lineto\n", PrintPrefix, x/100.0, y/100.0 );
   OUT(zipprint__Draw_To);
@@ -392,6 +503,13 @@ long zipprint__Draw_To(struct zipprint *self, long x, long y)
 long zipprint__Close_Path(struct zipprint *self)
   {
   IN(zipprint__Close_Path);
+  if ( self->dev )
+    {
+    printdev_ClosePath( self->dev );
+    if ( Printing->zip_printing_line_width ) { DevLineAttrs( self ); printdev_SetRGB( self->dev, 0.0, 0.0, 0.0 ); }
+    printdev_Stroke( self->dev );
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     fprintf( PrintFile, "%s closepath stroke\n", PrintPrefix );
   OUT(zipprint__Close_Path);
@@ -404,6 +522,31 @@ long zipprint__Draw_Multi_Line(struct zipprint *self, int npoints, int x_origin,
 
   IN(zipprint__Draw_Multi_Line);
   DEBUGdt(Points,npoints);
+  if ( self->dev )
+    {
+    double a[3];
+    int closed = ( x_origin == points->zip_points[npoints-1].zip_point_x  &&
+		   y_origin == points->zip_points[npoints-1].zip_point_y );
+    double shade = Printing->zip_printing_shade;
+    a[0] = closed ? 1.0 : 0.0;
+    a[1] = x_origin / 100.0;
+    a[2] = y_origin / 100.0;
+    if ( npoints < 1 )  return zip_ok;
+    if ( closed && shade > 0.0 )
+      {
+      printdev_SetRGB( self->dev, shade, shade, shade );
+      DevBuild( self, DK_POLY, a, points, npoints );
+      printdev_Fill( self->dev );
+      }
+    if ( Printing->zip_printing_line_width )
+      {
+      DevLineAttrs( self );
+      printdev_SetRGB( self->dev, 0.0, 0.0, 0.0 );
+      DevBuild( self, DK_POLY, a, points, npoints );
+      printdev_Stroke( self->dev );
+      }
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     i = 0 ;
@@ -450,6 +593,7 @@ long zipprint__Draw_String(struct zipprint *self, int x, int y, char *string, lo
   IN(zipprint__Draw_String);
   if ( mode == NULL )
     force_centered = true;
+  if ( self->dev ) { DevDrawString( self, x, y, string, mode, force_centered ); return zip_ok; }
   if ( PostScriptLanguage )
     {
     expansion = t = (char *) malloc( 2 * strlen( string ) + 1 );
@@ -502,6 +646,18 @@ CURRENTFONTSIZE=font_height;
   DEBUGst(Family,font_family);
   DEBUGdt(Face,  font_face);
   DEBUGdt(Height,font_height);
+  if ( self->dev )
+    {
+    char *fam = fontdesc_GetFontFamily( font );
+    long pfstyle = 0;
+    self->devfontsize = fontdesc_GetFontSize( font );
+    if ( self->devfontsize < 1.0 )  self->devfontsize = 1.0;
+    if ( font_face & ZIP_BoldFace )  pfstyle |= printfont_BOLD;
+    if ( font_face & ZIP_ItalicFace )  pfstyle |= printfont_ITALIC;
+    self->devfont = printfont_Lookup( fam != NULL ? fam : "andysans", pfstyle );
+    if ( self->devfont == NULL )  self->devfont = printfont_Lookup( "andysans", pfstyle );
+    return zip_ok;
+    }
   *face = *ItalObl = *Default = 0;
 if(apts_CompareStrings("andysans",font_family)==0)strcpy(font_family,"Helvetica");
 else
@@ -548,6 +704,18 @@ long zipprint__Restore_Font(struct zipprint *self)
 long zipprint__Draw_Line(struct zipprint *self, int x1, int y1, int x2, int y2)
   {
   IN(zipprint__Draw_Line);
+  if ( self->dev )
+    {
+    if ( Printing->zip_printing_line_width )
+      {
+      printdev_MoveTo( self->dev, x1/100.0, y1/100.0 );
+      printdev_LineTo( self->dev, x2/100.0, y2/100.0 );
+      DevLineAttrs( self );
+      printdev_SetRGB( self->dev, 0.0, 0.0, 0.0 );
+      printdev_Stroke( self->dev );
+      }
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     if ( zipprint_Printing_Line_Width( self ) )
@@ -567,6 +735,13 @@ long zipprint__Draw_Rectangle(struct zipprint *self, long left, long top, long r
 
 
   IN(zipprint__Draw_Rectangle);
+  if ( self->dev )
+    {
+    double a[4];
+    a[0] = left/100.0; a[1] = top/100.0; a[2] = right/100.0; a[3] = bottom/100.0;
+    DevShape( self, DK_RECT, a, NULL, 0, 1 );
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     fprintf( PrintFile, "%s", zipprint_Line_Attributes_String( self ));
@@ -583,6 +758,13 @@ long zipprint__Draw_Round_Rectangle(struct zipprint *self, long left, long top, 
 "%s %.2f %.2f %.2f %.2f %.2f %.2f %.2f zip_Round_Rectangle\n";
 
   IN(zipprint__Draw_Round_Rectangle);
+  if ( self->dev )
+    {
+    double a[6];
+    a[0] = left/100.0; a[1] = top/100.0; a[2] = right/100.0; a[3] = bottom/100.0; a[4] = x_radius/100.0; a[5] = y_radius/100.0;
+    DevShape( self, DK_RRECT, a, NULL, 0, 1 );
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     fprintf( PrintFile, "%s", zipprint_Line_Attributes_String( self ));
@@ -607,6 +789,13 @@ long zipprint__Draw_Ellipse(struct zipprint *self, int x_center, int y_center, i
   DEBUGdt(X_radius,x_radius);  DEBUGdt(Y_radius,y_radius);
   if ( x_radius == 0 )	x_radius = 1;
   if ( y_radius == 0 )	y_radius = 1;
+  if ( self->dev )
+    {
+    double a[4];
+    a[0] = x_center/100.0; a[1] = y_center/100.0; a[2] = x_radius/100.0; a[3] = y_radius/100.0;
+    DevShape( self, DK_ELL, a, NULL, 0, 1 );
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     if ( x_radius > y_radius )
@@ -656,6 +845,30 @@ long zipprint__Draw_Arc( self, x_center, y_center,
  %.2f %.2f scale currentpoint newpath %.2f %.2f %.2f arcn \
  cmtx setmatrix stroke grestore\n";
 
+  if ( self->dev )
+    {
+    if ( Printing->zip_printing_line_width )
+      {
+      double cx = x_center/100.0, cy = y_center/100.0, rx = x_radius/100.0, ry = y_radius/100.0;
+      double a0 = atan2( (double)(y_center - y_start), (double)(x_start - x_center) );
+      double a1 = atan2( (double)(y_center - y_end), (double)(x_end - x_center) );
+      double sweep = a0 - a1, t;
+      int i, n;
+      /* clockwise (decreasing y-up angle) from start to end, as the PostScript path's arcn */
+      if ( sweep <= 0.0 )  sweep += 2.0 * 3.14159265358979;
+      n = (int)( sweep / 0.1 ) + 2;
+      for ( i = 0; i <= n; i++ )
+	{
+	t = a0 - sweep * i / n;
+	if ( i == 0 )  printdev_MoveTo( self->dev, cx + rx * cos(t), cy - ry * sin(t) );
+	else  printdev_LineTo( self->dev, cx + rx * cos(t), cy - ry * sin(t) );
+	}
+      DevLineAttrs( self );
+      printdev_SetRGB( self->dev, 0.0, 0.0, 0.0 );
+      printdev_Stroke( self->dev );
+      }
+    return zip_ok;
+    }
   if ( PostScriptLanguage )
     {
     if ( zipprint_Printing_Line_Width( self ) )
@@ -695,6 +908,7 @@ long zipprint__Arc_To( self, x_center, y_center, x_radius,
   {
   register int				  x1, y1;
 
+  if ( self->dev )  return zip_ok;	/* unused by any zip object; not drawn in printdev mode */
   if ( PostScriptLanguage )
     {
     if ( zipprint_Printing_Line_Width( self ) )
@@ -713,6 +927,29 @@ long zipprint__Fill_Trapezoid(struct zipprint *self, int x1, int y1, int x2, int
   register long				  x3, x4;
   register float			  gray = 1.0;
 
+  if ( self->dev )
+    {
+    double g = 1.0;
+    long X3 = x2 + l2, X4 = x1 + l1;
+    switch ( pattern )
+      {
+      case '\002': g = 0.9; break;
+      case '\004': g = 0.7; break;
+      case '\010': g = 0.5; break;
+      case '\014': g = 0.3; break;
+      case '\016': g = 0.1; break;
+      case '\020': g = 0.0; break;
+      default: g = 1.0;
+      }
+    printdev_SetRGB( self->dev, g, g, g );
+    printdev_MoveTo( self->dev, x1/100.0, y1/100.0 );
+    printdev_LineTo( self->dev, x2/100.0, y2/100.0 );
+    printdev_LineTo( self->dev, X3/100.0, y2/100.0 );
+    printdev_LineTo( self->dev, X4/100.0, y1/100.0 );
+    printdev_ClosePath( self->dev );
+    printdev_Fill( self->dev );
+    return 0;
+    }
   if ( PostScriptLanguage )
     {
     DEBUGdt(X1,x1);    DEBUGdt(Y1,y1);

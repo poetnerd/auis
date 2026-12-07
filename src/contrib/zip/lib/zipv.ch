@@ -98,6 +98,9 @@ overrides:
   SetDataObject( struct zip * );
   ObservedChanged ( struct observable *changed, long value );
   Print( FILE *file, char *processor, char *finalFormat, boolean topLevel );
+  PrintDevRect( struct printdev *d, long logw, long logh, struct rectangle *visrect );
+  GetDevPrintInterface( char *type ) returns void *;
+  DesiredPrintSize( long w, long h, enum view_DSpass pass, long *dw, long *dh );
   GetApplicationLayer()						    returns struct view *;
   GetInterface( char *interface_name )				    returns struct scrollfns *;
   PostMenus( menulist );
