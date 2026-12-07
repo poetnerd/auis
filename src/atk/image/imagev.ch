@@ -68,6 +68,9 @@ overrides:
   ReceiveInputFocus();
   LoseInputFocus();
   Print( FILE *file, char *processor, char *finalFormat, boolean topLevel );
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
   ReceiveColormap(struct colormap *cmap);
   LoseColormap(struct colormap *cmap);
   UnlinkNotification(struct view *unlinkedTree);

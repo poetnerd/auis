@@ -20,7 +20,7 @@ CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
 NOTES = {"notes", "notes-endnotes"}
-INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed"}
+INSETS = {"inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image"}
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
     "inset-text": ["Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."],
@@ -365,6 +365,13 @@ def inset_layout(stem, base, pages):
         check(b is not None and abs(im["top"] - b) < 1.5, "inset-raster: the image hangs from the baseline of its line (top %.1f, baseline %s)" % (im["top"], b))
         txt = " ".join(l[3] for l in lines_of(pages[0]))
         check("goes on after the picture" in txt.replace("rear", "text") or "after the" in txt, "inset-raster: text continues after the image")
+    elif stem == "inset-image":
+        log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        check(re.search(r"INFO  inset-image\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-image: no inset is skipped")
+        check(len(flat) == 1, "inset-image: one image drawn")
+        im = flat[0]
+        check(near(im["vis"], im["bbox"]) and im["bbox"][0] >= 71.5 and im["bbox"][2] <= 540.5, "inset-image: the image lies inside the margins, unclipped")
+        check(abs((im["bbox"][2] - im["bbox"][0]) - 64) < 2 and abs((im["bbox"][3] - im["bbox"][1]) - 64) < 2, "inset-image: 64 x 64 pixel image prints at 64 x 64 pt")
     elif stem == "inset-wide":
         check(len(flat) == 1, "inset-wide: one image")
         im = flat[0]
