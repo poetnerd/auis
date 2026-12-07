@@ -61,7 +61,7 @@ typedef unsigned char bool;
 #define TRUE	1
 
 extern char *StrCopy();
-static bool EatComment(), GetString(), GetDomainLit();
+static bool EatComment(void), GetString(void), GetDomainLit(void);
 
 YYSTYPE yylval;
 
@@ -71,7 +71,7 @@ static char *CurrentLine, *CurrentChar, *cbuffer;
 ADDRESS_COMMENT *yycomments, *LastComment;
 extern ADDRESS_COMMENT *MakeComment();
 
-static int my_YY_input();
+static int my_YY_input(char *buf, int max_size);
 #undef YY_INPUT
 #define YY_INPUT(buf, result, max_size) \
     (result = my_YY_input(buf, max_size))
@@ -82,9 +82,7 @@ static int my_YY_input();
 #undef yywrap
 int yywrap() {  return 1;}
 
-static int my_YY_input(buf, max_size)
-    char *buf;
-    int max_size;
+static int my_YY_input(char *buf, int max_size)
 {
       register char c;
     *buf = c = *CurrentChar;
@@ -245,7 +243,7 @@ static bool LWSP_char(c)
 
 /* Eat a comment -- returns with closing ) as current char */
 
-static bool EatComment()
+static bool EatComment(void)
 {
     char *last = yytext + YYLMAX - 2;
 
@@ -290,7 +288,7 @@ static bool EatComment()
    Read a quoted string -- leaves closing quote as current char.
 */
 
-static bool GetString()
+static bool GetString(void)
 {
     register char *next = yytext + 1, *last = yytext + YYLMAX - 2;
 
@@ -331,7 +329,7 @@ static bool GetString()
    Read a domain literal leaves closing quote as current char.
 */
 
-static bool GetDomainLit()
+static bool GetDomainLit(void)
 {
     register char *next = yytext + 1, *last = yytext + YYLMAX - 2;
 

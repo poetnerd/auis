@@ -80,15 +80,15 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/basi
 #include <gif.h>
 #include <gif.eh>
 static int gifin_add_string(int p, int e);
-static int gifin_close_file();
+static int gifin_close_file(void);
 static int gifin_fatal(char *msg);
 static int gifin_get_pixel(int *pel);
 static int gifin_load_cmap(BYTE cmap[3][256], int ncolors);
 static int gifin_open_file(FILE *s);
-static int gifin_open_image();
+static int gifin_open_image(void);
 static int gifin_push_string(int code);
-static int gifin_read_data_block();
-static int gifin_skip_extension();
+static int gifin_read_data_block(void);
+static int gifin_skip_extension(void);
 static void tellAboutImage(char *name);
 
 /****
@@ -252,7 +252,7 @@ static int gifin_open_file(FILE *s)
  */
 
 static int 
-gifin_open_image()
+gifin_open_image(void)
 {
   int i;
   int separator;
@@ -423,7 +423,7 @@ static int gifin_get_pixel(int *pel)
  * close an open GIF file
  */
 
-static int gifin_close_file()
+static int gifin_close_file(void)
 {
   /* make sure there's a file open */
   if (!file_open)
@@ -463,7 +463,7 @@ static int gifin_load_cmap(BYTE cmap[3][256], int ncolors)
  * skip an extension block in the input stream
  */
 
-static int gifin_skip_extension()
+static int gifin_skip_extension(void)
 {
   int label, first = 1;
 
@@ -490,7 +490,7 @@ static int gifin_skip_extension()
  * read a new data block from the input stream
  */
 
-static int gifin_read_data_block()
+static int gifin_read_data_block(void)
 {
   /* read the data block header */
   buf_cnt = fgetc(ins);

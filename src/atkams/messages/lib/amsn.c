@@ -192,7 +192,7 @@ long amsn__CUI_HandleMissingFolder(struct amsn *self, char *dname)
     return(CUI_HandleMissingFolder(dname));
 }
 
-static int TimerInit();
+static int TimerInit(void);
 long amsn__CUI_Initialize(struct amsn *self, procedure TimerFunction, char *rock)
 {
     message_DisplayString(NULL, 10, "Initializing Internal Message Server...");
@@ -582,6 +582,7 @@ int amsn__CheckAMSUseridPlusWorks(struct amsn *self, char *dom)
     return(CheckAMSUseridPlusWorks(dom));
 }
 
-static int TimerInit() {
+static int TimerInit(void)
+{
     ams_TimerInit();
 }

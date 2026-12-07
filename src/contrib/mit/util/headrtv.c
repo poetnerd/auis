@@ -57,7 +57,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <pcompch.ih>
 static void DrawBorder(struct headrtv *self, struct rectangle *vb);
 static struct textview * GetTextView(struct view *self);
-static void InstallHeaderVariables();
+static void InstallHeaderVariables(void);
 static void PrintLine(FILE *fp, char *string);
 static int findincommalist(char *list, char *sn);
 static char * headrtv_GetInput(struct text *textobj);
@@ -279,7 +279,7 @@ static int findincommalist(char *list, char *sn)
 #endif
 
 #define DEFAULTHEADERVARS 2
-static void InstallHeaderVariables()
+static void InstallHeaderVariables(void)
 {
     char *headervars, *p;
     int count=0,i;

@@ -62,7 +62,7 @@ static int imap_next_token(struct imapconn *conn, struct imap_linebuf *lb, struc
 static void imap_nexttag(struct imapconn *conn, char *tagbuf, size_t tagbufsize);
 static char * imap_parse_addrlist(struct imapconn *conn, struct imap_linebuf *lb);
 static int imap_parse_envelope(struct imapconn *conn, struct imap_linebuf *lb, struct imap_envelope *env);
-static void imap_quote();
+static void imap_quote(char *dst, size_t dstsize, const char *src);
 static void imap_setcap(struct imapconn *conn, const char *rawcaplist);
 static void imap_seterr(struct imapconn *conn, const char *fmt, ...);
 static char * imap_strdup(const char *s);

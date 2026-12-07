@@ -46,7 +46,7 @@ extern char *getenv();
 #include <ctype.h>
 #include <util.h>
 #include <stdlib.h>
-static void initprofiles();
+static void initprofiles(void);
 static struct configurelist * openprofile(char *filename, char *defaultname, int savefname);
 
 extern int FoldedEQ(unsigned char *s1, unsigned char *s2);		/* foldedeq.c, no header declares it */
@@ -135,7 +135,7 @@ static struct configurelist * openprofile(char *filename, char *defaultname, int
    getprofile call retries, instead of silently returning NULL for
    every preference for the life of the process. */
 static void
-initprofiles()
+initprofiles(void)
 {
     if (inited)
 	return;

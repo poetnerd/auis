@@ -58,7 +58,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <im.ih>
 
 struct helpRock;
-static void SelfInsertCmd();
+static void SelfInsertCmd(struct textview* tv, unsigned char code, char *style);
 static void after(struct textview *tv, char *list, unsigned char *codes, char *ch);
 static unsigned char ahotoi(char *ptr, int base2);
 static void compchar_ASCIIToATK(struct textview *tv, long rock);
@@ -147,10 +147,7 @@ static unsigned char parsecode(char *ptr)
     }
 }
 
-static void SelfInsertCmd(tv,code,style)
-struct textview*tv;
-unsigned char code;
-char *style;
+static void SelfInsertCmd(struct textview* tv, unsigned char code, char *style)
 {
     struct text *t=(struct text *)textview_GetDataObject(tv);
     struct stylesheet *s=text_GetStyleSheet(t);

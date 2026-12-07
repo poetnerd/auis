@@ -45,8 +45,6 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <mail.h>
 #include <ctype.h>
 #include <errno.h>
-static int LoadServerFile();
-static struct AMSConfig * getThis();
 static int readBool(char *inval, char *filename);
 
 extern int errno;
@@ -78,10 +76,11 @@ static struct AMSConfig {
     char		*WPIAddr;	/* 0 unknown, else the name to use */
     int		UseridPlusOK;	/* <0 no, 0 unknown, >0 yes */
 } *AMSConfigRoot = NULL;
+static int LoadServerFile(struct AMSConfig *acf, char *someDomain);
+static struct AMSConfig * getThis(char *someDomain, int *pAlloc);
 
 #ifdef AMS_DELIVERY_ENV
-static struct AMSConfig *getThis(someDomain, pAlloc)
-char *someDomain; int *pAlloc;
+static struct AMSConfig *getThis(char *someDomain, int *pAlloc)
 {/* Get, or allocate, a struct AMSConfig record corresponding to the given domain. */
     register struct AMSConfig *acf;
 
@@ -190,8 +189,7 @@ static int readBool(char *inval, char *filename)
     }
 }
 
-static int LoadServerFile(acf, someDomain)
-struct AMSConfig *acf; char *someDomain;
+static int LoadServerFile(struct AMSConfig *acf, char *someDomain)
 {/* Load values from the AMS-Server file for the given domain.  If the given domain is running AMS delivery, it can set default values if the AMS-Server file doesn't have a given field. */
     char *SrvFile, *vp, *cp, *cp2;
     int xl, accum;

@@ -54,10 +54,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/tabl
 
 #define AUXMODULE
 #include <table.eh>
-static void funs_Max();
-static void funs_Min();
+static void funs_Max(struct table * T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
+static void funs_Min(struct table * T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
 static void errorfunc(struct table *T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
-static double false();
+static double false(void);
 static double fand(double x, double y);
 static void fcount(struct table *T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
 static void fdate(struct table *T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
@@ -67,8 +67,8 @@ static void fisinf(struct table *T, extended_double *result, int rr, int cc, int
 static double fmodulo(double x, double y);
 static double fmonth(double fdate);
 static double fnot(double x);
-static double fpi();
-static double frand();
+static double fpi(void);
+static double frand(void);
 static double fround(double x, double yy);
 static void fsum(struct table *T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
 static double fyear(double fdate);
@@ -76,8 +76,8 @@ static void getcol(struct table *T, extended_double *result, int r, int c, int a
 static void getrow(struct table *T, extended_double *result, int r, int c, int argc, extended_double *argv);
 static double iffer(double x, double y, double z);
 static double orf(double x, double y);
-static double today();
-static double true();
+static double today(void);
+static double true(void);
 static void vlookup(struct table *T, extended_double *result, int rr, int cc, int argc, extended_double *argv);
 
 #define e_TRUE 1.0
@@ -184,13 +184,7 @@ static void fcount(struct table *T, extended_double *result, int rr, int cc, int
     MakeStandard(result, (double) (x));
 }
 
-static void funs_Max (T, result, rr, cc, argc, argv)
-register struct table * T;
-register extended_double *result;
-int     rr,
-        cc;
-int     argc;
-extended_double *argv;
+static void funs_Max(struct table * T, extended_double *result, int rr, int cc, int argc, extended_double *argv)
 {
     double  x = 0;
     int     any = 0;
@@ -236,13 +230,7 @@ extended_double *argv;
 	eval(T, result, rr, cc, "-1/0");
 }
 
-static void funs_Min (T, result, rr, cc, argc, argv)
-register struct table * T;
-register extended_double *result;
-int     rr,
-        cc;
-int     argc;
-extended_double *argv;
+static void funs_Min(struct table * T, extended_double *result, int rr, int cc, int argc, extended_double *argv)
 {
     double  x = 0;
     int     any = 0;
@@ -326,17 +314,17 @@ static double iffer(double x, double y, double z)
     return x ? y : z;
 }
 
-static double   false ()
+static double   false(void)
 {
     return e_FALSE;
 }
 
-static double true ()
+static double true(void)
 {
     return e_TRUE;
 }
 
-static double frand ()
+static double frand(void)
 {
     return (double) (random () & (0x1000000 - 1)) / (float) 0x1000000;
 }
@@ -558,7 +546,7 @@ static double fmodulo(double x, double y)
     return x - y * floor (x / y);
 }
 
-static double   fpi ()
+static double   fpi(void)
 {
     return 3.141592653589794;
 }
@@ -576,7 +564,7 @@ static double fround(double x, double yy)
     return floor (x * p + 0.5) / p;
 }
 
-static double   today ()
+static double   today(void)
 {
     struct timeval  tv;
 

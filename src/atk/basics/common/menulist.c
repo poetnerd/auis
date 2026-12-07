@@ -49,7 +49,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/basi
 
 struct mpitem;
 struct mlitem;
-static void ExplodeMenuString();
+static void ExplodeMenuString(char *str, char *paneStr, long paneStrLen, long *panePriority, char *selectionStr, long selectionStrLen, long *selectionPriority);
 static char * MapMenuFile(char *filename, long *fileLength);
 static int ReadMenuFile(char *filename, boolean executeImmediately);
 static void SetPrio(int p, char *sp);
@@ -83,15 +83,7 @@ struct mpitem {
 };
 
 static void 
-ExplodeMenuString(str, paneStr, paneStrLen, panePriority, 
-		  selectionStr, selectionStrLen, selectionPriority)
-char *str;
-char *paneStr;
-long paneStrLen;
-long *panePriority;
-char *selectionStr;
-long selectionStrLen;
-long *selectionPriority;
+ExplodeMenuString(char *str, char *paneStr, long paneStrLen, long *panePriority, char *selectionStr, long selectionStrLen, long *selectionPriority)
 {
     char *p;
     char *pLimit;

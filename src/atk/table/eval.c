@@ -53,7 +53,7 @@ static double atom(struct table *T, char **inptr, int rr, int cc);
 static int cellref(struct table *T, char **inptr, int rr, int cc, double *r, double *c);
 static void expr(struct table *T, extended_double *result, char **inptr, int r, int c);
 static double factor(struct table *T, char **inptr, int r, int c);
-static double funcall();
+static double funcall(struct table * T, int rr, int cc, char *name, int length, int h, extended_double *args, int argc);
 static double relexpr(struct table *T, char **inptr, int r, int c);
 static double standardize(extended_double *x);
 static double term(struct table *T, char **inptr, int r, int c);
@@ -117,7 +117,7 @@ short   charclass[128] =
 #define getop(x,class) (charclass[*(x)]&(class)?*(x)++:0)
 
 static void expr(struct table *T, extended_double *result, char **inptr, int r, int c);
-static double relexpr(struct table *T, char **inptr, int r, int c), aexpr(struct table *T, char **inptr, int r, int c), term(struct table *T, char **inptr, int r, int c), factor(struct table *T, char **inptr, int r, int c), atom(struct table *T, char **inptr, int rr, int cc), funcall();
+static double relexpr(struct table *T, char **inptr, int r, int c), aexpr(struct table *T, char **inptr, int r, int c), term(struct table *T, char **inptr, int r, int c), factor(struct table *T, char **inptr, int r, int c), atom(struct table *T, char **inptr, int rr, int cc), funcall(struct table * T, int rr, int cc, char *name, int length, int h, extended_double *args, int argc);
 
 struct jbstruct {
     jmp_buf env;
@@ -439,14 +439,7 @@ void inithash () {
     initdone = 1;
 }
 
-static double funcall (T, rr, cc, name, length, h, args, argc)
-register struct table * T;
-int     rr, cc;
-char   *name;
-extended_double *args;
-int     argc,
-	h,
-	length;
+static double funcall(struct table * T, int rr, int cc, char *name, int length, int h, extended_double *args, int argc)
 {
     struct fun *p;
     extended_double myresult;

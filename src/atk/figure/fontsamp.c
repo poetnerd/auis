@@ -33,7 +33,7 @@ char *fontsamp_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <fontdesc.ih>
 
 #include <fontsel.ih>
-static void RedrawView();
+static void RedrawView(struct fontsample *self);
 
 #define INITTESTSTRING "Sample"
 

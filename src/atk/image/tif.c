@@ -65,24 +65,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/imag
 #include <tiffio.h>
 #include <tif.eh>
 static int checkcmap(int n, u_short *r, u_short *g, u_short *b);
-static int gtStripContig();
-static int gtStripSeparate();
-static int gtTileContig();
-static int gtTileSeparate();
-static void put1bitbwtile();
-static void put1bitcmaptile();
-static void put2bitbwtile();
-static void put2bitcmaptile();
-static void put4bitbwtile();
-static void put4bitcmaptile();
-static void put8bitcmaptile();
 static void putRGBContigYCbCrClump(byte *cp, u_char *pp, int cw, int ch, u_long w, int n, int fromskew, int toskew);
-static void putRGBcontig16bittile();
-static void putRGBcontig8bittile();
-static void putRGBseparate16bittile();
-static void putRGBseparate8bittile();
-static void putcontig8bitYCbCrtile();
-static void putgreytile();
 
 #ifndef _VA_LIST
 #if defined(__STDC__) && !defined(NOSTDHDRS)
@@ -98,8 +81,8 @@ static int loadImage(TIFF *tif, u_long rwidth, u_long rheight, byte *raster, int
 static void _TIFFerr(char *module, char *fmt, va_list ap);
 static void _TIFFwarn(char *module, char *fmt, va_list ap);
 int LoadTIFF(struct tif *self, char *fname, FILE *f, int nc);
-static int makebwmap();
-static int makecmap();
+static int makebwmap(void);
+static int makecmap(void);
 
 static long filesize;
 byte r[256], g[256], b[256];
@@ -278,6 +261,24 @@ static void _TIFFwarn(char *module, char *fmt, va_list ap)
 
 typedef	byte RGBvalue;
 
+static int gtStripContig(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_long w, int bpp);
+static int gtStripSeparate(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_long w, int bpp);
+static int gtTileContig(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_long w, int bpp);
+static int gtTileSeparate(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_long w, int bpp);
+static void put1bitbwtile(byte *cp, u_char *pp, RGBvalue **Map, u_long w, u_long h, int fromskew, int toskew);
+static void put1bitcmaptile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put2bitbwtile(byte *cp, u_char *pp, RGBvalue **Map, u_long w, u_long h, int fromskew, int toskew);
+static void put2bitcmaptile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put4bitbwtile(byte *cp, u_char *pp, RGBvalue **Map, u_long w, u_long h, int fromskew, int toskew);
+static void put4bitcmaptile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put8bitcmaptile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBcontig16bittile(byte *cp, u_short *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBcontig8bittile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBseparate16bittile(byte *cp, u_short *r, u_short *g, u_short *b, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBseparate8bittile(byte *cp, u_char *r, u_char *g, u_char *b, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putcontig8bitYCbCrtile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putgreytile(byte *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+
 static	u_long width, height;		/* image width & height */
 static	u_short bitspersample;
 static	u_short samplesperpixel;
@@ -363,7 +364,7 @@ static int checkcmap(int n, u_short *r, u_short *g, u_short *b)
 	return (8);
 }
 
-static	void initYCbCrConversion();
+static	void initYCbCrConversion(void);
 
 static int gt(TIFF *tif, int w, int h, u_char *raster)
 {
@@ -505,10 +506,10 @@ u_long setorientation(TIFF *tif, u_long h)
 #if USE_PROTOTYPES
 typedef void (*tileContigRoutine)
     (byte*, u_char*, RGBvalue*, u_long, u_long, int, int);
-static tileContigRoutine pickTileContigCase();
+static tileContigRoutine pickTileContigCase(RGBvalue * Map);
 #else
 typedef void (*tileContigRoutine)();
-static tileContigRoutine pickTileContigCase();
+static tileContigRoutine pickTileContigCase(RGBvalue * Map);
 #endif
 
 /*
@@ -568,10 +569,10 @@ static int gtTileContig(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_long
 #if USE_PROTOTYPES
 typedef void (*tileSeparateRoutine)
     (byte*, u_char*, u_char*, u_char*, RGBvalue*, u_long, u_long, int, int);
-static tileSeparateRoutine pickTileSeparateCase();
+static tileSeparateRoutine pickTileSeparateCase(RGBvalue * Map);
 #else
 typedef void (*tileSeparateRoutine)();
-static tileSeparateRoutine pickTileSeparateCase();
+static tileSeparateRoutine pickTileSeparateCase(RGBvalue * Map);
 #endif
 
 /*
@@ -741,7 +742,7 @@ static int gtStripSeparate(TIFF *tif, byte *raster, RGBvalue *Map, u_long h, u_l
  * number.
  */
 static int
-makebwmap()
+makebwmap(void)
 {
 	register int i;
 	int nsamples = 8 / bitspersample;
@@ -795,7 +796,7 @@ makebwmap()
  * number.
  */
 static int
-makecmap()
+makecmap(void)
 {
 	register int i;
 	int nsamples = 8 / bitspersample;
@@ -1151,7 +1152,7 @@ static	float D1, D2;
 static	float D3, D4;
 
 static void
-initYCbCrConversion()
+initYCbCrConversion(void)
 {
 	D1 = 2 - 2*LumaRed;
 	D2 = D1*LumaRed / LumaGreen;
@@ -1235,8 +1236,7 @@ static void putcontig8bitYCbCrtile(byte *cp, u_char *pp, RGBvalue *Map, u_long w
  * Select the appropriate conversion routine for packed data.
  */
 static tileContigRoutine
-pickTileContigCase(Map)
-	RGBvalue* Map;
+pickTileContigCase(RGBvalue * Map)
 {
 	tileContigRoutine put = 0;
 
@@ -1280,8 +1280,7 @@ pickTileContigCase(Map)
  *	 to the "packed routines.
  */
 static tileSeparateRoutine
-pickTileSeparateCase(Map)
-	RGBvalue* Map;
+pickTileSeparateCase(RGBvalue * Map)
 {
 	tileSeparateRoutine put = 0;
 

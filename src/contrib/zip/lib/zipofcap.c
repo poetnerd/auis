@@ -109,10 +109,10 @@ END-SPECIFICATION  ************************************************************/
 #include "zipofcap.eh"
 #include <string.h>
 static int Compute_Handle_Positions( struct zipofcapt *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3 );
-static int Draw();
+static int Draw(struct zipofcapt *self, zip_type_figure figure, zip_type_pane pane);
 
 static enum view_MouseAction Accept_Caption_Character( struct zipofcapt *self, zip_type_pane pane, char c, enum view_MouseAction action, long x, long y, long clicks );
-static int Draw();
+static int Draw(struct zipofcapt *self, zip_type_figure figure, zip_type_pane pane);
 static int Compute_Handle_Positions( struct zipofcapt *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3 );
 
 char zipofcapt__Object_Icon(struct zipofcapt *self)

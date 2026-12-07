@@ -97,7 +97,7 @@ static int compile_PreviousError(struct view *view, int key);
 static void compile_SetCommand(char *command);
 static int getlinepos(struct text *doc, int line);
 static long nextlinepos(struct text *doc, long pos);
-static void resetErrors();
+static void resetErrors(void);
 
 #ifdef hpux
 #define killpg(id,sig) kill(-(id),sig)
@@ -112,7 +112,7 @@ struct lengthPair {
 };
 
 static struct view *PopToMark(struct mark *mark, int useWindowFlag, struct textview *textview);
-static void resetErrors();
+static void resetErrors(void);
 
 static boolean SetDotToEnd(struct view *applicationView, struct view *targetView, struct view *inputFocus, struct lengthPair *lengths)
 {
@@ -478,7 +478,7 @@ static char currentDirectory[400] = ".";
 static struct errorList *allErrors = NULL, *currentError = NULL, *lastParsed = NULL, **lastParsedLink = &allErrors;
 
 /* Remove all pending errors from the error list. */
-static void resetErrors()
+static void resetErrors(void)
 {
 
     struct errorList *tempList;

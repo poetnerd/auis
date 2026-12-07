@@ -64,7 +64,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/imag
 #include <image.ih>
 #define AUXMODULE 1
 #include <imagev.eh>
-static void setPaper();
+static void setPaper(void);
 
 #define PIX2INCH 72.0   /* # of pixels per inch, at 100% scaling */
 
@@ -98,7 +98,7 @@ static double margins[7][2] = { { 1.000, 1.000},   /* US NORMAL */
 #define RANGE(a,b,c) { if (a < b) a = b;  if (a > c) a = c; }
 
 static void setScale(struct imagev *self, int xscale, int yscale);
-static void centerImage();
+static void centerImage(void);
 void writePS(struct imagev *self, FILE *fp, int *wpts, int *hpts, int toplevel);
 static void psColorImage(FILE *fp), psColorMap(FILE *fp, int color, int nc, byte *rmap, byte *gmap, byte *bmap);
 static void psRleCmapImage(FILE *fp, int color);
@@ -112,7 +112,7 @@ static double psizex, psizey;	/* current paper size, in inches */
 static int colorType; 
 
 /***************************************************/
-static void setPaper()
+static void setPaper(void)
 {
   psizex = paperSize[USNORMAL][0];
   psizey = paperSize[USNORMAL][1];
@@ -147,7 +147,7 @@ static void setScale(struct imagev *self, int xscale, int yscale)
 
 
 /***************************************************/
-static void centerImage()
+static void centerImage(void)
 {
   pos_inx = psizex/2 - sz_inx/2;
   pos_iny = psizey/2 - sz_iny/2;

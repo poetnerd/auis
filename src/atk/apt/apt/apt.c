@@ -129,7 +129,7 @@ END-SPECIFICATION  ************************************************************/
 #include <apts.ih>
 static int Assign_String(struct apt *self, char *prefix, char *desire, char *candidate, char *source, char **target);
 static int Assign_Strings(struct apt *self, char *prefix, char *desire, char *candidate, char *source, char ***target, long *count);
-static void Free_Vector();
+static void Free_Vector( char *((*vector)[]) );
 static int Parse_Field(struct apt *self, char *line, struct apt_field *field);
 static void Write_Strings(struct apt *self, FILE *file, char *name, char *prefix, long count, char *anchor[]);
 
@@ -167,8 +167,7 @@ static char			     *areas[] =
 
 static
 void
-Free_Vector( vector )
-  register char			    *((*vector)[]);
+Free_Vector( register char *((*vector)[]) )
   {
   register long			      i = 0;
 

@@ -67,7 +67,7 @@ static int CompareStrings(const void *p1, const void *p2);
 static int CompareTakenUpdates(const void *p1, const void *p2);
 static int CompareTimes(const void *p1, const void *p2);
 static int FreeCheckList(struct CheckList *CheckList);
-static int FreeCheckLists();
+static int FreeCheckLists(void);
 extern int AddToDirCache(struct MS_Directory *Dir, Boolean ReplaceIfExists);
 extern int AppendFileToMSDirInternal(char *FileName, struct MS_Directory *Dir, int DoDelete, int TreatAsAlien);
 extern int BuildNickName(char *FullName, char *NickName);  /* ams/libs/shr/utils.c */
@@ -105,7 +105,7 @@ static int CheckForMUFHints(char *MUFDir, int DoAll, char *PathElt);
 static int SetProgressMark(char *dirname, Boolean TurnOnMark, Boolean Quietly);
 static int CheckMarksInProgress(struct MS_Directory *Dir, int *pQuietly);
 static int AddToCheckList(char *name, struct CheckList *CheckList);
-static int FreeCheckLists();
+static int FreeCheckLists(void);
 static int FreeCheckList(struct CheckList *CheckList);
 static int CheckCheckLists(struct MS_Directory *Dir, int Quiet, int alien);
 
@@ -1758,7 +1758,7 @@ static int AddToCheckList(char *name, struct CheckList *CheckList)
     return (0);
 }
 
-static int      FreeCheckLists()
+static int      FreeCheckLists(void)
 {
     FreeCheckList(&Orphans);
     FreeCheckList(&Missing);

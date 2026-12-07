@@ -46,11 +46,11 @@
 #include "richlex.h"
 #include "richset.h"
 #include <string.h>
-static int richtextgetback();
-static int richtextmatchup();
+static int richtextgetback(void);
+static int richtextmatchup(void);
 static void richtextoutstr(char *str, void *outparam);
 static void richtextpushback(int c);
-static int richtextsingle();
+static int richtextsingle(void);
 static void richtextunget(int c);
 static void richtextunget2(int c1, int c2);
 
@@ -165,7 +165,7 @@ static void richtextunget2(int c1, int c2)
 /*
  * Retrieve a character from the push-back buffer.
  */
-static	int	richtextgetback()
+static	int	richtextgetback(void)
 {
     int c;
     c = PushbackBuffer[PushbackExtract++];
@@ -181,7 +181,7 @@ static	int	richtextgetback()
  * Returns the number of elements down from the top it is.
  * i.e. 0 if not on the stack, 1 if at the top, etc.
  */
-static int richtextmatchup()
+static int richtextmatchup(void)
 {
     int i = StackSize;
     while (i > 0 && i > (StackSize - MAX_FLUSH_SIZE)) {
@@ -196,7 +196,7 @@ static int richtextmatchup()
  * Determine if the current token is one of the singleton
  * richtext commands: <nl>, <lt>, <np>.
  */
-static int richtextsingle()
+static int richtextsingle(void)
 {
     return (charsetsingle (NextToken) ||
 	    !strcmp(NextToken,"nl") ||

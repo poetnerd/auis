@@ -109,11 +109,11 @@ END-SPECIFICATION  ************************************************************/
 #include "class.h"
 #include "zipobj.ih"
 #include "zipoline.eh"
-static int Compute_Handle_Positions();
-static int Draw();
+static int Compute_Handle_Positions(struct zipoline *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3);
+static int Draw(struct zipoline *self, zip_type_figure figure, zip_type_pane pane);
 
-static int Draw();
-static int Compute_Handle_Positions();
+static int Draw(struct zipoline *self, zip_type_figure figure, zip_type_pane pane);
+static int Compute_Handle_Positions(struct zipoline *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3);
 
 char zipoline__Object_Icon(struct zipoline *self)
   {

@@ -31,9 +31,9 @@
 static boolean AddClass(char *name);
 static struct hashf * AddFile(char *path, boolean exists);
 static void DumpList(FILE *ifp, char *extn, FILE *ordering);
-static void DumpStatl();
+static void DumpStatl(void);
 static void ProcessList(FILE *fp);
-static void usage();
+static void usage(void);
 
 FILE *pathopen(char *path, char *file, char *mode);
 extern char *AndrewDir(char *str);
@@ -191,7 +191,7 @@ static void ProcessList(FILE *fp)
     }
 }
 
-static void DumpStatl()
+static void DumpStatl(void)
 {
     FILE *sfp;
     int i;
@@ -355,7 +355,7 @@ static void DumpList(FILE *ifp, char *extn, FILE *ordering)
 }
 
 
-static void usage()
+static void usage(void)
 {
 
     fprintf(stderr, "usage: genstatl <directory> [-e <executable-name>] [-l <library-ordering-file>] [-m <main-object-files>]\n");

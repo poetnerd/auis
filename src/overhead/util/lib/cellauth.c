@@ -47,10 +47,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <util.h>
 #include <svcconf.h>
 static int AddALocal(char *LocalName);
-static int AnyNumber();
+static int AnyNumber(char *someName, int someKVNo, int *theNum);
 static void ClearSome(int lowBd, int upBd);
-static int GetCellBasics();
-static int GrowBasics();
+static int GetCellBasics(void);
+static int GrowBasics(void);
 #ifdef AFS_ENV
 #include <afs/param.h>
 #include <rx/xdr.h>
@@ -111,7 +111,7 @@ static void ClearSome(int lowBd, int upBd)
     }
 }
 
-static int GrowBasics()
+static int GrowBasics(void)
 {/* Grow the myAuth array.  Return 0 if OK, -1 if malloc failed us. */
     int newMax;
 
@@ -127,8 +127,7 @@ static int GrowBasics()
 }
 
 #ifdef AFS_ENV
-static int AnyNumber(someName, someKVNo, theNum)
-char *someName; int someKVNo, *theNum;
+static int AnyNumber(char *someName, int someKVNo, int *theNum)
 {
     char *cp;
 
@@ -171,7 +170,7 @@ char *someName; int someKVNo, *theNum;
     return 0;
 }
 
-static int GetCellBasics()
+static int GetCellBasics(void)
 {/* Build the basic dynamic array of cell information.  Return 0 if all is OK, else return a non-zero error code (positive for permanent failures, negative for temporary ones). */
     int cellIx, RC;
     struct ktc_principal serviceName, clientName;	/* service name for ticket */

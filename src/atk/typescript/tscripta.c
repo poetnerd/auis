@@ -44,12 +44,12 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/type
 #include <event.ih>
 #include <environ.ih>
 #include <fontdesc.ih>
-static void DontSwapMeOut();
+static void DontSwapMeOut(void);
 
 #define DOSOMETHINGINTERVAL 30 /* Every 30 seconds, do something... */
 
 /* A nonsubtle hint to the OS that we would like to occupy some memory... */
-static void DontSwapMeOut()
+static void DontSwapMeOut(void)
 {
 
     im_EnqueueEvent((procedure) DontSwapMeOut, 0, event_SECtoTU(DOSOMETHINGINTERVAL));

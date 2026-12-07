@@ -46,7 +46,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/ams/libs
 
 struct MergeList;
 struct HashList;
-static int CloseEntireDirCache();
+static int CloseEntireDirCache(void);
 static int HashDir(char *name);
 extern int AdjustIDs(struct MS_Directory *Dir, int HowMany);
 extern int CacheDirectoryForClosing(struct MS_Directory *Dir, int CloseCode);
@@ -644,7 +644,7 @@ int InitializeDirCacheState()
     about certain kinds of fd leaks that keep getting introduced and ferreted
     out in almost every major release of the messageserver */
 
-static int      CloseEntireDirCache()
+static int      CloseEntireDirCache(void)
 {
     int             i;
     struct dcnode  *dc;

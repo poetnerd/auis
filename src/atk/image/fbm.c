@@ -74,8 +74,8 @@ static char *MRMCopyright = "Copyright 1990 Mark Majhor";
 #include <image.ih>
 #include <fbm.h>
 #include <fbm.eh>
-static int fbmin_close_file();
-static int fbmin_image_test();
+static int fbmin_close_file(void);
+static int fbmin_image_test(void);
 static int fbmin_open_image(FILE *s);
 static void tellAboutImage(char *name);
 
@@ -156,7 +156,7 @@ static int fbmin_open_image(FILE *s)
  * close an open FBM file
  */
 
-static int fbmin_close_file()
+static int fbmin_close_file(void)
 {
   /* make sure there's a file open */
   if (!file_open)
@@ -170,7 +170,7 @@ static int fbmin_close_file()
   return FBMIN_SUCCESS;
 }
     
-static int fbmin_image_test()
+static int fbmin_image_test(void)
 {
   if (fbmin_img_width < 1 || fbmin_img_width > 32767) {
     fprintf (stderr, "Invalid width (%d) on input\n", fbmin_img_width);

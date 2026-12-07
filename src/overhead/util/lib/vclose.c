@@ -58,7 +58,7 @@ extern int errno;
 #include <andrewos.h>		/* sys/types.h */
 #include <sys/ioctl.h>
 #include <sys/stat.h>
-static int CkVice();
+static int CkVice(void);
 static int DoIoctl(int fd);
 #ifdef AFS_ENV
 #include <netinet/in.h>
@@ -86,7 +86,7 @@ JumpNoVice() {
     longjmp(noVice, 1);
 }
 
-static CkVice()
+static CkVice(void)
 {
 #ifdef POSIX_ENV
     struct sigaction SOld, SNew;

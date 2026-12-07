@@ -61,7 +61,7 @@ static char *Copyright= "Copyright 1989, 1993 Jim Frost";
 #include <andrewos.h>
 #include <image.ih>
 #include <faces.eh>
-static void initHexTable();
+static void initHexTable(void);
 static int nextInt(FILE *f, unsigned int len);
 
 /* SUPPRESS 560 */
@@ -75,7 +75,7 @@ static unsigned int Initialized = 0; /* easier to fill in at run time */
 /* build a hex digit value table with the bits inverted
  */
 
-static void initHexTable()
+static void initHexTable(void)
 { int a;
 
   for (a = 0; a < 256; a++)

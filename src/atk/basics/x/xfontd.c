@@ -62,7 +62,7 @@ static int AddStyleModifiers(char *string, int styles);
 static int BestFudgeFactor(long vdpi);
 static struct bestfont * ClosestFonts(char **possibleNames, int numNames, char *desiredFamily, int desiredSize, int desiredStyle, int *numBest, boolean andyName);
 static struct xgraphic * EnsureGraphic(struct xgraphic *graphic);
-static void FillDlist();
+static void FillDlist(void);
 static struct FontSummary * GetFontSummary(struct xfontdesc *self);
 static char * GetNthDash(char *p, int cnt);
 static boolean XExplodeFontName(char *fontName, char *familyName, long bufSize, long *fontStyle, long *fontSize);
@@ -108,7 +108,7 @@ static struct dlist def[]={
     {75, 2, NULL}
 };
 
-static void FillDlist()
+static void FillDlist(void)
 {
     char *p=environ_GetProfile("AndyFontsFudgeFactor");
     if(p==NULL) {

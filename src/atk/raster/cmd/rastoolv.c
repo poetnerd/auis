@@ -92,7 +92,7 @@ static void Tool_Paint(struct rastoolview *self, enum view_MouseAction action, l
 static void Toolmod_Paste(struct rastoolview *self, char *rock), Toolmod_Text(struct rastoolview *self, char *rock), Toolmod_FloodFill(struct rastoolview *self, char *rock), Toolmod_SprayPaint(struct rastoolview *self, char *rock), Toolmod_CurvePaint(struct rastoolview *self, char *rock);
 static void Command_ZoomIn(struct rastoolview *self, char *rock), Command_ZoomOut(struct rastoolview *self, char *rock), Command_ZoomNorm(struct rastoolview *self, char *rock), Command_Copy(struct rastoolview *self, char *rock), Command_Refresh(struct rastoolview *self, char *rock), Command_Quit(struct rastoolview *self, char *rock);
 static void SpraySplot(struct rastoolview *self), FloodSplot(struct rastoolview *self), CurveSplot(struct rastoolview *self), PasteResplot(struct rastoolview *self, char *rock);
-static void RemoveInsetProc(), ResizeInsetProc();
+static void RemoveInsetProc(struct rastoolview *self, char *rock), ResizeInsetProc(struct rastoolview *self, char *rock);
 
 struct layout_t {
     void (*proc)(); /* tool procedure */

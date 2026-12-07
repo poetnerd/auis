@@ -181,7 +181,7 @@ END-SPECIFICATION  ************************************************************/
 #include <string.h>
 #include <stdlib.h>
 static void Background_Command(struct zipedit *self);
-static int Build_Menu();
+static int Build_Menu(void);
 static void Copy_Command(struct zipedit *self);
 static void Cut_Command(struct zipedit *self);
 static void Darken_Background_Command(struct zipedit *self);
@@ -213,8 +213,8 @@ static int Pending_Double_Grid(struct zipedit *self, zip_type_pane pane);
 static int Pending_Grid(struct zipedit *self, zip_type_pane pane);
 static int Pending_Halve_Grid(struct zipedit *self, zip_type_pane pane);
 static int Pending_Palettes(struct zipedit *self, zip_type_pane pane);
-static int Pending_Redisplay();
-static int Pending_Redraw();
+static int Pending_Redisplay(struct zipedit *self, zip_type_pane pane);
+static int Pending_Redraw(struct zipedit *self, zip_type_pane pane);
 static void ReRead_Stream_Command(struct zipedit *self);
 static void Rearward_Command(struct zipedit *self);
 static void Replicate_Command(struct zipedit *self);
@@ -292,7 +292,7 @@ static struct keymap		     *class_keymap;
 #define  Reset_pending_palettes	      Action ^= pending_palettes
 
 static void Accept_Character( struct zipedit *self, char c );
-static int Build_Menu();
+static int Build_Menu(void);
 static int Lighten_Background(struct zipedit *self);
 static void Accept_Character( struct zipedit *self, char c );
 static int Pending_Delete(struct zipedit *self, zip_type_pane pane);
@@ -300,8 +300,8 @@ static int Pending_Palettes(struct zipedit *self, zip_type_pane pane);
 static int Pending_Coordinates(struct zipedit *self, zip_type_pane pane);
 static int Pending_Grid(struct zipedit *self, zip_type_pane pane);
 static int Pending_Double_Grid(struct zipedit *self, zip_type_pane pane);
-static int Pending_Redisplay();
-static int Pending_Redraw();
+static int Pending_Redisplay(struct zipedit *self, zip_type_pane pane);
+static int Pending_Redraw(struct zipedit *self, zip_type_pane pane);
 static int Pending_Halve_Grid(struct zipedit *self, zip_type_pane pane);
 
 boolean zipedit__InitializeClass(struct classheader *classID)
@@ -1161,8 +1161,8 @@ NULL
 };
 
 static int
-Build_Menu()
-  {
+Build_Menu(void)
+{
   IN(Build_Menu);
   bind_BindList( bound_menu, class_keymap, class_menulist, &zipedit_classinfo );
   OUT(Build_Menu);

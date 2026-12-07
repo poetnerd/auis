@@ -48,7 +48,6 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/exte
 #include <textv.ih>
 #include <text.ih>
 #include <message.ih>
-static void commandFinished();
 static void filter(struct textview *tv, char *command, short method);
 static void filterRegion(struct textview *tv);
 static void filterRegionFmt(struct textview *tv);
@@ -74,14 +73,21 @@ struct filterdata{
     short method;
 };
 
-static void commandFinished(pid,fd,status)
-int pid;
-struct filterdata *fd;
+static void commandFinished(int pid, struct filterdata *fd,
 #ifdef POSIX_ENV
-int *status;
+    int *status
 #else
-union wait *status;
+    union wait *status
 #endif
+);
+
+static void commandFinished(int pid, struct filterdata *fd,
+#ifdef POSIX_ENV
+    int *status
+#else
+    union wait *status
+#endif
+)
 {
     char buf[40],*em,*statustostr();
 

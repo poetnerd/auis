@@ -105,9 +105,9 @@ static int frame_ReadFile(struct frame *self, long key);
 static void frame_RecursiveVisitWork(struct frame *self);
 static void frame_SaveExcursion(struct frame *self, void (*function)());
 static int frame_SwitchFile(struct frame *self, long key);
-static boolean frame_clear2exit();
+static boolean frame_clear2exit(void);
 static boolean isString(char *arg);
-static void myKeyboardProcessor();
+static void myKeyboardProcessor(void);
 static boolean preventBufferLossage(struct frame *outputFrame, struct buffer *preciousBuffer);
 static int preventOutofSyncLossage(struct frame *outputFrame, struct buffer *buffer);
 static boolean preventOverwriteLossage(struct frame *outputFrame, struct buffer *buffer);
@@ -419,7 +419,7 @@ static int saveBuffer(struct frame *outputFrame, struct buffer *buffer, char *fi
 
 
 
-static boolean frame_clear2exit()
+static boolean frame_clear2exit(void)
 {
     return buffer_Enumerate(bufferDirtyP, 0) == NULL;
 }
@@ -658,7 +658,7 @@ void frame_RecursiveVisitFile(struct frame *self)
  * Used to get a function pointer to im_KeyboardProcessor (which is a 
  * macro...) 
  */ 
-static void myKeyboardProcessor()
+static void myKeyboardProcessor(void)
 {
     im_KeyboardProcessor();
 }

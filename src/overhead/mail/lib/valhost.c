@@ -48,10 +48,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <netdb.h>
 #include <arpa/inet.h>
 static int GetDomainTranslation(char *domain, char *name, int namelen);
-static int GetRec();
+static int GetRec(char *InName, int wantedType, int *sawA, int *sawMX, char *OutN, int sizeOutN, char *OutFwd, int sizeOutFwd);
 static char * anychar(char *cp, char *match);
 static struct hostent * gettblbyname(char *name);
-static struct hostent * nexthtent();
+static struct hostent * nexthtent(void);
 #ifdef RESOLVER_ENV
 #define BIND_8_COMPAT
 #include <arpa/nameser.h>
@@ -105,9 +105,7 @@ static u_short get_ushort(char *ptr)
     return (Res);
 }
 
-static int GetRec(InName, wantedType, sawA, sawMX, OutN, sizeOutN, OutFwd, sizeOutFwd)
-char *InName; int wantedType, *sawA, *sawMX;
-char *OutN; int sizeOutN; char *OutFwd; int sizeOutFwd;
+static int GetRec(char *InName, int wantedType, int *sawA, int *sawMX, char *OutN, int sizeOutN, char *OutFwd, int sizeOutFwd)
 {/* Get the address and MX records describing the desired mail destination.  Expand domain abbreviations the same way that gethostname() does, if the BIND distribution supports it. */
     HEADER *hp;
     char *eom, *cp;
@@ -248,7 +246,7 @@ static char * anychar(char *cp, char *match)
 
 
 static struct hostent *
-nexthtent()
+nexthtent(void)
 {
     char *p;
     register char *cp, **q;

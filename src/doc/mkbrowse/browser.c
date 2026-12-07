@@ -68,7 +68,7 @@ int entrycount=0;
 static void AddDirectory(char *dirname);
 static int CheckSuperClass(struct EntryStruct **list, int count, char *superclass);
 static void CleanupFiles(FILE *HeaderFile);
-static void GlobalInit();
+static void GlobalInit(void);
 static void ParseArgs(int argc, char *argv[]);
 static void ParseFile(FILE *ThisFile, int toplevel);
 static void ParseHeader(int toplevel, char *ClassName, char *ParentClassName, char *ClassNameKey, char *ParentClassNameKey);
@@ -76,11 +76,11 @@ static void SetupFiles(FILE **HeaderFile);
 static void ShowSubClasses(struct EntryStruct *t, int depth);
 static int compareclasses(const void *vx, const void *vy);
 static void errorexitparam(int ec, char *base, char *param);
-static int getnexttoken();
-static int gettoken();
+static int getnexttoken(void);
+static int gettoken(void);
 static void handleclasskeywords(int intoken, enum ParseState *CurrentState);
 static int retrievetoken(int intoken);
-static void usage();
+static void usage(void);
 
 /* This is a complete bastardization of the class preprocessor to simply take a list of .ch files and generate an org datastream giving the inheritance structure, it may be that this functionality should be merged into the real class program.
   -Rob Ryan (rr2b@andrew.cmu.edu) */
@@ -165,8 +165,7 @@ char message[MAXMESSAGESIZE+1];
 /** 
  ** Return the next token.  Just a new name for yylex().
  **/
-static int getnexttoken()
-
+static int getnexttoken(void)
 {
     
     return yylex();
@@ -176,8 +175,7 @@ static int getnexttoken()
 /** 
  ** Return the next token that is not either whitespace or a comment.
  **/
-static int gettoken()
-
+static int gettoken(void)
 {
     int token;
     
@@ -633,8 +631,7 @@ static void CleanupFiles(FILE *HeaderFile)
 /**
  ** Tell what the program is and what it does and exit
  **/
-static void usage()
-
+static void usage(void)
 {
     (void) fprintf(stderr, "\n");
     (void) fprintf(stderr, "mkbrowse -- Generates an Org tree of the Class hierarchy\n");
@@ -753,7 +750,7 @@ int i;	/* used to loop through array of args */
 /**
  ** Initialize global variables.
  **/
-static void GlobalInit()
+static void GlobalInit(void)
 {
     
     BaseFileName[0] = '\0';	/* initialize to empty strings */

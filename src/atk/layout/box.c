@@ -47,9 +47,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 #include <graphic.ih>
 
 #include <box.eh>
-static boolean fgetstring();
+static boolean fgetstring(FILE *f, char *string);
 static void objectto(FILE *f, char *message);
-static long readASCII();
+static long readASCII(struct box *self, FILE *f, long id);
 
 static boolean debug=FALSE;
 

@@ -53,7 +53,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <fdplumb.h>
 extern FILE *fopen();
 #include "errprntf.h"
-static int OpenSocket();
+static int OpenSocket(void);
 static void warning(char *format, char *a0, char *a1, char *a2, char *a3, char *a4);
 static void Format(char *to, char *from, int len);
 
@@ -108,7 +108,7 @@ static void warning(char *format, char *a0, char *a1, char *a2, char *a3, char *
 	      format, a0, a1, a2, a3, a4);
 }
 
-static bool GetMyName()
+static bool GetMyName(void)
 {
     static bool virgin = TRUE;
     char buf[200];
@@ -164,7 +164,7 @@ static void Format(char *to, char *from, int len)
 
 */
 
-static bool ChooseLogHost()
+static bool ChooseLogHost(void)
 {
     register FILE *f;
     char buffer[50];
@@ -226,7 +226,7 @@ static bool ChooseLogHost()
 	!=NULL	    Succeeded
 */
 
-static int OpenSocket()
+static int OpenSocket(void)
 {
     register int s;
 #ifdef NOTDEF

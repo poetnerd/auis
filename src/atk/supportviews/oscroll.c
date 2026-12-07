@@ -49,35 +49,35 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <rect.h>
 #include <oscroll.eh>
 static void RepeatEvent(struct oscroll *self);
-static void RepeatScroll();
-static long bar_height();
-static void calc_desired();
-static int calc_dot();
-static int calc_elevator();
+static void RepeatScroll(struct oscroll *self, long cTime);
+static long bar_height(struct oscroll *self, int side);
+static void calc_desired(struct oscroll *self);
+static int calc_dot(struct oscroll *self, int side, struct oscrollbar *bar, long *x1, long *y1, long *x2, long *y2);
+static int calc_elevator(struct oscroll *self, int side, struct oscrollbar *bar, long *x1, long *y1, long *x2, long *y2);
 static void calc_location(struct oscroll *self);
-static void draw_bar();
-static void draw_dot();
-static void draw_elevator();
+static void draw_bar(struct oscroll *self, int side, long tt, long tb);
+static void draw_dot(struct oscroll *self, int side);
+static void draw_elevator(struct oscroll *self, int side);
 static void draw_end_line(struct oscroll *self, long x1, long y1, long x2, long y2);
 static void draw_endzones(struct oscroll *self, int side, int height, int state);
 static void draw_thumb_and_bar(struct oscroll *self, int side, boolean force);
-static void endzone();
+static void endzone(struct oscroll *self, int side, int end, enum view_MouseAction action);
 static void erase_dot(struct oscroll *self, int side, long top, long bot);
-static long from_bar_to_range();
-static long from_range_to_bar();
+static long from_bar_to_range(struct oscroll *self, int side, struct oscrollbar *bar, long posn, int *status);
+static long from_range_to_bar(struct oscroll *self, int side, struct oscrollbar *bar, long posn);
 static void full_update(struct oscroll *self, enum view_UpdateType type, long left, long top, long width, long height);
-static void get_interface();
-static void getinfo();
+static void get_interface(struct oscroll *self, int type);
+static void getinfo(struct oscroll *self, int type, struct orange *total, struct orange *seen, struct orange *dot);
 static void init_arrows(struct oscroll *self);
 static void motif_draw_whole_bar(struct oscroll *self, int side);
 static void motif_full_update(struct oscroll *self, enum view_UpdateType type, long left, long top, long width, long height);
-static void move_elevator();
+static void move_elevator(struct oscroll *self, int side);
 static void normal_draw_whole_bar(struct oscroll *self, int side);
 static void normal_full_update(struct oscroll *self, enum view_UpdateType type, long left, long top, long width, long height);
 static void rectangle(struct oscroll *self, int x1, int y1, int x2, int y2, struct graphic *tile);
 static void rotate(struct oscroll *self, int side, long x, long y, long *scroll_x, long *scroll_y);
-static void set_frame();
-static int what_is_at();
+static void set_frame(struct oscroll *self, int side, int posn, long coord);
+static int what_is_at(struct oscroll *self, int side, int coord);
 
 /* The physical aspects of the scrollbar that cannot be changed dynamically */
 /* percentage overlap when thumbing using the endzones */
@@ -795,11 +795,8 @@ static void rectangle(struct oscroll *self, int x1, int y1, int x2, int y2, stru
 
 
 /* MOTIF SCROLLBARS */
-static void draw_bar(self, side, tt, tb)
-struct oscroll *self;
-int side;
-long tt, tb;			/* top and bottom of thumb in already-rotated
-				   coordianates */
+static void draw_bar(struct oscroll *self, int side, long tt, long tb)
+/* tt, tb: top and bottom of thumb in already-rotated coordianates */
 {
     struct oscrollbar *bar = &self->desired.bar[Type[side]];
     long height;

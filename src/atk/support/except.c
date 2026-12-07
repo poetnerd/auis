@@ -29,7 +29,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #endif
 #include <string.h>
 #include <except.eh>
-static void except_DefaultHandler();
+static void except_DefaultHandler(void);
 
 except_HandlerContext_p except_CurrentContext = NULL;
 except_Exception except_ExceptionID = NULL;
@@ -91,7 +91,7 @@ except_HandlerContext_p except__GetCurrentContext(struct classheader *c)
     return (except_CurrentContext);
 } /* except__GetCurrentContext */
 
-static void except_DefaultHandler()
+static void except_DefaultHandler(void)
 {
     static int i = 0;
 

@@ -57,7 +57,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <message.ih>
 #include <stdio.h>
 #include <signal.h>
-static int computeDPSscaling();
+static int computeDPSscaling(struct dpstextview *self);
 
 
 /* #define DEBUG 1 */

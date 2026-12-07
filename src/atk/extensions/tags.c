@@ -64,7 +64,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/exte
 #include <tags.eh>
 static struct frame * FindByView(struct view *view);
 static int ViewEqual(struct frame *frame, struct view *view);
-static void checkFileName();
+static void checkFileName(void);
 static struct buffer * tags_OpenBuffer(char *filename);
 static struct buffer * tags_OpenTagsBuffer(char *name);
 
@@ -100,7 +100,7 @@ static struct frame * FindByView(struct view *view)
 }
 
 
-static void checkFileName()
+static void checkFileName(void)
 {
     if (TagsFile == NULL)
         if ((TagsFile = environ_GetProfile("tagfilename")) == NULL)

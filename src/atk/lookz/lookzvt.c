@@ -84,7 +84,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/look
 #include <observe.ih>
 #include <updlist.ih>
 #include <bind.ih>
-static boolean PrintAStyle();
+static boolean PrintAStyle(struct style *s, struct lookzview *v);
 
 #undef class_StaticEntriesOnly
 

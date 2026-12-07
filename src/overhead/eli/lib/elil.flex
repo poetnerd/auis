@@ -5,7 +5,7 @@
 #include <eliy.h>
 #include <stdlib.h>
 
-static void DoString();
+static void DoString(void);
 #undef YY_INPUT
 #define YY_INPUT(buf,result,max_size) \
       (result = my_yy_input(buf, max_size, yyin))
@@ -153,7 +153,7 @@ int c, grow;
     EliProcessInfo.yparsebuf[len + 1] = '\0';
 }
 
-static void DoString()
+static void DoString(void)
 {
     int sawbslash = 0, c;
 

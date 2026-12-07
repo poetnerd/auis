@@ -69,7 +69,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 #include <message.ih>
 #include <msgsvers.h>
 #include <frame.ih>
-static struct view * GetIM();
+static struct view * GetIM(void);
 static void RememberMessage(char *text, char *moretext);
 static void ReportErrorHistory(FILE *fp);
 static int SendBug(char *text, char *moretext, int code);
@@ -144,7 +144,8 @@ void ams_RemoveErrorWindow() {
     errv=NULL;
 }
 
-static struct view *GetIM() {
+static struct view *GetIM(void)
+{
     if(im_GetLastUsed()) return (struct view *)im_GetLastUsed();
     if(errim==NULL) {
 	char *errgeom=environ_GetProfile("ErrorDialogGeometry");

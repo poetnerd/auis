@@ -183,7 +183,7 @@ extern		void PrintMarked(struct messages *self);
 extern		void PrintVisibleMessage(struct messages *self);
 extern		void PuntCurrent(struct messages *self, int GoToNext);
 extern		void PurgeAllDeletions(struct messages *self);
-static		void QuitMessages();
+static		void QuitMessages(struct messages *self);
 extern		int ReadByName(struct messages *self);
 extern		int ReadNamedFolder(struct messages *self, char *ShortName);
 extern		void ReplyAllMarked(struct messages *self);

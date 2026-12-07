@@ -68,7 +68,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 #include <msgsvers.h>
 static void DoButton(struct sbutton *b, enum view_MouseAction action, int ind, struct folders *self);
 static void InitKeyMenusStyles(struct folders *folders);
-static void OneTimeInitKeyMenus();
+static void OneTimeInitKeyMenus(void);
 
 int foldersDebugging=0;
 #define mdebug(n, x) ((foldersDebugging & (n)) ? printf x : 0)
@@ -1271,7 +1271,7 @@ static void InitKeyMenusStyles(struct folders *folders)
     style_SetFontFamily(folders->ItalicStyle, fontname);
 }
 
-static void OneTimeInitKeyMenus()
+static void OneTimeInitKeyMenus(void)
 {
     folders_standardkeymap = keymap_New();
     folders_standardmenulist = menulist_New();

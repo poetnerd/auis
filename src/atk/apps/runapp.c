@@ -58,10 +58,10 @@ void resetmstats()
 
 #include <sys/time.h>
 #include <sys/resource.h>
-static void initClass();
+static void initClass(void);
 static char * leaf(char *path);
 static void stripSuffix(char *buf, char *suffix);
-static void usage();
+static void usage(void);
 extern void doStaticLoads();
 
 extern int errno;
@@ -74,13 +74,13 @@ extern char *AndrewDir(char *str);
 #define APPSUFFIX "app"
 #define DEFAULTAPP "eza"
 
-static void usage()
+static void usage(void)
 {
     fprintf(stderr,"usage:\t%s [-npdD] {-l classname} appclass args...\n",RUNAPP);
     exit(-1);
 }
 
-static void initClass()
+static void initClass(void)
 {
     char *classPath;
     

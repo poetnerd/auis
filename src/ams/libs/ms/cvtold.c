@@ -42,7 +42,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/ams/libs
 #include <stdio.h>
 #include <ctype.h>
 #include <parseadd.h>
-static int CheckMailrcHold();
+static int CheckMailrcHold(void);
 static int SetHoldFromFile(char *fname, int *holdP);
 static int lock(char *file, char *lockedFile, int *lockedFDp);
 static int rmlock(char name[], int lockFD);
@@ -175,7 +175,7 @@ static int SetHoldFromFile(char *fname, int *holdP)
     return 0;
 }
 
-static int CheckMailrcHold()
+static int CheckMailrcHold(void)
 {/* Check whether the ~/.mailrc or /usr/lib/Mail.rc file has set the ``hold'' variable; return 0 if it isn't set, or an mserrcode. */
     static int HoldVal = -1;
     int RC, TempVal;

@@ -95,7 +95,7 @@ struct sbutton;
 static int AbsentProcedure(struct view *self);
 static boolean AddIfView(struct environment *env, int *ct);
 static int AddSpecialHeaders(struct sendmessage *sm);
-static void DeleteWindow();
+static void DeleteWindow(struct sendmessage *self);
 
 static struct keymap *smkm, *smhkm;
 static struct menulist *sm_menulist, *sm_hmenulist;

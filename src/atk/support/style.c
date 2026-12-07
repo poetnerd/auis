@@ -41,7 +41,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <namespc.ih>
 #include <fontdesc.ih>
 static long CVDots(long amt, enum style_Unit unit);
-static long ReadDevice();
+static long ReadDevice(struct style *self, FILE *fp);
 static int style_copyattributes(long procdata, struct namespace *curnamespace, int indexvalue);
 static int style_freeattributes(long procdata, struct namespace *curnamespace, int indexvalue);
 static int style_writeAdditionalAttribute(FILE *fileptr, struct namespace *curnamespace, int indexvalue);
@@ -1696,8 +1696,8 @@ bomb:
 /* Device fields, for backward compat, eventually will be removed. */
 /* Not meant to be robust; seeks out attr:[] fields nested in device:[]. */
 
-static long ReadDevice(self, fp)
-struct style *self; FILE *fp; {
+static long ReadDevice(struct style *self, FILE *fp)
+{
     int bra = 0;
     while (1) {
         switch (getc(fp)) {

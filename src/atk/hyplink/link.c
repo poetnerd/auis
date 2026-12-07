@@ -54,7 +54,7 @@ extern char *getenv();
 static void WriteLine(FILE *f, char *l);
 static char *GlomStrings(char *s, char *t), *ReadLine(FILE *f);
 #ifdef PL8
-static char *EncodeFont();
+static char *EncodeFont(struct link *self);
 #endif
 
 /* Global variables */

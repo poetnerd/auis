@@ -109,7 +109,7 @@ static void GrabNextCommand(struct typescript *tv);
 static void MaintainLastEnv(struct typescript *td);
 static void MyCanOutHandler(FILE *afile, struct typescript *ad);
 static void NoEchoCommand(struct typescript *tv);
-static int NullWinSizeProc();
+static int NullWinSizeProc(void);
 static int PositionDot(struct typescript *self);
 static char * ReadDirName(struct typescript *self, FILE *f, char *buf, int *bufsiz);
 static void ReadFromProcess(FILE *f, struct typescript *td);
@@ -132,10 +132,10 @@ static void Typescript_SelfInsertCmd(struct typescript *self, char a);
 static int WritePty(struct typescript *tv, char *buf, int len);
 static int doprint(struct typescript *self, int porp);
 static void smashReadOnlyBuf(struct typescript *tv);
-static int typescriptAddFileMenu();
+static int typescriptAddFileMenu(void);
 static int typescriptAddMenu(char *nbuf, struct proctable_Entry *proc);
-static int typescriptAddSearchMenu();
-static int typescriptAddtypescriptMenus();
+static int typescriptAddSearchMenu(void);
+static int typescriptAddtypescriptMenus(void);
 static int typescript_BackwardsRotatePasteCmd(struct typescript *self);
 static void typescript_DragCwdCmd(struct typescript *self);
 static int typescript_HandleMenus(struct typescript *self, long data);
@@ -201,7 +201,7 @@ static void Typescript_SelfInsertCmd(struct typescript *self, char a);
 static void MyCanOutHandler(FILE *afile, struct typescript *ad);
 static void SendSig(struct typescript *tv, int sig);
 static int WritePty(struct typescript *tv, char *buf, int len);
-static int typescriptAddtypescriptMenus();
+static int typescriptAddtypescriptMenus(void);
 
 /* The following are initialized from the proctable by our InitializeClass
  * routine. There may well be a better way of doing this. The routines
@@ -339,7 +339,7 @@ static int typescript_SetPrinterCmd(struct typescript *self)
 }
 
 static int
-typescriptAddSearchMenu()
+typescriptAddSearchMenu(void)
 {
     struct proctable_Entry *tempProc;
 
@@ -351,7 +351,7 @@ typescriptAddSearchMenu()
 }
 
 static int
-typescriptAddFileMenu()
+typescriptAddFileMenu(void)
 {
     struct proctable_Entry *tempProc;
     struct classinfo *classInfo = &typescript_classinfo;
@@ -1677,7 +1677,7 @@ static int typescript_ResetTTY(struct typescript *self)
 
 
 static int
-typescriptAddtypescriptMenus()
+typescriptAddtypescriptMenus(void)
 {
     struct proctable_Entry *tempProc;
     struct classinfo *classInfo = &typescript_classinfo;
@@ -1917,7 +1917,7 @@ struct view * typescript__Hit(struct typescript *self, enum view_MouseAction act
 
 #ifdef TIOCGWINSZ
 static int
-NullWinSizeProc()
+NullWinSizeProc(void)
 {
 }
 #endif /* TIOCGWINSZ */

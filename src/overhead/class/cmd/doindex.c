@@ -56,7 +56,7 @@ static void DeleteEntry(struct EntryStruct *entry);
 static void Error(char *message, char *param);
 static void ParseArgs(int argc, char *argv[]);
 static void ProcessEntry(struct EntryStruct *entry);
-static void Usage();
+static void Usage(void);
 
 
 /*
@@ -114,8 +114,7 @@ static void Error(char *message, char *param)
  ** print out a usage message and exit.
  **/
 static void
-Usage()
-
+Usage(void)
 {
     fprintf(stderr, "\n");
     fprintf(stderr, "%s -x -tseconds -ddirectory [files]\n", ProgramName);

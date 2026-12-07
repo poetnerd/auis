@@ -53,8 +53,8 @@ char *inet_ntoa();
 #include "mailconf.h"
 #include "mail.h"
 static int EvalRec(struct MailDom *md);
-static int TestMD();
-static struct MailDom * newMD();
+static int TestMD(char *MDName, struct MailDom **pMD, char *currDom);
+static struct MailDom * newMD(void);
 
 /* No header anywhere in the tree declares these. */
 extern int CheckAMSConfiguration();	/* mailconf.c */
@@ -66,7 +66,7 @@ static struct MailDom mdRoot = {NULL, NULL, 1, NULL, NULL};
 static char ThisHostName[250] = "";
 static char ThisHostAddr[20] = "";
 
-static struct MailDom *newMD()
+static struct MailDom *newMD(void)
 {/* Allocate and return a new MailDom structure. */
     struct MailDom *md;
 
@@ -118,8 +118,7 @@ static int EvalRec(struct MailDom *md)
     return 1;
 }
 
-static int TestMD(MDName, pMD, currDom)
-char *MDName; struct MailDom **pMD; char *currDom;
+static int TestMD(char *MDName, struct MailDom **pMD, char *currDom)
 {/* Test the given name and return a pointer to its struct MailDom.  Return -1 if it can't be done somehow, 0 if it's the given currDom domain name, and 1 if it's done OK. */
     struct MailDom *md;
 

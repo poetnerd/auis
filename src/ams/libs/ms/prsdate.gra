@@ -29,21 +29,6 @@
 
 %{
 #define YYSTYPE int
-static int nextlex();
-static void peeper();
-static int prelex();
-static int tabfind();
-static void check();
-static void constrain();
-static void time_def();
-static int weekday();
-static int month();
-static int mday();
-static void setrep();
-static int new_dtm();
-static void incr();
-static void incryear();
-static void incrmonth();
 %}
 
 
@@ -113,6 +98,22 @@ struct dtm
 
 static struct dtm dtm[NDTMS];
 static int dtmused[NDTMS];
+
+static int nextlex(YYSTYPE *pyylval);
+static void peeper(int n);
+static int prelex(void);
+static int tabfind(char *text, struct stable *table);
+static void check(struct parser *parser, int date);
+static void constrain(struct parser *parser, int con, int date, int past, int repeat);
+static void time_def(struct tm *tm, struct tm *currtm);
+static int weekday(struct dtm *dtm, int wkday, int past);
+static int month(struct parser *parser, struct dtm *dtm, int mon, int past);
+static int mday(struct dtm *dtm, int day, int past);
+static void setrep(struct dtm *dtm, int rep);
+static int new_dtm(struct parser *parser, int current);
+static void incr(int ndtm, int days);
+static void incryear(int ndtm, int years);
+static void incrmonth(int ndtm, int months);
 
 /* Representations */
 # define RDAYS 0
@@ -930,8 +931,7 @@ YYSTYPE *pyylval;
   return parser_TranslateTokenNumber(lexerrock, ctoken);
 }
 
-static int nextlex (pyylval)
-YYSTYPE *pyylval;
+static int nextlex (YYSTYPE *pyylval)
 { register int token;
   if (peepb < peepe)
   { token = peep[peepb].token;
@@ -945,8 +945,7 @@ YYSTYPE *pyylval;
   return (token);
 }
 
-static void peeper (n)
-int n;
+static void peeper (int n)
 { register int i;
   if (peepb != 0)
   { for (i = peepb; i < peepe; i++)
@@ -982,7 +981,7 @@ int n;
 
 static int wasabb;			/* tabfind indicates abbrev. */
 
-static int prelex()
+static int prelex(void)
 {
 
   register int ret;			/* temp for previous delimiter */
@@ -1095,9 +1094,7 @@ struct tm *tm;
 static int monthend[] =
 { 0, 31, 60, 91, 121, 152, 182, 213, 244, 274, 305, 335, 366 };
 
-static void days_date (d, tm)
-int d;
-struct tm *tm;
+static void days_date (int d, struct tm *tm)
 {   /* Number of days since 1/1/1900 -> mm/dd/fullyear and weekday */
     int t = d - 693960, leap;
     int mm, fullyear;
@@ -1129,9 +1126,7 @@ struct tm *tm;
     tm->tm_wday = d % 7; 		     /* Sunday = 0 */
 }
 
-static int tabfind (text, table)
-char *text;
-struct stable *table;
+static int tabfind (char *text, struct stable *table)
 { int tp;
   char *tep, *txp;
   int find = -1, foundstar;
@@ -1169,9 +1164,7 @@ struct stable *table;
  *   date is invalid.
  */
 
-static void check(parser, date)
-struct parser *parser;
-int date;
+static void check(struct parser *parser, int date)
 { register int did;
   register struct dtm *d = &dtm[date];
   if (d->repn != RTM)
@@ -1192,10 +1185,7 @@ int date;
  *   constraints (or -1 indicating to use ptm). date is the dtm containing
  *   the date to be constrained. repeat is the loop count. */
 
-static void constrain(parser, con, date, past, repeat)
-struct parser *parser;
-int con, date;
-int past, repeat;
+static void constrain(struct parser *parser, int con, int date, int past, int repeat)
 { register int n;
   register int did;
   register struct tm *c;
@@ -1237,8 +1227,7 @@ int past, repeat;
   }
 }
 
-static void time_def (tm, currtm)
-struct tm *tm, *currtm;
+static void time_def (struct tm *tm, struct tm *currtm)
 { if (shour >= 0)			/* Handle simple hour specification */
   { if (tmkey == -1)			/* and combine it with time key. */
       tmkey = 8;			/* Default is 8:00 - 19:59 */
@@ -1275,10 +1264,7 @@ struct tm *tm, *currtm;
 
 /* weekday: constrains the day of the week. */
 
-static int weekday (dtm, wkday, past)
-struct dtm *dtm;
-int wkday; 				     /* 0 = Sunday */
-int past; 				     /* true = past */
+static int weekday (struct dtm *dtm, int wkday /* 0 = Sunday */, int past /* true = past */)
 { int n;
   setrep (dtm, RDAYS);
   n = wkday - dtm->days % 7; 	     /* adjustment */
@@ -1295,11 +1281,7 @@ int past; 				     /* true = past */
 
 /* month: constrains the month to the specified value. */
 
-static int month(parser, dtm, mon, past)
-struct parser *parser;
-struct dtm *dtm;
-int mon;
-int past;
+static int month(struct parser *parser, struct dtm *dtm, int mon, int past)
 { setrep (dtm, RTM);
   if (mon < 0 || mon > 11)
     parser_Error(parser, parser_FATAL,unkstring);
@@ -1327,10 +1309,7 @@ int past;
  *   checks the validity of the specified value and, if it is invalid,
  *   adjusts the month to compensate. */
 
-static int mday (dtm, day, past)
-struct dtm *dtm;
-int day;
-int past;
+static int mday (struct dtm *dtm, int day, int past)
 { register int maxday;
   register int status = 0;
   setrep (dtm, RTM);
@@ -1376,9 +1355,7 @@ int past;
 
 /* setrep: sets the representation of the date in a dtm structure. */
 
-static void setrep (dtm, rep)
-struct dtm *dtm;
-int rep;
+static void setrep (struct dtm *dtm, int rep)
 { if (dtm->repn == rep)
     return;
   if (dtm->repn == RDAYS)
@@ -1405,9 +1382,7 @@ int year;
  *   will contain a copy of ptm, and ptm will be reset to all -1.
  */
 
-static int new_dtm(parser, current)
-struct parser *parser;
-int current;
+static int new_dtm(struct parser *parser, int current)
 { register int i;
   for (i = 0; i < NDTMS; i++)
     if (! dtmused[i])
@@ -1441,16 +1416,12 @@ int current;
 
 /* incr: increment date in dtm structure. */
 
-static void incr (ndtm, days)
-int ndtm;
-int days;
+static void incr (int ndtm, int days)
 { setrep (&dtm[ndtm], RDAYS);
   dtm[ndtm].days += days;
 }
 
-static void incryear (ndtm, years)
-int ndtm;
-int years;
+static void incryear (int ndtm, int years)
 { setrep (&dtm[ndtm], RTM);
   dtm[ndtm].tm.tm_year += years;
   dtm[ndtm].tm.tm_wday = -1;		/* Unknown */
@@ -1459,9 +1430,7 @@ int years;
 
 /* incrmonth: increment date in dtm structure by a number of months.*/
 
-static void incrmonth (ndtm, months)
-int ndtm;
-int months;
+static void incrmonth (int ndtm, int months)
 { int inc;
   inc = months > 0 ? 1 : -1;
   setrep (&dtm[ndtm], RTM);		/* Use tm structure repn */

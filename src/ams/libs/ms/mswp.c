@@ -56,14 +56,13 @@ static int LookupInWP(PARSED_ADDRESS *Addr, int laType, char *IDpart, char *Post
 static int LookupLocalName(PARSED_ADDRESS *Addr, int laType, char *IDpart, char *PostID, int *WpCode, int MaxNameMatches, int AllowHeuristics, char *Domain, int UnderAMSDelivery, int NameSep, int *IsVacuous);
 static int MergeMSWPCodes(int mscode, int wpcode);
 static int PathEltOnLocalDfltMSPath(char *FileName);
-static int RefreshAliasFile();
+static int RefreshAliasFile(void);
 static int SameCompleteAddress(PARSED_ADDRESS *addr1, PARSED_ADDRESS *addr2);
 static void SetAMSDelNameSep(char *Domain, int *AMSDel, int *AMSNameSep);
 static void StripExtraComments(PARSED_ADDRESS *addr, char *ExtraThingToNuke);
 static void StripExtraCommentsFromList(PARSED_ADDRESS *AddrList, char *ExtraThingToNuke);
 static int UseMSCodeOnly(int *mscode, int *wpcode, int Vacuous);
 static int UseWPOnly(int *mscode, int *wpcode, int Vacuous);
-static int getWpErrno();
 extern int AddHost(PARSED_ADDRESS *Addr, ADDRESS_HOST *Host);  /* overhead/mail/lib/parseadd.c */
 extern int FreeAddressList(PARSED_ADDRESS *Addrs);  /* overhead/mail/lib/parseadd.c */
 extern int FreeHost(ADDRESS_HOST *Host);  /* overhead/mail/lib/parseadd.c */
@@ -717,7 +716,7 @@ static struct ForceExtDescriptor {
     struct ForceExtDescriptor *next;
 } *ForceExtRoot = NULL;
 
-static int RefreshAliasFile()
+static int RefreshAliasFile(void)
 {
     static char *RawAliases = NULL;
     struct alias *tempalias;

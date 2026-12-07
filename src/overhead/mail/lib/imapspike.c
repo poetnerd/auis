@@ -45,21 +45,21 @@
 #include <util.h>
 #include <tlscon.h>
 #include <netrc.h>
-static void cb_examine();
-static void cb_print();
-static void cb_search();
-static void handle_fetch_line();
-static int imap_await();
-static char * imap_expandpath();
-static void imap_quote();
-static int imap_readline();
-static void imap_send();
-static char * nexttag();
-static void parse_addrlist();
-static void parse_envelope_fields();
-static int reconnect_and_login();
-static void tok_init();
-static char * tok_next();
+static void cb_examine(char *line);
+static void cb_print(char *line);
+static void cb_search(char *line);
+static void handle_fetch_line(char *line);
+static int imap_await(struct tlscon *conn, char *tag);
+static char * imap_expandpath(char *path, char *buf, int buflen);
+static void imap_quote(char *dst, int dstsize, char *src);
+static int imap_readline(struct tlscon *conn, char *buf, int bufsize, char **litbuf_out, int *litlen_out);
+static void imap_send(struct tlscon *conn, char *tag, char *cmd, char *traceoverride);
+static char * nexttag(char *buf);
+static void parse_addrlist(char *outbuf, int outbufsize);
+static void parse_envelope_fields(void);
+static int reconnect_and_login(struct tlscon **connp, char *netrcpath);
+static void tok_init(char *s);
+static char * tok_next(void);
 
 #define IMAP_HOST	"imap.fastmail.com"
 #define IMAP_PORT	993
@@ -274,7 +274,7 @@ static void tok_init(char *s)
     tok_p = s;
 }
 
-static char *tok_next()
+static char *tok_next(void)
 {
     static char scratch[2000];
     char *s = tok_p;
@@ -348,7 +348,7 @@ static void parse_addrlist(char *outbuf, int outbufsize)
 /* Consumes one full ENVELOPE list (cursor positioned just after its
    opening "(") and prints it. */
 
-static void parse_envelope_fields()
+static void parse_envelope_fields(void)
 {
     char *t;
     char addrbuf[500];

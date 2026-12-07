@@ -68,14 +68,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 #include <layoutv.eh>
 static void DestroySubviews(struct layoutview *self);
 static void DrawRubberBox(struct layoutview *self);
-static struct component * FindContainingComponent();
+static struct component * FindContainingComponent(struct layoutview *self, long x, long y, long thresh);
 static char * GetClassName(struct layoutview *self, struct dataobject *object);
 static void InitComponent(struct layoutview *self);
 static void InitializeGraphic(struct layoutview *self);
 static void PrintComponents(struct layoutview *self, FILE *f, char *processor, char *finalFormat, struct component *c, int saveno);
 static void SetAuthoringMask(struct layoutview *self);
 static void SetRubberBox(struct layoutview *self, long x, long y);
-static void Update();
+static void Update(struct layoutview *self, enum view_UpdateType how, struct rectangle *updateRect, boolean geometryChanged);
 
 static char layout_debug=0;
 

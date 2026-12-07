@@ -84,7 +84,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/help
 #include <helpsys.h>
 #include <helpa.eh>
 static int AddPath(char *astr);
-static void ncproc();
+static void ncproc(void);
 static int send_pack(char c, char *s, int sock);
 static void show_usage(struct helpapp *self);
 static void unique_help(struct helpapp *self);
@@ -168,7 +168,7 @@ static void show_usage(struct helpapp *self)
  * start up and start accepting connections and commands from other helps
  */
 static void 
-ncproc ()
+ncproc (void)
 {
     register int ns;
     struct sockaddr_in helpaddr;

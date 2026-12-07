@@ -63,9 +63,9 @@ END-SPECIFICATION  ************************************************************/
 #include "zipocapt.eh"
 #include <string.h>
 static int Compute_Handle_Positions( struct zipocapt *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3 );
-static int Draw();
+static int Draw(struct zipocapt *self, zip_type_figure figure, zip_type_pane pane);
 
-static int Draw();
+static int Draw(struct zipocapt *self, zip_type_figure figure, zip_type_pane pane);
 static int Compute_Handle_Positions( struct zipocapt *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3 );
 static enum view_MouseAction Accept_Caption_Character( struct zipocapt *self, zip_type_pane pane, char c, enum view_MouseAction action, long x, long y, long clicks );
 

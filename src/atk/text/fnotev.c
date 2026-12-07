@@ -48,7 +48,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <envrment.ih>
 #include <txttroff.ih>
 #include <fnotev.eh>
-static int DoUpdate();
+static int DoUpdate(struct fnotev *self, boolean full);
 static struct impair * findwindow(struct fnotev *self, struct text *pc);
 
 #define FONTNAME "andy"

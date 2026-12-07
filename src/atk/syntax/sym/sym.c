@@ -64,7 +64,7 @@ static long hash(unsigned char *name);
 static void insert(struct sym *self);
 static void removeScopeFromScopes(sym_ScopeType scope);
 static void resizeArray(long **a, long from, long to);
-static void resizeTable();
+static void resizeTable(void);
 
 /*****************************************************************************\
  *
@@ -180,7 +180,7 @@ static void insert(struct sym *self)
 }
 
 static void
-resizeTable()
+resizeTable(void)
 {
     struct sym **old = table;
     long oldSize = *tableSize;
