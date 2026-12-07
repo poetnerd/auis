@@ -1390,6 +1390,20 @@ narrowly-called) helper function already does for the one case that
 currently invokes it — is a separate, still-open piece of work; see
 `roadmap.md`, item 1(g).
 
+The stack-spill problem is not confined to class dispatch. Any plain C
+function declared without a prototype (`static int Draw_Symbol();`) and
+called with more than eight arguments has the same hazard: on arm64 the
+caller lays out its stack arguments by the types it happens to pass,
+and the callee reads them by the types it declares. In zip's symbol
+code an 11-argument drawing routine was called with `1, 1, false` as
+`int`s while its definition read two `long`s, so the final `print` flag
+was read from the wrong slot. On screen it came up true, the routine
+took its printing branch, and called through a printing object that
+does not exist when drawing to a window: every zip drawing containing a
+symbol crashed `ez` the moment it was shown. A full prototype fixed it.
+The bug went unseen until a test document for PDF printing happened to
+put symbols in a zip drawing.
+
 A mechanically unrelated defect, described above in "Modernizing," produced
 a very similar-looking symptom: a code generator's own choice of table
 storage width — not the processor's register width — changed underneath

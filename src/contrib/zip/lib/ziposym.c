@@ -79,7 +79,7 @@ END-SPECIFICATION  ************************************************************/
 static int Decline_Property_Hits(struct ziposymbol *self, zip_type_pane pane);
 static int Draw();
 static int Draw_Set_Name(struct ziposymbol *self, zip_type_pane pane, struct symbol_set *set, struct fontdesc *font);
-static int Draw_Symbol();
+static int Draw_Symbol(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane, char *algorithm, zip_type_pixel left, zip_type_pixel top, zip_type_pixel width, zip_type_pixel height, long x_factor, long y_factor, boolean print);
 static int Filter(const DIRENT_TYPE *entry);
 static int Highlight_Set_Name(struct ziposymbol *self, zip_type_pane pane, struct symbol_set *set);
 static int Highlight_Symbol(struct ziposymbol *self, struct symbol_set *set, struct symbol *symbol);
@@ -131,7 +131,7 @@ static enum view_MouseAction			  Accept_Property_Hit( struct ziposymbol *self, z
 static long					  Show_Symbol_Dialog(struct ziposymbol *self, zip_type_pane pane);
 
 static int Draw();
-static int Draw_Symbol();
+static int Draw_Symbol(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane, char *algorithm, zip_type_pixel left, zip_type_pixel top, zip_type_pixel width, zip_type_pixel height, long x_factor, long y_factor, boolean print);
 static int Identify_Pathed_Symbol_Sets(struct ziposymbol *self, char *path);
 static int Open_Symbol_Set_File(struct ziposymbol *self, struct symbol_set *set);
 static int Open_File(struct ziposymbol *self, struct symbol_set *set);
@@ -444,15 +444,7 @@ long ziposymbol__Print_Object(struct ziposymbol *self, zip_type_figure figure, z
   }
 
 static int
-Draw_Symbol( self, figure, pane, algorithm, left, top, width, height,
-	     x_factor, y_factor, print )
-  register struct ziposymbol		 *self;
-  register zip_type_figure		  figure;
-  register zip_type_pane		  pane;
-  register char				 *algorithm;
-  register zip_type_pixel		  left, top, width, height;
-  register long				  x_factor, y_factor;
-  register boolean			  print;
+Draw_Symbol(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane, char *algorithm, zip_type_pixel left, zip_type_pixel top, zip_type_pixel width, zip_type_pixel height, long x_factor, long y_factor, boolean print)
   {
   register long				  status = zip_ok, level, mode = NULL;
   long					  x, y, n, m, q, r;
