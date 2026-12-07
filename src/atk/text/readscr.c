@@ -54,7 +54,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <envrment.ih>
 
 #include <readscr.eh>
-static int finishenv();
+static int finishenv(void);
 static int goshdarn(char *errmsg);
 static int linefix(struct text *d);
 static int longscribe(struct text *d, char *shortcommand);
@@ -496,7 +496,7 @@ static int startenv(int delim, struct style *tempstyle)
 }
 
 /* ** finishenv - remove an environment from the stack ** */
-static int finishenv()
+static int finishenv(void)
 {
     int length;
 

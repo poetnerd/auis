@@ -79,15 +79,15 @@ static struct action * ConsumeMacroEvent(struct action *a);
 static void DeathInTheFamily(int sig);
 static struct im * DoCreate(struct classheader *classID, char *host, struct im *other, int flag, long width, long height);
 static void DumpActions(struct action *a);
-static void EditRecording();
+static void EditRecording(void);
 static void FreeInteractionEvents(struct im *self);
 static void GenericConfig(struct im *self, long rock, long customrock, struct im *parent, long *x, long *y, unsigned long *w, unsigned long *h);
 static struct vfile * GetCorrespondingVFile(FILE *f);
 static char * GetKeyBinding(struct im *self, struct keymap *km, struct basicobject *obj, struct proctable_Entry *pe, long rock, boolean rstring);
-static struct vfile * GetUnUsedVfile();
+static struct vfile * GetUnUsedVfile(void);
 static int HandleArgumentProcessing(struct im *self, long key);
 static struct im * HandleProc(struct im *self, struct proctable_Entry *procTableEntry, struct basicobject *object, long rock, struct action *keys);
-static void InitGlobalStructure();
+static void InitGlobalStructure(void);
 static void InteractionEventWork(struct im_InteractionEvent *interactionEvent);
 static void InternalSignal(int asigno);
 static void PlayKeyboardMacro(struct im *self, long key);
@@ -163,7 +163,8 @@ static void FreeInteractionEvents(struct im *self);
 static struct im_GlobalDataType im_GlobalData;
 static struct im_GlobalDataType * gData = &im_GlobalData;
 
-static void InitGlobalStructure() {
+static void InitGlobalStructure(void)
+{
 
     initialProgramName = NULL;
     setDimensions = FALSE;
@@ -699,7 +700,7 @@ struct vfile  {
 static struct vfile vFiles[NUMBEROFVFILES];
 static struct vfile *lastVFile;
 
-static struct vfile *GetUnUsedVfile()
+static struct vfile *GetUnUsedVfile(void)
 {
     register int i;
 
@@ -2483,7 +2484,7 @@ static void StartKeyboardMacro(struct im *self, long key)
 }
 
 /* EditRecording edits out any non im_{Suspend,Answer,Resume}Events from within im_{Suspend,Resume}Event pairs, so that im_GetAnswer doesn't need to cope with ignoring them. */    
-static void EditRecording()
+static void EditRecording(void)
 {
     int susplevel=0;
     struct action *a=Record;

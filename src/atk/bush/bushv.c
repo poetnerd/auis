@@ -101,10 +101,10 @@ static char* Format_Tags(u_short tag);
 static void GetPreferences(struct bushv *self);
 static void GetPreferredEditors(struct bushv *self);
 static void GetPreferredFonts(struct bushv *self);
-static long Passivator();
+static long Passivator(struct bushv *self, struct suite *suite, struct suite_item *item, unsigned datum);
 static void PostCursor(struct bushv *self, int type);
 static void ResetEntriesCaptions(struct bushv *self);
-static long ResetSelectedState();
+static long ResetSelectedState(struct bushv *self, struct suite *suite, struct suite_item *item, unsigned datum);
 static void SortDir(struct bushv *self, tree_type_node tn);
 static void StartDirMove(struct bushv *self, tree_type_node tn);
 static long ToggleCaptionDetail(struct bushv *self, struct suite *suite, struct suite_item *item, unsigned datum);
@@ -151,15 +151,15 @@ extern int errno;
 static struct keymap		   *kmap;
 static struct menulist		   *menulist = NULL;
 
-static void			    Pop(),
-				    PerformExit(),
-				    PerformExec(),
-				    PerformPrint(),
-				    PerformSort(),
-				    PerformPop(),
-				    PerformDetail(),
-				    PerformDestroy(),
-				    PerformCreate(),
+static void			    Pop(struct bushv *self),
+				    PerformExit(struct bushv *self),
+				    PerformExec(struct bushv *self),
+				    PerformPrint(struct bushv *self),
+				    PerformSort(struct bushv *self),
+				    PerformPop(struct bushv *self),
+				    PerformDetail(struct bushv *self),
+				    PerformDestroy(struct bushv *self),
+				    PerformCreate(struct bushv *self),
 				    PerformRename(struct bushv *self),
 				    PerformRescan(struct bushv *self),
 				    PerformEdit(struct bushv *self),
@@ -442,11 +442,7 @@ static void PostCursor(struct bushv *self, int type)
 }
 
 static long
-ResetSelectedState( self, suite, item, datum )
-  register struct bushv		*self;
-  register struct suite		*suite;
-  register struct suite_item	*item;
-  register unsigned		 datum;
+ResetSelectedState( register struct bushv *self, register struct suite *suite, register struct suite_item *item, register unsigned datum )
 /*  Called by static void EntriesHitHandler().
     Resets the Dir_Entry mode flag, associated with each suite_item, to 
     correspond with the items that are currently highlighted in the suite 
@@ -1807,14 +1803,10 @@ static int PopToEntries(struct bushv *self)
 }
 
 static long
-Passivator( self, suite, item, datum )
+Passivator( struct bushv *self, struct suite *suite, struct suite_item *item, unsigned datum )
 /*============================================================
 I set the item_data attribute, active, of the ControlView items to be the OR'ed sum of the Object-codes for which the particular item is active. If a button is active during both the nodes_object(1) and entries_object(2) then it's data field is set to (nodes_object + entries_Object) = 1 + 2 = 3. This is how I implemented automatic button "Passivation" in bush.  It has been proposed that this feature be incorporated into suite (3/29/89).
 =============================================================*/
-  struct bushv	    *self;
-  struct suite	    *suite;
-  struct suite_item *item;
-  unsigned	     datum;
 {
   struct item_data  *itemData = NULL; 
   long int	     result = 0;

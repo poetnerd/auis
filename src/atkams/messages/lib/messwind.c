@@ -62,7 +62,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 #include <view.ih>
 
 struct messwindn;
-static void DeleteWindow();
+static void DeleteWindow(struct messwind *self);
 static void DuplicateWindow(struct messwind *self);
 
 /* same-file forward reference -- defined later in this file */

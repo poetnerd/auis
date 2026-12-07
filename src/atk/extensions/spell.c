@@ -55,7 +55,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/exte
 
 #include <spell.eh>
 static int BuildQuestionLine(char *buffer, char *choices);
-static int KillSpeller();
+static int KillSpeller(void);
 static struct process * StartProcess(char *command, FILE **inputFile, FILE **outputFile);
 static void spell_CheckSpellingCmd(struct textview *self, long rock);
 
@@ -145,7 +145,7 @@ static struct process * StartProcess(char *command, FILE **inputFile, FILE **out
 /* Kill the speller process. Depends on the interact loop to cleanup the
  * zombie.
  */
-static int KillSpeller()
+static int KillSpeller(void)
 {
 
     fclose(inFile);

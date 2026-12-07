@@ -55,7 +55,7 @@ static int indexstyle(char *name);
 static boolean isindexenv(struct content *self, struct text *text, long pos, struct environment *env);
 static void previewindex(struct view *self);
 static void printindex(struct view *self);
-static int skipchapnumber();
+static int skipchapnumber(struct text *d, long *pos, long *len);
 static boolean skipnewlines(struct text *d, long *pos, long *len);
 static void tindex_FudgeFonts(struct text *txt, char *name, int ftype);
 static void tindex_IndexTermCmd(struct view *v);

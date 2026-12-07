@@ -126,14 +126,14 @@ END-SPECIFICATION  ************************************************************/
 #include <view.ih>
 #include <zipobj.ih>
 #include <zipocirc.eh>
-static int Compute_Handle_Positions();
-static int Draw();
+static int Compute_Handle_Positions(struct zipocirc *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3);
+static int Draw(struct zipocirc *self, zip_type_figure figure, zip_type_pane pane, long action);
 
 /*LIBS: -lm
 */
 
-static int Draw();
-static int Compute_Handle_Positions();
+static int Draw(struct zipocirc *self, zip_type_figure figure, zip_type_pane pane, long action);
+static int Compute_Handle_Positions(struct zipocirc *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3);
 
 char zipocirc__Object_Icon(struct zipocirc *self)
   {

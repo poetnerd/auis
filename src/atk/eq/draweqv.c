@@ -52,7 +52,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/eq/R
 #define AUXMODULE 1
 #include <eqv.eh>
 static void InitFont(struct eqview *self, enum eqstyle eqstyle);
-static void ZeroSpacing();
+static void ZeroSpacing(void);
 static int eqview_Box(struct eq *eqptr, long pos, long start, long stop, long x, long y);
 static void eqview_FormatExtendable(struct eqview *self, struct formula *leftf, struct formula *f, struct formula *rightf, enum eqstyle eqstyle);
 static struct formula * eqview_FormatGroup(struct eqview *self, struct eq *eqptr, struct formula *f, enum eqstyle eqstyle);
@@ -188,7 +188,7 @@ long exHeightTable[] = {
       0,   0,   0,   0,   0,   0,   0,   0
 };
 #ifdef NOTUSED
-static void ZeroSpacing() {  /* for debugging */
+static void ZeroSpacing(void) {  /* for debugging */
     int i, j;
     for (i=0; i<(int)MAX_eqstyle; i++) {
 	v_thin_space[i] = v_thick_space[i] = 0;

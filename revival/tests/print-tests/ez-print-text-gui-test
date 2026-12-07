@@ -78,7 +78,6 @@ run() {
     choose_docs "$@"
     setup
     echo "$DOCS" > "$SCR/docs"
-    [ "$DOCS" != "$ALLDOCS" ] && echo "Only these documents open: $DOCS (their steps are below)."
     cat <<MSG
 
 The documents open in turn.  In each: File > Print, wait for the message
@@ -135,6 +134,11 @@ line, then File > Preview, wait for its message line, then File > Quit.
 Then run:  $0 check
 
 MSG
+    if [ "$DOCS" != "$ALLDOCS" ]; then
+	echo "*** Only these documents open this time: $DOCS"
+	echo "*** (follow just their steps above)"
+	echo
+    fi
     for d in $DOCS; do
 	echo "--- opening $d.ez"
 	( export HOME="$SCR/home"; DISPLAY=:0; cd "$SCR" && "$TREE/build/bin/ez" -d "$SCR/$d.ez" )

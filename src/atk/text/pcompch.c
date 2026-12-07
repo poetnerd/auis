@@ -45,7 +45,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/text
 #include <pcompch.eh>
 static int TranslateKeySequence(char *from, char *to);
 static unsigned char ahotoi(char *ptr, int base2);
-static void cleanmagic();
+static void cleanmagic(void);
 static void fix_fgets(char *buf);
 static int lenorder(const void *p1, const void *p2);
 static unsigned short parsecode(char *ptr);
@@ -64,7 +64,7 @@ static char octal[]="01234567";
 
 static int parseBackslashed(char **fromChars);
 
-static void cleanmagic()
+static void cleanmagic(void)
 {
     int i;
     for(i=0;i<=255;i++) {

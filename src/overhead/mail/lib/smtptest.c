@@ -34,7 +34,7 @@
 #include <errno.h>
 #include <fcntl.h>
 #include <dropoff.h>
-static char * rcname();
+static char * rcname(int rc);
 
 extern int errno;
 

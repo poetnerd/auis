@@ -96,7 +96,7 @@ static  char			     *Unique_Name(char *name, int seed),
 				      NextChar();
 static  char			      PriorChar( char c );
 static  int			      position;
-static double				Parse_Stream_Real();
+static double				Parse_Stream_Real(void);
 
 static int Substitute_Referenced_Stream(struct zip *self);
 static int Parse_Figure_Unit_Attributes(struct zip *self, zip_type_figure figure);
@@ -105,7 +105,7 @@ static int Parse_Stream_Image_Beginning(struct zip *self);
 static int Parse_Stream_Image_Ending(struct zip *self);
 static int Parse_Image_Attributes(struct zip *self);
 static int Extract_Attribute(struct zip *self, char **attribute_ptr);
-static int Parse_Stream_Integer();
+static int Parse_Stream_Integer(void);
 static int Parse_Stream_Commentary( struct zip *self, char c );
 static int Equivalent_Token(struct zip *self, char *token, char *table[]);
 static int Parse_Presentation_Parameter(struct zip *self);
@@ -764,8 +764,8 @@ static char * Unique_Name(char *name, int seed)
   }
 
 static int
-Parse_Stream_Integer()
-  {
+Parse_Stream_Integer(void)
+{
   register long			      number = 0;
   register char			      c;
 
@@ -776,8 +776,8 @@ Parse_Stream_Integer()
   }
 
 static double
-Parse_Stream_Real()
-  {
+Parse_Stream_Real(void)
+{
   register double		number = 0.0;
   char				value[10];
   register char			c, *p = value;

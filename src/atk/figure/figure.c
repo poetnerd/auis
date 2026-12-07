@@ -51,7 +51,7 @@ static long FRBPSplot(struct figure *self, long gref, enum figobj_HitVal howhit,
 static long ReadObject(struct figure *self, struct figobj *o, long oref, FILE *fp, long oid);
 static void WriteObject(struct figure *self, long oref, FILE *fp, long writeid, int level);
 
-static void FlattenRefList();
+static void FlattenRefList(struct figure *self, long ix);
 
 boolean figure__InitializeClass(struct classheader *ClassID)
 {

@@ -64,7 +64,7 @@ static int mod(struct content *self, struct content_chapentry **base, boolean no
 static struct content_chapentry * newentry(struct content *self, struct content_chapentry *next, boolean addmark);
 static boolean ns(struct content *self, struct text *text, long pos, struct environment *env);
 static int number(struct content *self, char *string, struct content_chapentry *cp);
-static boolean skipchapnumber();
+static boolean skipchapnumber(struct text *d, long *pos, long *len, boolean update);
 static boolean skipnewlines(struct text *d, long *pos, long *len);
 static void update(struct content *self);
 static boolean updatemark(struct text *d, struct mark *m, boolean nonum);

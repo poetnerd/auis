@@ -24,22 +24,22 @@ WITHOUT ANY EXPRESS OR IMPLIED WARRANTIES.
 #include <unistd.h>
 #include <termcap.h>
 static void FPUTS(unsigned char *s, FILE *fp);
-static void FinalizeTerminal();
-static void FlushOut();
-static void InitGlobals();
-static void InitSignals();
-static void MakeWorkingMargins();
-static void Pause();
+static void FinalizeTerminal(void);
+static void FlushOut(void);
+static void InitGlobals(void);
+static void InitSignals(void);
+static void MakeWorkingMargins(void);
+static void Pause(void);
 static int calc_column(struct charsetmember *buf, int pos);
 static void cleanup(int signum);
 static int folding_point(struct charsetmember *buf, int pos);
 static void fputsmovingright(struct charsetmember *s, FILE *fp);
 static int immediate_controlputc(int c);
-static void nomemabort();
+static void nomemabort(void);
 static void outputc(RCHAR c);
 static void outputstr(char *s);
 static void realoutputc(struct charsetmember c, int alreadyformatted);
-static void ResetTerminalCodes();
+static void ResetTerminalCodes(int FakeTerminal, int standout, int underline, int bold, char *standoutbuf, char *standendbuf, int modifiedstandout, char *StartUnderline, char *StopUnderline, int modifiedunderline, char *BoldOn, char *BoldOff, int modifiedbold);
 
 /* Defined later in this same file, used above their definitions. */
 extern int richtext_main(int argc, char **argv), controloutput(char *s, int immediate);
@@ -105,7 +105,7 @@ extern tputs();
 #define	OUTC(c)		(outputc((RCHAR)(c)))
 
 static void
-InitGlobals()
+InitGlobals(void)
 {
     linepos = 0;
     inspace = 0;
@@ -142,7 +142,8 @@ static void cleanup(int signum)
 #endif
 }
 
-static void InitSignals() {
+static void InitSignals(void)
+{
     signal(SIGINT, cleanup);
 #if !defined(AMIGA)
 #if !defined(__MSDOS__)
@@ -163,7 +164,8 @@ static void InitSignals() {
 #endif
 }
 
-static void nomemabort() {
+static void nomemabort(void)
+{
     fprintf(stderr, "richtext: Out of memory\n");
     FinalizeTerminal();
 #ifdef AMIGA
@@ -657,7 +659,8 @@ static int calc_column(struct charsetmember *buf, int pos)
     return (col);
 }
 
-static void FlushOut() {
+static void FlushOut(void)
+{
     int i, j, x;
     static struct charsetmember NewOutputBuf[1000];
     struct charsetmember *s;
@@ -824,7 +827,8 @@ static void realoutputc(struct charsetmember c, int alreadyformatted)
     }
 }
 
-static void MakeWorkingMargins() {
+static void MakeWorkingMargins(void)
+{
     int oldworkingleft=workingleft, i;
 
     workingleft = leftmargin;
@@ -838,7 +842,7 @@ static void MakeWorkingMargins() {
     }
 }
 
-static void Pause()
+static void Pause(void)
 {
     int	c;
 
@@ -870,11 +874,7 @@ static void fputsmovingright(struct charsetmember *s, FILE *fp)
     }
 }
 
-static void ResetTerminalCodes(FakeTerminal, standout, underline, bold, standoutbuf, standendbuf,
-                    modifiedstandout, StartUnderline, StopUnderline, modifiedunderline,
-                    BoldOn, BoldOff, modifiedbold)
-char *standoutbuf, *standendbuf, *StartUnderline, *StopUnderline,
-    *BoldOn, *BoldOff;
+static void ResetTerminalCodes(int FakeTerminal, int standout, int underline, int bold, char *standoutbuf, char *standendbuf, int modifiedstandout, char *StartUnderline, char *StopUnderline, int modifiedunderline, char *BoldOn, char *BoldOff, int modifiedbold)
 {
     if (OverStrike)
 	return;
@@ -898,7 +898,8 @@ char *standoutbuf, *standendbuf, *StartUnderline, *StopUnderline,
     }
 }
 
-static void FinalizeTerminal() {
+static void FinalizeTerminal(void)
+{
     tputs(standendbuf, 1, immediate_controlputc);
     tputs(BoldOff, 1, immediate_controlputc);
     tputs(StopUnderline, 1, immediate_controlputc);

@@ -128,29 +128,29 @@ static boolean enumerate;
 #endif
 
 #include <txttroff.eh>
-static void ChangeFont();
+static void ChangeFont(void);
 static void ChangeJustification(enum style_Justification old, enum style_Justification new, boolean putbreak);
-static void ChangeState();
+static void ChangeState(void);
 static struct text * CompileNotes(struct text *srctext, struct environment *env, long startpos, int topLevel);
 static void ComputeTroffFont(char *name, long FaceCodemodifier, long FontSize);
 static int FlushBars(FILE *f);
 static void FlushLineSpacing(int cs, int hitchars, boolean needbreak);
-static void InitializeFonts();
-static void InitializeStyle();
+static void InitializeFonts(void);
+static void InitializeStyle(void);
 static void OutputInitialTroff(FILE *f, boolean toplevel, struct environment *cenv);
-static void PutNewlineIfNeeded();
+static void PutNewlineIfNeeded(void);
 static int appendlist(char **lst, int cnt, char *ostr, int TEST);
 static int deletechapnumbers(char *buf);
 static int deletenewlines(char *buf);
-static void endspecialformating();
+static void endspecialformating(void);
 static int findinlist(char **lst, int cnt, char *str);
 static int handlemac(FILE *f, char *s);
 static int handlespecialformating(struct text *d, struct environment *env, long pos, long len);
 static int insert(char *src, char *c);
 static int lookup(char *s);
-static int outputendnote();
+static int outputendnote(void);
 static int quote(char *buf, char c, int len);
-static int setdefaultstate();
+static int setdefaultstate(void);
 static char * speclookup(long c, long f);
 
 static FILE *troffFile;
@@ -295,7 +295,7 @@ static char * speclookup(long c, long f)
     return foo;
 }
 
-static void PutNewlineIfNeeded()
+static void PutNewlineIfNeeded(void)
 {
     if (needNewLine) {
         putc('\n', troffFile);
@@ -303,7 +303,7 @@ static void PutNewlineIfNeeded()
     }
 }
 
-static void InitializeFonts()
+static void InitializeFonts(void)
 {
     static char *filename = NULL;
     FILE	*fontfile;
@@ -567,7 +567,7 @@ static void ComputeTroffFont(char *name, long FaceCodemodifier, long FontSize)
     dSize = FontSize;
 }
 
-static void ChangeFont()
+static void ChangeFont(void)
 {
     register char *code = fonttable[dFont].fontcodes[dFace];
 
@@ -612,7 +612,7 @@ static void ChangeJustification(enum style_Justification old, enum style_Justifi
     }
 }
 
-static void ChangeState()
+static void ChangeState(void)
 {
     int recomputefont = 0;
     static int cstatus = 0;
@@ -777,7 +777,7 @@ static void ChangeState()
     }
 }
 
-static int setdefaultstate()
+static int setdefaultstate(void)
 {
     /*	Encounted a style that encompasses whole document */
     /*  dFont, dFace, dSize are already set at this point */
@@ -790,7 +790,7 @@ static int setdefaultstate()
 /*
  * These macros now moved into tmac.atk */
 
-static void InitializeStyle()
+static void InitializeStyle(void)
 {
     long fontSize = 12;
     char bodyFont[100];
@@ -1166,7 +1166,7 @@ static int lookup(char *s)
     return UNMATCHED;
 }
 /* Writes the document out in troff format into a file  */
-static void endspecialformating()
+static void endspecialformating(void)
 {
     PutNewlineIfNeeded();
     fprintf(troffFile,".FE\n");
@@ -1219,7 +1219,7 @@ static int quote(char *buf, char c, int len)
 	ebuf--;
     }
 }
-static int outputendnote()
+static int outputendnote(void)
 {
     fprintf(troffFile,"%d ",endnotes++);
 }

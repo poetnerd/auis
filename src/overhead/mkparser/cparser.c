@@ -53,7 +53,7 @@ static void debugstate(struct parser_tables *desc, int state, int pendtok, int e
 static void debugshift(struct parser_tables *desc, int tact);
 static void debugreduce(struct parser_tables *desc, int rule, int revealedstate, int newstate);
 static void debugflush(struct parser_tables *desc, int state);
-static void debugnewline();
+static void debugnewline(void);
 
 int parser_SetDebug(int value)
 {
@@ -432,7 +432,7 @@ static void debugflush(struct parser_tables *desc, int state)
 }
 
 	static void 
-debugnewline() {
+debugnewline(void) {
 	printf("\n");
 	fflush(stdout);
 }

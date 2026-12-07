@@ -80,7 +80,7 @@ static unsigned int * buildZoomIndex(unsigned int width, unsigned int zoom, unsi
 static unsigned long colorsToDepth(unsigned long ncolors);
 static unsigned long conv64tolong(char *xnum);
 static char * convlongto64(int num, int pad);
-static char * genid();
+static char * genid(void);
 static int insertColorArea(unsigned long *pixel_counts, struct color_area **rlargest, struct color_area **rsmallest, struct color_area *area);
 static int make_gamma(double gamma, int gammamap[256]);
 static void newRGBMapData(RGBMap *rgb, unsigned int size);
@@ -416,7 +416,7 @@ static char RandomSpace[RANDOMARRAYSIZE + 1];	/* For random number generation ro
 extern long random();
 #define ChooseRandomBits(n) (((unsigned long) random()) >> (32-n))
 
-static char *genid()
+static char *genid(void)
 {
     static char IDBuf[20];
     static long mycounter = 0, MyPid = -1;

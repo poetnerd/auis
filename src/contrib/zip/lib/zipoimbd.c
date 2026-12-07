@@ -143,7 +143,7 @@ END-SPECIFICATION  ************************************************************/
 #include <zipobj.ih>
 #include <zipoimbd.eh>
 #include <stdlib.h>
-static int Draw();
+static int Draw(struct zipoimbed *self, zip_type_figure figure, zip_type_pane pane, long action);
 static int Load_Object(struct zipoimbed *self, zip_type_figure figure, char *name, boolean announce);
 
 struct imbed
@@ -154,7 +154,7 @@ struct imbed
   };
 
 static int Load_Object(struct zipoimbed *self, zip_type_figure figure, char *name, boolean announce);
-static int Draw();
+static int Draw(struct zipoimbed *self, zip_type_figure figure, zip_type_pane pane, long action);
 
 boolean zipoimbed__InitializeObject(struct classheader *classID, struct zipoimbed *self)
   {

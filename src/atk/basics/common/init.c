@@ -42,6 +42,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/basi
 #include <class.h>
 #include <sys/param.h>
 #include <ctype.h>
+#include <stdarg.h>
 #include <sys/stat.h>
 
 #include <environ.ih>
@@ -66,7 +67,7 @@ static void Load(char **args);
 static char * MapFile(char *filename, long *fileLength);
 
 static char *GetToken(char **pp);
-static void ErrorMsg();
+static void ErrorMsg(char *msg, ...);
 
 static int TranslateKeySequence(char *from, char *to);
 static int parseBackslashed(char **fromChars);
@@ -916,15 +917,18 @@ int init__Load(struct init *init, char *filename, procedure errorProc, void *err
     return ReadFile(init, filename, executeImmediately);
 }
 
-static void ErrorMsg(char *msg, int a1, int a2, int a3, int a4)
+static void ErrorMsg(char *msg, ...)
 {
 
     char buffer[300], *bufferEnd;
+    va_list ap;
 
     if (currentErrorProc != NULL) {
         sprintf(buffer, "File: %s Line: %d: ", currentFile, currentLine);
         bufferEnd = buffer + strlen(buffer);
-        sprintf(bufferEnd, msg, a1, a2, a3, a4);
+        va_start(ap, msg);
+        vsnprintf(bufferEnd, sizeof(buffer) - (bufferEnd - buffer), msg, ap);
+        va_end(ap);
         (*currentErrorProc)(currentErrorRock, buffer);
     }
 }

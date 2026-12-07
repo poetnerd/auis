@@ -49,7 +49,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/rast
 #include <dataobj.ih>
 #include <xbm.eh>
 static int NextInt(FILE *fstream);
-static void initHexTable();
+static void initHexTable(void);
 
 #if !defined(vax)
 /*
@@ -127,7 +127,7 @@ static int NextInt(FILE *fstream)
 }
 
 /* from X11R5 XRdBitF.c */
-static void initHexTable()
+static void initHexTable(void)
 {
     /*
      * We build the table at run time for several reasons:

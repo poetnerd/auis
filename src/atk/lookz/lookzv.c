@@ -104,8 +104,8 @@ extern int FoldedEQ(unsigned char *s1, unsigned char *s2);	/* overhead/util/lib/
 static long CVFractionalPoints(long amt, enum style_Unit unit);
 static int ChopTree(struct lpair *branch, struct classinfo *lpairInfo);
 static char * InitialWord(char *s);
-static long MapStringToVal();
-static char * MapValToString();
+static long MapStringToVal(struct strTbl *tbl, char *s);
+static char * MapValToString(struct strTbl *tbl, long val);
 static void UnpackStyle(struct lookzview *self);
 
 #if 0

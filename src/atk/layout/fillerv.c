@@ -64,10 +64,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 
 struct graphicstuff;
 static void InitializeGraphics(struct fillerview *self, struct graphicstuff *gc);
-static int TopOfTheMark();
+static int TopOfTheMark(struct fillerview *self, struct graphicstuff *gc, int i);
 static void UpdateScreen(struct fillerview *self, enum view_UpdateType how, struct rectangle *updateRect);
 static void addInset(char *newposs);
-static void initializeInsets();
+static void initializeInsets(void);
 static void showhit(struct fillerview *self, struct graphicstuff *gc);
 
 static boolean debug=FALSE;
@@ -110,7 +110,7 @@ static void addInset(char *newposs)
 }
 
 static void
-initializeInsets()
+initializeInsets(void)
 {
     char buff[81];
     char *insetlist;

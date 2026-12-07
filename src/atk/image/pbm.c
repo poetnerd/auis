@@ -39,7 +39,7 @@
 #include <image.ih>
 #include <pbm.h>
 #include <pbm.eh>
-static void initializeTable();
+static void initializeTable(void);
 static int isPBM(FILE *f, char *name, unsigned int *width, unsigned int *height, unsigned int *maxval);
 static int pbmReadChar(FILE *f);
 static int pbmReadInt(FILE *f);
@@ -64,7 +64,7 @@ static unsigned int Initialized = 0;
 #define PPMNORMAL  7 /* ppm normal type file */
 #define PPMRAWBITS 8 /* ppm raw bytes type file */
 
-static void initializeTable()
+static void initializeTable(void)
 { unsigned int a;
 
   for (a = 0; a < 256; a++)

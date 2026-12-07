@@ -99,7 +99,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/help
 #include <helpdb.ih>
 static char * AndyCopy(char *aproto, char *aresult);
 static char * CopyString(char *as);
-static boolean EnsurePanelListSize();
+static boolean EnsurePanelListSize(void);
 static void Expander(struct Index *aindex, struct indexComponent *ac, struct help *self);
 static void ExpanderAux(char *dname);
 static void FilterPanel(struct help *self, long rock);
@@ -111,7 +111,7 @@ static void SearchOverviews(struct help *self);
 static void SearchPrograms(struct help *self);
 static void SendComments(struct help *self);
 static void ShowChanges(struct help *self);
-static int ShowFile();
+static int ShowFile(struct help *self, char *afilename, int amoreFlag, int hist);
 static void ShowTutorial(struct help *self);
 static void TextviewProc(struct help *self, long rock);
 static int mysystem(char *acmd);
@@ -409,17 +409,16 @@ void AddHistoryItem(struct help *self, int marcp, int flash)
  * help file.
  */
 static int 
-ShowFile(self, afilename, amoreFlag, hist)
-register struct help *self;
-register char *afilename;	/* the file */
-int amoreFlag;			/* put "(more)" in the titlebar?
+ShowFile(register struct help *self,
+register char *afilename,	/* the file */
+int amoreFlag,			/* put "(more)" in the titlebar?
 				   TRUE - yes, FALSE - no,
 				   help_USE_OLD_TITLE - use last setting */
-int hist;			/* add this previous file to the history?
+int hist			/* add this previous file to the history?
 				   help_HIST_NOADD - none at all,
 				   help_HIST_NAME - aname,
 				   help_HIST_TAIL - tail of the found filename
-				   */
+				   */)
 {
     register FILE *fd;
     long objectID;
@@ -1121,7 +1120,7 @@ void OverviewHelp(struct help *self, char *name, struct panel *apanel)
 /*---------------------------------------------------------------------------*/
 
 static boolean
-EnsurePanelListSize()
+EnsurePanelListSize(void)
 {
     if(help_panelList || (help_panelList = (char**)calloc(help_panelListSize,sizeof(char*))))
 	if(help_panelIndex >= (help_panelListSize-1)) {

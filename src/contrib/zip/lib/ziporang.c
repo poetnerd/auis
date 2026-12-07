@@ -126,10 +126,10 @@ END-SPECIFICATION  ************************************************************/
 #include <view.ih>
 #include <zipobj.ih>
 #include <ziporang.eh>
-static int Draw();
+static int Draw(struct ziporang *self, zip_type_figure figure, zip_type_pane pane, long action);
 
 
-static int Draw();
+static int Draw(struct ziporang *self, zip_type_figure figure, zip_type_pane pane, long action);
 
 char ziporang__Object_Icon(struct ziporang *self)
   {

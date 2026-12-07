@@ -565,7 +565,7 @@ static int a_count;
 /*
  * Set up the 'byte output' routine
  */
-static void char_init()
+static void char_init(void)
 {
 	a_count = 0;
 }
@@ -589,7 +589,7 @@ static void char_out(int c)
 /*
  * Flush the packet to disk, and reset the accumulator
  */
-static void flush_char()
+static void flush_char(void)
 {
   if( a_count > 0 ) {
     fputc( a_count, g_outfile );

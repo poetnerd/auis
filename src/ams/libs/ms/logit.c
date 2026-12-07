@@ -45,7 +45,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/ams/libs
 #include <netdb.h>
 static void ams_log_add(char *s);
 static void ams_log_add_num(long anum);
-static void ams_log_init();
+static void ams_log_init(void);
 
 #ifdef CMU_ENV
 
@@ -108,7 +108,7 @@ static void ams_log_add_num(long anum)
    ((xx3)<< 8)| \
    ((xx4)    ))
 
-static void ams_log_init()
+static void ams_log_init(void)
 {
     struct sockaddr_in client;
     /*

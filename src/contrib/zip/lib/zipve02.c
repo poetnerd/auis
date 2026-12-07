@@ -169,16 +169,16 @@ static int Change_Shade(struct zipedit *self, zip_type_pane pane, zip_type_figur
 static int Figure_Palette_LBDT(struct zipedit *self, zip_type_pane icon_pane, int x, int y, int clicks);
 static int Create_Name_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_Font_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
-static int Create_Font_Icon();
+static int Create_Font_Icon(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette, char *source, char cursor, int x, int y, int width, int height, char *name);
 static int Create_Shade_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_Figure_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
-static int Create_Figure_Icon();
+static int Create_Figure_Icon(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane editing_pane, zip_type_pane *palette, long type, char icon, char *icon_font_name, char cursor, char *cursor_font_name, long serial, long count);
 static int Create_Attribute_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_TL_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_TR_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_BL_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
 static int Create_BR_Palette(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette);
-static int Create_Palette_Surround();
+static int Create_Palette_Surround(struct zipedit *self, zip_type_pane pane, zip_type_pane *palette, char *name, int x_origin, int y_origin, int width, int height);
 static int Set_Sample(struct zipedit *self, zip_type_pane pane, boolean draw_pane);
 static int Change_Figure_Font_And_Mode(struct zipedit *self, zip_type_pane pane, zip_type_figure figure, long font, long mode);
 
@@ -598,17 +598,8 @@ static int Create_Font_Palette(struct zipedit *self, zip_type_pane containing_pa
   }
 
 static int
-Create_Font_Icon( self, containing_pane, pane, palette,
-		  source, cursor, x, y, width, height, name )
-  register struct zipedit		 *self;
-  register zip_type_pane		  containing_pane; 
-  register zip_type_pane		  pane; 
-  register zip_type_pane		 *palette;
-  register char				 *source;
-  register char				  cursor;
-  register int				  x, y, width, height;
-  register char				 *name;
-  {
+Create_Font_Icon(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane pane, zip_type_pane *palette, char *source, char cursor, int x, int y, int width, int height, char *name)
+{
   register int				  status = zip_ok;
   zip_type_stream			  stream;
 
@@ -819,20 +810,8 @@ int zipedit_Hide_Figure_Palette(struct zipedit *self, zip_type_pane pane)
   }
 
 static int
-Create_Figure_Icon( self, containing_pane, editing_pane, palette, type,
-		    icon, icon_font_name, cursor, cursor_font_name,
-		    serial, count )
-  register struct zipedit		 *self;
-  register zip_type_pane		  containing_pane;
-  register zip_type_pane		  editing_pane;
-  register zip_type_pane		 *palette;
-  register long				  type;
-  register char				  icon;
-  register char				 *icon_font_name;
-  register char				  cursor;
-  register char				 *cursor_font_name;
-  register long				  serial, count;
-  {
+Create_Figure_Icon(struct zipedit *self, zip_type_pane containing_pane, zip_type_pane editing_pane, zip_type_pane *palette, long type, char icon, char *icon_font_name, char cursor, char *cursor_font_name, long serial, long count)
+{
   register long				  status = zip_ok,
 					  percentage = 80/count;
   zip_type_stream			  stream;
@@ -998,14 +977,8 @@ int zipedit_Hide_BR_Palette(struct zipedit *self, zip_type_pane pane)
   }
 
 static int
-Create_Palette_Surround( self, pane, palette, name,
-			    x_origin, y_origin, width, height )
-  register struct zipedit		 *self;
-  register zip_type_pane		  pane;
-  register zip_type_pane		 *palette;
-  register char				 *name;
-  register int				  x_origin, y_origin, width, height;
-  {
+Create_Palette_Surround(struct zipedit *self, zip_type_pane pane, zip_type_pane *palette, char *name, int x_origin, int y_origin, int width, int height)
+{
   register int				  status = zip_ok;
   zip_type_stream			  stream;
   static char				  source[] =

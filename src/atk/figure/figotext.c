@@ -45,7 +45,7 @@ char *figotext_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <printdev.ih>
 #include <printfont.ih>
 #include <figotext.eh>
-static void MoveHandle();
+static void MoveHandle(struct figotext *self, long x, long y, long ptref);
 static boolean StringMatch(char *str1, char *str2);
 
 static struct keymap *EmbeddedKeymap;

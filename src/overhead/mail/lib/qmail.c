@@ -167,7 +167,7 @@ extern int GetAuthInfo(char *FName, char **pBuff);		/* authret.c */
 extern int LCappend(char *s1, char *s2);			/* overhead/util/lib/lcappend.c */
 extern void dbg_closedir(DIR *d);		/* overhead/util/lib/fdplumb6.c */
 extern int dbg_fclose(FILE *fp);		/* overhead/util/lib/fdplumb.c */
-static int writesf();
+static int writesf(char *name, char *tolist[], char *returnpath, char *auth, int enq, char *forstr);
 static int writeqf(char *name, int file, char *host);
 static int writegf(char *name);
 
@@ -468,8 +468,7 @@ static void quote(char *s, FILE *f)
     fputc('|', f);
 }
 
-static int writesf(name, tolist, returnpath, auth, enq, forstr)
-char *name, *tolist[], *returnpath, *auth, *forstr; int enq;
+static int writesf(char *name, char *tolist[], char *returnpath, char *auth, int enq, char *forstr)
 {
     FILE *f;
     register int rc, i;

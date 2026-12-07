@@ -70,7 +70,7 @@ static void ClearAnchorSplot(struct figobj *o, long ref, struct figview *self, l
 static void DefaultAnchorSplot(struct figobj *o, long ref, struct figview *self, long rock);
 static void FindHitObjAnchProc(struct figobj *o, long ref, struct figview *vv, struct FHOP_lump *val);
 static void FindHitObjProc(struct figobj *o, long ref, struct figview *vv, struct FHOP_lump *val);
-static void IncreaseTmpProc();
+static void IncreaseTmpProc(struct figtoolview *self, long num);
 static void InsertColor(struct figtoolview *self, char *val);
 static void InsertLineWidth(struct figtoolview *self, short val);
 static void InsertRRectCorner(struct figtoolview *self, short val);
@@ -99,10 +99,10 @@ static void SetLineWidthProc(struct stringtbl *st, struct figtoolview *self, sho
 static void SetRRectCornerProc(struct stringtbl *st, struct figtoolview *self, short accnum);
 static void CallCmdProc(struct stringtbl *st, struct figtoolview *self, short accnum);
 static void SetSnapGridProc(struct stringtbl *st, struct figtoolview *self, short accnum);
-static void SetExpertModeProc(), ApplyToSelProc(struct figtoolview *self, long rock), RepostMenus();
+static void SetExpertModeProc(struct figtoolview *self, long val), ApplyToSelProc(struct figtoolview *self, long rock), RepostMenus(struct figtoolview *self);
 static void Toolsub_Add(struct figtoolview *self, enum view_MouseAction action, long x, long y, boolean onhandle, long oref, long ptref), Toolsub_Del(struct figtoolview *self, enum view_MouseAction action, long x, long y, boolean onhandle, long oref, long ptref);
 static struct view *Tool_CreateProc(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks), *Tool_Select(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks), *Tool_AddPoints(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks), *Tool_DelPoints(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks), *Tool_AddAnchor(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks), *Tool_DelAnchor(struct figtoolview *self, enum view_MouseAction action, long x, long y, long numclicks);
-static void AbortObjectProc(), ToggleClosedProc(struct figtoolview *self, long rock), ToggleSmoothProc(struct figtoolview *self, long rock);
+static void AbortObjectProc(struct figtoolview *self, long rock), ToggleClosedProc(struct figtoolview *self, long rock), ToggleSmoothProc(struct figtoolview *self, long rock);
 static void Toolmod_Select(struct figtoolview *self, long rock);
 static void AdjustToSelection(struct figtoolview *self), AdjustToMenus(struct figtoolview *self, long mask);
 static void Command_Quit(struct figtoolview *self, char *rock), Command_SelectAll(struct figtoolview *self, char *rock), Command_CutNPaste(struct figtoolview *self, long rock), Command_Zoom(struct figtoolview *self, long rock), Command_Refresh(struct figtoolview *self, char *rock), Command_GroupSel(struct figtoolview *self, char *rock), Command_UngroupSel(struct figtoolview *self, char *rock), Command_MoveToExtreme(struct figtoolview *self, long infront), Command_PanToOrigin(struct figtoolview *self, long rock), Command_LockCreate(struct figtoolview *self, char *rock);

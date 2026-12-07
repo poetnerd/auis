@@ -62,9 +62,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 
 #include <label.ih>
 #include <labelv.eh>
-static boolean BogusCallFromParent();
-static boolean CheckWindow();
-static void RedrawTable();
+static boolean BogusCallFromParent(struct labelview *self, char *where, char *msg);
+static boolean CheckWindow(struct labelview *self, char *where);
+static void RedrawTable(struct labelview *self);
 
 
 static boolean BogusCallFromParent(struct labelview *self, char *where, char *msg)

@@ -38,7 +38,7 @@ char *figorect_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 
 #include <rect.h>
 #include <figorect.eh>
-static void MoveHandle();
+static void MoveHandle(struct figorect *self, long x, long y, long ptref);
 
 boolean figorect__InitializeObject(struct classheader *ClassID, struct figorect *self)
 {

@@ -34,11 +34,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include  <prmtives.h>
 #include <sys/errno.h>
 #include <stdlib.h>
-static void AlarmHandler();
-static void BrokenPipeHandler();
-static int eliCountElts();
-static int eliInitLibraries();
-static int eliLoadFromLibrary();
+static void AlarmHandler(void);
+static void BrokenPipeHandler(void);
+static int eliCountElts(char *s);
+static int eliInitLibraries(EliState_t *st);
+static int eliLoadFromLibrary(EliState_t *st, EliSexp_t *resbuf, EliSexp_t *loadfileSexp);
 
 extern int dbg_fclose();		/* overhead/util/lib/fdplumb.c */
 
@@ -3564,12 +3564,12 @@ void Prim_TRACE(EliState_t *st, EliCons_t *arglist, EliSexp_t *resbuf)
     EliSexp_SetSym(st, resbuf, st->tracep ? EliTSym(st) : EliNilSym(st));
 }
 
-static void      BrokenPipeHandler()
+static void      BrokenPipeHandler(void)
 {
     longjmp(brokenPipeEnv, 1);
 }
 
-static void      AlarmHandler()
+static void      AlarmHandler(void)
 {
     longjmp(alarmEnv, 1);
 }

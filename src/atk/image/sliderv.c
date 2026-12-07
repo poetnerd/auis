@@ -118,8 +118,8 @@ sliderv__Hit(self, action, x, y, numberOfClicks)
     return NULL;
 }
 
-static long sv_whatisat();
-static void sv_getinfo(), sv_setframe(), sv_endzone();
+static long sv_whatisat(struct sliderv *self, long numerator, long denominator);
+static void sv_getinfo(struct sliderv *self, struct range *total, struct range *seen, struct range *dot), sv_setframe(struct sliderv *self, long position, long numerator, long denominator), sv_endzone(struct sliderv *self, int end, enum view_MouseAction action);
 static struct scrollfns scrollInterface =
 	{ sv_getinfo, sv_setframe, sv_endzone, sv_whatisat };
 
@@ -130,9 +130,7 @@ char *interfaceName;
     return (char *) &scrollInterface;
 }
 
-static void sv_getinfo(self, total, seen, dot)
-struct sliderv *self;
-struct range *total, *seen, *dot;
+static void sv_getinfo(struct sliderv *self, struct range *total, struct range *seen, struct range *dot)
 {
 	total->beg = 0;
 	total->end = self->range;
@@ -142,25 +140,18 @@ struct range *total, *seen, *dot;
 	dot->beg = dot->end = -1;
 }
 
-static long sv_whatisat(self, numerator, denominator)
- struct sliderv *self;
- long numerator, denominator;
+static long sv_whatisat(struct sliderv *self, long numerator, long denominator)
 {
 	register long r = self->curval + (numerator*SKIP)/denominator;
 	return r;
 }
 
-static void sv_setframe(self, position, numerator, denominator)
-    struct sliderv *self;
-    long position, numerator, denominator;
+static void sv_setframe(struct sliderv *self, long position, long numerator, long denominator)
 {
     sliderv_SetCurval(self, position - (numerator*SKIP)/denominator);
 }
 
-static void sv_endzone(self, end, action)
-struct sliderv *self;
-int end;
-enum view_MouseAction action;
+static void sv_endzone(struct sliderv *self, int end, enum view_MouseAction action)
 {
     if (action == view_LeftDown) {
 	if(end == scroll_TOPENDZONE || end == scroll_MOTIFTOPENDZONE) {

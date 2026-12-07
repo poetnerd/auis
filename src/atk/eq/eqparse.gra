@@ -50,8 +50,8 @@ union ptr value;
 #include <eq.ih>
 #include <stdio.h>
 #include <cparser.h>
-static int is_node();
-static int print();
+static int is_node(struct node *addr);
+static int print(FILE *file, union ptr ptr);
 %}
  
 %%
@@ -289,7 +289,7 @@ static long posn;
 static struct eq *eqptr;
 static long which;
  
-static int yylex();
+static int yylex(void *rock, YYSTYPE *pyylval);
 void eq__Parse(self, file, w)
 struct eq *self;
 FILE *file;
@@ -364,9 +364,7 @@ static int eqstyle = 1;  /* 1=display, 0=text, -1=script, ... */
  * See if this address is in any of the tables.
  */
 
-static int is_node(addr)
-    struct node *addr;
-
+static int is_node(struct node *addr)
 {
     struct node_table *this;
     for (this = all_nodes; this != NULL; this = this->next)
@@ -377,9 +375,7 @@ static int is_node(addr)
 }
 
 static int
-print(file, ptr)
-FILE *file;
-union ptr ptr;
+print(FILE *file, union ptr ptr)
 {
     if (is_node(ptr.n)) {
 	register char *s;
@@ -412,9 +408,7 @@ union ptr ptr;
 }
  
 static int
-yylex(rock, pyylval)
-void *rock;
-YYSTYPE *pyylval;
+yylex(void *rock, YYSTYPE *pyylval)
 {
     register struct formula *f;
     if (posn==-1) {

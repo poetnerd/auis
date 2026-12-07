@@ -301,11 +301,11 @@ static struct keymap		     *class_keymap;
 #define  Reset_pending_scale          Action ^= pending_scale
 
 
-static int Build_Menu();
+static int Build_Menu(void);
 static int Initialize_Printing(struct zipview *self);
 static int Pending_Hit(struct zipview *self);
-static int Pending_Redisplay();
-static int Pending_Redraw();
+static int Pending_Redisplay(struct zipview *self);
+static int Pending_Redraw(struct zipview *self);
 static int Pending_Zoom(struct zipview *self);
 static int Pending_Scale(struct zipview *self);
 static int Pending_Pan(struct zipview *self);
@@ -1276,8 +1276,8 @@ NULL
 };
 
 static int
-Build_Menu()
-  {
+Build_Menu(void)
+{
   IN(Build_Menu);
   bind_BindList( bound_menu, class_keymap, class_menulist, &zipview_classinfo );
   OUT(Build_Menu);
@@ -1569,7 +1569,7 @@ long zipview__Announce(struct zipview *self, char *message)
 
 #include "scroll.ih"
 static void Browse_Command(struct zipview *self);
-static int Build_Menu();
+static int Build_Menu(void);
 static void Center_Pane_Command(struct zipview *self);
 static void DEBUG_Command(struct zipview *self);
 static void Edit_Command(struct zipview *self);
@@ -1589,8 +1589,8 @@ static int Pending_Hit(struct zipview *self);
 static int Pending_LoseInputFocus(struct zipview *self);
 static int Pending_Pan(struct zipview *self);
 static int Pending_ReceiveInputFocus(struct zipview *self);
-static int Pending_Redisplay();
-static int Pending_Redraw();
+static int Pending_Redisplay(struct zipview *self);
+static int Pending_Redraw(struct zipview *self);
 static int Pending_Scale(struct zipview *self);
 static int Pending_Zoom(struct zipview *self);
 static void Portrait_Command(struct zipview *self);

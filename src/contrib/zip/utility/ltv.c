@@ -73,7 +73,7 @@ END-SPECIFICATION  ************************************************************/
 #include <rasterv.ih>
 static int Activate(struct ltv *self, long datum);
 static int Build_Chain(struct ltv *self, enum view_MouseAction action, long x, long y, long clicks);
-static int Build_Menu();
+static int Build_Menu(void);
 static int Cancel_Enclosure(struct ltv *self);
 static int Clear_Chain_Names(struct ltv *self);
 static int Clear_Enclosure(struct ltv *self);
@@ -212,7 +212,7 @@ static int Split_Chain_Name(struct ltv *self, zip_type_figure figure, char **rig
 static int Passivate(struct ltv *self, long datum);
 static int Lighten_Background(struct ltv *self);
 static int Show_Background(struct ltv *self);
-static int Build_Menu();
+static int Build_Menu(void);
 static int Activate(struct ltv *self, long datum);
 
 #define  right_code	    1
@@ -1481,8 +1481,8 @@ NULL
 
 
 static int
-Build_Menu()
-  {
+Build_Menu(void)
+{
   IN(Build_Menu);
   bind_BindList( menu, class_keymap, class_menulist, &ltv_classinfo );
   OUT(Build_Menu);

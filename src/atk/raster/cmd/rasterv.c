@@ -128,7 +128,7 @@ static void UncropCommand(struct rasterview *self, long rock);
    anywhere in the tree. */
 extern int os_system(char *cmd);
 
-static void ToggleDebug();
+static void ToggleDebug(void);
 
 extern boolean FindFrameHelp(struct frame *frame, struct im *im);
 extern void CurrentDirectory(struct rasterview *self, char *f);
@@ -191,7 +191,7 @@ void PostMenus(struct rasterview *self);
 static struct menulist *Menus;
 static struct keymap *Keymap;
 
-static void ToggleDebug()
+static void ToggleDebug(void)
 {
     debug = ! debug;
     printf("Debugging is now %s\n", (debug) ? "On" : "Off");  fflush (stdout);

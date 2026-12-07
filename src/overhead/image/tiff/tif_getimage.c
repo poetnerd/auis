@@ -41,26 +41,22 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include "tiffcompat.h"
 #include "prototypes.h"
 static int checkcmap(int n, u_short *r, u_short *g, u_short *b);
-static int gtStripContig();
-static int gtStripSeparate();
-static int gtTileContig();
-static int gtTileSeparate();
-static void put1bitbwtile();
-static void put1bitcmaptile();
-static void put2bitbwtile();
-static void put2bitcmaptile();
-static void put4bitbwtile();
-static void put4bitcmaptile();
-static void put8bitcmaptile();
 static void putRGBContigYCbCrClump(u_long *cp, u_char *pp, int cw, int ch, u_long w, int n, int fromskew, int toskew);
-static void putRGBcontig16bittile();
-static void putRGBcontig8bittile();
-static void putRGBseparate16bittile();
-static void putRGBseparate8bittile();
-static void putcontig8bitYCbCrtile();
-static void putgreytile();
 
 typedef	u_char RGBvalue;
+static void put1bitbwtile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put1bitcmaptile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put2bitbwtile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put2bitcmaptile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put4bitbwtile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put4bitcmaptile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void put8bitcmaptile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBcontig16bittile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBcontig8bittile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBseparate16bittile(u_long *cp, u_char *br, u_char *bg, u_char *bb, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putRGBseparate8bittile(u_long *cp, u_char *r, u_char *g, u_char *b, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putcontig8bitYCbCrtile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
+static void putgreytile(u_long *cp, u_char *pp, RGBvalue *Map, u_long w, u_long h, int fromskew, int toskew);
 
 static	u_long width, height;		/* image width & height */
 static	u_short bitspersample;
@@ -153,7 +149,7 @@ static	int gtTileContig(TIFF *tif, u_long *raster, RGBvalue *Map, u_long h, u_lo
 static	int gtTileSeparate(TIFF *tif, u_long *raster, RGBvalue *Map, u_long h, u_long w);
 static	int gtStripContig(TIFF *tif, u_long *raster, RGBvalue *Map, u_long h, u_long w);
 static	int gtStripSeparate(TIFF *tif, u_long *raster, RGBvalue *Map, u_long h, u_long w);
-static	void initYCbCrConversion();
+static	void initYCbCrConversion(void);
 
 static int gt(TIFF *tif, int w, int h, u_long *raster)
 {
@@ -912,7 +908,7 @@ static	float D1, D2;
 static	float D3, D4;
 
 static void
-initYCbCrConversion()
+initYCbCrConversion(void)
 {
 	D1 = 2 - 2*LumaRed;
 	D2 = D1*LumaRed / LumaGreen;

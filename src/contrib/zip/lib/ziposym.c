@@ -77,7 +77,7 @@ END-SPECIFICATION  ************************************************************/
 #include <errno.h>
 #include <stdlib.h>
 static int Decline_Property_Hits(struct ziposymbol *self, zip_type_pane pane);
-static int Draw();
+static int Draw(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane);
 static int Draw_Set_Name(struct ziposymbol *self, zip_type_pane pane, struct symbol_set *set, struct fontdesc *font);
 static int Draw_Symbol(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane, char *algorithm, zip_type_pixel left, zip_type_pixel top, zip_type_pixel width, zip_type_pixel height, long x_factor, long y_factor, boolean print);
 static int Filter(const DIRENT_TYPE *entry);
@@ -130,12 +130,12 @@ static char					 *Symbol_Algorithm(struct ziposymbol *self, zip_type_figure figu
 static enum view_MouseAction			  Accept_Property_Hit( struct ziposymbol *self, zip_type_pane pane, char c, enum view_MouseAction action, long x, long y, long clicks );
 static long					  Show_Symbol_Dialog(struct ziposymbol *self, zip_type_pane pane);
 
-static int Draw();
+static int Draw(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane);
 static int Draw_Symbol(struct ziposymbol *self, zip_type_figure figure, zip_type_pane pane, char *algorithm, zip_type_pixel left, zip_type_pixel top, zip_type_pixel width, zip_type_pixel height, long x_factor, long y_factor, boolean print);
 static int Identify_Pathed_Symbol_Sets(struct ziposymbol *self, char *path);
 static int Open_Symbol_Set_File(struct ziposymbol *self, struct symbol_set *set);
 static int Open_File(struct ziposymbol *self, struct symbol_set *set);
-static int Identify_Paths();
+static int Identify_Paths(struct ziposymbol *self, zip_type_paths *paths_ptr);
 static int Draw_Set_Name(struct ziposymbol *self, zip_type_pane pane, struct symbol_set *set, struct fontdesc *font);
 static long Show_Symbol_Dialog(struct ziposymbol *self, zip_type_pane pane);
 static int Show_Set_Symbols(struct ziposymbol *self, zip_type_pane pane, struct symbol_set *set);

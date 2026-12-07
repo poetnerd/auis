@@ -58,7 +58,7 @@ static struct keymap *L_Map;
 static struct menulist *L_Menus;
 
 #ifdef NOTUSED
-static void indent_paren();
+static void indent_paren(struct ltextview *self, char key);
 #endif /* NOTUSED */
 
 static struct bind_Description ltextBindings[]={

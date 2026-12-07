@@ -55,7 +55,7 @@ static void _swaplong(char *bp, unsigned n);
 static void _swapshort(char *bp, unsigned n);
 static void pixmap_to_bitmap(unsigned char *location, unsigned char *output, long nbytes);
 static void reverse_bit_order(unsigned char *location, unsigned char *output, long nbytes);
-static void reverse_video();
+static void reverse_video(unsigned char *location, unsigned char *output, long nbytes);
 #define XWD_FILE_VERSION 7
 
 #define MaxIntensity  65536	/* maximum possible Intensity */
@@ -189,13 +189,11 @@ long xwdio__ReadRow(struct classheader *ClassID, FILE *file, unsigned char *row,
     return dataobject_NOREADERROR;
 }
 
-static void reverse_video(location, output, nbytes)
 /* invert black/white values:
   raster:  0 = white, 1 = black
   xwd:     0 = black, 1 = white
   */
-unsigned char *location, *output;
-long nbytes;
+static void reverse_video(unsigned char *location, unsigned char *output, long nbytes)
 {
    unsigned char *end = location + nbytes;
    

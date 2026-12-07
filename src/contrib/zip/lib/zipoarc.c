@@ -59,14 +59,14 @@ END-SPECIFICATION  ************************************************************/
 #include "zipobj.ih"
 #include "zipoarc.eh"
 static int Compute_Handle_Positions( struct zipoarc *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3, zip_type_pixel *XS, zip_type_pixel *YS, zip_type_pixel *XE, zip_type_pixel *YE );
-static int Draw();
-static int Set_Points();
+static int Draw(struct zipoarc *self, zip_type_figure figure, zip_type_pane pane);
+static int Set_Points(zip_type_figure figure, float x_center, float y_center, float x_radius, float y_radius, float xs_delta, float ys_delta, float xe_delta, float ye_delta);
 
 /*LIBS: -lm
 */
 static char two = 2; /* To quieten Compiler */
-static int Draw();
-static int Set_Points();
+static int Draw(struct zipoarc *self, zip_type_figure figure, zip_type_pane pane);
+static int Set_Points(zip_type_figure figure, float x_center, float y_center, float x_radius, float y_radius, float xs_delta, float ys_delta, float xe_delta, float ye_delta);
 static int Compute_Handle_Positions( struct zipoarc *self, zip_type_figure figure, zip_type_pane pane, zip_type_pixel *X1, zip_type_pixel *X2, zip_type_pixel *X3, zip_type_pixel *Y1, zip_type_pixel *Y2, zip_type_pixel *Y3, zip_type_pixel *XS, zip_type_pixel *YS, zip_type_pixel *XE, zip_type_pixel *YE );
 
 char zipoarc__Object_Icon(struct zipoarc *self)
@@ -369,12 +369,8 @@ long zipoarc__Hide_Object_Points(struct zipoarc *self, zip_type_figure figure, z
   }
 
 static int
-Set_Points( figure, x_center, y_center, x_radius, y_radius,
-		xs_delta, ys_delta, xe_delta, ye_delta )
-  register zip_type_figure		  figure;
-  register float			  x_center, y_center, x_radius, y_radius,
-					  xs_delta, ys_delta, xe_delta, ye_delta;
-  {
+Set_Points(zip_type_figure figure, float x_center, float y_center, float x_radius, float y_radius, float xs_delta, float ys_delta, float xe_delta, float ye_delta)
+{
   figure_x_point = x_center;
   figure_y_point = y_center;
   figure_x_points(0) = (x_center - x_radius) + xs_delta;

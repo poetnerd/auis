@@ -55,9 +55,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <mailconf.h>
 #include <mail.h>	/* for ITC libmail */
 static int CheckDirInAFS(char *dir, char *proc);
-static void Log();
+static void Log(int num, char *fmt, char *p1, char *p2, char *p3, char *p4, char *p5, char *p6);
 static int WriteHeaders(FILE *f, char *fname, char *returnpath, char *four, char *auth, char *pgmname);
-static char * host();
+static char * host(void);
 static int CreateAndInitFile(char *mailbox, char *returnpath, char *four, char *auth, char *pgmname);
 
 /* No header anywhere in the tree declares these. fdplumb.h renames
@@ -105,8 +105,7 @@ static char AFSDownMsg[] = "AFS is apparently down for ``%s'': %s";
 #if LogsYes
 static int DoingTiming = 0;		/* Set by VM_SetTiming, cleared on VM_close */
 /*VARARGS2*/
-static void Log(num, fmt, p1, p2, p3, p4, p5, p6)
-int num; char *fmt, *p1, *p2, *p3, *p4, *p5, *p6;
+static void Log(int num, char *fmt, char *p1, char *p2, char *p3, char *p4, char *p5, char *p6)
 {
     if (DoingTiming) Logstat("vmail.c", num, fmt, p1, p2, p3, p4, p5, p6);
 }
@@ -387,7 +386,7 @@ int VM_close()
     return EX_OK;
 }
 
-static char *host()
+static char *host(void)
 {
 #define NAMELEN 256
     static char name[NAMELEN] = { '\0' };

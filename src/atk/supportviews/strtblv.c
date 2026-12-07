@@ -59,14 +59,14 @@ known problems:
 #include <menulist.ih>
 #include <keymap.ih>
 #include <keystate.ih>
-static void AddItem_Command();
-static void AdjustHighlight();
-static boolean BogusCallFromParent();
-static boolean CheckWindow();
-static void ComputeItemSize();
-static void ComputeOrganization();
-static void RedrawTable();
-static void iRect();
+static void AddItem_Command(struct strtblview *self);
+static void AdjustHighlight(struct strtblview *self);
+static boolean BogusCallFromParent(struct strtblview *self, char *where, char *msg);
+static boolean CheckWindow(struct strtblview *self, char *where);
+static void ComputeItemSize(struct strtblview *self);
+static void ComputeOrganization(struct strtblview *self, short width, short height);
+static void RedrawTable(struct strtblview *self);
+static void iRect(struct strtblview *self, short i, struct rectangle *r);
 */
 
 /*

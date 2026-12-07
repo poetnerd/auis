@@ -2733,3 +2733,30 @@ zip drawing with a symbol segfaulted `ez` when it was displayed.
 (stack spill) in plain C rather than through class dispatch. Found by
 the PDF printing work's zip coverage fixture; see `revival.md`, "Word
 size issues".
+
+### 2026-12-07 — K&R prototype pass (the strict-prototypes census's KR_ONLY remainder)
+
+The August 2026 retype pass left untyped `static T f();` forward
+declarations alone when the real definition was itself K&R (its KR_ONLY
+category). `ziposym.c`'s `Draw_Symbol` was one, and crashed `ez`
+(entry above). A pass in three batches (`claude-history/kr-prototype-*`)
+converted every such definition in a built directory to ANSI and gave it
+a matching prototype: about 400 functions in about 135 files across 45
+directories, each directory rebuilt with no new diagnostics; code
+compiled out on Darwin (AFS, white pages) left untouched. One real bug
+found: `atk/basics/common/init.c`'s `ErrorMsg(char *, int, int, int,
+int)` received pointers for `%s`, truncated to 32 bits; now variadic
+with `vsnprintf`. Generated `prsdate.c`, `eqparse.c`, `elil.c` and
+`parsel.c` were regenerated from their `.gra`/`.flex` sources, which
+carry the prototypes. (A first attempt, one script over 196 files
+without per-directory builds, broke the build and was reverted.)
+
+### 2026-12-07 — `lset` crash on the Layout tour page
+
+`atk/adew/lsetv.c`: `lsetview__WantNewSize` set "update view" mode on
+splits and empty cells, which have no child view, and `Update` then
+called `view_InsertView` through NULL; `ez` crashed opening
+`src/atk/launchapp/text/Layout` (13 empty cells, 48 splits).
+`WantNewSize` now returns at once for a split or a cell with no child;
+`Update` also guards a NULL child. See `revival.md`, "Old bugs never
+found till now".

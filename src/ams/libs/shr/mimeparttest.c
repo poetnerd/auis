@@ -43,13 +43,13 @@
 #include <string.h>
 
 #include <mimepart.h>
-static int do_charset();
-static int do_decodepart();
-static int do_dump();
-static int do_htmlstrip();
-static int do_select();
-static void dump_one();
-static void writefile();
+static int do_charset(const char *fixture, const char *outfile);
+static int do_decodepart(const char *fixture, int partindex, const char *outfile);
+static int do_dump(const char *fixture);
+static int do_htmlstrip(const char *fixture, const char *outfile);
+static int do_select(const char *fixture, const char *outfile);
+static void dump_one(const struct mimepart *p, int parent);
+static void writefile(const char *path, const unsigned char *data, long len);
 
 static const char *encname(int enc)
 {

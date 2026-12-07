@@ -16,7 +16,7 @@ static char *rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/val
 #include <style.ih>
 #include <envrment.ih>
 #include <fontdesc.ih>
-static int checkstyles();
+static int checkstyles(struct enterint *self);
 #define INITIALSIZE 64
 boolean enterint__InitializeObject(struct classheader *classID, struct enterint *self)
 {

@@ -39,7 +39,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/ams/libs
 #include <ctype.h>
 #include <util.h>
 #include <stdlib.h>
-static int GetSubsFileName();
+static int GetSubsFileName(void);
 extern int BadLine(char *s, char *what);
 extern int BuildNickName(char *FullName, char *NickName);  /* ams/libs/shr/utils.c */
 extern int CheckForInconsistentSubscriptions(char *SubsFileName);
@@ -178,7 +178,7 @@ int FindSubsEntry(char *name, int findcode)
 }
 
 static char *SubsFileName = NULL;
-static int GetSubsFileName()
+static int GetSubsFileName(void)
 {/* Find the absolute path to the .AMS.prof file so we can update it properly. */
     char Copy1[MAXPATHLEN+1], Copy2[MAXPATHLEN+1];
     char *cp;

@@ -46,7 +46,6 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <stdio.h>
 /* #include <assert.h> */
 #include "prototypes.h"
-static int LZWCheckPredictor();
 static void horizontalAccumulate16(char *cp, int cc, int stride);
 static void horizontalAccumulate8(char *cp, int cc, int stride);
 static void horizontalDifference16(char *cp, int cc, int stride);

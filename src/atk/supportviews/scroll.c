@@ -54,30 +54,30 @@ static boolean CheckEndZones(struct scroll *self, enum view_MouseAction action, 
 static void DoRepeatScroll(struct scroll *self);
 static void HandleEndZone(struct scroll *self, enum view_MouseAction action, long x, long y);
 static void HandleRepeatMode(struct scroll *self, enum view_MouseAction action, long x, long y);
-static void HandleThumbing();
+static void HandleThumbing(struct scroll *self, enum view_MouseAction action, long x, long y);
 static void InitPrefs(struct scroll *self);
 static void MaybeStartThumbing(struct scroll *self, enum view_MouseAction action, long x, long y);
 static void RepeatEndZone(struct scroll *self, long cTime);
-static void RepeatScroll();
-static long bar_height();
+static void RepeatScroll(struct scroll *self, long cTime);
+static long bar_height(struct scroll *self, int side);
 static boolean barrects(struct scroll *self, int side, struct rectangle *boxrect, struct rectangle *topbuttonrect, struct rectangle *botbuttonrect);
-static void calc_desired();
-static boolean calc_dot();
-static boolean calc_elevator();
+static void calc_desired(struct scroll *self);
+static boolean calc_dot(struct scroll *self, int side, struct scrollbar *bar, struct rectangle *r);
+static boolean calc_elevator(struct scroll *self, int side, struct scrollbar *bar, struct rectangle *r);
 static void compute_inner(struct scroll *self, boolean draw);
 static void draw_arrow(struct scroll *self, int side, struct rectangle *r, int dir, boolean lit);
 static void draw_bar(struct scroll *self, int side);
-static void draw_dot();
-static void draw_elevator();
-static void draw_everything();
-static void endzone();
-static long from_bar_to_range();
-static long from_range_to_bar();
-static void get_interface();
-static void getinfo();
-static void move_elevator();
-static void set_frame();
-static long what_is_at();
+static void draw_dot(struct scroll *self, int side);
+static void draw_elevator(struct scroll *self, int side);
+static void draw_everything(struct scroll *self);
+static void endzone(struct scroll *self, int side, int end, enum view_MouseAction action);
+static long from_bar_to_range(struct scroll *self, int side, struct scrollbar *bar, long posn);
+static long from_range_to_bar(struct scroll *self, int side, struct scrollbar *bar, long posn);
+static void get_interface(struct scroll *self, int type);
+static void getinfo(struct scroll *self, int type, struct range *total, struct range *seen, struct range *dot);
+static void move_elevator(struct scroll *self, int side);
+static void set_frame(struct scroll *self, int side, long posn, long coord);
+static long what_is_at(struct scroll *self, int side, long coord);
 
 #define ENDTOBARSPACE 4
 #define MINDOTLENGTH 6

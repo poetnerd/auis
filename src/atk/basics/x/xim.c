@@ -353,7 +353,6 @@ static int mystrcmp(char **x, char **y);
 static struct mlcacheNode * newCacheNode(struct mlcacheNode *prev);
 static boolean retrieveProperty(Display *dpy, Window wndw, Atom prop, int del, struct expandstring *cb, boolean *pXfree, Atom *pActualtype);
 static void sendToCutBuffer(struct xim *self, int initialmode, struct expandstring *cb);
-static void send_drop();
 static struct cacheregion * unlinkCacheRegion(struct cacheregion *region);
 static int updateGlobalCursors(struct xim *self);
 static void updateMenus(struct xim *self, struct menulist *ml);

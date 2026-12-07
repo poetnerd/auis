@@ -43,9 +43,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 #include <view.ih>
 #include <graphic.ih>
 #include <layout.eh>
-static boolean fgetstring();
+static boolean fgetstring(FILE *f, char *string);
 static void objectto(FILE *f, char *message);
-static long readASCII();
+static long readASCII(struct layout *self, FILE *f, long id);
 
 #define classname(do) ((do) == NULL ? "<NO OBJECT>" : class_GetTypeName(do))
 #define safename(c) ((c) == NULL ? "<NULL DATA>" : classname(cData(c)))

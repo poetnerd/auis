@@ -42,10 +42,10 @@ int Terse, Report, Free;
 
 EliSexp_t *lastBacktrace;
 
-static void Welcome();
+static void Welcome(void);
 static void ReadEvalPrint(EliState_t *st);
-static void DisplayPrompt();
-static void Cleanup();
+static void DisplayPrompt(void);
+static void Cleanup(void);
 
 /* Change in command-line options:
  * -m means use malloc-based allocation;
@@ -118,7 +118,7 @@ int main(int argc, char **argv)
 	Cleanup();
 }
 
-static void Welcome()
+static void Welcome(void)
 {
     puts("BGLisp by Bob Glickstein and the Andrew Message System Group.");
     puts("This scaled-down Lisp interpreter is built upon ELI, the");
@@ -196,7 +196,7 @@ static void ReadEvalPrint(EliState_t *st)
     }
 }
 
-static void DisplayPrompt()
+static void DisplayPrompt(void)
 {
     printf("BGLisp> ");
 }
@@ -204,7 +204,7 @@ static void DisplayPrompt()
 
 /* Say goodbye */
 
-static void Cleanup()
+static void Cleanup(void)
 {
     printf("\nThank you for using this fine software.\n    -Bob Glickstein\n\n");
 }

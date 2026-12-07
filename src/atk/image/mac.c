@@ -72,7 +72,7 @@ static char *MRMCopyright = "Copyright 1990 Mark Majhor";
 #include <image.ih>
 #include <mac.h>
 #include <mac.eh>
-static int macin_close_file();
+static int macin_close_file(void);
 static int macin_fatal(char *msg);
 static int macin_open_image(FILE *s);
 static void tellAboutImage(char *name);
@@ -157,7 +157,7 @@ static int macin_open_image(FILE *s)
  * close an open MAC file
  */
 
-static int macin_close_file()
+static int macin_close_file(void)
 {
   /* make sure there's a file open */
   if (!file_open)

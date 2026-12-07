@@ -45,9 +45,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <parseadd.h>
 #include <svcconf.h>
 static void CanonicalizeList(char *newList);
-static int FunkyParseAddressList();
-static char * ListUnparse();
-static int ResolveTilde();
+static int FunkyParseAddressList(char *Strg, PARSED_ADDRESS **OutAddr);
+static char * ListUnparse(PARSED_ADDRESS *AddrList, int *ErrPtr, int InitialSize);
+static int ResolveTilde(PARSED_ADDRESS *Addr, int laType, char **PrimePtr, char *Dom);
 static void ValidateAddresses(PARSED_ADDRESS *AddrList, char *PrevailingDomain);
 static void ValidateRecipient(PARSED_ADDRESS *Addr, char *PrevailingDomain);
 #ifdef WHITEPAGES_ENV
@@ -75,9 +75,7 @@ static int FatalError, TempFail, Uncertain;
 static char *tildeuser = "";
 static int Debugging = 0;
 
-static int ResolveTilde(Addr, laType, PrimePtr, Dom)
-PARSED_ADDRESS *Addr;
-int laType; char **PrimePtr; char *Dom;
+static int ResolveTilde(PARSED_ADDRESS *Addr, int laType, char **PrimePtr, char *Dom)
 {/* Try to resolve a leading tilde in the current +dist+ or +dir-insert+ argument.  If all is well, rewrite the laPrime result and return 0.  If anything else comes up, issue an error message and return non-0. */
     char *OldPrime;
     char *NewPrime, *PrPtr, *NewLocal, *UserToUse, *TagToUse;
@@ -558,8 +556,7 @@ static void CanonicalizeList(char *newList)
 }
 
 
-static char *ListUnparse(AddrList, ErrPtr, InitialSize)
-PARSED_ADDRESS *AddrList; int *ErrPtr, InitialSize;
+static char *ListUnparse(PARSED_ADDRESS *AddrList, int *ErrPtr, int InitialSize)
 { /* Unparse the address Addr and return it as a string, or NULL on any errors */
     char *UnPBuff;
     int UnPBuffSize, Code, NumUnparsed;
@@ -587,8 +584,7 @@ PARSED_ADDRESS *AddrList; int *ErrPtr, InitialSize;
 }
 
 
-static int FunkyParseAddressList(Strg, OutAddr)
-char *Strg; PARSED_ADDRESS **OutAddr;
+static int FunkyParseAddressList(char *Strg, PARSED_ADDRESS **OutAddr)
 {
     PARSED_ADDRESS *Addr;
     int PACode, Code2;

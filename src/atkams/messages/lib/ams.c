@@ -64,14 +64,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atkams/m
 static int DisplayAMS_ERRNO(char *prefix);
 static void FolderHelp(char *partial, long rock, int (*helpfunc)(), long helprock);
 static void HandleInitProblem(long rock, char *err);
-static int HandleTimer();
+static int HandleTimer(void);
 static struct init * ReadInitFile(char *fakeprogname, char *realprogname);
 static void ReportMissing(char *s);
 static int TimerReport(int code);
-static int UpdateServerState();
+static int UpdateServerState(void);
 
 static int IWantSnap = 0;
-static int RestartTimer();
+static int RestartTimer(void);
 static int TimerReport(int code);
 
 /* same-file forward reference -- defined later in this file */
@@ -1360,7 +1360,8 @@ static int DisplayAMS_ERRNO(char *prefix)
     message_DisplayString(NULL, 10, ErrorText);
 }
 
-static int UpdateServerState() {
+static int UpdateServerState(void)
+{
     static int updatect = 0; /* a hack to make sure we close everything eventually */
 
     message_DisplayString(NULL, 10, "Checkpointing message server state...");
@@ -1381,7 +1382,7 @@ static int UpdateServerState() {
 
 static struct im_InteractionEvent *MyInteractionEvent = NULL;
 
-static int HandleTimer()
+static int HandleTimer(void)
 {
     struct flist *ctmp;
     struct smlist *smtmp;
@@ -1441,7 +1442,8 @@ static int HandleTimer()
     im_ForceUpdate();
 }
 
-static int RestartTimer() {
+static int RestartTimer(void)
+{
     int freq = (CheckpointFrequency > 0) ? CheckpointFrequency : 60;
 
     NextCKP = im_EnqueueEvent(HandleTimer, 0, event_SECtoTU(freq));

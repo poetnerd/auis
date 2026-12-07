@@ -185,7 +185,7 @@ char *dname;
     return(CUI_HandleMissingFolder(dname));
 }
 
-static int TimerInit();
+static int TimerInit(void);
 long amss__CUI_Initialize(self, TimerFunction, rock)
 struct amss *self;
 int (*TimerFunction)();
@@ -774,6 +774,7 @@ char *dom;
     return(CheckAMSUseridPlusWorks(dom));
 }
 
-static int TimerInit() {
+static int TimerInit(void)
+{
     ams_TimerInit();
 }

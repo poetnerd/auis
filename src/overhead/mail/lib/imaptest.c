@@ -58,23 +58,23 @@
 
 #include <netrc.h>
 #include <imap_prot.h>
-static int cmd_append();
-static int cmd_canned();
-static int cmd_capability();
-static int cmd_create();
-static int cmd_examine();
-static int cmd_expunge();
-static int cmd_fetchflags();
-static int cmd_list();
-static int cmd_login();
-static int cmd_reconnect();
-static int cmd_searchall();
-static int cmd_searchfetch();
-static int cmd_storeflags();
-static int do_login();
-static int do_open();
-static int guard_mailbox();
-static int list_cb();
+static int cmd_append(int argc, char **argv);
+static int cmd_canned(int argc, char **argv);
+static int cmd_capability(int argc, char **argv);
+static int cmd_create(int argc, char **argv);
+static int cmd_examine(int argc, char **argv);
+static int cmd_expunge(int argc, char **argv);
+static int cmd_fetchflags(int argc, char **argv);
+static int cmd_list(int argc, char **argv);
+static int cmd_login(int argc, char **argv);
+static int cmd_reconnect(int argc, char **argv);
+static int cmd_searchall(int argc, char **argv);
+static int cmd_searchfetch(int argc, char **argv);
+static int cmd_storeflags(int argc, char **argv);
+static int do_login(struct imapconn *conn, const char *netrcpath, const char *machine);
+static int do_open(struct imapconn **connp, const char *host, int port);
+static int guard_mailbox(const char *mailbox);
+static int list_cb(const char *name, const char *delim, const char *flags, void *rock);
 
 static const char *rcname(int rc)
 {

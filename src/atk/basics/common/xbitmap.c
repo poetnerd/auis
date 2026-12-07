@@ -96,7 +96,7 @@ static char *MitCopyright=
 #include <image.ih>
 #include <ctype.h>
 #include <xbitmap.eh>
-static void initHexTable();
+static void initHexTable(void);
 static int nextInt(FILE *f);
 
 /* SUPPRESS 560 */
@@ -130,7 +130,7 @@ static unsigned int Initialized= 0; /* easier to fill in at run time */
 /* build a hex digit value table with the bits inverted
  */
 
-static void initHexTable()
+static void initHexTable(void)
 { int a;
 
   for (a= 0; a < 256; a++)

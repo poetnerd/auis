@@ -55,7 +55,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/roff
 #include <roffcmds.h>
 static void gettblfmt(int argc, char argv[80][80]);
 static char gettblopts(int argc, char argv[80][80]);
-static char * parsetbl();
+static char * parsetbl(char *line, char *sep, int multi, char *out);
 
 /* cross-file functions with no declaring header (roffutil.c, num.c,
    roffstyl.c) */
@@ -641,11 +641,8 @@ static void gettblfmt(int argc, char argv[80][80])
 {
 }
 
-static char *parsetbl(line, sep, multi, out)
-char *line;	/* the input */
-char *sep;	/* separators */
-int multi;	/* if 1, skip multiple separators */
-char *out; {	/* the output */
+static char *parsetbl(char *line /* the input */, char *sep /* separators */, int multi /* if 1, skip multiple separators */, char *out /* the output */)
+{
     char *p = line;
     *out = *p;
     if (*p == '\0') return NULL;

@@ -69,14 +69,14 @@ static void DoRedraws(struct figview *self, struct rectangle *ux, struct rectang
 static void EnumSelSplot(struct figview *self, struct figure *fig, long grp, procedure func, void *rock);
 static void FixPixelPanning(struct figview *self);
 static void IncreaseRedrawProc(struct figview *self, long num);
-static void IncreaseTmpProc();
+static void IncreaseTmpProc(struct figview *self, long num);
 static void OldUpdateCache(struct figview *self);
 static boolean PrintSplot(struct figobj *o, long ref, struct figure *fig, struct printlump *lump);
 static void RectToPix(struct figview *self, struct rectangle *dest, struct rectangle *src, long delta);
-static void RedrawView();
+static void RedrawView(struct figview *self, boolean recterased);
 static boolean TEI_Splot(struct figobj *o, long ref, struct figure *self, long *vv);
 static void ToggleDebugProc(struct figview *self, long rock);
-static void UpdateCache();
+static void UpdateCache(struct figview *self, boolean needfull);
 static void UpdateWindowSize(struct figview *self);
 
 #define figview_InitNumHighlights (2)
@@ -97,10 +97,10 @@ struct printlump {
 };
 
 static void ToolsetCreateProc(struct figview *self, char *rock), ToolsetKillProc(struct figview *self, char *rock), ChangeZoomProc(struct figview *self, long rock);
-static void FocusUpProc(struct figview *self, long rock), FocusDownProc(struct figview *self, long rock), FocusLeftProc(struct figview *self, long rock), FocusRightProc(struct figview *self, long rock), SetExpertModeProc(), AbortObjectProc(), CutSelProc(struct figview *self, long rock), CopySelInsetProc(struct figview *self, long rock), CopySelProc(struct figview *self, long rock), PasteSelProc(struct figview *self, long rock), RotatePasteProc(struct figview *self, long rock), ToggleReadOnlyProc(struct figview *self, long val), PanToOriginProc(struct figview *self, long rock), WritePSProc(struct figview *self, long rock), ReadZipProc(struct figview *self, long rock), SetPrintScaleProc(struct figview *self, long rock), ShowPrintAreaProc(struct figview *self, long rock);
-static void FlattenRefList();
+static void FocusUpProc(struct figview *self, long rock), FocusDownProc(struct figview *self, long rock), FocusLeftProc(struct figview *self, long rock), FocusRightProc(struct figview *self, long rock), SetExpertModeProc(struct figview *self, long val), AbortObjectProc(struct figview *self, long rock), CutSelProc(struct figview *self, long rock), CopySelInsetProc(struct figview *self, long rock), CopySelProc(struct figview *self, long rock), PasteSelProc(struct figview *self, long rock), RotatePasteProc(struct figview *self, long rock), ToggleReadOnlyProc(struct figview *self, long val), PanToOriginProc(struct figview *self, long rock), WritePSProc(struct figview *self, long rock), ReadZipProc(struct figview *self, long rock), SetPrintScaleProc(struct figview *self, long rock), ShowPrintAreaProc(struct figview *self, long rock);
+static void FlattenRefList(struct figview *self, long ix);
 static void IncreaseClipRegProc(struct figview *self, long num);
-static void RedrawGroup(struct figview *self, struct figure *fig, long gref, struct rectangle *B), RepostMenus();
+static void RedrawGroup(struct figview *self, struct figure *fig, long gref, struct rectangle *B), RepostMenus(struct figview *self);
 
 static void ToggleDebugProc(struct figview *self, long rock)
 {
@@ -1048,11 +1048,9 @@ static void RedrawGroup(struct figview *self, struct figure *fig, long gref, str
 }
 
 /* update cached object / vbox lists; store old, changed, new rectangles in UpdateRect. */
-static void UpdateCache(self, needfull)
-struct figview *self;
- /* this indicates a need to update all bounds, but not
-  necessarily redraw everything. */
-boolean needfull; 
+static void UpdateCache(struct figview *self,
+ boolean needfull /* this indicates a need to update all bounds, but not
+  necessarily redraw everything. */)
 {
     long ix;
     long tstamp, tstampi;

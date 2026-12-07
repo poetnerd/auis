@@ -38,7 +38,7 @@ char *figospli_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <print.ih>
 #include <printdev.ih>
 #include "figpdev.h"
-static int FindLineHit();
+static int FindLineHit(struct figospli *self, long x, long y, long delta);
 static void SetNumCubits(struct figospli *self, long inum);
 static void spline(struct point *pts, int n, struct figospli_cubit *cubit, boolean closed);
 

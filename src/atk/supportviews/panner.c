@@ -64,11 +64,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <panner.eh>
 static void HandleDownHit(struct panner *self, enum view_MouseAction action, long x, long y, long num_clicks);
 static void HandleDragging(struct panner *self, enum view_MouseAction action, long x, long y, long num_clicks);
-static void HandleThumbing();
-static void calc_desired();
-static void draw_everything();
-static void get_interface();
-static void getinfo();
+static void HandleThumbing(struct panner *self, enum view_MouseAction action, long x, long y, long num_clicks);
+static void calc_desired(struct panner *self);
+static void draw_everything(struct panner *self, boolean wipeback);
+static void get_interface(struct panner *self, int type);
+static void getinfo(struct panner *self, int type, struct range *total, struct range *seen, struct range *dot);
 static void move_panner(struct panner *self);
 static void recompute_panrect(struct panner *self);
 static void update_everything(struct panner *self, boolean wipeold);

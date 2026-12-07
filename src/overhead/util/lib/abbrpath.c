@@ -48,12 +48,12 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <ctype.h>
 #include <andrewos.h>
 #include <util.h>
-static void initMyHome();
+static void initMyHome(void);
 
 static int homeLen = -1;
 static char myHome[150] = "";
 
-static void initMyHome()
+static void initMyHome(void)
 {
     char *cp;
     if (homeLen == -1) {

@@ -204,8 +204,8 @@ static int DebugMode;
  *	tell the C compiler about these private functions
  */
 
-static void HomeScanner();
-static int SendCommand();
+static void HomeScanner(void);
+static int SendCommand(int COMMAND, int WAITRET);
 
 
 /* 
@@ -509,7 +509,7 @@ ScanClose()
 
 
 static void
-HomeScanner()
+HomeScanner(void)
 /*
  *	Return the scanner bed to the home position.
  */
