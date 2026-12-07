@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text inset-calc calc-doc contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -29,6 +29,7 @@ expected_pages() {
 	styles) echo 2 ;;
 	pages|hdrftr|title) echo 4 ;;
 	notes) echo 6 ;;
+	inset-calc) echo 2 ;;
 	pagenum) echo 5 ;;
 	contents) echo 8 ;;
 	*) echo 1 ;;
@@ -85,7 +86,7 @@ steps() {
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	pages) echo 'pages.ez (4 pages: two page breaks; "- N -" at the bottom centre)'
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
-	skip) echo "skip.ez (one calc inset, which cannot be printed yet)"
+	skip) echo "skip.ez (one fad inset, which cannot be printed yet)"
 	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
 	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
 	notes) echo "notes.ez (6 pages: footnotes at the foot of the pages)"
@@ -104,6 +105,14 @@ steps() {
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	inset-text) echo "inset-text.ez (1 page: a text inset that wraps inside the paragraph)"
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-calc) echo "inset-calc.ez (2 pages: six calculators, each as on the screen: outline,"
+	    echo '  display, 17 keys.  Values 95, -12.5, 0, 3.141593, a 22-digit number that'
+	    echo "  clips on the left of the display, and 42 in a table cell.  Each is drawn at"
+	    echo "  its natural size, scaled down only if it must fit)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	calc-doc) echo "calc-doc.ez (only a calculator: ez opens a calculator window; 1 page,"
+	    echo "  the calculator at the top left, display 1234.5)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	contents) echo "contents.ez (8 pages: title page, table of contents, body from"
 	    echo '  "- 1 -", then the index; headings numbered; the running header shows'
 	    echo "  the chapter and section; contents pages carry no page number)"

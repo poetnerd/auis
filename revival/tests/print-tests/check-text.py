@@ -15,20 +15,21 @@ Prints PASS or FAIL per check; exit status 1 if any failed."""
 import re, subprocess, sys, zlib, os
 
 failures = 0
-NOORACLE = {"inset-fig-all", "inset-table-all", "eq-doc", "eq-wide", "script", "contents", "contents-numbered", "contents-titlehdr"}
+NOORACLE = {"inset-calc", "calc-doc", "inset-fig-all","inset-table-all", "eq-doc", "eq-wide", "script", "contents", "contents-numbered", "contents-titlehdr"}
 CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
 NOTES = {"notes", "notes-endnotes"}
-INSETS = {"inset-zip", "inset-zip-more", "inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-fig", "inset-fig-all", "inset-table", "inset-table-all", "inset-table-cells"}
+INSETS = {"inset-zip", "inset-zip-more", "inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-fig", "inset-fig-all", "inset-table", "inset-table-all", "inset-table-cells", "inset-calc", "calc-doc"}
+CALCSTEMS = {"inset-calc", "calc-doc"}	# the calculator's key text interleaves with the document text: checked in layout, not by equality
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
     "inset-text": ["Inner words one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty."],
     "inset-table": ["ItemQtyTotalApples1230Pears820Sum2050"],
-    "inset-table-cells": ["PictureDrawingNoteAcalcinsetok"],
+    "inset-table-cells": ["PictureDrawingNoteAfadinsetok"],
     "inset-fig": ["Figure label"],
     "inset-zip": ["Zipboxlabel", "Ellipsenote"],
-    "inset-zip-more": ["Nestedwordsinside", "A calc inset"],
+    "inset-zip-more": ["Nestedwordsinside", "A fad inset"],
     "inset-mixed": ["Inner text of the mixed document.", "1Note body words nb1 nb2 nb3 nb4 nb5.", ("mixr11", "mixr1")],
 }
 # documents printed only to prove that creating every kind of inset view
@@ -401,6 +402,36 @@ def inset_layout(stem, base, pages):
             cc.fig_layout(base, len(pages), fonts, log, check, gs, pdf_string, afm_widths)
         else:
             cc.tbl_layout(base, fonts, log, check, gs, pdf_string, afm_widths)
+    elif stem in ("inset-calc", "calc-doc"):
+        log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        ncalc = 6 if stem == "inset-calc" else 1
+        values = ["95", "-12.5", "0", "3.141593", "1234567890123456774144", "42"] if stem == "inset-calc" else ["1234.5"]
+        check(re.search(r"INFO  %s\.pdf: \d+ page\(s\), 0 inset\(s\) not printed" % stem, log) is not None, "%s: no inset is skipped" % stem)
+        check(len(pages) == (2 if stem == "inset-calc" else 1), "%s: page count (%d)" % (stem, len(pages)))
+        sp = [s for pg in spans(base + ".pdf") for s in pg]
+        words = [s[4].strip() for s in sp]
+        c = streams(base + ".pdf")
+        # every key legend, once per calculator
+        for k in ("7", "8", "9", "4", "5", "6", "1", "2", "3", "0", ".", "=", "+", "-", "X", "/", "AC"):
+            n = sum(1 for w in words if w == k)
+            check(n >= ncalc, "%s: key %r drawn for each calculator (%d seen)" % (stem, k, n))
+        for v in values:
+            check(v in words, "%s: display value %s is drawn" % (stem, v))
+        check(len(re.findall(r"\d+ \d+ \d+ \d+ re\n0 0 0 rg\n0 0 0 RG\n1 w\nS", c)) == 17 * ncalc, "%s: 17 key boxes per calculator" % stem)
+        check(len(re.findall(r" c\n", c)) == 8 * ncalc, "%s: the outline and the display have rounded corners" % stem)
+        pdfraw = open(base + ".pdf", "rb").read()
+        check(b"/BaseFont/Helvetica-Bold" in pdfraw.replace(b" ", b""), "%s: keys and display use Helvetica-Bold" % stem)
+        check(set(re.findall(r"/F\d+ (\d+) Tf", c)) >= {"10", "12", "16"}, "%s: digit, display and operator font sizes 10, 12, 16 px" % stem)
+        small = [s for s in sp if len(s[4].strip()) < 15]
+        check(all(s[0] >= 71.5 and s[1] <= 540.5 for s in small), "%s: all text lies inside the margins" % stem)
+        if stem == "inset-calc":
+            alltxt = squeeze("".join(s[4] for s in sp))
+            check("Beforethecalculators." in alltxt and "Theendofthecalculators." in alltxt and "andtextafterthetable." in alltxt, "inset-calc: the surrounding text is present")
+            check("Label" in words and "beside" in words, "inset-calc: the table cells around the calculator print")
+            check(c.count("0 0 150 175 re W n") == ncalc, "inset-calc: each calculator clips to its own 150 x 175 box")
+        else:
+            top = max(s[2] for s in sp)
+            check(top <= 720.5, "calc-doc: the calculator starts inside the top margin")
     elif stem == "inset-zip":
         log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
         check(re.search(r"INFO  inset-zip\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-zip: no inset is skipped")
@@ -412,14 +443,14 @@ def inset_layout(stem, base, pages):
         check("could not be printed" not in alltxt, "inset-zip: no placeholder")
     elif stem == "inset-zip-more":
         log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
-        check(re.search(r"INFO  inset-zip-more\.pdf: \d+ page\(s\), 1 inset\(s\) not printed", log) is not None, "inset-zip-more: the nested calc is the one skipped inset")
+        check(re.search(r"INFO  inset-zip-more\.pdf: \d+ page\(s\), 1 inset\(s\) not printed", log) is not None, "inset-zip-more: the nested fad is the one skipped inset")
         sp = [s for pg in spans(base + ".pdf") for s in pg]
         alltxt = squeeze("".join(s[4] for s in sp))
         check("Nestedwordsinside" in alltxt, "inset-zip-more: the nested text prints")
         nt = [s for s in sp if "Nested" in s[4]]
         check(len(nt) >= 1 and all(s[0] >= 71.5 and s[1] <= 540.5 for s in nt), "inset-zip-more: the nested text lies inside the margins")
         c = streams(base + ".pdf")
-        check(c.count("[3 2 ] 0 d") == 1, "inset-zip-more: exactly one dashed placeholder (the calc; both symbols are real shapes)")
+        check(c.count("[3 2 ] 0 d") == 1, "inset-zip-more: exactly one dashed placeholder (the fad; both symbols are real shapes)")
         check(len(re.findall(r"\d (?:l|c)\n", c)) >= 8, "inset-zip-more: the symbols draw line/curve segments")
     elif stem == "inset-table":
         log =open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
@@ -433,10 +464,10 @@ def inset_layout(stem, base, pages):
         check(all(s[0] >= 71.5 and s[1] <= 540.5 for s in cells), "inset-table: the table lies inside the margins")
     elif stem == "inset-table-cells":
         log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
-        check(re.search(r"INFO  inset-table-cells\.pdf: \d+ page\(s\), 1 inset\(s\) not printed", log) is not None, "inset-table-cells: the calc in a cell is in the document's skipped count")
+        check(re.search(r"INFO  inset-table-cells\.pdf: \d+ page\(s\), 1 inset\(s\) not printed", log) is not None, "inset-table-cells: the fad in a cell is in the document's skipped count")
         sp = [s for pg in spans(base + ".pdf") for s in pg]
         alltxt = squeeze("".join(s[4] for s in sp))
-        check("Acalcinset" in alltxt, "inset-table-cells: the calc cell draws its placeholder")
+        check("Afadinset" in alltxt, "inset-table-cells: the fad cell draws its placeholder")
         check(len(flat) == 1, "inset-table-cells: one image drawn")
         hd = {s[4].strip(): s for s in sp if s[4].strip() in ("Picture", "Drawing", "Note")}
         im = flat[0]
@@ -481,7 +512,7 @@ def inset_layout(stem, base, pages):
     elif stem == "inset-mixed":
         check(len(flat) == 2, "inset-mixed: two rasters drawn (body and note) (%d)" % len(flat))
         txt = squeeze(" ".join(l[3] for p in pages for l in lines_of(p)))
-        check(txt.count("Acalcinsetcouldnotbeprinted") == 1, "inset-mixed: the calc inset is the one placeholder")
+        check(txt.count("Afadinsetcouldnotbeprinted") == 1, "inset-mixed: the fad inset is the one placeholder")
         check(txt.count("Innertextofthemixeddocument.") == 1, "inset-mixed: the embedded text prints once")
         check(txt.count("nb1nb2nb3") == 1 and txt.count("nb4nb5") == 1, "inset-mixed: the note body prints once, with its raster between")
         check(re.search(r"145 0 m\s+0 91 l\s+S", "\n".join(ps)) is not None, "inset-mixed: the nullview draws its 145 x 91 diagonal")
@@ -1063,7 +1094,7 @@ def layout(stem, base, pages):
             check(len(sup) == 1 and len(sub) == 1, "script: superscript is above the baseline and subscript below it")
     elif stem == "skip":
         txt = "\n".join(l[3] for p in pages for l in lines_of(p))
-        check("A calc inset could not be printed" in txt, "skip: placeholder names the inset class")
+        check("A fad inset could not be printed" in txt, "skip: placeholder names the inset class")
         ps = [l for p in pages for l in lines_of(p) if "could not be printed" in l[3]]
         check(len(ps) == 1 and ps[0][1] <= 80, "skip: one placeholder line, at the left margin")
         c = streams(base + ".pdf")

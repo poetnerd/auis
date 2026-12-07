@@ -3,12 +3,21 @@
 \template{default}
 Text before the first inset.
 
-A sentence with a drawing\begindata{calc,9001}
-TopTitleFontName AndySans22b
-BottomLegendFontName Andy20i
-Value 95.000000
-\enddata{calc,9001}
-\view{calcv,9001,9003,0,0} in the middle, then more text after it.
+A sentence with a drawing\begindata{fad,9001}
+$N icon12
+$C 30
+$T 0
+$L andy25
+$P 0,0,420,128
+$F
+$A 19,113 -1,76
+$V 113,32 137,103
+$V 113,32 182,11
+$S 145,49
+Carnegie
+$$
+\enddata{fad,9001}
+\view{fadview,9001,9003,0,0} in the middle, then more text after it.
 
 Text after.
 

@@ -218,7 +218,7 @@ def fig_layout(base, pages_n, fonts, log, check, gs, unescape, afm_widths):
     if len(pg) != 4:
         return
     check(re.search(r"INFO  inset-fig-all\.pdf: \d+ page\(s\), 2 inset\(s\) not printed", log) is not None,
-          "inset-fig-all: the two calcs (one nested in a figure in a figure) are the only insets not printed")
+          "inset-fig-all: the two fads (one nested in a figure in a figure) are the only insets not printed")
     # 1. shapes
     b = pg[0][0][0]
     expect_paint(paints(b), fig_specs(), "inset-fig-all shapes", check)
@@ -328,7 +328,7 @@ def fig_layout(base, pages_n, fonts, log, check, gs, unescape, afm_widths):
     check(fam.get("Deep label") == "Helvetica" and "Deep label" in joined, "inset-fig-all insets: the figure in the figure prints its text")
     check("TblA" in joined and "TblB" in joined, "inset-fig-all insets: the table prints its cells")
     dashed = [r for r in b if r["k"] == "stroke" and r["dash"]]
-    check(len(dashed) == 2, "inset-fig-all insets: two dashed placeholders, the calc and the calc in the inner figure (%d)" % len(dashed))
+    check(len(dashed) == 2, "inset-fig-all insets: two dashed placeholders, the fad and the fad in the inner figure (%d)" % len(dashed))
     frames = [r for r in b if r["k"] == "stroke" and not r["dash"] and r["kind"] == "re" and abs(r["lw"] - 1.0) < 0.01]
     whites = [r for r in b if r["k"] == "fill" and ceq(r["rgb"], (1, 1, 1))]
     check(len(whites) == 5, "inset-fig-all insets: five white inset backings, four in the outer figure and one in the inner (%d)" % len(whites))
@@ -363,7 +363,7 @@ def tbl_layout(base, fonts, log, check, gs, unescape, afm_widths):
     if len(pg) != 4:
         return
     check(re.search(r"INFO  inset-table-all\.pdf: \d+ page\(s\), 2 inset\(s\) not printed", log) is not None,
-          "inset-table-all: the calc in a cell and the calc in a table in a cell are the only insets not printed")
+          "inset-table-all: the fad in a cell and the fad in a table in a cell are the only insets not printed")
     def block_with(s):
         for n, (blocks, top) in enumerate(pg):
             for blk in blocks:
@@ -529,14 +529,14 @@ def tbl_layout(base, fonts, log, check, gs, unescape, afm_widths):
         check(False, "inset-table-all wide: table found")
 
     # ---- insets in cells
-    b = block_with("CalcInset")
+    b = block_with("FadInset")
     if b is not None:
         t = {r["s"].strip(): r for r in texts(b)}
         joined = " ".join(r["s"].strip() for r in texts(b))
         check("Cell text inset." in joined and fonts[t["Cell"]["font"]] == "Times-Roman", "inset-table-all insets: the text inset prints in its cell")
         check("CellFig" in t and "InnerA" in t, "inset-table-all insets: the figure and the nested table print their text")
-        ph = [r for r in texts(b) if r["s"].startswith("A calc inset")]
-        check(len(ph) == 2, "inset-table-all insets: two placeholders name the calc insets (%d)" % len(ph))
+        ph = [r for r in texts(b) if r["s"].startswith("A fad inset")]
+        check(len(ph) == 2, "inset-table-all insets: two placeholders name the fad insets (%d)" % len(ph))
         dashed = [r for r in b if r["k"] == "stroke" and r["dash"]]
         check(len(dashed) == 2, "inset-table-all insets: two dashed placeholder boxes (%d)" % len(dashed))
         fg = [r for r in b if r["k"] == "fill" and ceq(r["rgb"], fade(3, FIG_COL["k"]))]

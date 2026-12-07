@@ -1,0 +1,54 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the calculators.
+
+A calculator showing 95 in the middle of a line\begindata{calc,9810}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 95.000000
+\enddata{calc,9810}
+\view{calcv,9810,9811,0,0} with more text after it.
+
+A negative fraction\begindata{calc,9820}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value -12.500000
+\enddata{calc,9820}
+\view{calcv,9820,9821,0,0} and zero\begindata{calc,9830}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 0.000000
+\enddata{calc,9830}
+\view{calcv,9830,9831,0,0} side by side, then a long fraction\begindata{calc,9840}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 3.141593
+\enddata{calc,9840}
+\view{calcv,9840,9841,0,0} after them.
+
+A value too wide for the display, which clips on the left\begindata{calc,9850}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 1234567890123456789012.000000
+\enddata{calc,9850}
+\view{calcv,9850,9851,0,0} like the screen does.
+
+A calculator in a table cell:
+
+\begindata{table,9860}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{calc,9861}
+TopTitleFontName AndySans22b
+BottomLegendFontName Andy20i
+Value 42.000000
+\enddata{calc,9861}
+	| 'beside	| 
+-	-	-	
+\enddata{table,9860}
+\view{spread,9860,9862,0,0} and text after the table.
+
+The end of the calculators.
+
+\enddata{text,100}
