@@ -387,8 +387,8 @@ fflush(stdout);
 #if !SY_AIX221
 	    setpriority(PRIO_PGRP, getpid(), 10);
 #endif /* #ifndef AIX */
-	    execlp("/bin/sh", "sh", "-c", PrintCommand, 0);
-	    exit(0);
+	    execlp("/bin/sh", "sh", "-c", PrintCommand, (char *) NULL);
+	    _exit(127);
 	}
     }
     else  {
@@ -718,7 +718,20 @@ boolean print__LookUpColor(struct classheader *ClassID, char *colname, double *r
 	    hash_Store(htbl, lowercolor, colv);
 	}
 	else {
-	    fc = fopen(XBaseDir("/lib/X11/rgb.txt"), "r");
+	    {
+		/* the X distribution's colour file; where it lives varies */
+		static char *rgbpaths[] = {
+		    "/opt/X11/share/X11/rgb.txt",
+		    "/usr/share/X11/rgb.txt",
+		    "/usr/X11R6/lib/X11/rgb.txt",
+		    NULL
+		};
+		int pi;
+
+		fc = fopen(XBaseDir("/lib/X11/rgb.txt"), "r");
+		for (pi = 0; fc == NULL && rgbpaths[pi] != NULL; pi++)
+		    fc = fopen(rgbpaths[pi], "r");
+	    }
 	    if (fc) while (fscanf(fc, " %d %d %d %[^\n]\n", 
 				  &rtmp, &gtmp, &btmp, colbuffer) == 4) {
 		if (FoldedEQ(colbuffer,  colname))

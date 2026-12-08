@@ -546,6 +546,10 @@ static int SetTreeAttribute(struct treev *self, long attribute, long value)
       Arrangement = value; Set_Dimensions( self );	break;
     case  treev_nodeorder:
       NodeOrder = value;				break;
+    case  treev_nodewidth:
+      NodeWidth = value; Set_Dimensions( self );	break;
+    case  treev_nodeheight:
+      NodeHeight = value; Set_Dimensions( self );	break;
     case  treev_backgroundshade:
       BackgroundShade = value;				break;
     case  treev_cursor:
@@ -595,6 +599,10 @@ long treev__TreeAttribute(struct treev *self, long attribute)
       value = (long) Arrangement;	    break;
     case  treev_nodeorder:
       value = NodeOrder;		    break;
+    case  treev_nodewidth:
+      value = (long) NodeWidth;		    break;
+    case  treev_nodeheight:
+      value = (long) NodeHeight;	    break;
     case  treev_backgroundshade:
       value = (long) BackgroundShade;	    break;
     case  treev_cursor:

@@ -99,7 +99,7 @@ overrides:
 methods:
 
 	/* $$$ unique to this data object */
-	AddDot(/* struct null *self, */ int x, int y);
+	AddDot(/* struct null *self, */ long x, long y);
 		/* add a pair to list of dots */
 	ClearDots(/* struct null *self */);
 		/* remove all dots from list */

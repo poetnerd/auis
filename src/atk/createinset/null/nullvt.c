@@ -138,6 +138,9 @@ LL(dir, pct, top, bot)
 }
 
 
+extern char *AndrewDir(char *str);
+
+int
 main(argc, argv)
 	register int	  argc;
 	register char  **argv;

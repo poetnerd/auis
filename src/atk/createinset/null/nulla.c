@@ -162,7 +162,7 @@ nullapp__ParseArgs(self, argc, argv)
 		was set to start debugging */
 
 	if ( ! nullapp_GetFork(self))
-		printf("Args parsed.  dobj @ 0x%lx\n", self->dobj);
+		printf("Args parsed.  dobj @ 0x%lx\n", (unsigned long) self->dobj);
 
 	return TRUE;
 }
@@ -215,8 +215,8 @@ nullapp__Start(self)
 		else val = dataobject_NOREADERROR;
 
 		if (val != dataobject_NOREADERROR) {
-			fprintf(stderr, "Input file is corrupted (%d): %s\n",
-					 val, self->inputfile);
+			fprintf(stderr, "Input file is corrupted (%ld): %s\n",
+					 (long) val, self->inputfile);
 			return FALSE;
 		}
 	}
@@ -259,7 +259,7 @@ nullapp__Start(self)
 
 	if ( ! nullapp_GetFork(self))
 		printf("Focussed.  nullv @ 0x%lx  im @ 0x%lx   frame @ 0x%lx\n", 
-				v, im, frame);
+				(unsigned long) v, (unsigned long) im, (unsigned long) frame);
 
 	return TRUE;
 }

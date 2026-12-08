@@ -111,7 +111,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/crea
 static char  debug;      /* This debug switch is toggled with ESC-^D-D */
 	/*	$$$ you could provide a method in this module which sets -debug-
 		Then nullvt.c could call it to set this debug from the -d switch */
-#define DEBUG(s) {if (debug) {printf s ; fflush(stdout);}}
+#define DEBUG(s) ((void) 0)
 #define ENTER(r) DEBUG(("Enter %s(0x%lx)\n", "r", self))
 #define LEAVE(r) DEBUG(("Leave %s(0x%lx)\n", "r", self))
 
@@ -149,6 +149,11 @@ ComputeArea(self)
 	long cnt;
 
 	if (self->sizeknown)
+		return;
+
+	/* A view that is not attached to an interaction manager (printing
+	   without a display) has no usable drawable: keep the preset size. */
+	if (view_GetIM((struct view *) self) == NULL)
 		return;
 
 	g = (struct graphic *)nullview_GetDrawable(self);
@@ -250,7 +255,7 @@ ShowString(self, x, y, string)
 	If the type specifies a partial redraw, we only really need to redraw the
 	portion delimited by left, top, width, height. ($$$)
 */
-	static 
+	static void
 RedrawView(self, type, left, top, width, height)
 	register struct nullview *self;
 	enum view_UpdateType type;
@@ -432,7 +437,7 @@ nullview__FinalizeObject(ClassID, self)
 	void
 nullview__ObservedChanged(self, dobj, status)
 	register struct nullview  *self;
-	struct null *dobj;
+	struct observable *dobj;
 	long status;
 {
 	if (status == observable_OBJECTDESTROYED) 

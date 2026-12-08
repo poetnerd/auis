@@ -92,7 +92,7 @@ overrides:
 				returns enum view_DSattributes;
 	ReceiveInputFocus(/* struct nullview *self */);
 	LoseInputFocus(/* struct nullview *self */);
-	ObservedChanged(/* struct nullview *self, */ struct null *dobj, long status);
+	ObservedChanged(/* struct nullview *self, */ struct observable *dobj, long status);
 	Print(/* struct nullview *self, */ FILE *file, 
 			char *processor, char *finalFormat, boolean topLevel);
 	GetApplicationLayer(/* struct nullview *self */) returns struct nullview *;
