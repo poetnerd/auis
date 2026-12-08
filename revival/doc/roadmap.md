@@ -139,6 +139,20 @@ being front-loaded here.
   `claude-history/print-phase4-calc-REPORT.md`). tree, org and chart can
   use the aptv layer; each still needs its view methods, and titles and
   legends need sizes from font metrics rather than a drawable.
+- **Done:** phase 4, tree, org and chart (2026-12-08): through the aptv
+  printdev layer; tree and org print the open part as the window shows
+  it, folding sibling groups into the space the page offers by the
+  window's own rule; charts histogram, pie, dot, line, cartesian and
+  stack, bars grey (6.3.1's own print choice). Bugs fixed in chartobj,
+  chartpie, chartdot/chartlin and treev (see
+  `claude-history/print-phase4-aptv-trio-REPORT.md`).
+- **Separate project:** `chartmap` (map chart). A 1990 prototype at
+  version 0.0, never in the Imakefile: it loads zip's `states.zip`
+  (from the Great American History Machine) and draws it in the chart
+  body, and clicking announces a state's name, but nothing ties the
+  chart's values to the map and its print routine is empty. Likely
+  meant as a successor to the History Machine's live maps; needs design
+  before it can be built or printed.
 - **Next step:** the rest of phase 4, each inset's own printing (design
   section 7): the aptv family (tree, org, chart,
   calc), then the small ones; until then they print as placeholders.
