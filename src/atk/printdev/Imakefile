@@ -2,8 +2,8 @@
    metrics they share, plus the standard-14 AFM files. All dynamically
    loaded. */
 
-DOBJS = printfont.do printdev.do pdfdev.do psdev.do
-IHFILES = printfont.ih printdev.ih pdfdev.ih psdev.ih
+DOBJS = printfont.do printdev.do pdfdev.do psdev.do noprint.do noprintv.do
+IHFILES = printfont.ih printdev.ih pdfdev.ih psdev.ih noprint.ih noprintv.ih
 
 CLASSFLAGS = $(CLASSINCLUDES) -pe
 
@@ -16,6 +16,10 @@ DynamicObject(printdev,,)
    /usr/local/lib otherwise shadows the system zlib. */
 DynamicMultiObject(pdfdev.do, pdfdev.o,,-L/usr/lib -lz $(MATHLIB))
 DynamicObject(psdev,,$(MATHLIB))
+/* noprint/noprintv: a test inset that must NEVER implement printing, so
+   the print tests always get the placeholder box. */
+DynamicObject(noprint,,)
+DynamicObject(noprintv,,)
 
 /* printdevtest.test -- standalone driver that draws every printdev
    primitive and writes a PDF and a PostScript file; built via the
