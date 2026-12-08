@@ -984,20 +984,8 @@ linewidth:1
 }
 $ 150 450
 $ 600 150
-\begindata{fad,20083}
-$N icon12
-$C 30
-$T 0
-$L andy25
-$P 0,0,420,128
-$F
-$A 19,113 -1,76
-$V 113,32 137,103
-$V 113,32 182,11
-$S 145,49
-Carnegie
-$$
-\enddata{fad,20083}
+\begindata{noprint,20083}
+\enddata{noprint,20083}
 $endatt
 \enddata{figoins,20086}
 #end
@@ -1012,20 +1000,8 @@ linewidth:1
 }
 $ 200 800
 $ 1200 300
-\begindata{fad,20092}
-$N icon12
-$C 30
-$T 0
-$L andy25
-$P 0,0,420,128
-$F
-$A 19,113 -1,76
-$V 113,32 137,103
-$V 113,32 182,11
-$S 145,49
-Carnegie
-$$
-\enddata{fad,20092}
+\begindata{noprint,20092}
+\enddata{noprint,20092}
 $endatt
 \enddata{figoins,20093}
 \begindata{figoins,20094}

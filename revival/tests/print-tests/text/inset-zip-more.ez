@@ -28,20 +28,8 @@ Nestedwords inside
 \enddata{text,9721}
 *I;100,-200
 >900,-1200
-\begindata{fad,9722}
-$N icon12
-$C 30
-$T 0
-$L andy25
-$P 0,0,420,128
-$F
-$A 19,113 -1,76
-$V 113,32 137,103
-$V 113,32 182,11
-$S 145,49
-Carnegie
-$$
-\enddata{fad,9722}
+\begindata{noprint,9722}
+\enddata{noprint,9722}
 
 \enddata{zip,9720}
 \view{zipview,9720,9723,0,0} after the drawing.

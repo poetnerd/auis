@@ -86,7 +86,7 @@ steps() {
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	pages) echo 'pages.ez (4 pages: two page breaks; "- N -" at the bottom centre)'
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
-	skip) echo "skip.ez (one fad inset, which cannot be printed yet)"
+	skip) echo "skip.ez (one noprint inset, which can never be printed)"
 	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
 	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
 	notes) echo "notes.ez (6 pages: footnotes at the foot of the pages)"

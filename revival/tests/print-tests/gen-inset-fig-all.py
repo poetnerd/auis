@@ -135,8 +135,8 @@ C.append(("Tall: ", figure(ch)))
 # ---- insets inside a figure
 txt = "\\begindata{text,%d}\n\\textdsversion{12}\n\\template{default}\nInner words in the figure.\n\\enddata{text,%d}\n"
 tid = new()
-# fad: the inset that cannot be printed yet (it was calc until calc learned to print)
-calc1 = "\\begindata{fad,%d}\n$N icon12\n$C 30\n$T 0\n$L andy25\n$P 0,0,420,128\n$F\n$A 19,113 -1,76\n$V 113,32 137,103\n$V 113,32 182,11\n$S 145,49\nCarnegie\n$$\n\\enddata{fad,%d}\n"
+# noprint: the test inset that can never be printed
+calc1 = "\\begindata{noprint,%d}\n\\enddata{noprint,%d}\n"
 tbl = "\\begindata{table,%d}\n\\cols 60 60\n-\t-\t\n| ^TblA\t| ^TblB\t| \n-\t-\t\n\\enddata{table,%d}\n"
 c2 = new()
 innerfig, inner_id = figure([rect(100, 100, 1200, 500, shade=1, color="black", linewidth=1),

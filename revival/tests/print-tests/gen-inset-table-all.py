@@ -141,8 +141,8 @@ fig = ("\\begindata{figure,%d}\n$origin 0 0\n$printscale 1.000000 1.000000\n#non
        "\\begindata{figotext,%d}\n\\figattr{\nshade:0\ncolor:black\nlinewidth:1\nfontsize:12\nfontstyle:0\nfontfamily:andysans\ntextpos:1\n}\n$ 120 300\n$ 0 0\nCellFig=000\n$endatt\n\\enddata{figotext,%d}\n"
        "#end\n\\enddata{figure,%d}\n") % (fid, rid, rid, gid, gid, tx, tx, fid)
 c1 = new(); c2 = new()
-# fad: the inset that cannot be printed yet (it was calc until calc learned to print)
-calc = "\\begindata{fad,%d}\n$N icon12\n$C 30\n$T 0\n$L andy25\n$P 0,0,420,128\n$F\n$A 19,113 -1,76\n$V 113,32 137,103\n$V 113,32 182,11\n$S 145,49\nCarnegie\n$$\n\\enddata{fad,%d}\n"
+# noprint: the test inset that can never be printed
+calc = "\\begindata{noprint,%d}\n\\enddata{noprint,%d}\n"
 inner, inner_id = table("-\t-\t\n| 'InnerA\t| " + calc % (c1, c1) + "\t| \n-\t-\t\n", cols=[60, 60])
 body = ("-\t-\t\n"
         "| 'TextInset\t| " + txt + "\t| \n"

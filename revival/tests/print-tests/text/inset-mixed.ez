@@ -458,21 +458,9 @@ ZZZP80 |
 \enddata{raster,9620}
 \view{rasterview,9620,9621,0,0} inline.
 
-Drawing \begindata{fad,9630}
-$N icon12
-$C 30
-$T 0
-$L andy25
-$P 0,0,420,128
-$F
-$A 19,113 -1,76
-$V 113,32 137,103
-$V 113,32 182,11
-$S 145,49
-Carnegie
-$$
-\enddata{fad,9630}
-\view{fadview,9630,9631,0,0} stays a placeholder.
+Drawing \begindata{noprint,9630}
+\enddata{noprint,9630}
+\view{noprintview,9630,9631,0,0} stays a placeholder.
 
 Embedded \begindata{text,9640}
 \textdsversion{12}
