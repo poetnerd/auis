@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text inset-calc calc-doc contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -30,6 +30,9 @@ expected_pages() {
 	pages|hdrftr|title) echo 4 ;;
 	notes) echo 6 ;;
 	inset-calc) echo 2 ;;
+	inset-chart) echo 5 ;;
+	inset-chart-types) echo 7 ;;
+	inset-chart-areas) echo 6 ;;
 	pagenum) echo 5 ;;
 	contents) echo 8 ;;
 	*) echo 1 ;;
@@ -113,6 +116,36 @@ steps() {
 	calc-doc) echo "calc-doc.ez (only a calculator: ez opens a calculator window; 1 page,"
 	    echo "  the calculator at the top left, display 1234.5)"
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
+	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"
+	    echo "  white boxes with drop shadows.  Click Mom in the window first and File > Print again:"
+	    echo "  the page then shows Mom's children as well, as the window does)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-org) echo "inset-org.ez (1 page: eight org charts, each as the window shows it when first opened:"
+	    echo "  the root and its children.  Nine departments and thirty leaves fold into framed rows,"
+	    echo "  as the window's Fold does; one node; an empty chart (just the gray box); long names;"
+	    echo "  one in a table cell.  Click nodes or use Explode Nodes in the window, then print again:"
+	    echo "  the page follows the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-org-more) echo "inset-org-more.ez (1 page: two org charts from the Andrew examples, root and children"
+	    echo "  only; their description text is not printed)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-org-classes) echo "inset-org-classes.ez (1 page: the ATK class hierarchy, the root and its 350 children folded"
+	    echo "  into a framed grid of six columns that fits the page and reads)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	chart-doc) echo "chart-doc.ez (only a chart: ez opens a chart window; 1 page, a histogram of"
+	    echo "  twelve months, title on top, scale and labels, light gray grid lines)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-chart) echo "inset-chart.ez (5 pages: histograms: monthly sales, negative values, one item,"
+	    echo "  no items, all zeros, large values, 24 items, one in a table cell; titles, scale"
+	    echo "  and item labels.  The bars print gray with a black outline, the window fills them black)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-chart-types) echo "inset-chart-types.ez (7 pages: dot, line, pie, cartesian and stack charts; the"
+	    echo "  Map chart is not built and shows nothing in the window or on the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-chart-areas) echo "inset-chart-areas.ez (6 pages: titles and legends on all four sides, spread over"
+	    echo "  the top and bottom, in several fonts, on histograms, a pie and a line chart)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	contents) echo "contents.ez (8 pages: title page, table of contents, body from"
 	    echo '  "- 1 -", then the index; headings numbered; the running header shows'
 	    echo "  the chapter and section; contents pages carry no page number)"

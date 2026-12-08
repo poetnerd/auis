@@ -17,7 +17,7 @@ HOME=$out
 export HOME
 TZ=UTC
 export TZ
-files="$here/text/plain.ez $here/text/styles.ez $here/text/script.ez $here/text/pages.ez $here/text/skip.ez $here/text/empty.ez $here/text/notes.ez $here/text/notes-endnotes.ez $here/text/anchors.ez $here/text/pagenum.ez $here/text/hdrftr.ez $here/text/title.ez $here/text/inset-raster.ez $here/text/inset-wide.ez $here/text/inset-text.ez $here/text/inset-move.ez $here/text/inset-tall.ez $here/text/inset-mixed.ez $here/text/inset-image.ez $here/text/inset-fig.ez $here/text/inset-fig-all.ez $here/text/inset-zip.ez $here/text/inset-zip-more.ez $here/text/inset-calc.ez $here/text/calc-doc.ez $here/text/inset-table.ez $here/text/inset-table-all.ez $here/text/inset-table-cells.ez $here/text/eq-inline.ez $here/text/eq-all.ez $here/text/eq-bottom.ez $here/text/eq-doc.ez $here/text/eq-wide.ez $here/text/contents.ez $here/text/contents-numbered.ez $here/text/contents-titlehdr.ez"
+files="$here/text/plain.ez $here/text/styles.ez $here/text/script.ez $here/text/pages.ez $here/text/skip.ez $here/text/empty.ez $here/text/notes.ez $here/text/notes-endnotes.ez $here/text/anchors.ez $here/text/pagenum.ez $here/text/hdrftr.ez $here/text/title.ez $here/text/inset-raster.ez $here/text/inset-wide.ez $here/text/inset-text.ez $here/text/inset-move.ez $here/text/inset-tall.ez $here/text/inset-mixed.ez $here/text/inset-image.ez $here/text/inset-fig.ez $here/text/inset-fig-all.ez $here/text/inset-zip.ez $here/text/inset-zip-more.ez $here/text/inset-calc.ez $here/text/calc-doc.ez $here/text/org-doc.ez $here/text/inset-org.ez $here/text/inset-org-more.ez $here/text/inset-org-classes.ez $here/text/chart-doc.ez $here/text/inset-chart.ez $here/text/inset-chart-types.ez $here/text/inset-chart-areas.ez $here/text/inset-table.ez $here/text/inset-table-all.ez $here/text/inset-table-cells.ez $here/text/eq-inline.ez $here/text/eq-all.ez $here/text/eq-bottom.ez $here/text/eq-doc.ez $here/text/eq-wide.ez $here/text/contents.ez $here/text/contents-numbered.ez $here/text/contents-titlehdr.ez"
 for h in ez text ezstyle fnote figure eq prefs zip raster table setup msgs ezscan headertxt note psinset stroffet; do
     files="$files $root/build/help/$h.help"
 done
@@ -33,11 +33,12 @@ for f in revival/testing.ez revival/render_test.ez revival/piano_isolated.ez bui
 done
 "$root/src/atk/printdev/printtexttest.test" "$out" $files $sweep 2>"$out/driver.stderr" | tee "$out/driver.log"
 "$root/src/atk/printdev/printtexttest.test" -eq "$out" "$here/text/eq-doc.ez" "$here/text/eq-wide.ez" | tee -a "$out/driver.log"
+"$root/src/atk/printdev/printtexttest.test" -tree "$out" | tee -a "$out/driver.log"
 "$root/src/atk/printdev/printtexttest.test" -rect "$out" "$here/text/plain.ez" | tee -a "$out/driver.log"
 "$root/src/atk/printdev/printtexttest.test" -openclose "$out" "$here/text/notes-open.ez" | tee -a "$out/driver.log"
 "$root/src/atk/printdev/printtexttest.test" -roundtrip "$out" "$here/text/pagenum.ez" "$here/text/pages.ez" | tee -a "$out/driver.log"
 mkdir -p "$out/repeat"
 "$root/src/atk/printdev/printtexttest.test" "$out/repeat" "$here/text/eq-all.ez" >/dev/null 2>&1
 echo "--- driver stderr:"; cat "$out/driver.stderr"
-stems="notes-open roundtrip plain styles script pages skip empty notes notes-endnotes anchors pagenum hdrftr title ez text ezstyle fnote figure eq prefs zip raster table setup msgs ezscan headertxt note psinset stroffet inset-raster inset-wide inset-text inset-move inset-tall inset-mixed inset-image inset-fig inset-fig-all inset-zip inset-zip-more inset-calc calc-doc inset-table inset-table-all inset-table-cells eq-inline eq-all eq-bottom eq-doc eq-wide contents contents-numbered contents-titlehdr testing render_test piano_isolated keymap happybday xmas README linkins circpi clock gemacsdf layout mkbrowse pshbttn timeday wrtstmp"
-python3 -I "$here/check-text.py" "$out" $stems eq-headless eq-repeat
+stems="notes-open roundtrip plain styles script pages skip empty notes notes-endnotes anchors pagenum hdrftr title ez text ezstyle fnote figure eq prefs zip raster table setup msgs ezscan headertxt note psinset stroffet inset-raster inset-wide inset-text inset-move inset-tall inset-mixed inset-image inset-fig inset-fig-all inset-zip inset-zip-more inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas inset-table inset-table-all inset-table-cells eq-inline eq-all eq-bottom eq-doc eq-wide contents contents-numbered contents-titlehdr testing render_test piano_isolated keymap happybday xmas README linkins circpi clock gemacsdf layout mkbrowse pshbttn timeday wrtstmp"
+python3 -I "$here/check-text.py" "$out" $stems tree-styles eq-headless eq-repeat

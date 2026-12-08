@@ -1,0 +1,140 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+One chart of every type the program builds.
+
+Dot chart:
+
+\begindata{chart, 9600}
+TopTitle Dot chart
+ChartType Dot
+Item Name(Mon);Type(Integer);Value(12);Position(1);
+Item Name(Tue);Type(Integer);Value(19);Position(2);
+Item Name(Wed);Type(Integer);Value(7);Position(3);
+Item Name(Thu);Type(Integer);Value(25);Position(4);
+Item Name(Fri);Type(Integer);Value(16);Position(5);
+\enddata{chart, 9600}
+\view{chartv,9600,9601,0,0}
+
+Dot chart, negative values:
+
+\begindata{chart, 9610}
+TopTitle Dot negative
+ChartType Dot
+Item Name(Q1);Type(Integer);Value(30);Position(1);
+Item Name(Q2);Type(Integer);Value(-20);Position(2);
+Item Name(Q3);Type(Integer);Value(45);Position(3);
+Item Name(Q4);Type(Integer);Value(-5);Position(4);
+Item Name(Q5);Type(Integer);Value(0);Position(5);
+Item Name(Q6);Type(Integer);Value(60);Position(6);
+Item Name(Q7);Type(Integer);Value(-45);Position(7);
+\enddata{chart, 9610}
+\view{chartv,9610,9611,0,0}
+
+Line chart:
+
+\begindata{chart, 9620}
+TopTitle Line chart
+ChartType Line
+Item Name(Mon);Type(Integer);Value(12);Position(1);
+Item Name(Tue);Type(Integer);Value(19);Position(2);
+Item Name(Wed);Type(Integer);Value(7);Position(3);
+Item Name(Thu);Type(Integer);Value(25);Position(4);
+Item Name(Fri);Type(Integer);Value(16);Position(5);
+\enddata{chart, 9620}
+\view{chartv,9620,9621,0,0}
+
+Line chart, negative values \begindata{chart, 9630}
+TopTitle Line negative
+ChartType Line
+Item Name(Q1);Type(Integer);Value(30);Position(1);
+Item Name(Q2);Type(Integer);Value(-20);Position(2);
+Item Name(Q3);Type(Integer);Value(45);Position(3);
+Item Name(Q4);Type(Integer);Value(-5);Position(4);
+Item Name(Q5);Type(Integer);Value(0);Position(5);
+Item Name(Q6);Type(Integer);Value(60);Position(6);
+Item Name(Q7);Type(Integer);Value(-45);Position(7);
+\enddata{chart, 9630}
+\view{chartv,9630,9631,0,0} and one point \begindata{chart, 9640}
+TopTitle One point
+ChartType Line
+Item Name(Solo);Type(Integer);Value(5);Position(1);
+\enddata{chart, 9640}
+\view{chartv,9640,9641,0,0} end.
+
+Pie chart:
+
+\begindata{chart, 9650}
+TopTitle Pie chart
+BottomLegend Six slices
+ChartType Pie
+Item Name(Red);Type(Integer);Value(30);Position(1);
+Item Name(Green);Type(Integer);Value(20);Position(2);
+Item Name(Blue);Type(Integer);Value(25);Position(3);
+Item Name(Gold);Type(Integer);Value(15);Position(4);
+Item Name(Pink);Type(Integer);Value(7);Position(5);
+Item Name(Gray);Type(Integer);Value(3);Position(6);
+\enddata{chart, 9650}
+\view{chartv,9650,9651,0,0}
+
+Pie with one item \begindata{chart, 9660}
+TopTitle Whole pie
+ChartType Pie
+Item Name(Everything);Type(Integer);Value(100);Position(1);
+\enddata{chart, 9660}
+\view{chartv,9660,9661,0,0} two items \begindata{chart, 9670}
+TopTitle Two slices
+ChartType Pie
+Item Name(Yes);Type(Integer);Value(75);Position(1);
+Item Name(No);Type(Integer);Value(25);Position(2);
+\enddata{chart, 9670}
+\view{chartv,9670,9671,0,0} and zero values \begindata{chart, 9680}
+TopTitle Empty pie
+ChartType Pie
+Item Name(Zip);Type(Integer);Value(0);Position(1);
+Item Name(Zap);Type(Integer);Value(0);Position(2);
+\enddata{chart, 9680}
+\view{chartv,9680,9681,0,0} done.
+
+Cartesian chart (scales and labels only):
+
+\begindata{chart, 9690}
+TopTitle Cartesian
+ChartType Cartesian
+Item Name(Mon);Type(Integer);Value(12);Position(1);
+Item Name(Tue);Type(Integer);Value(19);Position(2);
+Item Name(Wed);Type(Integer);Value(7);Position(3);
+Item Name(Thu);Type(Integer);Value(25);Position(4);
+Item Name(Fri);Type(Integer);Value(16);Position(5);
+\enddata{chart, 9690}
+\view{chartv,9690,9691,0,0}
+
+Stack chart (scales and labels only):
+
+\begindata{chart, 9700}
+TopTitle Stack
+ChartType Stack
+Item Name(Mon);Type(Integer);Value(12);Position(1);
+Item Name(Tue);Type(Integer);Value(19);Position(2);
+Item Name(Wed);Type(Integer);Value(7);Position(3);
+Item Name(Thu);Type(Integer);Value(25);Position(4);
+Item Name(Fri);Type(Integer);Value(16);Position(5);
+\enddata{chart, 9700}
+\view{chartv,9700,9701,0,0}
+
+Map chart (not built, so blank):
+
+\begindata{chart, 9710}
+TopTitle Map title
+ChartType Map
+Item Name(Mon);Type(Integer);Value(12);Position(1);
+Item Name(Tue);Type(Integer);Value(19);Position(2);
+Item Name(Wed);Type(Integer);Value(7);Position(3);
+Item Name(Thu);Type(Integer);Value(25);Position(4);
+Item Name(Fri);Type(Integer);Value(16);Position(5);
+\enddata{chart, 9710}
+\view{chartv,9710,9711,0,0}
+
+The end.
+
+\enddata{text,100}
