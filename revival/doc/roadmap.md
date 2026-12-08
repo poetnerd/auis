@@ -153,9 +153,20 @@ being front-loaded here.
   chart's values to the map and its print routine is empty. Likely
   meant as a successor to the History Machine's live maps; needs design
   before it can be built or printed.
-- **Next step:** the rest of phase 4, each inset's own printing (design
-  section 7): the aptv family (tree, org, chart,
-  calc), then the small ones; until then they print as placeholders.
+- **Done:** phase 4, note (2026-12-08): an annotation prints as a
+  footnote (or endnote), numbered with fnotes: bold title, then its
+  text; a non-text note prints a stand-in line and counts as not
+  printed. Touching marks get a raised comma ("3,4"). Found on the way:
+  two note crashes (fixed on trunk) and a line that justified or not
+  depending on uninitialised heap (see
+  `claude-history/print-phase4-note-REPORT.md`,
+  `print-justify-flake-REPORT.md`).
+- **Next step:** the rest of phase 4, the small insets (design section
+  7.2), in this order: clock; timeoday and writestamp; pushbutton and
+  link; fad; the containers (lset, cel, page, ness, then layout and
+  box); sbutton, compress and chomp; psview and stroffet. Until then
+  they print as placeholders; the sweep documents' not-printed counts
+  (README 10, clock.help 20, xmas 4, ...) measure progress.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
