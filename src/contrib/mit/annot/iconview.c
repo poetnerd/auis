@@ -365,7 +365,8 @@ void iconview__FullUpdate(struct iconview *self, enum view_UpdateType type, long
 	    break;
 	case view_MoveNoRedraw:
 	case view_Remove:
-	    view_FullUpdate(self->child, type, 0, 0, self->cw, self->ch);
+	    if (self->child != (struct view *)0)	/* a note may have no child */
+		view_FullUpdate(self->child, type, 0, 0, self->cw, self->ch);
 	    break;
     }
 }

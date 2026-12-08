@@ -1348,6 +1348,17 @@ job now runs detached through a double fork, temporary files come from
 `mkstemps`, commands are built with bounded, format-free copies, and the
 temporary file is always removed.
 
+**Notes that crashed on opening (2026-12-08).** A note (the `annot`
+annotation inset) can hold any data object, but `note__SetChild` sent
+`text_SetReadOnly` to whatever it held. A note holding a table crashed
+`ez` as the document was read, the text method landing in an unrelated
+slot of the table's method table. A note holding nothing at all, which
+the datastream allows, crashed as soon as it was drawn: `iconview`'s
+move-and-remove case passed its missing child view straight to
+`view_FullUpdate`. Notes were nearly always made from the menu with text
+inside, so neither case came up. Both were found writing test documents
+for printing notes.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

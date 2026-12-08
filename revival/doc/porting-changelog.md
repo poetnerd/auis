@@ -2820,3 +2820,11 @@ separately.
   its temporary file; `print_PREVIEWPOSTSCRIPT` removes its file;
   `SetPrinterType` uses bounded copies and line parsing and no longer
   leaks. See `claude-history/print-c-hardening-REPORT.md`.
+
+### 2026-12-08 — note insets with a non-text child or no child
+
+- `contrib/mit/annot/note.c`: `note__SetChild` calls `text_SetReadOnly`
+  only when the child is text (a table child crashed on reading).
+- `contrib/mit/annot/iconview.c`: `iconview__FullUpdate`'s
+  `view_MoveNoRedraw`/`view_Remove` case checks for a NULL child (a note
+  with no child crashed on its first redraw).
