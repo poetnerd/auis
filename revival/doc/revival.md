@@ -1320,6 +1320,34 @@ parent's pending output twice. It now passes `(char *) NULL` and calls
 `_exit(127)`. The same file looked for `rgb.txt` only under the X
 installation directory, so on XQuartz every named colour printed black.
 
+**An equation that crashed the printer driver (2026-12-08).** Printing
+through troff asks each equation to rewrite itself in `eqn`'s language.
+One equation in the tree's own test document, a `y` with an accent over
+it and then a superscript, was rejected: the equation editor's parser
+treats both "above" and "sup" as superscripts, and its grammar allowed
+only one per item. That alone would have dropped one equation. But the
+error handler then searched forward through the equation for a cursor
+position with no end limit and ran off the end of the array, and the
+caller, thanks to a stray semicolon after its `if`, went on to print
+the failed parse's result anyway, an unset pointer. Any equation the
+grammar rejected took `ez` down. The grammar now accepts the doubled
+superscript, the search stops at the end, and a failed equation is
+simply left out. (The troff preamble defines "above" as the word "to",
+so that accent still prints as "y to −" on the troff path; the PDF path
+draws it properly.)
+
+**A print routine that waited for everyone (2026-12-08).** Before
+starting a print job, `print.c` called `wait` in a loop until every one
+of `ez`'s child processes had exited, swallowing exit statuses meant for
+other code; that loop was also the only thing collecting finished print
+jobs. Its temporary files had predictable names, checked and then
+opened in two steps, and the print and preview commands from a user's
+preferences were used as `sprintf` formats into fixed buffers. A print
+command taken from preferences never removed its temporary file. The
+job now runs detached through a double fork, temporary files come from
+`mkstemps`, commands are built with bounded, format-free copies, and the
+temporary file is always removed.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

@@ -2799,3 +2799,24 @@ branch's fix depends on its headless chart layout; trunk's troff print
 path lacks it) and the branch's wider `print.c` hardening, which is
 interleaved with the PDF job code and is being redone for trunk
 separately.
+
+### 2026-12-08 — `eq` troff conversion, and `print.c` hardening
+
+- `atk/eq/eqparse.gra`: `e_scr` accepts two superscripts on one item
+  (`e_thing Y_SUP e_group Y_SUP e_group`; "above" and "sup" both lex as
+  `Y_SUP`), so `y above {-} sup {2}` converts; `eqparse_ErrorGuts`'s
+  hot-spot search stops at the end of the formula (it walked off the
+  array on any syntax error); `eq__Parse` had `if (!parser_Parse(...));`
+  with a stray semicolon and printed the unset result after a failed
+  parse; it now prints only on success. Found printing
+  `revival/testing.ez` through troff. The grammar's two shift/reduce
+  conflicts predate the change.
+- `atk/support/print.c`: the job-control fixes from the `postscript`
+  branch's phase 0, without the PDF job code: `SanitizeName`,
+  `AppendStr`/`InsertStr`/`ExpandFormat` and a bounded `shove` replace
+  the `sprintf`-into-fixed-buffer code (user commands are no longer
+  formats); temporary files from `mkstemps` (mode 0600); `RunShell`'s
+  double fork replaces the `wait(0)` loop; a forked job always removes
+  its temporary file; `print_PREVIEWPOSTSCRIPT` removes its file;
+  `SetPrinterType` uses bounded copies and line parsing and no longer
+  leaks. See `claude-history/print-c-hardening-REPORT.md`.
