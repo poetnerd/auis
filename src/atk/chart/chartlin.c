@@ -163,32 +163,20 @@ void chartlin__DrawChart(struct chartlin *self)
 
 void chartlin__PrintChart(struct chartlin *self)
   {
-  register long			      i, left, top, width,
-				      count = chart_ItemCount( Data),
-				      excess, fudge;
-  register struct chart_item	     *chart_item = chart_ItemAnchor( Data );
-  struct point			      prior_point;
+  register struct chart_item_shadow  *shadow = Items;
+  register long			      prior_x = 0, prior_y = 0;
 
   IN(chartlin_PrintChart);
-  DEBUGdt(ItemCount,count);
-  width = (Width / ((count) ? count : 1));
-  left = Left + width/2;
-  if ( excess = (Width - (width * count)) / 2 )
-    excess = count / excess;
   chartlin_SetPrintLineWidth( self, 1 );
   chartlin_SetPrintGrayLevel( self, 0.0 );
-  prior_point.x = 0;
-  for ( i = 0; i < count  &&  chart_item; i++ )
+  /* the same points the screen joins, so negative values and the scale agree */
+  while ( shadow )
     {
-    DEBUGdt(Value,chart_ItemAttribute( Data, chart_item, chart_itemvalue ));
-    top = Bottom - (chart_ItemAttribute( Data, chart_item, chart_itemvalue ) * PixelsPerUnit);
-    if ( prior_point.x )
-      chartlin_PrintLine( self, prior_point.x, prior_point.y, left, top );
-    fudge = (excess) ? ((i % excess) ? 0 : 1) : 0;
-    prior_point.x = left + fudge;
-    prior_point.y = top;
-    left += width + fudge;
-    chart_item = chart_NextItem( Data, chart_item );
+    if ( prior_x )
+      chartlin_PrintLine( self, prior_x, prior_y, ItemX(shadow), ItemY(shadow) );
+    prior_x = ItemX(shadow);
+    prior_y = ItemY(shadow);
+    shadow = NextItem(shadow);
     }
   OUT(chartlin_PrintChart);
   }

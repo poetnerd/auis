@@ -102,6 +102,7 @@ END-SPECIFICATION  ************************************************************/
 #include <chartobj.ih>
 #include <chart.ih>
 #include <chartv.eh>
+#include <printdev.ih>
 
 /* defined in chartp.c, this directory */
 int Destroy_Palette(struct chartv *self);
@@ -516,6 +517,65 @@ void chartv__Print(struct chartv *self, FILE *file, char *processor, char *forma
   OUT(chartv_Print);
   }
 
+/* Printing through a printdev: a chart view of the right type, made for the
+   purpose, prints the chart (the window's own viewer, description pane and
+   palette are untouched and not printed).  A chart whose type is not loaded
+   (Map, which is not built) prints nothing, as it shows nothing on the screen. */
+static struct chartobj * Dev_Viewer(struct chartv *self)
+  {
+  char			     *moniker, *module;
+  struct chartobj	     *viewer = NULL;
+
+  if ( Chart == NULL )  return NULL;
+  moniker = (char *) chart_ChartAttribute( Chart, chart_type );
+  if ( moniker  &&  (module = chart_ModuleName( Chart, moniker )) )
+    viewer = (struct chartobj *) class_NewObject( module );
+  if ( viewer )
+    chartobj_SetDataObject( viewer, Chart );
+  return  viewer;
+  }
+
+void * chartv__GetDevPrintInterface(struct chartv *self, char *type)
+  {
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+  }
+
+void chartv__DesiredPrintSize(struct chartv *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+  {
+  struct chartobj	     *viewer = Dev_Viewer( self );
+
+  if ( viewer )
+    {
+    chartobj_DesiredPrintSize( viewer, width, height, pass, dw, dh );
+    chartobj_Destroy( viewer );
+    }
+    else  *dw = *dh = 1;
+  }
+
+void chartv__PrintDevRect(struct chartv *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+  {
+  struct chartobj	     *viewer = Dev_Viewer( self );
+
+  if ( viewer )
+    {
+    chartobj_PrintDevRect( viewer, d, logw, logh, visrect );
+    chartobj_Destroy( viewer );
+    }
+  }
+
+void chartv__PrintDevDoc(struct chartv *self, struct printdev *d, long pagew, long pageh)
+  {
+  struct chartobj	     *viewer = Dev_Viewer( self );
+
+  if ( viewer )
+    {
+    chartobj_PrintDevDoc( viewer, d, pagew, pageh );
+    chartobj_Destroy( viewer );
+    }
+  }
+
 void chartv_Add_Command(struct chartv *self)
   {
   char			     *reply;

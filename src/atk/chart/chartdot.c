@@ -158,37 +158,32 @@ void chartdot__DrawChart(struct chartdot *self)
 
 void chartdot__PrintChart(struct chartdot *self)
   {
-  register long			      i, left, top, width,
-				      count = chart_ItemCount( Data );
-  register struct chart_item	     *chart_item = chart_ItemAnchor( Data );
+  register struct chart_item_shadow  *shadow = Items;
   register struct aptv_path	     *path;
   register struct aptv_point	     *path_point;
+  register long			      left, top;
 
   IN(chartdot_PrintChart);
   path = (struct aptv_path *)
      malloc( sizeof(struct aptv_path) + 5 * sizeof(struct aptv_point) );
-  DEBUGdt(ItemCount,count);
-  width = (Width / ((count) ? count : 1)) - 1;
-  left = Left +( width / 2) + (Width - ((width + 1) * count)) / 2;
   chartdot_SetPrintLineWidth( self, 1 );
   path->count = 5;
-  path_point = &path->points[0];
-  for ( i = 0; i < chart_ItemCount( Data)  &&  chart_item; i++ )
+  /* a small square on each item's point, where the screen puts its dot (negative values too) */
+  while ( shadow )
     {
-    DEBUGdt(Value,chart_ItemAttribute( Data, chart_item, chart_itemvalue ));
-    top = Bottom - (chart_ItemAttribute( Data, chart_item, chart_itemvalue ) * PixelsPerUnit);
+    left = ItemX(shadow) - 3;
+    top = ItemY(shadow) - 3;
     path_point = &path->points[0];
     path_point->x = left;	    path_point->y = top;	    path_point++;
-    path_point->x = left + 5;	    path_point->y = top;	    path_point++;
-    path_point->x = left + 5;	    path_point->y = top + 5;	    path_point++;
-    path_point->x = left;	    path_point->y = top + 5;	    path_point++;
+    path_point->x = left + 6;	    path_point->y = top;	    path_point++;
+    path_point->x = left + 6;	    path_point->y = top + 6;	    path_point++;
+    path_point->x = left;	    path_point->y = top + 6;	    path_point++;
     path_point->x = left;	    path_point->y = top;
     chartdot_SetPrintGrayLevel( self, 0.7 );
     chartdot_PrintPathFilled( self, path );
     chartdot_SetPrintGrayLevel( self, 0.0 );
     chartdot_PrintPath( self, path );
-    left += width + 1;
-    chart_item = chart_NextItem( Data, chart_item );
+    shadow = NextItem(shadow);
     }
   if ( path )  free( path );
   OUT(chartdot_PrintChart);

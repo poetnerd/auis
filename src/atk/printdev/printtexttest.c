@@ -6,6 +6,7 @@
    Usage:  printtexttest.test outdir file...
 	   printtexttest.test -rect outdir file
            printtexttest.test -eq outdir eqfile...
+           printtexttest.test -tree outdir
    The -rect form prints the file's text into a 300 x 200 point
    rectangle on one page, through PrintDevRect, and reports
    DesiredPrintSize.
@@ -32,6 +33,8 @@
 #include <style.ih>
 #include <viewref.ih>
 #include <fnote.ih>
+#include <tree.ih>
+#include <treev.ih>
 
 extern char *AndrewDir(char *str);
 
@@ -402,6 +405,216 @@ static void EqHeadless(char *file)
     printf("EQ  %s: size %ld x %ld origin %ld %ld\n", stem, w, h, ox, oy);
 }
 
+
+/* ---- tree views: a tree has no datastream, so every style is built here ----
+   One PDF and one PostScript file, tree-styles.*, with one page per variant
+   (the tree view's own PrintDevDoc).  The variants are listed on the log as
+   "TREE page N: name" and checked by revival/tests/print-tests/check-text.py. */
+
+struct tvariant {
+    char *name;
+    int vertical;
+    long border;
+    long connector;
+    long filigree;
+    long shade;
+    long nw, nh;
+    char *font;
+    int shape;
+    int state;
+};
+
+static struct tvariant tvariants[] = {
+    {"default",		1, treev_Rectangle,  treev_Direct, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-rect-dog-shadow-25", 1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 1},
+    {"v-rect-direct",	1, treev_Rectangle,  treev_Direct, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-round-dog",	1, treev_RoundAngle, treev_DogLeg, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-oval-direct",	1, treev_Oval,	     treev_Direct, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-circle-dog",	1, treev_Circle,     treev_DogLeg, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-folder-dog",	1, treev_Folder,     treev_DogLeg, 0, 1, 0, 0, NULL, 0, 1},
+    {"h-rect-dog-shadow", 0, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 1, 0, 0, NULL, 0, 1},
+    {"h-rect-direct",	0, treev_Rectangle,  treev_Direct, 0, 1, 0, 0, NULL, 0, 1},
+    {"h-round-dog-25",	0, treev_RoundAngle, treev_DogLeg, 0, 25, 0, 0, NULL, 0, 1},
+    {"h-oval-direct",	0, treev_Oval,	     treev_Direct, 0, 1, 0, 0, NULL, 0, 1},
+    {"h-circle-dog",	0, treev_Circle,     treev_DogLeg, 0, 1, 0, 0, NULL, 0, 1},
+    {"h-folder-dog",	0, treev_Folder,     treev_DogLeg, 0, 1, 0, 0, NULL, 0, 1},
+    {"v-fixed-size",	1, treev_Rectangle,  treev_DogLeg, 0, 1, 120, 30, NULL, 0, 1},
+    {"v-font-12b",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 1, 0, 0, "andysans12b", 0, 1},
+    {"v-circle-shade-50", 1, treev_Circle,     treev_Direct, 0, 50, 0, 0, NULL, 0, 1},
+    {"v-captions-titles", 1, treev_Rectangle,  treev_DogLeg, 0, 1, 0, 0, NULL, 1, 0},
+    {"single-node",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 1, 0, 0, NULL, 2, 0},
+    {"empty",		1, treev_Rectangle,  treev_DogLeg, 0, 25, 0, 0, NULL, 3, 0},
+    {"v-wide",		1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 1, 0, 0, NULL, 4, 0},
+    {"v-deep",		1, treev_Rectangle,  treev_DogLeg, 0, 1, 0, 0, NULL, 5, 1},
+    {"h-deep",		0, treev_Rectangle,  treev_DogLeg, 0, 1, 0, 0, NULL, 5, 1},
+    {"v-long-names",	1, treev_Rectangle,  treev_Direct, treev_DropShadow, 1, 0, 0, NULL, 6, 1},
+    {"v-fold-30",	1, treev_Rectangle,  treev_DogLeg | treev_Fold, treev_DropShadow, 1, 0, 0, NULL, 7, 0},
+    {"v-nofold-30",	1, treev_Rectangle,  treev_DogLeg | treev_NoFold, 0, 1, 0, 0, NULL, 7, 0},
+    {"h-fold-30",	0, treev_RoundAngle, treev_Direct | treev_Fold, 0, 1, 0, 0, NULL, 7, 0},
+    {"v-fold-two-levels", 1, treev_Circle,   treev_DogLeg, 0, 25, 0, 0, NULL, 8, 6},
+    {"state-default",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 0},
+    {"state-gamma-g1",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 2},
+    {"state-alpha",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 3},
+    {"state-root-only",	1, treev_Rectangle,  treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 4},
+    {"state-explode-gamma", 1, treev_Rectangle, treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 5},
+    {"state-exploded-h", 0, treev_Rectangle, treev_DogLeg, treev_DropShadow, 25, 0, 0, "andysans10", 0, 1},
+    {NULL}
+};
+
+static struct tree_node *Kid(struct tree *t, struct tree_node *parent, char *name)
+{
+    return tree_CreateChildNode(t, name, NULL, parent);
+}
+
+static struct tree *BuildTree(int shape)
+{
+    struct tree *t = (struct tree *) class_NewObject("tree");
+    struct tree_node *r, *a, *b, *g, *g1;
+    char name[32];
+    int i;
+
+    if (t == NULL || shape == 3)
+	return t;
+    switch (shape) {
+    case 2:
+	tree_CreateRootNode(t, "Only", NULL);
+	break;
+    case 1:
+	r = tree_CreateRootNode(t, "r", NULL);
+	tree_SetNodeCaption(t, r, "Company");
+	a = Kid(t, r, "x1");
+	tree_SetNodeCaption(t, a, "Sales");
+	tree_SetNodeTitle(t, a, "Dept");
+	b = Kid(t, r, "x2");
+	tree_SetNodeCaption(t, b, "Engineering");
+	break;
+    case 4:
+	r = tree_CreateRootNode(t, "Root", NULL);
+	for (i = 1; i <= 9; i++) {
+	    snprintf(name, sizeof(name), "Child %d", i);
+	    Kid(t, r, name);
+	}
+	break;
+    case 5:
+	r = tree_CreateRootNode(t, "L0", NULL);
+	a = r;
+	for (i = 1; i <= 6; i++) {
+	    snprintf(name, sizeof(name), "L%d", i);
+	    a = Kid(t, a, name);
+	    if (i == 3)
+		Kid(t, tree_ParentNode(t, a), "Side");
+	}
+	break;
+    case 7:
+	r = tree_CreateRootNode(t, "Root", NULL);
+	for (i = 1; i <= 30; i++) {
+	    snprintf(name, sizeof(name), "Leaf %d", i);
+	    Kid(t, r, name);
+	}
+	break;
+    case 8:
+	r = tree_CreateRootNode(t, "Top", NULL);
+	a = Kid(t, r, "Left");
+	b = Kid(t, r, "Right");
+	for (i = 1; i <= 14; i++) {
+	    snprintf(name, sizeof(name), "p%d", i);
+	    Kid(t, a, name);
+	}
+	Kid(t, b, "only");
+	break;
+    case 6:
+	r = tree_CreateRootNode(t, "The chief executive officer", NULL);
+	Kid(t, r, "Short");
+	Kid(t, r, "A very long node name indeed");
+	break;
+    default:
+	r = tree_CreateRootNode(t, "Root", NULL);
+	a = Kid(t, r, "Alpha");
+	Kid(t, a, "A1");
+	Kid(t, a, "A2");
+	Kid(t, a, "A3");
+	b = Kid(t, r, "Beta");
+	Kid(t, b, "B1");
+	g = Kid(t, r, "Gamma");
+	g1 = Kid(t, g, "G1");
+	Kid(t, g1, "G1a");
+	Kid(t, g1, "G1b");
+	break;
+    }
+    return t;
+}
+
+static void TreeStyles(void)
+{
+    char name[1300];
+    int backend, k;
+    char *ext[2] = {"pdf", "ps"};
+
+    for (backend = 0; backend < 2; backend++) {
+	struct printdev *d = NULL;
+	long w, h;
+	long pages;
+
+	snprintf(name, sizeof(name), "%s/tree-styles.%s", outdir, ext[backend]);
+	for (k = 0; tvariants[k].name != NULL; k++) {
+	    struct tvariant *tv = &tvariants[k];
+	    struct tree *t = BuildTree(tv->shape);
+	    struct treev *v = (struct treev *) class_NewObject("treev");
+	    long dw = -1, dh = -1;
+
+	    Check(t != NULL && v != NULL, "tree and treev created");
+	    if (t == NULL || v == NULL)
+		return;
+	    treev_SetTreeAttribute(v, treev_arrangement, (long) (tv->vertical ? treev_Vertical : treev_Horizontal));
+	    treev_SetTreeAttribute(v, treev_nodeborderstyle, tv->border);
+	    treev_SetTreeAttribute(v, treev_nodeconnectorstyle, tv->connector);
+	    treev_SetTreeAttribute(v, treev_nodefiligree, tv->filigree);
+	    treev_SetTreeAttribute(v, treev_backgroundshade, tv->shade);
+	    if (tv->nw)
+		treev_SetTreeAttribute(v, treev_nodewidth, tv->nw);
+	    if (tv->nh)
+		treev_SetTreeAttribute(v, treev_nodeheight, tv->nh);
+	    if (tv->font)
+		treev_SetTreeAttribute(v, treev_nodefontname, (long) tv->font);
+	    treev_SetDataObject(v, (struct dataobject *) t);
+	    if (tv->shape == 0 || tv->shape == 8) {
+		struct tree_node *root = tree_RootNode(t);
+		struct tree_node *gamma = tree_NodeOfName(t, "Gamma", root);
+		struct tree_node *alpha = tree_NodeOfName(t, "Alpha", root);
+		struct tree_node *g1 = tree_NodeOfName(t, "G1", root);
+		struct tree_node *left = tree_NodeOfName(t, "Left", root);
+
+		switch (tv->state) {
+		case 1: treev_ExplodeNode(v, root); break;
+		case 2: treev_ExposeNodeChildren(v, gamma); treev_ExposeNodeChildren(v, g1); break;
+		case 3: treev_ExposeNodeChildren(v, alpha); break;
+		case 4: treev_HideNodeChildren(v, root); break;
+		case 5: treev_ExplodeNode(v, gamma); break;
+		case 6: treev_ExposeNodeChildren(v, left); break;
+		}
+	    } else if (tv->state == 1)
+		treev_ExplodeNode(v, tree_RootNode(t));
+	    if (k == 0) {
+		Check(view_GetDevPrintInterface((struct view *) v, "generic") == (void *) v, "treev answers \"generic\"");
+		Check(view_GetDevPrintInterface((struct view *) v, "text") == NULL, "treev has no \"text\" interface");
+		d = print_BeginJob((struct view *) v, backend, name, "tree-styles");
+		Check(d != NULL, "job begun");
+		if (d == NULL)
+		    return;
+	    }
+	    print_GetPageSize(&w, &h);
+	    view_DesiredPrintSize((struct view *) v, 468L, 648L, view_NoSet, &dw, &dh);
+	    Check(dw > 0 && dh > 0 && dw <= 468, "DesiredPrintSize is positive and no wider than offered");
+	    if (backend == 0)
+		printf("TREE page %d: %s size %ld x %ld\n", k + 1, tv->name, dw, dh);
+	    view_PrintDevDoc((struct view *) v, d, w, h);
+	}
+	pages = print_PageCount();
+	Check(print_EndJob(), "job ended without a write error");
+	Check(pages == k, "one page per variant");
+    }
+}
+
 int main(int argc, char **argv)
 {
     int i, first = 2;
@@ -421,6 +634,13 @@ int main(int argc, char **argv)
 	outdir = argv[2];
 	class_Init(AndrewDir("/dlib/atk"));
 	OpenClose(argv[3]);
+	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
+	return failures ? 1 : 0;
+    }
+    if (argc >= 3 && strcmp(argv[1], "-tree") == 0) {
+	outdir = argv[2];
+	class_Init(AndrewDir("/dlib/atk"));
+	TreeStyles();
 	printf("%s: %d failure%s\n", failures ? "FAILED" : "ALL PASSED", failures, failures == 1 ? "" : "s");
 	return failures ? 1 : 0;
     }

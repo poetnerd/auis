@@ -1007,6 +1007,121 @@ void aptv__PrintDevFit(struct aptv *self, struct printdev *d, long logw, long lo
   DevMode = NULL;
   }
 
+/* ---- headless enclosure layout for printdev printing ----
+   Title and legend areas are sized from printfont metrics (Size_Enclosures
+   needs a drawable), and the enclosure rectangles are placed as FullUpdate
+   places them, around a body of the size asked for, with the outer
+   rectangle at 0,0.  The view's own enclosures are saved first and put back
+   afterwards, so a live window is unaffected. */
+
+static void Dev_Size_Enclosures(struct aptv *self)
+  {
+  long		      e, i, count, pfstyle, style, size;
+  char		     *font_name, *s, family[257];
+  char		     *((*anchor)[]);
+  struct printfont   *pf;
+  double	      h, w;
+
+  if ( !Data  ||  EnclosuresSuppressed )  return;
+  for ( e = Title; e <= Legend; e++ )
+    for ( i = 0; i < 4; i++ )
+      {
+      AreaSize(e,i) = 0;
+      AreaStringAnchor(e,i) = NULL;
+      AreaStringCount(e,i) = 0;
+      if ( e == Title )
+	{
+	if ( !apt_AreaTitle( Data, i ) )  continue;
+	anchor = apt_AreaTitlesAnchor( Data, i );
+	count = apt_AreaTitlesCount( Data, i );
+	font_name = apt_AreaTitleFontName( Data, i );
+	}
+      else
+	{
+	if ( !apt_AreaLegend( Data, i ) )  continue;
+	anchor = apt_AreaLegendsAnchor( Data, i );
+	count = apt_AreaLegendsCount( Data, i );
+	font_name = apt_AreaLegendFontName( Data, i );
+	}
+      if ( !font_name )  font_name = DefaultFontName;
+      AreaFontName(e,i) = font_name;
+      AreaStringAnchor(e,i) = anchor;
+      AreaStringCount(e,i) = count;
+      fontdesc_ExplodeFontName( font_name, family, sizeof(family), &style, &size );
+      pfstyle = 0;
+      if ( style & fontdesc_Bold )    pfstyle |= printfont_BOLD;
+      if ( style & fontdesc_Italic )  pfstyle |= printfont_ITALIC;
+      if ( size <= 0 )  size = 12;
+      pf = printfont_Lookup( family, pfstyle );
+      h = pf ? printfont_Ascent( pf, (double) size ) + printfont_Descent( pf, (double) size ) : (double) size;
+      s = AreaString(e,i,0);
+      w = (pf && s) ? printfont_StringWidth( pf, s, strlen( s ), (double) size ) : 0.0;
+      AreaSize(e,i) = (short) ((i == LeftArea || i == RightArea) ? (long) (w + 0.999) : (long) (h + 0.999));
+      AreaSize(e,i) += 2;
+      }
+  }
+
+static void Dev_Layout(struct aptv *self, long bodyw, long bodyh, long *outerw, long *outerh)
+  {
+  long		      e, w, h;
+
+  Dev_Size_Enclosures( self );
+  w = bodyw + 1;  h = bodyh + 1;	/* the fudge of the Border enclosure */
+  for ( e = 1; e < Body; e++ )
+    {
+    w += AreaSize(e,LeftArea) + AreaSize(e,RightArea);
+    h += AreaSize(e,TopArea) + AreaSize(e,BottomArea);
+    if ( AreaSize(e,RightArea) )   w++;
+    if ( AreaSize(e,BottomArea) )  h++;
+    }
+  for ( e = 0; e < EnclosureCount; e++ )
+    Left(e) = Top(e) = Width(e) = Height(e) = 0;
+  Width(Outer) = w;  Height(Outer) = h;
+  for ( e = 1; e < EnclosureCount; e++ )
+    {
+    Left(e) = Left(e-1) + AreaSize(e-1,LeftArea);
+    Top(e)  = Top(e-1)  + AreaSize(e-1,TopArea);
+    AreaLeft(e,LeftArea)     = AreaLeft(e,TopArea)  = AreaLeft(e,BottomArea) = Left(e);
+    AreaTop(e,LeftArea)      = AreaTop(e,TopArea)   = AreaTop(e,RightArea)   = Top(e);
+    AreaWidth(e,LeftArea)    = AreaSize(e,LeftArea);
+    AreaWidth(e,RightArea)   = AreaSize(e,RightArea);
+    AreaHeight(e,TopArea)    = AreaSize(e,TopArea);
+    AreaHeight(e,BottomArea) = AreaSize(e,BottomArea);
+    }
+  for ( e = 1; e < EnclosureCount; e++ )
+    {
+    Width(e)  = (((Right(e-1) - AreaSize(e-1,RightArea)) - Left(e))) -
+		 (AreaSize(e-1,RightArea)  ? 1 : ((e==1) ? 1 : 0));
+    Height(e) = (((Bottom(e-1) - AreaSize(e-1,BottomArea)) - Top(e))) -
+		 (AreaSize(e-1,BottomArea) ? 1 : ((e==1) ? 1 : 0));
+    AreaWidth(e,TopArea)   = AreaWidth(e,BottomArea) = Width(e);
+    AreaHeight(e,LeftArea) = AreaHeight(e,RightArea) = Height(e);
+    AreaTop(e,BottomArea)  = Bottom(e) - AreaSize(e,BottomArea);
+    AreaLeft(e,RightArea)  = Right(e)  - AreaSize(e,RightArea);
+    }
+  *outerw = w;  *outerh = h;
+  }
+
+void aptv__PrintDevEnclosedSize(struct aptv *self, long bodyw, long bodyh, long *outerw, long *outerh)
+  {
+  struct aptv_enclosure   saved[EnclosureCount];
+
+  memcpy( saved, self->enclosures, sizeof(saved) );
+  Dev_Layout( self, bodyw, bodyh, outerw, outerh );
+  memcpy( self->enclosures, saved, sizeof(saved) );
+  }
+
+void aptv__PrintDevFitBody(struct aptv *self, struct printdev *d, long logw, long logh, long bodyw, long bodyh, void (*printer)())
+  {
+  struct aptv_enclosure   saved[EnclosureCount];
+  long			  ow, oh;
+
+  memcpy( saved, self->enclosures, sizeof(saved) );
+  Dev_Layout( self, bodyw, bodyh, &ow, &oh );
+  aptv_PrintDevFit( self, d, logw, logh, ow, oh, printer );
+  memcpy( self->enclosures, saved, sizeof(saved) );
+  }
+
 void aptv__SetPrintPath(struct aptv *self, struct aptv_path *path)
   {
   register long		      i;
@@ -1130,6 +1245,19 @@ void aptv__PrintCircle(struct aptv *self, long x1, long y1, long r)
 	    PrintPrefix, PRF(x1), PRF(y1), PRF(r) );
   }
 
+void aptv__PrintOval(struct aptv *self, long left, long top, long width, long height, long filled)
+  {
+  if ( DevMode )
+    {
+    printdev_Ellipse( DevMode, (double) left, (double) top, (double) width, (double) height );
+    if ( filled )  Dev_Fill( self, PrintStream->devgray );
+    else	   Dev_Stroke( self );
+    return;
+    }
+  fprintf( PrintFile,"%sgsave %g %g translate %g %g scale newpath 0.5 0.5 0.5 0 360 arc closepath %s grestore\n",
+	    PrintPrefix, PRF(left), PRF(top), PRF(width), PRF(height), filled ? "fill" : "1 setlinewidth stroke" );
+  }
+
 void aptv__PrintSlice(struct aptv *self, long x, long y, long r, long start, long end, long shade_n, long shade_d, long mode)
   {
   if ( DevMode )	/* angles in degrees, counterclockwise on the page; the slice is a polyline */
@@ -1241,6 +1369,8 @@ place = "centerstring";
     if ( placement & view_ATRIGHT )	    px -= w;
     else if ( !(placement & view_ATLEFT) )  px -= w / 2.0;
     base = (double) y + (printfont_Ascent( f, size ) - printfont_Descent( f, size )) / 2.0;
+    if ( placement & view_ATTOP )	    base = (double) y + printfont_Ascent( f, size );
+    else if ( placement & view_ATBOTTOM )   base = (double) y - printfont_Descent( f, size );
     printdev_Save( DevMode );
     printdev_Translate( DevMode, px, base );
     printdev_Scale( DevMode, 1.0, -1.0 );	/* the page space is y down; text is drawn y up */

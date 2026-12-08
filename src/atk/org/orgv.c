@@ -121,6 +121,7 @@ END-SPECIFICATION  ************************************************************/
 #include <tree.ih>
 #include <treev.ih>
 #include <suite.ih>
+#include <printdev.ih>
 static int Activate(struct orgv *self);
 static int Alter_Control_Button(struct orgv *self, long datum, char *new);
 static int FullUpdate_Tree(struct orgv *self);
@@ -681,6 +682,30 @@ static void Rename_Command(struct orgv *self)
   else
       orgv_Announce( self, "Nothing to Rename." );
   OUT(Rename_Command);
+}
+
+/* Printing through a printdev: the tree view does the work; the description
+   text and the control palette are window state and are not printed. */
+void * orgv__GetDevPrintInterface(struct orgv *self, char *type)
+{
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+}
+
+void orgv__DesiredPrintSize(struct orgv *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+  treev_DesiredPrintSize( TreeView, width, height, pass, dw, dh );
+}
+
+void orgv__PrintDevRect(struct orgv *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+  treev_PrintDevRect( TreeView, d, logw, logh, visrect );
+}
+
+void orgv__PrintDevDoc(struct orgv *self, struct printdev *d, long pagew, long pageh)
+{
+  treev_PrintDevDoc( TreeView, d, pagew, pageh );
 }
 
 void orgv__Print(struct orgv *self, FILE *file, char *processor, char *format, boolean level)
