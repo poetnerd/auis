@@ -1,0 +1,26 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+A note with styled text\begindata{note,9148}
+200 100 1 
+\title{Styled}
+\begindata{text,9150}
+\textdsversion{12}
+\template{default}
+plain \bold{boldword boldtwo} then \italic{italicword italictwo} and \bigger{biggerword} and plain again.\
+\enddata{text,9150}
+\enddata{note,9148}
+\view{noteview,9148,9152,0,0} ends the line.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

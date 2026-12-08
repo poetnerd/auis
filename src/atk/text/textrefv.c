@@ -149,6 +149,6 @@ void *textrefv__GetDevPrintInterface(struct textrefv *self, char *type)
     if (type == NULL || strcmp(type, "text") != 0)
 	return NULL;
     data.type = textview_TextRef;
-    data.u.Footnote = NULL;
+    memset(&data.u.Footnote, 0, sizeof(data.u.Footnote));
     return (void *) &data;
 }

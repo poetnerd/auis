@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes hdrftr title pagenum inset-raster inset-text inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -29,6 +29,7 @@ expected_pages() {
 	styles) echo 2 ;;
 	pages|hdrftr|title) echo 4 ;;
 	notes) echo 6 ;;
+	inset-note-split) echo 2 ;;
 	inset-calc) echo 2 ;;
 	inset-chart) echo 5 ;;
 	inset-chart-types) echo 7 ;;
@@ -93,6 +94,37 @@ steps() {
 	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
 	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
 	notes) echo "notes.ez (6 pages: footnotes at the foot of the pages)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note) echo "inset-note.ez (1 page: a note in a paragraph prints as footnote 1 at the foot of"
+	    echo '  the page, "wdc: Alpha beta gamma delta, ...", the title in bold, a raised 1 in the body)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-many) echo "inset-note-many.ez (1 page: three notes and three footnotes; marks 1 to 6"
+	    echo '  in the body, "3,4" and "5,6" with a raised comma where two marks touch, and six notes at'
+	    echo '  the foot in the same order: "Ann:", the plain footnote, "Bob:", "Cy:", g1.., h1..)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-long) echo "inset-note-long.ez (1 page: a note of 190 words at the foot, filling the lower part of the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-split) echo "inset-note-split.ez (2 pages: a note of 900 words that starts at the foot of page 1"
+	    echo "  and goes on at the top of page 2)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-notitle) echo "inset-note-notitle.ez (1 page: two notes; the first has no title and starts"
+	    echo '  straight with its text, the second begins "Titled:" in bold)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-styled) echo "inset-note-styled.ez (1 page: one note whose text has bold, italic and bigger words,"
+	    echo "  printed in those faces at the foot)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-cell) echo "inset-note-cell.ez (1 page: a note in a table cell cannot be a footnote and shows"
+	    echo '  a line "A note inset ..." in the cell; a note in a text inset and a note inside a note'
+	    echo "  print nothing and take no mark; one body note is footnote 1 and the note with the"
+	    echo "  nested note is footnote 2)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-note-nontext) echo "inset-note-nontext.ez (1 page: a note whose content is a table; the footnote reads"
+	    echo '  "Table: [This note is not text and cannot be printed]", only "Table:" in bold)'
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-note-empty) echo "inset-note-empty.ez (1 page: a note with no content gets no mark; a note with a"
+	    echo '  title and no text is footnote 1 ("Blank:"); a note with neither is footnote 2, empty)'
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	hdrftr) echo "hdrftr.ez (4 pages: header and footer objects; none on page 1)"
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;

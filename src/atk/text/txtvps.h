@@ -197,6 +197,8 @@ struct textps_slurp {
 
     long skipped;		/* insets that could not be printed */
     int footnotenumber;		/* notes counted so far */
+    struct text *marktext;	/* the text holding the last footnote mark, */
+    long markend;		/* and the position just after it */
     boolean notesok;		/* footnote space exists: a top-level text */
     struct textps_layout_history *history;
 

@@ -6,7 +6,7 @@
 
 struct style;
 struct bpv;
-struct fnotev;
+struct dataobject;
 struct textview;
 
 enum textview_insettype {
@@ -48,6 +48,16 @@ struct textview_getlayout {
     void *rock;
 };
 
+/* A note for the foot of the page (or the end of the document): the text
+   object whose characters are the note, an optional title printed in bold
+   ahead of it, and an optional plain string printed after the title when
+   there is no text object. The printer copies the strings. */
+struct textview_footnote {
+    struct dataobject *text;
+    char *title;
+    char *body;
+};
+
 struct textview_insetdata {
     enum textview_insettype type;
     union {
@@ -60,7 +70,7 @@ struct textview_insetdata {
 	    long pagenum;
 	} NewPage;
 	struct textview_getheader Header;
-	struct fnotev *Footnote;
+	struct textview_footnote Footnote;
     } u;
 };
 

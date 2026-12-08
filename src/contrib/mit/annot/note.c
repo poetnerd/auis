@@ -75,6 +75,9 @@ boolean note__InitializeObject(struct classheader *classID, struct note *self)
 void note__SetChild(struct note *self, struct dataobject *child)
 {
     super_SetChild(self,child);
-    if (child != (struct dataobject *)0)
+    /* the child of a note is usually text, but any data object may be
+       there; text methods may only be sent to text */
+    if (child != (struct dataobject *)0
+	&& class_IsTypeByName(class_GetTypeName(child), "text"))
 	text_SetReadOnly((struct text *)child, 0);
 }

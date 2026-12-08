@@ -1,0 +1,40 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+A note\begindata{note,9228}
+200 100 1 
+\title{End1}
+\begindata{text,9230}
+\textdsversion{12}
+e1 e2 e3 e4 e5\
+\enddata{text,9230}
+\enddata{note,9228}
+\view{noteview,9228,9232,0,0} and a footnote\footnote{\
+\begindata{fnote,9234}
+\textdsversion{12}
+g1 g2 g3\
+\enddata{fnote,9234}
+\view{fnotev,9234,9236,0,0}} and another note\begindata{note,9238}
+200 100 1 
+\title{End2}
+\begindata{text,9240}
+\textdsversion{12}
+h1 h2 h3 h4\
+\enddata{text,9240}
+\enddata{note,9238}
+\view{noteview,9238,9242,0,0} end of the paragraph.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+Paragraph 3 of the note fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

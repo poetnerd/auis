@@ -475,7 +475,8 @@ void *fnotev__GetDevPrintInterface(struct fnotev *self, char *type)
     if (type == NULL || strcmp(type, "text") != 0)
 	return NULL;
     data.type = textview_Footnote;
-    data.u.Footnote = NULL;
-    data.u.Footnote = (struct fnotev *) self;
+    data.u.Footnote.text = view_GetDataObject((struct view *) self);
+    data.u.Footnote.title = NULL;
+    data.u.Footnote.body = NULL;
     return (void *) &data;
 }

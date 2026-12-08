@@ -8,6 +8,7 @@ class noteview : iconview
  overrides:
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
     PostMenus(struct menulist *menulist);
+    GetDevPrintInterface(char *type) returns void *;
  methods:
  classprocedures:
     InitializeObject(struct thisobject *self) returns boolean;

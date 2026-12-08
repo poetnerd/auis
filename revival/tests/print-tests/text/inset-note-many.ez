@@ -1,0 +1,60 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+First sentence ends with a note\begindata{note,9108}
+200 100 1 
+\title{Ann}
+\begindata{text,9110}
+\textdsversion{12}
+a1 a2 a3 a4 a5 a6 a7 a8\
+\enddata{text,9110}
+\enddata{note,9108}
+\view{noteview,9108,9112,0,0} and then a footnote\footnote{\
+\begindata{fnote,9114}
+\textdsversion{12}
+f1 f2 f3 f4 f5 f6\
+\enddata{fnote,9114}
+\view{fnotev,9114,9116,0,0}} and then two notes together\begindata{note,9118}
+200 100 1 
+\title{Bob}
+\begindata{text,9120}
+\textdsversion{12}
+b1 b2 b3 b4 b5 b6 b7\
+\enddata{text,9120}
+\enddata{note,9118}
+\view{noteview,9118,9122,0,0}\begindata{note,9124}
+200 100 1 
+\title{Cy}
+\begindata{text,9126}
+\textdsversion{12}
+c1 c2 c3 c4 c5\
+\enddata{text,9126}
+\enddata{note,9124}
+\view{noteview,9124,9128,0,0} at the end of the paragraph.
+
+Paragraph 3 of the note fixture, with enough words to be recognised.
+
+Paragraph 4 of the note fixture, with enough words to be recognised, then two footnotes together\footnote{\
+\begindata{fnote,9130}
+\textdsversion{12}
+g1 g2 g3\
+\enddata{fnote,9130}
+\view{fnotev,9130,9132,0,0}}\footnote{\
+\begindata{fnote,9134}
+\textdsversion{12}
+h1 h2 h3\
+\enddata{fnote,9134}
+\view{fnotev,9134,9136,0,0}} to end it.
+
+
+\enddata{text,100}

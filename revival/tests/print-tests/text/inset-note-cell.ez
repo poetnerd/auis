@@ -1,0 +1,72 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+A table follows: \begindata{table,9192}
+\cols 150 150
+-	-	
+| Cell A	| \begindata{note,9156}
+200 100 1 
+\title{Cell}
+\begindata{text,9158}
+\textdsversion{12}
+cellnote words one two three\
+\enddata{text,9158}
+\enddata{note,9156}
+	| 
+-	-	
+\enddata{table,9192}
+\view{spread,9192,9194,0,0} and after it a body note\begindata{note,9196}
+200 100 1 
+\title{Body}
+\begindata{text,9198}
+\textdsversion{12}
+bodynote words\
+\enddata{text,9198}
+\enddata{note,9196}
+\view{noteview,9196,9200,0,0} ends.
+
+\begindata{text,9162}
+\textdsversion{12}
+\template{default}
+Inner text with a note\begindata{note,9164}
+200 100 1 
+\title{Inner}
+\begindata{text,9166}
+\textdsversion{12}
+innernote words one two\
+\enddata{text,9166}
+\enddata{note,9164}
+\view{noteview,9164,9168,0,0} inside it.
+\enddata{text,9162}
+\view{textview,9162,9170,0,0}
+
+A nested note\begindata{note,9182}
+200 100 1 
+\title{Outer}
+\begindata{text,9178}
+\textdsversion{12}
+outerwords before \begindata{note,9186}
+200 100 1 
+\title{Deep}
+\begindata{text,9188}
+\textdsversion{12}
+deepnote words\
+\enddata{text,9188}
+\enddata{note,9186}
+\view{noteview,9186,9190,0,0} after.\
+\enddata{text,9178}
+\enddata{note,9182}
+\view{noteview,9182,9184,0,0} ends.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

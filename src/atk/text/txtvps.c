@@ -41,6 +41,7 @@
 #include <textv.eh>
 
 static void AddFootnote(struct textps_simple_layout_state *stat, struct textps_tmp_word *wd, long columnwidth);
+static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct textview *txtv, boolean isnew, long layoutwidth, char *prependstring, struct style *prependstyle, char *titlestring, struct style *titlestyle, char *bodystring, struct style *bodystyle);
 
 /* ---- fonts and widths ---- */
 
@@ -853,6 +854,8 @@ static struct textps_slurp *InitWordSlurper(struct textview *txtv)
     slurp->runs.num = 0;
     slurp->skipped = 0;
     slurp->footnotenumber = 0;
+    slurp->marktext = NULL;
+    slurp->markend = (-1);
     slurp->notesok = FALSE;
     slurp->history = NULL;
     slurp->contents = FALSE;
@@ -1175,14 +1178,25 @@ static void SlurpWord(struct textps_slurp *slurp)
 			    struct style *styx = MagicFootnoteStyle(slurp);
 			    struct textps_lexstate_text *nlex;
 
+			    /* a mark right after another, with no character
+			       between, is set off by a raised comma */
+			    int adjacent = (clex->type == textps_lexer_Text
+					    && slurp->marktext == clex->txt
+					    && slurp->markend == clex->pos - 1);
+
 			    slurp->footnotenumber++;
 			    wordpt->footnotenumber = slurp->footnotenumber;
 			    wordpt->breakable = 0;
 			    slurp->numwords++;
+			    if (insdat.u.Footnote.text == NULL
+				&& insdat.u.Footnote.body != NULL && *insdat.u.Footnote.body != '\0')
+				slurp->skipped++;	/* a stand-in line prints for it */
+			    slurp->marktext = (clex->type == textps_lexer_Text) ? clex->txt : NULL;
+			    slurp->markend = clex->pos;
 			    nlex = AddNewLexer(slurp);
 			    nlex->type = textps_lexer_CharArray;
 			    nlex->str = (char *) malloc(16);
-			    snprintf(nlex->str, 16, "%d", slurp->footnotenumber);
+			    snprintf(nlex->str, 16, adjacent ? ",%d" : "%d", slurp->footnotenumber);
 			    nlex->sty = styx;
 			    nlex->len = strlen(nlex->str);
 			    InitLexer(slurp, nlex);
@@ -1585,8 +1599,14 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 		lastlineinpara = FALSE;
 		breakable = 1;
 		/* a line cut short by a placeholder is not stretched to full width */
-		beforeplaceholder = slurp->tmpwords[eattoword].placeholder
-		  || slurp->tmpwords[eattoword].start == wordflag_View;
+		/* when the line is full before the next word has been read
+		   (its trailing space no longer fits), read that word now:
+		   the buffer past numwords holds whatever malloc left there */
+		if (eattoword >= slurp->numwords)
+		    SlurpWord(slurp);
+		beforeplaceholder = eattoword < slurp->numwords
+		  && (slurp->tmpwords[eattoword].placeholder
+		      || slurp->tmpwords[eattoword].start == wordflag_View);
 		if (slurp->tmpwords[eattoword - 1].start >= 0)
 		    widthsofar -= slurp->tmpwords[eattoword - 1].spaces;
 		break;
@@ -2076,7 +2096,7 @@ static struct textps_simple_layout_state *SimpleLayoutTextInit(void)
    what is there. Without it, the words still pending are laid out
    again, as when the column width changes. prependstring is freed by
    the layout. */
-static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct textview *txtv, boolean isnew, long layoutwidth, char *prependstring, struct style *prependstyle)
+static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct textview *txtv, boolean isnew, long layoutwidth, char *prependstring, struct style *prependstyle, char *titlestring, struct style *titlestyle, char *bodystring, struct style *bodystyle)
 {
     struct textps_slurp *slurp = stat->slurp;
     struct textps_layout *ly;
@@ -2113,6 +2133,24 @@ static void SimpleLayoutText(struct textps_simple_layout_state *stat, struct tex
 	    clex->txt = (struct text *) view_GetDataObject((struct view *) txtv);
 	    clex->txtv = txtv;
 	    clex->len = text_GetLength(clex->txt);
+	    InitLexer(slurp, clex);
+	}
+	if (bodystring != NULL) {
+	    struct textps_lexstate_text *clex = AddNewLexer(slurp);
+
+	    clex->type = textps_lexer_CharArray;
+	    clex->str = bodystring;
+	    clex->sty = bodystyle;
+	    clex->len = strlen(bodystring);
+	    InitLexer(slurp, clex);
+	}
+	if (titlestring != NULL) {
+	    struct textps_lexstate_text *clex = AddNewLexer(slurp);
+
+	    clex->type = textps_lexer_CharArray;
+	    clex->str = titlestring;
+	    clex->sty = titlestyle;
+	    clex->len = strlen(titlestring);
 	    InitLexer(slurp, clex);
 	}
 	if (prependstring != NULL) {
@@ -2180,16 +2218,18 @@ static void SimpleLayoutTextFinal(struct textps_simple_layout_state *stat, struc
 
 static void AddFootnote(struct textps_simple_layout_state *stat, struct textps_tmp_word *wd, long columnwidth)
 {
-    struct view *fv = (struct view *) wd->inset.u.Footnote;
-    struct dataobject *fn;
-    struct textview *tv;
+    struct dataobject *fn = wd->inset.u.Footnote.text;
+    char *title = wd->inset.u.Footnote.title;
+    char *body = wd->inset.u.Footnote.body;
+    struct textview *tv = NULL;
     char *numbuf;
+    char *titlebuf = NULL;
     static struct style *fstyle = NULL;
+    static struct style *fstyle_titled = NULL;
+    static struct style *tstyle = NULL;
+    static struct style *bstyle = NULL;
 
-    if (fv == NULL)
-	return;
-    fn = view_GetDataObject(fv);
-    if (fn == NULL)
+    if (fn == NULL && (body == NULL || *body == '\0') && (title == NULL || *title == '\0'))
 	return;
     if (fstyle == NULL) {
 	fstyle = style_New();
@@ -2197,21 +2237,48 @@ static void AddFootnote(struct textps_simple_layout_state *stat, struct textps_t
 	style_SetFontSize(fstyle, style_PreviousFontSize, -4);
 	style_SetFontScript(fstyle, style_PreviousScriptMovement, -6, style_Points);
     }
+    if (fstyle_titled == NULL) {
+	/* the mark is read last but pushed after the title, so it would
+	   inherit the title's bold */
+	fstyle_titled = style_New();
+	style_SetName(fstyle_titled, "footnotetag");
+	style_SetFontSize(fstyle_titled, style_PreviousFontSize, -4);
+	style_SetFontScript(fstyle_titled, style_PreviousScriptMovement, -6, style_Points);
+	style_RemoveOldFontFace(fstyle_titled, fontdesc_Bold);
+    }
+    if (tstyle == NULL) {
+	tstyle = style_New();
+	style_SetName(tstyle, "footnotetitle");
+	style_AddNewFontFace(tstyle, fontdesc_Bold);
+    }
+    if (bstyle == NULL) {
+	/* a body string is read after the title, whose bold it would inherit */
+	bstyle = style_New();
+	style_SetName(bstyle, "footnotetext");
+	style_RemoveOldFontFace(bstyle, fontdesc_Bold);
+    }
+    if (fn != NULL) {
+	tv = (struct textview *) class_NewObject("textview");
+	if (tv == NULL)
+	    return;
+	view_SetDataObject((struct view *) tv, fn);
+	if (stat->numowned >= stat->ownedsize) {
+	    stat->ownedsize = stat->ownedsize ? stat->ownedsize * 2 : 8;
+	    stat->owned = (struct textview **) realloc(stat->owned, sizeof(struct textview *) * stat->ownedsize);
+	}
+	stat->owned[stat->numowned++] = tv;
+	CloseNotes(&stat->reopen, (struct text *) fn);
+    }
     numbuf = (char *) malloc(24);
     snprintf(numbuf, 24, "%ld", wd->footnotenumber);
-    tv = (struct textview *) class_NewObject("textview");
-    if (tv == NULL) {
-	free(numbuf);
-	return;
+    if (title != NULL && *title != '\0') {
+	size_t tlen = strlen(title) + 3;
+
+	titlebuf = (char *) malloc(tlen);
+	snprintf(titlebuf, tlen, "%s: ", title);
     }
-    view_SetDataObject((struct view *) tv, fn);
-    if (stat->numowned >= stat->ownedsize) {
-	stat->ownedsize = stat->ownedsize ? stat->ownedsize * 2 : 8;
-	stat->owned = (struct textview **) realloc(stat->owned, sizeof(struct textview *) * stat->ownedsize);
-    }
-    stat->owned[stat->numowned++] = tv;
-    CloseNotes(&stat->reopen, (struct text *) fn);
-    SimpleLayoutText(stat, tv, TRUE, columnwidth, numbuf, fstyle);
+    SimpleLayoutText(stat, tv, TRUE, columnwidth, numbuf, titlebuf != NULL ? fstyle_titled : fstyle, titlebuf, tstyle,
+		     (fn == NULL && body != NULL && *body != '\0') ? strdup(body) : NULL, bstyle);
 }
 
 /* deletes the lines from endln on, and the words they came from */
@@ -2754,7 +2821,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		footlines = 0;
 		footheight = 0;
 		if (stat != NULL) {
-		    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL);
+		    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL, NULL, NULL, NULL, NULL);
 		    if (stat->footnotes != NULL) {
 			footlines = stat->footnotes->numlines;
 			for (ix = 0; ix < stat->footnotes->numlines; ix++) {
@@ -2783,13 +2850,13 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    if (!thiscol)
 		break;
 	    colheight = RESOLUTION * thiscol->h;
-	    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL);
+	    SimpleLayoutText(stat, NULL, FALSE, thiscol->w, NULL, NULL, NULL, NULL, NULL, NULL);
 	    if (stat->footnotes == NULL || stat->footnotes->numlines == 0)
 		break;
 	    if (heading) {
 		heading = FALSE;
 		hstat = SimpleLayoutTextInit();
-		SimpleLayoutText(hstat, NULL, TRUE, thiscol->w, strdup("Notes"), NotesHeadingStyle());
+		SimpleLayoutText(hstat, NULL, TRUE, thiscol->w, strdup("Notes"), NotesHeadingStyle(), NULL, NULL, NULL, NULL);
 		for (nl = 0; nl < hstat->footnotes->numlines; nl++)
 		    headheight += hstat->footnotes->lines[nl]->lineheight;
 		CopyLinesToLayout(ly, &(slurp->runs), hstat->footnotes, &(hstat->slurp->runs), 0, hstat->footnotes->numlines, history->numcols - 1, -1);

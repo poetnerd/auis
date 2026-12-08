@@ -82,6 +82,6 @@ void *texttagv__GetDevPrintInterface(struct texttagv *self, char *type)
     if (type == NULL || strcmp(type, "text") != 0)
 	return NULL;
     data.type = textview_TextTag;
-    data.u.Footnote = NULL;
+    memset(&data.u.Footnote, 0, sizeof(data.u.Footnote));
     return (void *) &data;
 }
