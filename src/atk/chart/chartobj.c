@@ -922,12 +922,14 @@ static int Draw_Left_Scale(struct chartobj *self)
   chartobj_MoveTo( self, LeftScaleRight, LeftScaleBottom );
   chartobj_DrawLineTo( self, LeftScaleRight+ChartWidth, LeftScaleBottom );
   chartobj_SetLineDash( self, NULL, 0, graphic_LineSolid);
-  if ( (ScaleTick > 0) && (adjust = (value = chart_ItemValueLeast(Chart)) % ScaleTick ) )
+  value = chart_ItemValueLeast(Chart);
+  if ( (ScaleTick > 0) && (adjust = value % ScaleTick ) )
     value -= ScaleTick + adjust;
   sprintf( value_string, "%ld", value );
   chartobj_MoveTo( self, LeftScaleBarX-5, LeftScaleBottom );
   chartobj_DrawString( self, value_string, RightBottom );
-  if ( (ScaleTick > 0) && (adjust = (value = chart_ItemValueGreatest(Chart)) % ScaleTick ) )
+  value = chart_ItemValueGreatest(Chart);
+  if ( (ScaleTick > 0) && (adjust = value % ScaleTick ) )
     value += ScaleTick - adjust;
   sprintf( value_string, "%ld", value );
   chartobj_MoveTo( self, LeftScaleBarX-5, LeftScaleTop );
@@ -1060,12 +1062,14 @@ static int Print_Left_Scale(struct chartobj *self)
   Print_Grid_Line( self, LeftScaleTop );
   chartobj_PrintLine( self, LeftScaleBarX, LeftScaleBottom, LeftScaleRight, LeftScaleBottom );
   Print_Grid_Line( self, LeftScaleBottom );
-  if ( (ScaleTick > 0) && (adjust = (value = chart_ItemValueLeast( Chart)) % ScaleTick) )
+  value = chart_ItemValueLeast( Chart);
+  if ( (ScaleTick > 0) && (adjust = value % ScaleTick) )
     value -= ScaleTick + adjust;
   else  value = chart_ItemValueLeast( Chart);
   sprintf( value_string, "%ld", value );
   chartobj_PrintString( self, LeftScaleBarX-5, LeftScaleBottom, value_string, RightBottom );
-  if ( (ScaleTick > 0) && (adjust = (value = chart_ItemValueGreatest( Chart)) % ScaleTick) )
+  value = chart_ItemValueGreatest( Chart);
+  if ( (ScaleTick > 0) && (adjust = value % ScaleTick) )
     value += ScaleTick - adjust;
   else  value = chart_ItemValueGreatest( Chart);
   sprintf( value_string, "%ld", value );
