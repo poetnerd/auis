@@ -17,7 +17,7 @@ import re, subprocess, sys, zlib, os
 failures = 0
 ORGSTEMS = {"org-doc", "inset-org", "inset-org-more", "inset-org-classes"}
 CHARTSTEMS = {"chart-doc", "inset-chart", "inset-chart-types", "inset-chart-areas"}
-NOORACLE = {"org-doc", "inset-org", "inset-org-more", "inset-org-classes", "chart-doc", "inset-chart", "inset-chart-types", "inset-chart-areas", "inset-calc", "calc-doc", "inset-fig-all","inset-table-all", "eq-doc", "eq-wide", "script", "contents", "contents-numbered", "contents-titlehdr", "inset-note-cell"}
+NOORACLE = {"org-doc", "inset-org", "inset-org-more", "inset-org-classes", "chart-doc", "inset-chart", "inset-chart-types", "inset-chart-areas", "inset-calc", "calc-doc", "inset-clock", "clock-doc", "inset-clock-all", "clock-long", "inset-fig-all","inset-table-all", "eq-doc", "eq-wide", "script", "contents", "contents-numbered", "contents-titlehdr", "inset-note-cell"}
 CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
 TITLED = {"contents", "contents-titlehdr"}
 LENIENT = {"fnote", "figure"}  # documents with footnotes whose bodies are not in the main text
@@ -39,7 +39,8 @@ NOTESPEC = {
     "inset-note-endnotes": (["End1: e1 e2 e3 e4 e5", "g1 g2 g3", "End2: h1 h2 h3 h4"], 0),
 }
 NOTESTEMS = set(NOTESPEC)
-INSETS = {"inset-zip", "inset-zip-more", "inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-fig", "inset-fig-all", "inset-table", "inset-table-all", "inset-table-cells", "inset-calc", "calc-doc", "org-doc", "inset-org", "inset-org-more", "inset-org-classes", "chart-doc", "inset-chart", "inset-chart-types", "inset-chart-areas"}
+INSETS = {"inset-zip", "inset-zip-more", "inset-raster", "inset-wide", "inset-text", "inset-move", "inset-tall", "inset-mixed", "inset-image", "inset-fig", "inset-fig-all", "inset-table", "inset-table-all", "inset-table-cells", "inset-calc", "calc-doc", "inset-clock", "clock-doc", "inset-clock-all", "clock-long", "org-doc", "inset-org", "inset-org-more", "inset-org-classes", "chart-doc", "inset-chart", "inset-chart-types", "inset-chart-areas"}
+CLOCKSTEMS = {"inset-clock", "clock-doc", "inset-clock-all", "clock-long"}
 CALCSTEMS = {"inset-calc", "calc-doc"}	# the calculator's key text interleaves with the document text: checked in layout, not by equality
 # text that comes from inset objects, which the expected file does not hold
 INNER = {
@@ -598,6 +599,12 @@ def main(outdir, stems):
         if stem == "eq-repeat":
             eq_repeat(outdir)
             continue
+        if stem == "clock-repeat":
+            clock_repeat(outdir)
+            continue
+        if stem == "clock-later":
+            clock_later(outdir)
+            continue
         if stem == "notes-open":
             rc, out, err = gs(["-sDEVICE=nullpage", base + ".pdf"])
             check(rc == 0 and not err.strip(), "gs accepts notes-open.pdf with no warnings")
@@ -951,6 +958,49 @@ def inset_layout(stem, base, pages):
         else:
             top = max(s[2] for s in sp)
             check(top <= 720.5, "calc-doc: the calculator starts inside the top margin")
+    elif stem in CLOCKSTEMS:
+        import importlib.machinery, importlib.util
+        here = os.path.dirname(os.path.abspath(__file__))
+        loader = importlib.machinery.SourceFileLoader("check_cover", os.path.join(here, "check-cover.py"))
+        spec = importlib.util.spec_from_loader("check_cover", loader)
+        cc = importlib.util.module_from_spec(spec)
+        loader.exec_module(cc)
+        g = cc.load_clock_variants()
+        a4 = g.ARABIC4
+        default = ("default", (60, 80, -20), (4, 2, 1), (5, 12, 60), (1, 2), (0, "Andy"), a4)
+        specs = {
+            "inset-clock": [default,
+                            ("middle", (60, 80, -20), (4, 2, 1), (5, 12, 60), (0, 2), (1, "andysans"), g.ARABIC12),
+                            ("cell", (60, 80, -20), (4, 2, 1), (5, 12, 60), (0, 2), (0, "Andy"), a4)],
+            "clock-doc": [default],
+            "inset-clock-all": g.VARIANTS,
+            "clock-long": [g.LONG, g.NEG],
+        }[stem]
+        pages_n = {"inset-clock": 1, "clock-doc": 1, "inset-clock-all": 6, "clock-long": 1}[stem]
+        fonts = pdf_fonts(base + ".pdf")
+        def afm_widths(name, s):
+            m = afm_extents(name)
+            return sum(m.get(ord(c), (0, 0, 500))[2] for c in s)
+        log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+        clips, clockpage = cc.clock_layout(stem, base + ".pdf", log, check, gs, ps, pdf_string, fonts, afm_widths, specs, 1700000000, pages_n,
+                                           shrunk=(2,) if stem == "inset-clock" else (), spanpages=pages)
+        if stem != "clock-doc":
+            # the text layer offers a clock the whole column, and the face is centred in it (in a table cell, in the cell)
+            off = [i for i, c in enumerate(clips) if abs((c[0] + c[2]) / 2 - 306.0) > 1.0]
+            # (inset-clock: the mid-line clock follows a word on its line, so its box starts after the word; the cell one is in its cell)
+            check(off == ([1, 2] if stem == "inset-clock" else []), "%s: each face is centred in the column (off-centre: %s)" % (stem, off))
+        rc, out, err = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".ps"])
+        rc2, out2, err2 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".pdf"])
+        check(squeeze(strip_extras(out.decode("utf-8", "replace"))) == squeeze(strip_extras(out2.decode("utf-8", "replace"))), "%s: PostScript text equals PDF text" % stem)
+        if stem in ("clock-long", "clock-doc"):
+            cc.clock_ink(stem, base + ".pdf", gs, clips, check, whole_page=(stem == "clock-doc"))
+        if stem == "inset-clock":
+            alltxt = squeeze("".join(s[4] for pg in pages for s in pg))
+            sp0 = pages[0]
+            after = [s for s in sp0 if s[4].strip() == "more"]
+            check(len(after) == 1 and len(clips) == 3 and 792.0 - after[0][2] + after[0][3] <= clips[1][1] + 0.5, "inset-clock: the text after the mid-line clock starts below it")
+            check(clips[0][1] > clips[1][3] - 0.5 or clips[0][1] > clips[1][1], "inset-clock: the clocks come in document order down the page")
+            check("Beforetheclock." in alltxt and "Theendoftheclocks." in alltxt and "andtextafterthetable." in alltxt, "inset-clock: the surrounding text is present")
     elif stem == "inset-zip":
         log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
         check(re.search(r"INFO  inset-zip\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", log) is not None, "inset-zip: no inset is skipped")
@@ -1510,6 +1560,34 @@ def eq_headless(outdir):
         m = re.search(r"EQ  %s: size (\d+) x (\d+) origin 0 (\d+)" % stem, log)
         check(m is not None and int(m.group(1)) > 0 and 0 < int(m.group(3)) < int(m.group(2)),
               "eq-headless: %s gets a size and a baseline with no window (%s)" % (stem, m.group(0) if m else "missing"))
+
+def clock_repeat(outdir):
+    for stem in ("inset-clock-all", "clock-long", "clock-doc"):
+        for ext in ("pdf", "ps"):
+            a = open(os.path.join(outdir, stem + "." + ext), "rb").read()
+            b = open(os.path.join(outdir, "repeat", stem + "." + ext), "rb").read()
+            check(a == b, "clock-repeat: %s.%s is byte for byte the same on a second run with SOURCE_DATE_EPOCH set" % (stem, ext))
+
+def clock_later(outdir):
+    """clock-doc printed an hour later (SOURCE_DATE_EPOCH + 3600): the hands show that time"""
+    import importlib.machinery, importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    loader = importlib.machinery.SourceFileLoader("check_cover", os.path.join(here, "check-cover.py"))
+    spec = importlib.util.spec_from_loader("check_cover", loader)
+    cc = importlib.util.module_from_spec(spec)
+    loader.exec_module(cc)
+    path = os.path.join(outdir, "repeat-later", "clock-doc.pdf")
+    a = open(os.path.join(outdir, "clock-doc.pdf"), "rb").read()
+    b = open(path, "rb").read()
+    check(a != b, "clock-later: the PDF changes when the printing time does")
+    default = ("default", (60, 80, -20), (4, 2, 1), (5, 12, 60), (1, 2), (0, "Andy"), ["12", "3", "6", "9"])
+    fonts = pdf_fonts(path)
+    def afm_widths(name, s):
+        m = afm_extents(name)
+        return sum(m.get(ord(c), (0, 0, 500))[2] for c in s)
+    blocks, top = cc.pdf_blocks(page_streams(path)[0], pdf_string)
+    check(len(blocks) == 1, "clock-later: one clock")
+    cc.clock_block_check("clock-later", blocks[0], default, cc.clock_hands(1700003600), False, check, fonts, afm_widths)
 
 def eq_repeat(outdir):
     for ext in ("pdf", "ps"):

@@ -779,6 +779,9 @@ void spread__PrintDevRect(struct spread *self, struct printdev *d, long logw, lo
 			printdev_ClipRect(d, 0.0, 0.0, (double) dw, (double) dh);
 			view_PrintDevRect(child, d, dw, dh, &vis);
 			printdev_Restore(d);
+			/* the device keeps its font across Save and Restore, and a child may have set its own */
+			if (L.font != NULL)
+			    printdev_SetFont(d, L.font, TP_FONTSIZE);
 			/* placeholders the child drew inside itself (a table or figure in the cell) */
 			if (cell->interior.ImbeddedObject.data != NULL) {
 			    struct atom *ctype = NULL;

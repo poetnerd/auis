@@ -40,6 +40,13 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <view.ih>
 #include <clockv.eh>
 #include <util.h>
+#include <rect.h>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
+static boolean HandGeometry(long width, long height, double theta, int radius, enum border_shapes shape, long *px1, long *py1, long *px2, long *py2);
+static boolean LabelGeometry(long width, long height, double theta, int radius, enum border_shapes shape, long *px, long *py);
+static long BorderGeometry(long width, long height, int border_width, struct rectangle *border);
 static void MenuSetLabels(struct clockview *self, char *format);
 static void MenuSetSeconds(struct clockview *self, char *format);
 static void MenuSetShape(struct clockview *self, char *format);
@@ -299,31 +306,34 @@ void clockview__FinalizeObject(struct classheader *c, struct clockview *self)
 
 
 
-static void PlotLabels(struct clockview *self, double theta, int radius, char *label, enum border_shapes shape)
+/* The face geometry is shared by the screen and the printed face: each
+   function takes the face's size in pixels (its origin is 0, 0) and gives
+   the pixel positions. */
+
+/* Where the label at angle theta goes (its centre).  FALSE: no label. */
+static boolean LabelGeometry(long width, long height, double theta, int radius, enum border_shapes shape, long *px, long *py)
 {
-  struct rectangle rect;
   long max_radius;
   long x0, y0, x1, y1, x2, y2;
 
-  if (radius == 0) return;
+  if (radius == 0) return(FALSE);
 
-  clockview_GetLogicalBounds(self, &rect);
-  max_radius = MIN(rect.width, rect.height)/2;
+  max_radius = MIN(width, height)/2;
 
   /* center */
-  x0 = (rect.left + rect.width)/2;
-  y0 = (rect.top + rect.height)/2;
+  x0 = (width)/2;
+  y0 = (height)/2;
   if (radius>0) {
     /* normal hand, from center */
     x2 = (x0) + (max_radius*((double)radius/100.0*cos(theta)));
     y2 = (y0) - (max_radius*((double)radius/100.0*sin(theta)));
-    clockview_MoveTo(self, x0, y0);
+    x1 = x0;
+    y1 = y0;
   } else {
     /* hand from edge */
     if (shape == circle) {
       x1 = (x0) + (max_radius*((1.0 + (double)radius/100.0)*cos(theta)));
       y1 = (y0) - (max_radius*((1.0 + (double)radius/100.0)*sin(theta)));
-      clockview_MoveTo(self, x1, y1);
     } else {
       /* Canonicalize theta */
       while (theta>2*PI) theta = theta-2*PI;
@@ -346,35 +356,36 @@ static void PlotLabels(struct clockview *self, double theta, int radius, char *l
       y1 = y0 - y1;
       x2 = (x1) + (max_radius*((double)radius/-100.0*cos(theta+PI)));
       y2 = (y1) - (max_radius*((double)radius/-100.0*sin(theta+PI)));
-      clockview_MoveTo(self, x2, y2);
+      x1 = x2;
+      y1 = y2;
     }
   }
-  clockview_DrawString(self, label,  graphic_BETWEENLEFTANDRIGHT | graphic_BETWEENTOPANDBOTTOM);
-
-  return;
+  *px = x1;
+  *py = y1;
+  return(TRUE);
 }
 
 
-static void PlotPoints(struct clockview *self, double theta, int radius, int thickness, enum border_shapes shape)
+/* The end points of the hand, tick or label tick at angle theta: from
+   (*px1, *py1) to (*px2, *py2).  FALSE: nothing to draw. */
+static boolean HandGeometry(long width, long height, double theta, int radius, enum border_shapes shape, long *px1, long *py1, long *px2, long *py2)
 {
-  struct rectangle rect;
   long max_radius;
   long x0, y0, x1, y1, x2, y2;
   
-  if (radius == 0) return;
+  if (radius == 0) return(FALSE);
 
-  clockview_GetLogicalBounds(self, &rect);
-  max_radius = MIN(rect.width-1, rect.height-1)/2;
+  max_radius = MIN(width-1, height-1)/2;
 
   /* center */
-  x0 = (rect.left + rect.width-1)/2;
-  y0 = (rect.top + rect.height-1)/2;
-  clockview_SetLineWidth(self, thickness);
+  x0 = (width-1)/2;
+  y0 = (height-1)/2;
   if (radius>0) {
     /* normal hand, from center */
     x2 = (x0) + (max_radius*((double)radius/100.0*cos(theta)));
     y2 = (y0) - (max_radius*((double)radius/100.0*sin(theta)));
-    clockview_MoveTo(self, x0, y0);
+    x1 = x0;
+    y1 = y0;
   } else {
     /* hand from edge */
     if (shape == circle) {
@@ -405,11 +416,54 @@ static void PlotPoints(struct clockview *self, double theta, int radius, int thi
       x2 = (x1) + (max_radius*((double)radius/-100.0*cos(theta+PI)));
       y2 = (y1) - (max_radius*((double)radius/-100.0*sin(theta+PI)));
     }
-    clockview_MoveTo(self, x1, y1);
   }
-  clockview_DrawLineTo(self, x2, y2);
+  *px1 = x1;
+  *py1 = y1;
+  *px2 = x2;
+  *py2 = y2;
+  return(TRUE);
+}
 
-  return;
+
+/* The border's box inside a face of the given size; returns the face's
+   smaller dimension (less one pixel). */
+static long BorderGeometry(long width, long height, int border_width, struct rectangle *border)
+{
+  long min_dimension;
+
+  width--;
+  height--;
+  min_dimension = MIN(width, height);
+  border->left = (width-min_dimension+border_width)/2;
+  border->top = (height-min_dimension+border_width)/2;
+  border->width = min_dimension - border_width + (width-min_dimension+border_width)%2;
+  border->height = min_dimension - border_width + (height-min_dimension+border_width)%2;
+  return(min_dimension);
+}
+
+
+static void PlotLabels(struct clockview *self, double theta, int radius, char *label, enum border_shapes shape)
+{
+  struct rectangle rect;
+  long x, y;
+
+  clockview_GetLogicalBounds(self, &rect);
+  if (!LabelGeometry(rect.width, rect.height, theta, radius, shape, &x, &y)) return;
+  clockview_MoveTo(self, rect.left + x, rect.top + y);
+  clockview_DrawString(self, label,  graphic_BETWEENLEFTANDRIGHT | graphic_BETWEENTOPANDBOTTOM);
+}
+
+
+static void PlotPoints(struct clockview *self, double theta, int radius, int thickness, enum border_shapes shape)
+{
+  struct rectangle rect;
+  long x1, y1, x2, y2;
+
+  clockview_GetLogicalBounds(self, &rect);
+  if (!HandGeometry(rect.width, rect.height, theta, radius, shape, &x1, &y1, &x2, &y2)) return;
+  clockview_SetLineWidth(self, thickness);
+  clockview_MoveTo(self, rect.left + x1, rect.top + y1);
+  clockview_DrawLineTo(self, rect.left + x2, rect.top + y2);
 }
 
 
@@ -436,14 +490,10 @@ static void Redraw(struct clockview *self)
     /* need to redraw face and hands */
     clockview_SetTransferMode(self, graphic_SOURCE);
     clockview_EraseVisualRect(self);
-    rect.width--;
-    rect.height--;
-    min_dimension = MIN(rect.width, rect.height);
+    min_dimension = BorderGeometry(rect.width, rect.height, options->border_width, &border);
     if (options->border_width > 0) {
-      border.left = rect.left+(rect.width-min_dimension+options->border_width)/2;
-      border.top = rect.top+(rect.height-min_dimension+options->border_width)/2;
-      border.width = min_dimension - options->border_width + (rect.width-min_dimension+options->border_width)%2;
-      border.height = min_dimension - options->border_width + (rect.height-min_dimension+options->border_width)%2;
+      border.left += rect.left;
+      border.top += rect.top;
 
       clockview_SetLineWidth(self, options->border_width);
       if (options->border_shape == circle) {
@@ -536,6 +586,170 @@ void clockview__Print(struct clockview *self, FILE *file, char *processor, char 
 
 
 
+/* ---- printing through a printdev (no window needed) ----
+   The face is drawn at a natural 200 x 200 pixel size (80 pixels per inch),
+   scaled down to fit and never up, from the same geometry as the screen
+   (HandGeometry, LabelGeometry, BorderGeometry).  The screen draws the hands
+   with XOR; here they are plain black strokes over the face.  The hands
+   show the time of printing: SOURCE_DATE_EPOCH when it is set (so printed
+   output can be reproduced exactly), else now. */
+
+#define ClockNatural	200
+#define DevPixelsPerInch   80.0
+
+/* The same hand positions the clock object gives the screen. */
+static void DevFaceTime(struct clock_time *face)
+{
+  time_t t;
+  struct tm *the_time;
+  char *e = getenv("SOURCE_DATE_EPOCH");
+
+  t = (e != NULL && *e != '\0') ? (time_t) strtol(e, NULL, 10) : time(NULL);
+  the_time = localtime(&t);
+  face->seconds = the_time->tm_sec;
+  face->minutes = the_time->tm_min + (the_time->tm_sec/12)/5.0;
+  face->hours = (the_time->tm_hour%12) + (the_time->tm_min/12)/5.0;
+}
+
+/* Pixel (y down, in the face) to points (y up) in a box logh high, k points per pixel. */
+#define DevX(px)	(k * ((double)(px) + 0.5))
+#define DevY(py)	(logh - k * ((double)(py) + 0.5))
+
+static void DevStroke(struct printdev *d, double k, double logh, double lw, long x1, long y1, long x2, long y2)
+{
+  printdev_SetLineWidth(d, (lw < 1.0 ? 1.0 : lw) * k);
+  printdev_MoveTo(d, DevX(x1), DevY(y1));
+  printdev_LineTo(d, DevX(x2), DevY(y2));
+  printdev_Stroke(d);
+}
+
+static void DevFace(struct clockview *self, struct printdev *d, double logh, double k)
+{
+  struct clock_options *options = clock_GetOptions((struct clock *) clockview_GetDataObject(self));
+  struct clock_time face;
+  struct rectangle border;
+  struct printfont *pf;
+  long W = ClockNatural, H = ClockNatural, min_dimension;
+  long x1, y1, x2, y2, size;
+  int i, n;
+
+  DevFaceTime(&face);
+  printdev_Save(d);
+  printdev_ClipRect(d, 0.0, logh - k * H, k * W, k * H);
+  printdev_SetRGB(d, 0.0, 0.0, 0.0);
+  printdev_SetDash(d, 0.0, 0.0);
+  min_dimension = BorderGeometry(W, H, options->border_width, &border);
+  if (options->border_width > 0) {
+    double bx = DevX(border.left), by = DevY(border.top + border.height);
+    double bw = k * border.width, bh = k * border.height;
+
+    printdev_SetLineWidth(d, options->border_width * k);
+    if (options->border_shape == circle)
+      printdev_Ellipse(d, bx, by, bw, bh);
+    else
+      printdev_Rect(d, bx, by, bw, bh);
+    printdev_Stroke(d);
+  }
+
+  n = options->minor_ticks;
+  for (i = 0; i < n; ++i)
+    if (HandGeometry(W, H, PI/2.0 - ((double)i)/((double)n)*2.0*PI, -1*options->tick_length, options->border_shape, &x1, &y1, &x2, &y2))
+      DevStroke(d, k, logh, 1.0, x1, y1, x2, y2);
+  n = options->major_ticks;
+  for (i = 0; i < n; ++i)
+    if (HandGeometry(W, H, PI/2.0 - ((double)i)/((double)n)*2.0*PI, -2*options->tick_length, options->border_shape, &x1, &y1, &x2, &y2))
+      DevStroke(d, k, logh, 1.0, x1, y1, x2, y2);
+
+  size = options->tick_length*min_dimension/(options->major_ticks?150:75);
+  n = options->num_labels;
+  pf = (n > 0 && size > 0) ? printfont_Lookup(options->fontfamily ? options->fontfamily : "andy", options->fontface & 3) : NULL;
+  if (pf != NULL) {
+    double pts = size * k;
+
+    printdev_SetFont(d, pf, pts);
+    for (i = 0; i < n; ++i)
+      if (options->labels[i] != NULL && LabelGeometry(W, H, PI/2.0 - ((double)i)/((double)n)*2.0*PI, -3*options->tick_length, options->border_shape, &x1, &y1)) {
+	long len = strlen(options->labels[i]);
+	double w = printfont_StringWidth(pf, options->labels[i], len, pts);
+	double base = DevY(y1) - (printfont_Ascent(pf, pts) - printfont_Descent(pf, pts)) / 2.0;
+
+	printdev_ShowText(d, DevX(x1) - w / 2.0, base, options->labels[i], len);
+      }
+  }
+
+  if (HandGeometry(W, H, HOURSTORADIANS(face.hours), options->hours_length, options->border_shape, &x1, &y1, &x2, &y2))
+    DevStroke(d, k, logh, (double) options->hours_width, x1, y1, x2, y2);
+  if (HandGeometry(W, H, MINUTESTORADIANS(face.minutes), options->minutes_length, options->border_shape, &x1, &y1, &x2, &y2))
+    DevStroke(d, k, logh, (double) options->minutes_width, x1, y1, x2, y2);
+  if (HandGeometry(W, H, MINUTESTORADIANS(face.seconds), options->seconds_length, options->border_shape, &x1, &y1, &x2, &y2))
+    DevStroke(d, k, logh, (double) options->seconds_width, x1, y1, x2, y2);
+  printdev_Restore(d);
+}
+
+void *clockview__GetDevPrintInterface(struct clockview *self, char *type)
+{
+  if (type != NULL && strcmp(type, "generic") == 0)
+    return((void *) self);
+  return(NULL);
+}
+
+/* natural size, scaled down (never up) to the width offered; no window needed */
+void clockview__DesiredPrintSize(struct clockview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+  double w = ClockNatural * 72.0 / DevPixelsPerInch;
+
+  /* As on the screen the clock takes all the width it is offered; the
+     square face is centred in it, natural size scaled down to fit. */
+  if (width > 0) {
+    *dw = width;
+    if (w > (double) width)
+      w = (double) width;
+  } else
+    *dw = (long)(w + 0.5);
+  *dh = (long)(w + 0.5);
+  if (*dw < 1) *dw = 1;
+  if (*dh < 1) *dh = 1;
+}
+
+/* The face is centred in its box, in points, y up. */
+void clockview__PrintDevRect(struct clockview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+  double w = ClockNatural * 72.0 / DevPixelsPerInch, s = 1.0;
+
+  if (logw <= 0 || logh <= 0) return;
+  if ((double) logw < w) s = (double) logw / w;
+  if ((double) logh < w * s) s = (double) logh / w;
+  printdev_Save(d);
+  printdev_Translate(d, ((double) logw - w * s) / 2.0, -((double) logh - w * s) / 2.0);
+  DevFace(self, d, (double) logh, s * 72.0 / DevPixelsPerInch);
+  printdev_Restore(d);
+}
+
+/* A document that is only a clock: one page, the face at the top left of
+   the margin box, scaled down when the box is smaller. */
+void clockview__PrintDevDoc(struct clockview *self, struct printdev *d, long pagew, long pageh)
+{
+  long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+  long marginh = (pageh >= 288) ? 72 : 0;
+  long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+  long w = (long)(ClockNatural * 72.0 / DevPixelsPerInch + 0.5);
+  double scale = 1.0, sy;
+
+  if (areaw <= 0 || areah <= 0) return;
+  if (w > areaw) scale = (double) areaw / (double) w;
+  sy = (double) areah / (double) w;
+  if (sy < scale) scale = sy;
+  if (!print_NewPage(print_UsualPageNumbering)) return;
+  printdev_Save(d);
+  printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+  printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - scale * (double) w);
+  if (scale < 1.0)
+    printdev_Scale(d, scale, scale);
+  clockview_PrintDevRect(self, d, w, w, NULL);
+  printdev_Restore(d);
+}
+
+
 void clockview__PostMenus(struct clockview *self, struct menulist *ml)
 {
 /*

@@ -1,0 +1,256 @@
+\begindata{text,30000}
+\textdsversion{12}
+\template{default}
+Every option a clock can have.
+
+circle-thin: \begindata{clock,30010}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 0, 1
+labels, 12, 0, Andy
+12
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+\enddata{clock,30010}
+\view{clockview,30010,30011,0,0} square-noborder: \begindata{clock,30020}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 0
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30020}
+\view{clockview,30020,30021,0,0} end of the pair.
+
+no-seconds: \begindata{clock,30030}
+Datastream version: 1
+hand lengths, 60, 80, 0
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 0, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30030}
+\view{clockview,30030,30031,0,0} no-labels: \begindata{clock,30040}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 2
+labels, 0, 0, Andy
+\enddata{clock,30040}
+\view{clockview,30040,30041,0,0} end of the pair.
+
+one-roman: \begindata{clock,30050}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 0, 2
+labels, 1, 0, Andy
+XII
+\enddata{clock,30050}
+\view{clockview,30050,30051,0,0} four-english: \begindata{clock,30060}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 4, 12
+border, 0, 2
+labels, 4, 0, Andy
+Twelve
+Three
+Six
+Nine
+\enddata{clock,30060}
+\view{clockview,30060,30061,0,0} end of the pair.
+
+twelve-roman: \begindata{clock,30070}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 2
+labels, 12, 0, Andy
+XII
+I
+II
+III
+IIII
+V
+VI
+VII
+VIII
+IX
+X
+XI
+\enddata{clock,30070}
+\view{clockview,30070,30071,0,0} ticks-none: \begindata{clock,30080}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 0, 0
+border, 0, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30080}
+\view{clockview,30080,30081,0,0} end of the pair.
+
+ticks-1-4: \begindata{clock,30090}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 1, 4
+border, 1, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30090}
+\view{clockview,30090,30091,0,0} ticks-4-12: \begindata{clock,30100}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 4, 12
+border, 0, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30100}
+\view{clockview,30100,30101,0,0} end of the pair.
+
+ticks-long: \begindata{clock,30110}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 10, 12, 60
+border, 0, 2
+labels, 12, 0, Andy
+12
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+\enddata{clock,30110}
+\view{clockview,30110,30111,0,0} ticks-zero-length: \begindata{clock,30120}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 0, 12, 60
+border, 0, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30120}
+\view{clockview,30120,30121,0,0} end of the pair.
+
+sans-bold: \begindata{clock,30130}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 2
+labels, 12, 1, andysans
+12
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+\enddata{clock,30130}
+\view{clockview,30130,30131,0,0} type-italic: \begindata{clock,30140}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 4, 12
+border, 0, 2
+labels, 4, 2, andytype
+Twelve
+Three
+Six
+Nine
+\enddata{clock,30140}
+\view{clockview,30140,30141,0,0} end of the pair.
+
+radial-thick: \begindata{clock,30150}
+Datastream version: 1
+hand lengths, 50, 70, 100
+hand widths, 8, 4, 2
+ticks, 5, 12, 60
+border, 0, 6
+labels, 12, 0, Andy
+12
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+\enddata{clock,30150}
+\view{clockview,30150,30151,0,0} square-tail: \begindata{clock,30160}
+Datastream version: 1
+hand lengths, 60, 80, -40
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 3
+labels, 12, 0, Andy
+Twelve
+One
+Two
+Three
+Four
+Five
+Six
+Seven
+Eight
+Nine
+Ten
+Eleven
+\enddata{clock,30160}
+\view{clockview,30160,30161,0,0} end of the pair.
+
+The end of the clocks.
+\enddata{text,30000}

@@ -1,0 +1,66 @@
+\begindata{text,30500}
+\textdsversion{12}
+\template{default}
+Before the clock.
+
+Here's a clock:
+
+\begindata{clock,30510}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30510}
+\view{clockview,30510,30511,0,0}
+and text after it, and a clock in the middle of a line\begindata{clock,30520}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 0, 2
+labels, 12, 1, andysans
+12
+1
+2
+3
+4
+5
+6
+7
+8
+9
+10
+11
+\enddata{clock,30520}
+\view{clockview,30520,30521,0,0} with more text after it.
+
+A clock in a table cell narrower than the clock:
+
+\begindata{table,30530}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{clock,30531}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 0, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,30531}
+	| 'beside	| 
+-	-	-	
+\enddata{table,30530}
+\view{spread,30530,30532,0,0} and text after the table.
+
+The end of the clocks.
+\enddata{text,30500}

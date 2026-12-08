@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -31,6 +31,7 @@ expected_pages() {
 	notes) echo 6 ;;
 	inset-note-split) echo 2 ;;
 	inset-calc) echo 2 ;;
+	inset-clock-all) echo 6 ;;
 	inset-chart) echo 5 ;;
 	inset-chart-types) echo 7 ;;
 	inset-chart-areas) echo 6 ;;
@@ -148,6 +149,23 @@ steps() {
 	calc-doc) echo "calc-doc.ez (only a calculator: ez opens a calculator window; 1 page,"
 	    echo "  the calculator at the top left, display 1234.5)"
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-clock) echo "inset-clock.ez (1 page: three clocks, each as the window shows it except that the hands show"
+	    echo "  the time you print, in black, not XOR: a square one with 2 px border, 12 and 60 ticks, labels"
+	    echo "  12 3 6 9; a round one in the middle of a line with 12 bold sans labels; a round one in a table"
+	    echo "  cell, scaled down to fit the cell)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	clock-doc) echo "clock-doc.ez (only a clock: ez opens a clock window; 1 page, the clock at the top left of"
+	    echo "  the margin box, 2.5 inches square, hands at the time you print)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-clock-all) echo "inset-clock-all.ez (6 pages: sixteen clocks, each centred in the line below its caption, one for each option the clock menus and the data have:"
+	    echo "  circle or square, border none/1/2/3/6 px, no/1/4/12 labels in Arabic, Roman or English,"
+	    echo "  tick sets none, 1/4, 4/12, 12/60, long ticks, zero tick length (no ticks and no labels), no second"
+	    echo "  hand, radial and floating-tick second hands, bold sans and italic typewriter label fonts)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	clock-long) echo "clock-long.ez (1 page: two clocks. First square with hands longer than the face (150, 130)"
+	    echo "  and a second-hand tail of -150: the hands run out to the box and are cut at it. Second round with"
+	    echo "  negative hand lengths: the hands start at the rim and point inward)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
 	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
 	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"
 	    echo "  white boxes with drop shadows.  Click Mom in the window first and File > Print again:"
