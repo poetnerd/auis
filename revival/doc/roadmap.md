@@ -161,12 +161,26 @@ being front-loaded here.
   depending on uninitialised heap (see
   `claude-history/print-phase4-note-REPORT.md`,
   `print-justify-flake-REPORT.md`).
+- **Done:** phase 4, clock (2026-12-08): the analog face as on screen
+  (border, ticks, labels, hands; time from `SOURCE_DATE_EPOCH` when set),
+  sized by the screen's rule (all the width offered, face centred).
+  Fixed on the way: a font set by an inset in a table cell leaked into
+  the cell text after it (`table/print.c`), and `check-cover.py`'s gray
+  reader failed on Ghostscript's PGM comment, so its edge-ink checks had
+  measured nothing (see `claude-history/print-phase4-clock-REPORT.md`).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: clock; timeoday and writestamp; pushbutton and
+  7.2), in this order: timeoday and writestamp; pushbutton and
   link; fad; the containers (lset, cel, page, ness, then layout and
   box); sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
+- **After all target insets print:** inline inset layout in `txtvps.c`.
+  The print layout offers an inline inset the whole column width
+  (`MeasureView`) where the screen offers the rest of the line, so a
+  flexible-width inset (clock, text inset) drops below its caption
+  instead of sitting beside it; and a line that starts right after an
+  inset begins with a space. Long-standing and disruptive (moves many
+  goldens), so deferred until the insets are done.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
