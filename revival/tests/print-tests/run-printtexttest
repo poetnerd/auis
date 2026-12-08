@@ -1,13 +1,26 @@
 #!/bin/sh
 # Prints the text fixtures and a few help files through the real print
 # path (textview PrintDevDoc) to PDF and PostScript, then checks the
-# results with Ghostscript.  Usage: run-printtexttest outdir
-# Nothing is sent to a printer.  Needs the installed printdev, print,
-# text and textview .do files and src/atk/printdev/printtexttest.test.
+# results with Ghostscript.
+# Usage: run-printtexttest [--compare | --bless] outdir
+#   --compare  after the checks pass, compare every PDF with its golden
+#              copy in golden/pdf/ and list any that differ, are new, or
+#              are missing (exit 1 if any do).  A difference means "look
+#              at this page", not necessarily a failure.
+#   --bless    after the checks pass, make this run's PDFs the golden
+#              copies (after a deliberate change; review them first).
+# The PDFs are byte-for-byte reproducible because SOURCE_DATE_EPOCH is
+# fixed below.  Nothing is sent to a printer.  Needs the installed
+# printdev, print, text and textview .do files and
+# src/atk/printdev/printtexttest.test.
 set -e
 here=$(cd "$(dirname "$0")" && pwd)
 root=$(cd "$here/../../.." && pwd)
-out=${1:?usage: run-printtexttest outdir}
+golden_mode=
+case "${1:-}" in
+    --compare|--bless) golden_mode=${1#--}; shift ;;
+esac
+out=${1:?usage: run-printtexttest [--compare | --bless] outdir}
 mkdir -p "$out"
 ANDREWDIR=$root/build
 export ANDREWDIR
@@ -42,3 +55,25 @@ mkdir -p "$out/repeat"
 echo "--- driver stderr:"; cat "$out/driver.stderr"
 stems="notes-open roundtrip plain styles script pages skip empty notes notes-endnotes anchors pagenum hdrftr title ez text ezstyle fnote figure eq prefs zip raster table setup msgs ezscan headertxt note psinset stroffet inset-raster inset-wide inset-text inset-move inset-tall inset-mixed inset-image inset-fig inset-fig-all inset-zip inset-zip-more inset-calc calc-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas inset-table inset-table-all inset-table-cells eq-inline eq-all eq-bottom eq-doc eq-wide contents contents-numbered contents-titlehdr testing render_test piano_isolated keymap happybday xmas README linkins circpi clock gemacsdf layout mkbrowse pshbttn timeday wrtstmp"
 python3 -I "$here/check-text.py" "$out" $stems tree-styles eq-headless eq-repeat
+
+# Golden PDFs (only reached when the checks above passed).
+golden="$here/golden/pdf"
+if [ "$golden_mode" = bless ]; then
+    mkdir -p "$golden"
+    cp "$out"/*.pdf "$golden"/
+    echo "--- blessed $(ls "$out"/*.pdf | wc -l | tr -d ' ') PDFs into golden/pdf"
+elif [ "$golden_mode" = compare ]; then
+    differ=0
+    for f in "$out"/*.pdf; do
+        n=$(basename "$f")
+        if [ ! -f "$golden/$n" ]; then echo "NEW      $n"; differ=1
+        elif ! cmp -s "$f" "$golden/$n"; then echo "DIFFERS  $n"; differ=1
+        fi
+    done
+    for g in "$golden"/*.pdf; do
+        [ -f "$out/$(basename "$g")" ] || { echo "MISSING  $(basename "$g")"; differ=1; }
+    done
+    if [ $differ = 0 ]; then echo "--- every PDF matches its golden copy"
+    else echo "--- some PDFs differ from golden/pdf: review those pages; if the change is intended, rerun with --bless"; exit 1
+    fi
+fi
