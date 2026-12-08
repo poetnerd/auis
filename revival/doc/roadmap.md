@@ -134,7 +134,8 @@ being front-loaded here.
   `printdev` mode (`aptv_PrintDevFit` and every `Print*` primitive), and
   `calcv` prints through it; two old calc crashes fixed (a stored value
   overflowing `operand_1`, and `Operator()`'s overlapping `sprintf`),
-  also on trunk. `fad` is now the test placeholder inset (see
+  also on trunk. `fad` was briefly the test placeholder inset; the dedicated
+  `noprint` inset (`src/atk/printdev/`, never printable) replaces it (see
   `claude-history/print-phase4-calc-REPORT.md`). tree, org and chart can
   use the aptv layer; each still needs its view methods, and titles and
   legends need sizes from font metrics rather than a drawable.
