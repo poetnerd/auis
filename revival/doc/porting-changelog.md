@@ -2772,3 +2772,30 @@ operation in `Operator`); all three now use a bounded `snprintf`. And
 Expression, ...)`, reading its own destination; it now appends at
 `strlen(Expression)`. Found by the PDF printing work's calc fixtures on
 the `postscript` branch.
+
+### 2026-12-08 — Bugs found by the PDF printing work, ported to trunk
+
+Fixed on the `postscript` branch while making insets print, and ported
+here (see `claude-history/print-bugs-port-REPORT.md`):
+- `atk/apt/tree/treev.c`: `treev__SetTreeAttribute` and
+  `treev__TreeAttribute` handle `treev_nodewidth` and `treev_nodeheight`.
+- `atk/chart/chartobj.c`: `Print_Left_Scale` guards a zero `ScaleTick`,
+  initialises `value`, and prints the last tick; `Draw_Left_Scale`
+  initialises `value`.
+- `atk/chart/chartpie.c`: `Show_Pie_Chart` initialises `height`, orders
+  the `start_degree` arithmetic, guards a zero sum; `Compute_Pie_Points`
+  guards a zero sum.
+- `atk/ezprint/ezprinta.c`: `break` after `-F`; `snprintf` for `-n`;
+  `int ezprintapp__Run`. (The NULL check on an unloadable class is
+  described in the 2026-12-03 `hlptext` entry.)
+- `atk/support/print.c`: `print__ProcessView` passes `(char *) NULL` to
+  `execlp` and calls `_exit(127)`; `print__LookUpColor` searches the
+  usual `rgb.txt` locations.
+- `atk/createinset/null/`: `%ld` for `long` coordinates, prototypes,
+  `ComputeArea` guards a NULL interaction manager.
+
+Not ported: the `chartdot`/`chartlin` negative-value offsets (the
+branch's fix depends on its headless chart layout; trunk's troff print
+path lacks it) and the branch's wider `print.c` hardening, which is
+interleaved with the PDF job code and is being redone for trunk
+separately.

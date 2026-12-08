@@ -1289,6 +1289,37 @@ read from, one of the overlapping-copy errors that modern libraries
 catch and abort on. Both turned up while writing test documents for PDF
 printing, and both are fixed with bounded copies.
 
+**A missing `break` in `ezprint` (2026-12-08).** `ezprint`'s option
+parser handled `-F` (endnotes) and then fell through into the `-c`
+case, so any `-F` setting overwrote the table-of-contents option with
+the endnotes argument. Nobody used the two together, so nothing ever
+looked wrong.
+
+**Tree attributes the tree never accepted (2026-12-08).** The tree view
+declares `NodeWidth` and `NodeHeight` attributes, and its layout code
+reads them, but the routines that set and report attributes had no case
+for either. Setting one printed "Unrecognized Attribute" and was
+ignored. Nothing in the tree ever set them, so it went unseen until the
+PDF printing work tested every tree style.
+
+**Charts with nothing in them (2026-12-08).** The chart's printed scale
+divided by the tick spacing, which is zero for an empty chart, and
+stopped one tick short of the screen's last label; the screen's own
+scale read an uninitialised value in the same case. A pie chart whose
+values summed to zero divided by zero for every angle and percentage,
+and its print code passed `current_degree` and `current_degree +=
+degrees` as two arguments of one call, an order C leaves undefined.
+Empty and all-zero charts were rare enough that none of it showed.
+
+**A print child that flushed its parent's buffers (2026-12-08).**
+`print.c` ended its `execlp` argument list with a plain `0` where a
+pointer is required, a hazard for variadic calls on arm64, and when the
+`exec` failed, its forked child called `exit(0)`, which flushes the
+stdio buffers it inherited from the parent and so can print the
+parent's pending output twice. It now passes `(char *) NULL` and calls
+`_exit(127)`. The same file looked for `rgb.txt` only under the X
+installation directory, so on XQuartz every named colour printed black.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
@@ -1443,6 +1474,13 @@ old code. It does not belong to this family mechanically, but the
 underlying lesson is the same: 1990s code that hard-assumed a fixed width
 is fragile against any later link in the toolchain — compiler, processor,
 or code generator — making a different, reasonable-at-the-time choice.
+
+The `createinset/null` inset template, the skeleton the documentation
+gives programmers to copy when writing a new inset, read and wrote its
+coordinates with `%d` against `long` variables, another instance of the
+format-width bug above. It isn't part of the build, so no compiler had
+looked at it under the tree's current flags. It is fixed, and now
+compiles cleanly, so a new inset copied from it starts out correct.
 
 ## Migrating to ANSI C
 
