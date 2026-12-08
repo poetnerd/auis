@@ -248,6 +248,7 @@ e_scr	: e_thing
 	| e_thing Y_SUP e_group				{$$=x("$1 $2 <$3>",&$0);}
 	| e_thing Y_SUP e_group Y_SUB e_group		{$$=x("$1 $4 <$5> $2 <$3>",&$0);}
 	| e_thing Y_SUB e_group Y_SUP e_group		{$$=x("$1 $2 <$3> $4 <$5>",&$0);}
+	| e_thing Y_SUP e_group Y_SUP e_group		{$$=x("{$1 $2 <$3>} $4 <$5>",&$0);}
 	;
 
 e_accs	: e_acc
@@ -310,7 +311,8 @@ long w;
     eqptr = self;
     which = w;
     posn = -1;
-    if (!parser_Parse(p, yylex, NULL));
+    value.s = NULL;
+    if (!parser_Parse(p, yylex, NULL))
         print(file, value);
     fflush(file);
  
@@ -435,7 +437,8 @@ char *s;
     int i;
     fprintf(stderr, "eqparse %s:%s\n", sevname, s);
     if (posn>=1) {
-        for (i=posn-1; !eq_Access(eqptr, i)->has_hot_spot; i++);
+        struct formula *f;
+        for (i=posn-1; (f = eq_Access(eqptr, i)) != NULL && !f->has_hot_spot; i++);
 /*      eq_SetDot(eqptr, i, 0); */ /* does this ever get called? */
     } else {
         fprintf(stderr, "totally malformed\n");
