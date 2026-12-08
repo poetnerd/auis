@@ -38,6 +38,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <util.h>
 
 #include <signal.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/wait.h>
 #include <sys/stat.h>
 #include <sys/resource.h>
 #include <view.ih>
@@ -47,14 +51,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <print.eh>
 static int ColorHash(char *key);
 static boolean ParseHexColor(char *colbuffer, double *rval, double *gval, double *bval);
-static int insert(char *src, char *c);
 static long mystrtol16(char *p, char **pp);
-static void normalize(char *s);
-static char * shove(char *dest, char *search, char *src);
 
 extern char *XBaseDir(char *str);
 
-static void SetPrinterType(char *printertype);
+static void SetPrinterType(char *printertype, size_t ptsize);
 
 /* The following defaults are used by the print software */
 #define print_INDEXTROFF 42424 /*   produce troff index */
@@ -182,102 +183,189 @@ static long mystrtol16(char *p, char **pp)
     return result;
 }
 
-static int insert(char *src, char *c)
-{   /* inserts string src into the begining of string c , assumes enough space */
-    char *p,*enddest;
-    enddest = c + strlen(c);
-    p = enddest + strlen(src);
-    while(enddest >= c) *p-- = *enddest-- ;
-    for(p = src; *p != '\0';p++)
-	*c++ = *p;
+/* Bounded string helpers.  AppendStr and InsertStr return 0 on success and
+   -1 if the result would not fit in size bytes (the buffer is then left
+   unchanged). */
+static int AppendStr(char *buf, size_t size, char *s)
+{
+    size_t l = strlen(buf), n = strlen(s);
+    if (l + n + 1 > size) return -1;
+    memcpy(buf + l, s, n + 1);
+    return 0;
 }
-static char * shove(char *dest, char *search, char *src)
-{   /* shove the string src into dest after the string search */
+
+static int InsertStr(char *buf, size_t size, char *pos, char *src)
+{   /* inserts src at pos, which must lie inside buf */
+    size_t l = strlen(buf), n = strlen(src);
+    if (l + n + 1 > size) return -1;
+    memmove(pos + n, pos, strlen(pos) + 1);
+    memcpy(pos, src, n);
+    return 0;
+}
+
+/* Copies fmt to dst, replacing each "%s" with arg and "%%" with "%".  Any
+   other '%' sequence is copied literally.  Returns -1 on overflow. */
+static int ExpandFormat(char *dst, size_t size, char *fmt, char *arg)
+{
+    size_t n = 0, alen = strlen(arg);
+    while (*fmt) {
+	if (fmt[0] == '%' && fmt[1] == 's') {
+	    if (n + alen + 1 > size) return -1;
+	    memcpy(dst + n, arg, alen);
+	    n += alen;
+	    fmt += 2;
+	}
+	else if (fmt[0] == '%' && fmt[1] == '%') {
+	    if (n + 2 > size) return -1;
+	    dst[n++] = '%';
+	    fmt += 2;
+	}
+	else {
+	    if (n + 2 > size) return -1;
+	    dst[n++] = *fmt++;
+	}
+    }
+    dst[n] = '\0';
+    return 0;
+}
+
+/* Keeps [A-Za-z0-9._-]; every other byte becomes '_'.  Truncates to size-1. */
+static void SanitizeName(char *dst, size_t size, char *src)
+{
+    size_t n = 0;
+    for (; *src && n + 1 < size; src++) {
+	unsigned char c = (unsigned char) *src;
+	dst[n++] = (isalnum(c) || c == '.' || c == '_' || c == '-') ? c : '_';
+    }
+    dst[n] = '\0';
+}
+
+static char * shove(char *dest, size_t size, char *search, char *src)
+{   /* shove the string src into dest after the string search; NULL if
+       search is absent or the result would not fit */
     int searchlen;
     searchlen = strlen(search);
     while(*dest){
 	if(*dest == *search && strncmp(dest,search,searchlen) == 0){
-	    insert(src,dest + searchlen);
+	    /* size is the room from dest onward */
+	    if (InsertStr(dest, size, dest + searchlen, src) != 0) return NULL;
 	    return(dest);
 	}
 	dest++;
+	size--;
     }
     return NULL;
 }
-static void normalize(char *s)
+
+/* Runs "sh -c cmd".  If detach is true the command runs in a background
+   process group with stdio on /dev/null and is started through a double
+   fork, so it is never left as a zombie and no other child of this process
+   is waited for.  Otherwise the command runs with inherited stdio and this
+   call waits for that one child and returns its failure as -1. */
+static int RunShell(char *cmd, boolean detach)
 {
-    register char *c;
-    for(c = s + strlen(s) - 1; c >= s; c--){
-	if(!isalnum(*c)){
-	    insert("\\",c);
+    char *argv[4];
+    int st;
+    pid_t pid, pid2;
+
+    argv[0] = "sh";
+    argv[1] = "-c";
+    argv[2] = cmd;
+    argv[3] = NULL;
+
+    pid = fork();
+    if (pid < 0) return -1;
+    if (pid == 0) {
+	if (detach) {
+	    pid2 = fork();
+	    if (pid2 < 0) _exit(1);
+	    if (pid2 > 0) _exit(0);
+	    {
+		int fd;
+		int numfds = getdtablesize();
+
+		close(0);
+		open("/dev/null", 2);
+		dup2(0, 1);
+		for (fd = 3; fd < numfds; fd++)
+		    close(fd);
+		NEWPGRP();
+#if !SY_AIX221
+		setpriority(PRIO_PGRP, getpid(), 10);
+#endif /* #ifndef AIX */
+	    }
 	}
+	execv("/bin/sh", argv);
+	_exit(127);
     }
+    while (waitpid(pid, &st, 0) < 0) {
+	if (errno != EINTR) return -1;
+    }
+    if (detach) return 0;
+    return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
 }
 int print__ProcessView(struct classheader *classID, struct view *v, int print, int dofork, char *DocumentName, char *prarg)
 {
     /*  Mostly Gosling Code from PrintDoc in BE 1's BasicIO.c */
-    char    PrintCommandFormat[400];
-    char    PrintCommand[600];
-    char    tname[400],tmpname[400];
-    char dviname[400];
-    static int  seq = 1;
+    char    PrintCommandFormat[2048];
+    char    PrintCommand[4096];
+    char    tname[2048];
+    char    tmpname[512];
+    char    base[128];
+    char    dname[256];
     char   *p,*pp;
     char   *q;
-    char    dname[400];
-    char   *dnameptr;
     FILE  *outf;
     char pt[128] ;
-    struct stat buf;
-/*     boolean indexonly = FALSE; */
+    int fd;
+    size_t n;
     if(environ_Get("troffpostprocessor"))
 	environ_Delete("troffpostprocessor");
-    SetPrinterType(pt);
+    SetPrinterType(pt, sizeof(pt));
     if(print == print_PRINTPOSTSCRIPT && strcmp(pt,"psc") != 0 && strcmp(pt,"postscript") != 0){
 	return (-1);
     }
-    if (DocumentName == NULL || *DocumentName == '\0') {
-	sprintf(dname, "%d", getpid());
-    }
-    else {
+    base[0] = '\0';
+    if (DocumentName != NULL && *DocumentName != '\0') {
 	p = rindex(DocumentName, '/');
 	p = (p == 0) ? DocumentName
 	    : p + 1;
-	strcpy(dname, p);
+	SanitizeName(base, 101, p);
     }
-    dnameptr = &dname[strlen(dname)];
-    sprintf(tmpname, "/tmp/%s.n", dname);
+    if (base[0] == '\0')
+	sprintf(base, "%ld", (long) getpid());
 
-    while (1)  {
-	while (stat(tmpname, &buf) == 0) {
-	    sprintf(dnameptr, ".%d", seq++);
-	    sprintf(tmpname, "/tmp/%s.n", dname);
-	}
-	sprintf(dviname, "/tmp/%s.dvi", dname);
-	if (stat(dviname, &buf)/*  && errno == ENOENT */) break;
-	sprintf(dnameptr, ".%d", seq++);
-	sprintf(tmpname, "/tmp/%s.n", dname);
+    /* Create the intermediate file securely; the unique base name derived
+       from it is what the "%s" in the configured commands expands to. */
+    snprintf(tmpname, sizeof(tmpname), "/tmp/%s.XXXXXX.n", base);
+    if ((fd = mkstemps(tmpname, 2)) < 0) return(-1);
+    if ((outf = fdopen(fd, "w")) == 0) {
+	close(fd);
+	unlink(tmpname);
+	return(-1);
     }
-    if((outf = fopen(tmpname,"w")) == 0) return(-1);
+    n = strlen(tmpname + 5) - 2;
+    memcpy(dname, tmpname + 5, n);
+    dname[n] = '\0';
+
     if(print == print_PRINTPOSTSCRIPT)
 	view_Print(v,outf,"PostScript","PostScript",1);
-    else 
+    else
 	view_Print(v,outf,"troff","PostScript",1);
     fclose(outf);
-    strcpy(PrintCommandFormat, print_formatcommand);
+    PrintCommandFormat[0] = '\0';
+    if (AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), print_formatcommand) != 0)
+	goto overflow;
     if((q = environ_Get("TroffArgs")) != NULL){
-	if(q[strlen(q) - 1] != ' '){
-	    strcpy(PrintCommand,q);
-	    strcat(PrintCommand," ");
+	if(*q != '\0' && q[strlen(q) - 1] != ' '){
+	    if (snprintf(PrintCommand, sizeof(PrintCommand), "%s ", q) >= (int) sizeof(PrintCommand))
+		goto overflow;
 	    q = PrintCommand;
 	}
-	shove(PrintCommandFormat,"troff ",q);
-#if DEBUG
-puts(" after shove troff: ");
-puts(PrintCommandFormat);
-fflush(stdout);
-#endif /* DEBUG */
+	if (shove(PrintCommandFormat,sizeof(PrintCommandFormat),"troff ",q) == NULL && strstr(PrintCommandFormat, "troff ") != NULL)
+	    goto overflow;
     }
-    
+
     if(print == print_INDEXTROFF || (q = environ_Get("IndexOnly")) != NULL){
 	/* Set up troff so it only produces the error output,
 	 this containts the indexinformation which is them piped through
@@ -285,7 +373,7 @@ fflush(stdout);
 	 another troff process whose output ends up back in the pipe
 	 set up by this command */
 /*	indexonly = TRUE; */
-	if(shove(PrintCommandFormat,"troff ","-z ") == NULL){
+	if(shove(PrintCommandFormat,sizeof(PrintCommandFormat),"troff ","-z ") == NULL){
 	    fprintf(stderr,"Can't process index without troff\n");
 	    fflush(stderr);
 	}
@@ -293,52 +381,51 @@ fflush(stdout);
 	    q = rindex(PrintCommandFormat,'|');
 	    if(q != NULL){
 		if(print == print_INDEXTROFF){
-		    strcpy(q,DIVERTPLAINTROFF);
+		    *q = '\0';
+		    if (AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), DIVERTPLAINTROFF) != 0)
+			goto overflow;
 		}
 		else {
-		    insert(DIVERTPRINTTROFF,q);
+		    if (InsertStr(PrintCommandFormat, sizeof(PrintCommandFormat), q, DIVERTPRINTTROFF) != 0)
+			goto overflow;
 		}
 	    }
 	}
     }
     else if((q = environ_Get("troffpostprocessor")) != NULL){
-	char pbuf[2048],*ppp,fbuf[1024];
-	sprintf(fbuf,print_formatcommand,dname, dname, dname, dname, dname);
+	char pbuf[4096],*ppp,fbuf[2048];
+	if (ExpandFormat(fbuf,sizeof(fbuf),print_formatcommand,dname) != 0)
+	    goto overflow;
 	for(ppp = fbuf + strlen(fbuf); ppp > fbuf; ppp--)
 	      if(*ppp == '|') {*ppp = '\0'; break;}
-	if(shove(fbuf,"troff ","-z ") == NULL){
+	if(shove(fbuf,sizeof(fbuf),"troff ","-z ") == NULL){
 	    fprintf(stderr,"Can't process cross references without troff\n");
 	    fflush(stderr);
 	}
 	else {
-	    sprintf(pbuf,"%s %s \"%s\"",q,tmpname,fbuf);
+	    if (snprintf(pbuf,sizeof(pbuf),"%s %s \"%s\"",q,tmpname,fbuf) >= (int) sizeof(pbuf))
+		goto overflow;
 	    system(pbuf);
 	}
     }
-    normalize(dname); /* This uses backslashes to quote all of the 
-			non-alphanumeric characters in dname so the strings
-			used for printing don't get confuse the shell.
-                                          Instances of tmpname below get quoted with double
-                                          quotes for the same reason */
-    p = &PrintCommandFormat[strlen(PrintCommandFormat)];
+    /* dname holds only [A-Za-z0-9._-], so it needs no shell quoting. */
     if(print == print_INDEXTROFF){
-/*	strcpy(p,print_printcommand); ?????????????????????????????*/
-    }	
-    else switch(print){	
+    }
+    else switch(print){
 	case print_PREVIEWTROFF:
 	    /* Preview Command */
 	    q = (char *) environ_GetProfile("previewcommand");
 	    if (q == 0){
+		n = snprintf(tname,sizeof(tname),"%s",print_previewcommand);
+		if (n >= sizeof(tname)) goto overflow;
 		q = tname;
-		if(dofork)
-		    sprintf(q,"%s;rm \"%s\"",print_previewcommand,tmpname);
-		else
-		    strcpy(q,print_previewcommand);
 	    }
-	    strcpy(p, q);
+	    if (AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), q) != 0)
+		goto overflow;
 	    break;
 	case print_PREVIEWPOSTSCRIPT:
 	    /* unimplemented */
+	    unlink(tmpname);
 	    return -1;
 	case print_PRINTTROFF:
 	case print_PRINTPOSTSCRIPT:
@@ -349,46 +436,36 @@ fflush(stdout);
 	    if (q == 0){
 		pp =  (print == print_PRINTPOSTSCRIPT) ? print_pscprintcommand : print_printcommand ;
 		if(prarg == NULL || *prarg == '\0'){
-		    q = tname;
-		    if(dofork)
-			sprintf(q,"%s;rm \"%s\"",pp,tmpname);
-		    else
-			strcpy(q,pp);
+		    n = snprintf(tname,sizeof(tname),"%s",pp);
 		}
 		else {
-		    q = tname;
 		    if(dofork)
-			sprintf(q,"%s %s; rm \"%s\"",pp,prarg,tmpname);
+			n = snprintf(tname,sizeof(tname),"%s %s",pp,prarg);
 		    else
-			sprintf(q,"%s \"%s\"",pp,prarg);
+			n = snprintf(tname,sizeof(tname),"%s \"%s\"",pp,prarg);
 		}
+		if (n >= sizeof(tname)) goto overflow;
+		q = tname;
 	    }
-	    strcpy(p, q);
+	    if (AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), q) != 0)
+		goto overflow;
 	    break;
     }
-    sprintf(PrintCommand, PrintCommandFormat, dname, dname, dname, dname, dname);
-#if DEBUG
-puts(" after sprintf(PrintCommand: ");
-puts(PrintCommand);
-fflush(stdout);
-#endif /*DEBUG */
+    if (dofork && print != print_INDEXTROFF) {
+	/* A forked job owns the temp file whatever the command's origin
+	   (config default or profile), so it always removes it.  tmpname
+	   holds only [A-Za-z0-9._/-]. */
+	if (AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), "; rm -f \"") != 0 ||
+	    AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), tmpname) != 0 ||
+	    AppendStr(PrintCommandFormat, sizeof(PrintCommandFormat), "\"") != 0)
+	    goto overflow;
+    }
+    if (ExpandFormat(PrintCommand, sizeof(PrintCommand), PrintCommandFormat, dname) != 0)
+	goto overflow;
     if (dofork) {
-	while (wait(0) > 0);
-	if (osi_vfork() == 0) {
-	    int fd;
-	    int numfds = getdtablesize();
-
-	    close(0);
-	    open("/dev/null", 2);
-	    dup2(0, 1);
-	    for (fd = 3; fd < numfds; fd++)
-		close(fd);
-	    NEWPGRP();
-#if !SY_AIX221
-	    setpriority(PRIO_PGRP, getpid(), 10);
-#endif /* #ifndef AIX */
-	    execlp("/bin/sh", "sh", "-c", PrintCommand, (char *) NULL);
-	    _exit(127);
+	if (RunShell(PrintCommand, TRUE) != 0) {
+	    unlink(tmpname);
+	    return(-1);
 	}
     }
     else  {
@@ -417,35 +494,37 @@ fflush(stdout);
 	unlink(tmpname);
     }
     return(0);
+overflow:
+    fprintf(stderr, "Print command is too long; print request abandoned.\n");
+    unlink(tmpname);
+    return(-1);
 }
 
-static void SetPrinterType(char *printertype)
+static void SetPrinterType(char *printertype, size_t ptsize)
  {
     char   *RealSpoolDir = NULL;
     static char TempSpoolDir[1000];
+    static char SpoolPathBuf[1000];
+    char typefile[1100];
     struct stat buf;
     char *cp;
-    char currentprinter[100];
+    char currentprinter[256];
     char *SpoolPath = print_spoolpath;
     char *str;
 
     cp = (char *) environ_Get("LPDEST");
     if (cp == NULL)
   	cp = (char *) environ_Get("PRINTER");
-#if DEBUG
-puts(" after environ_Get(Printer): ");
-puts(cp);
-fflush(stdout);
-#endif /* DEBUG */
     if (cp == NULL)
         cp = environ_GetProfile("print.printer");
     if (cp == NULL)
         cp = environ_GetProfile("print.spooldir");
-    strcpy(currentprinter, (cp) ? cp : print_spooldir);
-    
+    snprintf(currentprinter, sizeof(currentprinter), "%s", (cp) ? cp : print_spooldir);
+
     str = environ_GetProfile("print.spoolpath");
     if (str)  {
-	SpoolPath = (char *) strcpy(malloc(strlen(str) + 1), str);
+	snprintf(SpoolPathBuf, sizeof(SpoolPathBuf), "%s", str);
+	SpoolPath = SpoolPathBuf;
     }
     
     if (index(currentprinter, '/') != 0) {
@@ -458,20 +537,23 @@ fflush(stdout);
     
 	char   *p;
 	char   *r;
+	size_t plen = strlen(currentprinter);
 
 	r = TempSpoolDir;
 	p = SpoolPath;
 	while (1) {
 	    if (*p == '\0' || *p == ':') {
 		if (r != TempSpoolDir) {
-		    *r++ = '/';
-		    strcpy(r, currentprinter);
-		    if (stat(TempSpoolDir, &buf) == 0) {
-		    
-		     /* Found a spool directory */
-		    
-			RealSpoolDir = TempSpoolDir;
-			break;
+		    if ((r - TempSpoolDir) + 1 + plen + 1 <= sizeof(TempSpoolDir)) {
+			*r++ = '/';
+			strcpy(r, currentprinter);
+			if (stat(TempSpoolDir, &buf) == 0) {
+
+			 /* Found a spool directory */
+
+			    RealSpoolDir = TempSpoolDir;
+			    break;
+			}
 		    }
 		    r = TempSpoolDir;
 		}
@@ -480,7 +562,8 @@ fflush(stdout);
 	    }
 	    else
 		if (r != TempSpoolDir || *p != ' ') {
-		    *r++ = *p;
+		    if ((size_t)(r - TempSpoolDir) < sizeof(TempSpoolDir) - 1)
+			*r++ = *p;
 		}
 	    p++;
 	}
@@ -488,26 +571,30 @@ fflush(stdout);
 
     if (RealSpoolDir) {
 	FILE *tfile;
+	char line[256];
+	char *t;
 
-	strcat(RealSpoolDir, "/.PrinterType");
-	if ((tfile = fopen(RealSpoolDir, "r")))  {
-	    fscanf(tfile, "%s", printertype);
+	snprintf(typefile, sizeof(typefile), "%s/.PrinterType", RealSpoolDir);
+	if ((tfile = fopen(typefile, "r")))  {
+	    t = fgets(line, sizeof(line), tfile);
 	    fclose (tfile);
-	    environ_Put("PRINTERTYPE", printertype);
-	    return;
+	    if (t != NULL) {
+		while (*t == ' ' || *t == '\t') t++;
+		{
+		    char *e = t;
+		    while (*e && *e != ' ' && *e != '\t' && *e != '\n' && *e != '\r') e++;
+		    *e = '\0';
+		}
+		if (*t != '\0' && strlen(t) < ptsize) {
+		    strcpy(printertype, t);
+		    environ_Put("PRINTERTYPE", printertype);
+		    return;
+		}
+	    }
 	}
-	else
-	    environ_Put("PRINTERTYPE", print_printertype);
     }
-    else  {
-        environ_Put("PRINTERTYPE", print_printertype);
-    }
-    strcpy(printertype,print_printertype);
-#if DEBUG
-puts(" at end of SetPrinterType: ");
-puts(printertype);
-fflush(stdout);
-#endif /* DEBUG */
+    environ_Put("PRINTERTYPE", print_printertype);
+    snprintf(printertype, ptsize, "%s", print_printertype);
 }
 
 char * print__GetPrintCmd(struct classheader *ClassID, int print)
