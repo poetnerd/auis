@@ -176,9 +176,14 @@ being front-loaded here.
   formatter, and screen text clipped at its right end because string
   widths were measured with core-font metrics under Xft (both fixed on
   trunk; see `claude-history/print-phase4-timeoday-REPORT.md`).
+- **Done:** phase 4, pushbutton and link (2026-12-08): every button
+  style (plain, boxed, 3-D, rounded, simple box, Motif; unknown styles as
+  plain) with its label in the button's font and colors, sized and
+  placed on the baseline as on screen. A link prints as its button; a
+  clickable PDF link (target file, position, `!command`) is a later
+  feature (see `claude-history/print-phase4-pushbutton-REPORT.md`).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: pushbutton and
-  link; fad; the containers (lset, cel, page, ness, then layout and
+  7.2), in this order: fad; the containers (lset, cel, page, ness, then layout and
   box); sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
