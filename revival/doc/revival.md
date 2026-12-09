@@ -1378,6 +1378,22 @@ port. A heap overflow and a read past the end of the format string in
 timeoday's formatter (a `%r` needs 11 characters where 10 were
 allocated) were found in the same pass.
 
+**Buttons that vanished three ways (2026-12-08).** Testing every
+pushbutton style for printing turned up three screen bugs. A button
+whose style number the view did not know drew nothing: the drawing code
+fell back to plain, but the sizing code set a height only for the six
+known styles, so the view asked for zero height. A button with a colour
+name the window system could not parse came out black on black, because
+the colour map substitutes the colour nearest the caller's RGB and the
+button passed black for its background as well as its text. And a
+Motif-style label showed a patch of white behind its second word: after
+drawing anti-aliased text, the revival's Xft code copies the text area
+onto itself to make XQuartz show it, and that copy used the view's
+drawing context, whose function follows the current transfer mode, so
+in some modes it was not a plain copy. Unknown styles now draw as
+plain, a bad background name falls back to white, and the self-copy
+always copies plainly.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

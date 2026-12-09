@@ -2846,3 +2846,19 @@ separately.
   maxdigraphlen + 16` (the old `strlen/2` bound overflowed on `%r`);
   a lone trailing `%` stops both format loops instead of reading past
   the NUL. Found by the `postscript` branch's timeoday print work.
+
+### 2026-12-08 — pushbutton screen bugs; Xft self-copy
+
+- `atk/hyplink/pshbttnv.c`: `ButtonStyle()` maps any style outside the
+  six known ones to `pushbutton_PLAIN`; used in `FullUpdate`,
+  `HighlightButton`, `UnhighlightButton`, `DesiredSize` (which gave
+  height 0 for an unknown style) and `GetOrigin`. `CacheSettings` passes
+  white (65535) as the fallback RGB for a named background, so an
+  unparseable name gives black on white instead of black on black.
+- `atk/basics/x/xgraphic.c`: the compositor "kick" `XCopyArea` after
+  Xft text in `xgraphic_DrawChars` saves the GC's function, plane mask
+  and graphics-exposures, forces `GXcopy`/`AllPlanes`/no exposures,
+  copies, and restores them (it copied with whatever function the
+  transfer mode had set; cured a white patch behind Motif button
+  labels). Static in `runapp`: `make install` in `atk/basics/lib`, then
+  relink.

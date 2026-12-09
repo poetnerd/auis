@@ -1235,6 +1235,7 @@ Smaller items that don't fit the tables above.
 
 **Little annoyances**
 - Arrow keys and a "Meta" key aren't bound yet
+- An unparseable colour name is resolved to the colour nearest the RGB the caller passed (`xcmap.c`), so an inset that passes 0,0,0 with a name gets black for a bad name; pushbutton now passes white for backgrounds (2026-12-08), but table cells, figure and HTML `bgcolor` are unchecked. A general fix would have the colour lookup report failure and keep the previous colour
 - A zip drawing that holds an inset of a class trunk cannot load (e.g. the `postscript` branch's `noprint` test inset) shows no objects at all instead of skipping the one it cannot load; the branch's `zipoimbd.c` handles this, trunk's does not (seen 2026-12-08)
 - A tree/org node label such as "Node Connector" overflows its box (seen 2026-12-08, before and after the Xft width fix); not investigated
 - ~~`make Clean` transiently deletes `src/atk/adew/Arb`~~ **RESOLVED 2026-08-12**: this undersold it — a build had actually clobbered the tracked `.ez` arbiter document with the generated `arb` launcher (same directory entry on case-insensitive filesystems) back in June, and the corruption had been committed, not transient. Restored from the original import on both branches; `Imakefile` now builds the launcher under a collision-proof name and renames it only at install time. See `revival.md` → "Old bugs never found till now."
