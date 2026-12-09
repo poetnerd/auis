@@ -1,0 +1,547 @@
+\begindata{text,33200}
+\textdsversion{12}
+\template{default}
+Every style, font, color and label a pushbutton can have.
+
+plain: \begindata{pushbutton,33210}
+Datastream version: 2
+Press Me
+0
+andysans12b
+black
+white
+\enddata{pushbutton,33210}
+\view{pushbuttonview,33210,33211,0,0} end.
+
+boxed: \begindata{pushbutton,33220}
+Datastream version: 2
+Press Me
+1
+andysans12b
+black
+white
+\enddata{pushbutton,33220}
+\view{pushbuttonview,33220,33221,0,0} end.
+
+threedee: \begindata{pushbutton,33230}
+Datastream version: 2
+Press Me
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33230}
+\view{pushbuttonview,33230,33231,0,0} end.
+
+roundrect: \begindata{pushbutton,33240}
+Datastream version: 2
+Press Me
+3
+andysans12b
+black
+white
+\enddata{pushbutton,33240}
+\view{pushbuttonview,33240,33241,0,0} end.
+
+plainbox: \begindata{pushbutton,33250}
+Datastream version: 2
+Press Me
+4
+andysans12b
+black
+white
+\enddata{pushbutton,33250}
+\view{pushbuttonview,33250,33251,0,0} end.
+
+motif: \begindata{pushbutton,33260}
+Datastream version: 2
+Press Me
+5
+andysans12b
+black
+white
+\enddata{pushbutton,33260}
+\view{pushbuttonview,33260,33261,0,0} end.
+
+unknown-style: \begindata{pushbutton,33270}
+Datastream version: 2
+Press Me
+9
+andysans12b
+black
+white
+\enddata{pushbutton,33270}
+\view{pushbuttonview,33270,33271,0,0} end.
+
+plain-big: \begindata{pushbutton,33280}
+Datastream version: 2
+Big Label
+0
+andy18bi
+black
+white
+\enddata{pushbutton,33280}
+\view{pushbuttonview,33280,33281,0,0} end.
+
+boxed-big: \begindata{pushbutton,33290}
+Datastream version: 2
+Big Label
+1
+andy18bi
+black
+white
+\enddata{pushbutton,33290}
+\view{pushbuttonview,33290,33291,0,0} end.
+
+threedee-big: \begindata{pushbutton,33300}
+Datastream version: 2
+Big Label
+2
+andy18bi
+black
+white
+\enddata{pushbutton,33300}
+\view{pushbuttonview,33300,33301,0,0} end.
+
+roundrect-big: \begindata{pushbutton,33310}
+Datastream version: 2
+Big Label
+3
+andy18bi
+black
+white
+\enddata{pushbutton,33310}
+\view{pushbuttonview,33310,33311,0,0} end.
+
+plainbox-big: \begindata{pushbutton,33320}
+Datastream version: 2
+Big Label
+4
+andy18bi
+black
+white
+\enddata{pushbutton,33320}
+\view{pushbuttonview,33320,33321,0,0} end.
+
+motif-big: \begindata{pushbutton,33330}
+Datastream version: 2
+Big Label
+5
+andy18bi
+black
+white
+\enddata{pushbutton,33330}
+\view{pushbuttonview,33330,33331,0,0} end.
+
+unknown-style-big: \begindata{pushbutton,33340}
+Datastream version: 2
+Big Label
+9
+andy18bi
+black
+white
+\enddata{pushbutton,33340}
+\view{pushbuttonview,33340,33341,0,0} end.
+
+andy: \begindata{pushbutton,33350}
+Datastream version: 2
+Font test
+2
+andy12
+black
+white
+\enddata{pushbutton,33350}
+\view{pushbuttonview,33350,33351,0,0} end.
+
+andy-bold: \begindata{pushbutton,33360}
+Datastream version: 2
+Font test
+2
+andy14b
+black
+white
+\enddata{pushbutton,33360}
+\view{pushbuttonview,33360,33361,0,0} end.
+
+andy-italic: \begindata{pushbutton,33370}
+Datastream version: 2
+Font test
+2
+andy10i
+black
+white
+\enddata{pushbutton,33370}
+\view{pushbuttonview,33370,33371,0,0} end.
+
+andy-bolditalic: \begindata{pushbutton,33380}
+Datastream version: 2
+Font test
+2
+andy18bi
+black
+white
+\enddata{pushbutton,33380}
+\view{pushbuttonview,33380,33381,0,0} end.
+
+andy-fixed: \begindata{pushbutton,33390}
+Datastream version: 2
+Font test
+2
+andy12f
+black
+white
+\enddata{pushbutton,33390}
+\view{pushbuttonview,33390,33391,0,0} end.
+
+sans-small: \begindata{pushbutton,33400}
+Datastream version: 2
+Font test
+2
+andysans8
+black
+white
+\enddata{pushbutton,33400}
+\view{pushbuttonview,33400,33401,0,0} end.
+
+sans-bold: \begindata{pushbutton,33410}
+Datastream version: 2
+Font test
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33410}
+\view{pushbuttonview,33410,33411,0,0} end.
+
+sans-italic: \begindata{pushbutton,33420}
+Datastream version: 2
+Font test
+2
+andysans12i
+black
+white
+\enddata{pushbutton,33420}
+\view{pushbuttonview,33420,33421,0,0} end.
+
+sans-large: \begindata{pushbutton,33430}
+Datastream version: 2
+Font test
+2
+andysans24
+black
+white
+\enddata{pushbutton,33430}
+\view{pushbuttonview,33430,33431,0,0} end.
+
+type: \begindata{pushbutton,33440}
+Datastream version: 2
+Font test
+2
+andytype12
+black
+white
+\enddata{pushbutton,33440}
+\view{pushbuttonview,33440,33441,0,0} end.
+
+type-bold: \begindata{pushbutton,33450}
+Datastream version: 2
+Font test
+2
+andytype14b
+black
+white
+\enddata{pushbutton,33450}
+\view{pushbuttonview,33450,33451,0,0} end.
+
+font-empty: \begindata{pushbutton,33460}
+Datastream version: 2
+Font test
+2
+
+black
+white
+\enddata{pushbutton,33460}
+\view{pushbuttonview,33460,33461,0,0} end.
+
+red-on-yellow-plain: \begindata{pushbutton,33470}
+Datastream version: 2
+Colors
+0
+andysans12b
+red
+yellow
+\enddata{pushbutton,33470}
+\view{pushbuttonview,33470,33471,0,0} end.
+
+red-on-yellow-boxed: \begindata{pushbutton,33480}
+Datastream version: 2
+Colors
+1
+andysans12b
+red
+yellow
+\enddata{pushbutton,33480}
+\view{pushbuttonview,33480,33481,0,0} end.
+
+red-on-yellow-threedee: \begindata{pushbutton,33490}
+Datastream version: 2
+Colors
+2
+andysans12b
+red
+yellow
+\enddata{pushbutton,33490}
+\view{pushbuttonview,33490,33491,0,0} end.
+
+red-on-yellow-roundrect: \begindata{pushbutton,33500}
+Datastream version: 2
+Colors
+3
+andysans12b
+red
+yellow
+\enddata{pushbutton,33500}
+\view{pushbuttonview,33500,33501,0,0} end.
+
+red-on-yellow-plainbox: \begindata{pushbutton,33510}
+Datastream version: 2
+Colors
+4
+andysans12b
+red
+yellow
+\enddata{pushbutton,33510}
+\view{pushbuttonview,33510,33511,0,0} end.
+
+red-on-yellow-motif: \begindata{pushbutton,33520}
+Datastream version: 2
+Colors
+5
+andysans12b
+red
+yellow
+\enddata{pushbutton,33520}
+\view{pushbuttonview,33520,33521,0,0} end.
+
+red-on-yellow-unknown-style: \begindata{pushbutton,33530}
+Datastream version: 2
+Colors
+9
+andysans12b
+red
+yellow
+\enddata{pushbutton,33530}
+\view{pushbuttonview,33530,33531,0,0} end.
+
+hex-threedee: \begindata{pushbutton,33540}
+Datastream version: 2
+Hex colors
+2
+andysans12b
+0x336699
+0xffcc00
+\enddata{pushbutton,33540}
+\view{pushbuttonview,33540,33541,0,0} end.
+
+hex-plain: \begindata{pushbutton,33550}
+Datastream version: 2
+Hex colors
+0
+andysans12b
+0x336699
+0xffcc00
+\enddata{pushbutton,33550}
+\view{pushbuttonview,33550,33551,0,0} end.
+
+hex-boxed: \begindata{pushbutton,33560}
+Datastream version: 2
+Hex colors
+1
+andysans12b
+0x336699
+0xffcc00
+\enddata{pushbutton,33560}
+\view{pushbuttonview,33560,33561,0,0} end.
+
+hex-motif: \begindata{pushbutton,33570}
+Datastream version: 2
+Hex colors
+5
+andysans12b
+0x336699
+0xffcc00
+\enddata{pushbutton,33570}
+\view{pushbuttonview,33570,33571,0,0} end.
+
+white-on-black: \begindata{pushbutton,33580}
+Datastream version: 2
+Reverse
+2
+andysans12b
+white
+black
+\enddata{pushbutton,33580}
+\view{pushbuttonview,33580,33581,0,0} end.
+
+white-on-black-plain: \begindata{pushbutton,33590}
+Datastream version: 2
+Reverse
+0
+andysans12b
+white
+black
+\enddata{pushbutton,33590}
+\view{pushbuttonview,33590,33591,0,0} end.
+
+capitalised: \begindata{pushbutton,33600}
+Datastream version: 2
+Capitals
+2
+andysans12b
+Black
+White
+\enddata{pushbutton,33600}
+\view{pushbuttonview,33600,33601,0,0} end.
+
+name-fg-hex-bg: \begindata{pushbutton,33610}
+Datastream version: 2
+Mixed
+2
+andysans12b
+darkgreen
+0xe0e0ff
+\enddata{pushbutton,33610}
+\view{pushbuttonview,33610,33611,0,0} end.
+
+unknown-name: \begindata{pushbutton,33620}
+Datastream version: 2
+Unknown
+2
+andysans12b
+nosuchcolor
+nosuchcolor
+\enddata{pushbutton,33620}
+\view{pushbuttonview,33620,33621,0,0} end.
+
+unknown-name-boxed: \begindata{pushbutton,33630}
+Datastream version: 2
+Unknown
+1
+andysans12b
+nosuchcolor
+nosuchcolor
+\enddata{pushbutton,33630}
+\view{pushbuttonview,33630,33631,0,0} end.
+
+colors-empty: \begindata{pushbutton,33640}
+Datastream version: 2
+Defaults
+2
+andysans12b
+
+
+\enddata{pushbutton,33640}
+\view{pushbuttonview,33640,33641,0,0} end.
+
+label-empty: \begindata{pushbutton,33650}
+Datastream version: 2
+
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33650}
+\view{pushbuttonview,33650,33651,0,0} end.
+
+label-empty-plain: \begindata{pushbutton,33660}
+Datastream version: 2
+
+0
+andysans12b
+black
+white
+\enddata{pushbutton,33660}
+\view{pushbuttonview,33660,33661,0,0} end.
+
+label-one: \begindata{pushbutton,33670}
+Datastream version: 2
+X
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33670}
+\view{pushbuttonview,33670,33671,0,0} end.
+
+label-multiword: \begindata{pushbutton,33680}
+Datastream version: 2
+Save this file now
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33680}
+\view{pushbuttonview,33680,33681,0,0} end.
+
+label-long: \begindata{pushbutton,33690}
+Datastream version: 2
+A long button label with many words in it, nearly a line wide
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33690}
+\view{pushbuttonview,33690,33691,0,0} end.
+
+label-long-boxed: \begindata{pushbutton,33700}
+Datastream version: 2
+A long button label with many words in it, nearly a line wide
+1
+andysans12b
+black
+white
+\enddata{pushbutton,33700}
+\view{pushbuttonview,33700,33701,0,0} end.
+
+label-overwide: \begindata{pushbutton,33710}
+Datastream version: 2
+A very long button label with many words, to see how wide a button can get on the page
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33710}
+\view{pushbuttonview,33710,33711,0,0} end.
+
+label-parens: \begindata{pushbutton,33720}
+Datastream version: 2
+Open (file) \\ save
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33720}
+\view{pushbuttonview,33720,33721,0,0} end.
+
+label-digits: \begindata{pushbutton,33730}
+Datastream version: 2
+0123456789 !?&
+4
+andysans12b
+black
+white
+\enddata{pushbutton,33730}
+\view{pushbuttonview,33730,33731,0,0} end.
+
+all-defaults: \begindata{pushbutton,33740}
+Datastream version: 2
+
+
+
+
+
+\enddata{pushbutton,33740}
+\view{pushbuttonview,33740,33741,0,0} end.
+
+The end of the buttons.
+\enddata{text,33200}

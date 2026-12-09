@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -32,6 +32,7 @@ expected_pages() {
 	inset-note-split) echo 2 ;;
 	inset-calc) echo 2 ;;
 	inset-clock-all) echo 6 ;;
+	inset-pushbutton-all) echo 2 ;;
 	inset-chart) echo 5 ;;
 	inset-chart-types) echo 7 ;;
 	inset-chart-areas) echo 6 ;;
@@ -186,6 +187,30 @@ steps() {
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	writestamp-doc) echo "writestamp-doc.ez (only a write stamp: ez opens a window showing February 13, 2009; 1 page,"
 	    echo "  that date at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-pushbutton) echo "inset-pushbutton.ez (1 page: three buttons, each as the window shows it: a three-dimensional"
+	    echo "  \"Press Me\" in the middle of a line, a plain-text one in Times, and a boxed one in a table cell."
+	    echo "  Each label sits on the baseline of the text beside it)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-link) echo "inset-link.ez (1 page: three links, printed as their buttons only: a three-dimensional \"Go there\","
+	    echo "  a plain-text \"plain link\" and a simple-boxed \"Cell link\" in a table cell. The page has no clickable"
+	    echo "  area; clicking a link in the window opens its target, which nothing on the page does)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-pushbutton-all) echo "inset-pushbutton-all.ez (2 pages: 54 buttons after their captions: every style (plain, boxed, three"
+	    echo "  dimensional, rounded, simple box, Motif, and unknown style 9, which draws as plain) in two fonts; twelve"
+	    echo "  fonts; red on yellow in every style, hex colors, white on black, an unknown color name (black on white);"
+	    echo "  empty, one-letter, long, parenthesis-and-backslash labels. The window shows an empty label as \"Push Me\""
+	    echo "  and so does the page. label-overwide is wider than the page: the page clips it to the column, the window"
+	    echo "  clips it to its own width. The rounded rectangle's window drawing is known to be off; the page draws a clean one)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-link-all) echo "inset-link-all.ez (1 page: 15 links drawn as buttons: different targets and positions, no target, no label"
+	    echo "  (\"Push Me\"), a Times font, colors, and all seven styles)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pushbutton-doc) echo "pushbutton-doc.ez (only a button: ez opens a window showing \"Press Me\"; 1 page, the button at the"
+	    echo "  top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	link-doc) echo "link-doc.ez (only a link: ez opens a window showing \"Go there\"; 1 page, the button at the top left"
+	    echo "  of the margin box)"
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
 	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"
