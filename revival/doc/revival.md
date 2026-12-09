@@ -1359,6 +1359,25 @@ move-and-remove case passed its missing child view straight to
 inside, so neither case came up. Both were found writing test documents
 for printing notes.
 
+**Widths measured in one font, drawn in another (2026-12-08).** When
+the revival switched screen text to anti-aliased Xft fonts, the
+per-character width table and the line-height summary were changed to
+use the Xft font's real metrics, but `StringSize`, `TextSize` and the
+centring/right-alignment step in `DrawChars` were deliberately left on
+the old core X font, judged low-traffic. They have 56 callers: every
+inset that sizes a box to its label (timeoday, buttons, sliders, tree
+and org nodes, chart labels, zip captions, figure text, dialog answers)
+and every table cell. The Xft glyphs were wider, so text was cut off at
+its right end ("December 8, 202", "8:19 PN"; the second column of a
+formatted table). Centring still looked right while the box had room,
+because halving the width halved the error too; the bug showed only
+where the right end of the text landed. All three now add up the same
+per-character widths the text is drawn with. The same mismatch probably
+explains why Xft menus looked wrong when they were tried early in the
+port. A heap overflow and a read past the end of the format string in
+timeoday's formatter (a `%r` needs 11 characters where 10 were
+allocated) were found in the same pass.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

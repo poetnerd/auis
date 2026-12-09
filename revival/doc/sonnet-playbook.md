@@ -199,6 +199,25 @@ pointer.
   the user to run rather than retrying or asking whether a rebuild
   recipe exists somewhere — this is it.
 
+  **Simpler form, preferred (2026-12-08).** For `atk/basics`, steps 2-3
+  are one command with no `rm`: `cd src/atk/basics/lib && make install`
+  (its `libbasics.a` rule depends on the `x/` and `common/` objects,
+  removes and rebuilds the archive itself, and installs it into
+  `build/lib/atk/`). Building only `src/atk/basics/x` updates `xws.do`
+  but NOT `libbasics.a`, so a relink then links the old code and
+  nothing changes on screen (this happened with the Xft width fix).
+  Step 4 is wdc's: hand him `(cd src/atk/apps && make dependInstall)`.
+
+- **The GUI deny rules.** The project settings deny any Bash command
+  containing `*/build/bin/runapp*`, `*/build/bin/ez*`,
+  `*/build/bin/help*`, `*/build/bin/messages*` or `*/build/bin/cui*`, so
+  instances never launch GUI apps. A deny beats every allow, and the
+  pattern needs a `/` right before `build`: `nm -g build/bin/runapp` run
+  from the checkout root (relative path) is allowed; `../build/bin/runapp`,
+  an absolute path, or `install ... ../../../build/bin/runapp` is denied.
+  Earlier reports blamed such denials on "the classifier" or a usage
+  window; it was this rule.
+
 ## LP64 bug classes to keep in mind
 
 When a value reads as a huge positive number, or lldb shows
