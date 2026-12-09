@@ -117,6 +117,7 @@ void timeoday__FormatTime(struct timeoday *self)
   the_time = localtime(&(self->now));
   for(j = i = 0; self->format[i]; ++i) {
     if (self->format[i]=='%') {
+      if (self->format[i+1] == '\0') break;	/* a lone trailing % */
       switch(self->format[++i]) {
       case '%':
 	self->tod[j++] = '%';
@@ -274,6 +275,7 @@ void timeoday__SetFormat(struct timeoday *self, char *format)
   self->epoch = SECMIN*MINHOUR*HOURDAY;
   for(i=0; self->format[i]; ++i) {
     if (self->format[i] == '%') {
+      if (self->format[i+1] == '\0') break;	/* a lone trailing % */
       switch(self->format[++i]) {
       case 'S': case 'T': case 'r':
 	self->epoch = MIN(self->epoch, 1);
@@ -288,7 +290,9 @@ void timeoday__SetFormat(struct timeoday *self, char *format)
     }
   }
   if (self->tod) free(self->tod);
-  self->tod = malloc(strlen(self->format)/2*maxdigraphlen+1);
+  /* every format character yields at most maxdigraphlen characters (the
+     longest, %r, is 11 from two); the old strlen/2 bound overflowed */
+  self->tod = malloc((strlen(self->format) + 1) * maxdigraphlen + 16);
   UpdateTime(self);
 }
 

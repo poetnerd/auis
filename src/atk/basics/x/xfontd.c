@@ -930,6 +930,21 @@ long xfontdesc__TextSize(struct xfontdesc *self, struct graphic *graphic2, char 
 	return(0);
     font = GETXFONT(self,graphic);
 
+#ifdef HAVE_XFT
+    if (font && text && TextLength > 0 && xfontdesc_GetXftFont(self, (struct graphic *)graphic) != NULL) {
+	/* Sum the same per-character advances xgraphic_DrawChars paints
+	   with, so the measured width matches the drawn width. */
+	short *widths = xfontdesc_WidthTable(self, (struct graphic *)graphic);
+	if (widths) {
+	    long i;
+	    for (i = 0; i < TextLength; i++)
+		retWidth += widths[(unsigned char)text[i]];
+	    if (XWidth) *XWidth = retWidth;
+	    if (YWidth) *YWidth = 0;
+	    return retWidth;
+	}
+    }
+#endif
     if (font)
         retWidth = XTextWidth(font,text,TextLength);
     if (XWidth) *XWidth = retWidth;
@@ -1057,6 +1072,20 @@ long xfontdesc__StringSize(struct xfontdesc *self, struct graphic *graphic2, cha
     if((graphic = EnsureGraphic(graphic)) == NULL)
 	return(0);
     font = GETXFONT(self, graphic);
+#ifdef HAVE_XFT
+    if (font && string && xfontdesc_GetXftFont(self, (struct graphic *)graphic) != NULL) {
+	/* Same per-character advances xgraphic_DrawChars paints with. */
+	short *widths = xfontdesc_WidthTable(self, (struct graphic *)graphic);
+	if (widths) {
+	    unsigned char *p;
+	    for (p = (unsigned char *)string; *p; p++)
+		retWidth += widths[*p];
+	    if (XWidth) *XWidth = retWidth;
+	    if (YWidth) *YWidth = 0;
+	    return retWidth;
+	}
+    }
+#endif
     if (font)
         retWidth = XTextWidth(font,string,strlen((char *) string));
     if (XWidth) *XWidth = retWidth;
@@ -1107,6 +1136,14 @@ void xfontdesc__CharSummary(struct xfontdesc *self, struct graphic *graphic2, ch
 	    RetValue->yOriginOffset = c->ascent;     
 	    RetValue->xSpacing = c->width;
 	    RetValue->ySpacing = 0;
+#ifdef HAVE_XFT
+	    /* Horizontal advance is what DrawChars paints with. */
+	    if (xfontdesc_GetXftFont(self, (struct graphic *)graphic) != NULL) {
+		short *widths = xfontdesc_WidthTable(self, (struct graphic *)graphic);
+		if (widths)
+		    RetValue->xSpacing = widths[(unsigned char)LookUpChar];
+	    }
+#endif
 	}
     }
 }
