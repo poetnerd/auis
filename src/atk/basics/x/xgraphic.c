@@ -776,8 +776,21 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
 			long ky2 = ((clip_y + fh) < (paneClip.y + paneClip.height)) ?
 			    (clip_y + fh) : (paneClip.y + paneClip.height);
 			if (kx2 > kx1 && ky2 > ky1) {
+			    /* The drawing GC's function and plane mask follow
+			       the transfer mode; a copy of a region onto itself
+			       is only a no-op under a plain copy with every
+			       plane enabled, so force that and restore. */
+			    XGCValues gcv;
+			    GC kgc = xgraphic_XGC(self);
+			    XGetGCValues(dpy, kgc, GCFunction | GCPlaneMask | GCGraphicsExposures, &gcv);
+			    XSetFunction(dpy, kgc, GXcopy);
+			    XSetPlaneMask(dpy, kgc, AllPlanes);
+			    XSetGraphicsExposures(dpy, kgc, False);
 			    XCopyArea(dpy, xgraphic_XWindow(self), xgraphic_XWindow(self),
-				xgraphic_XGC(self), kx1, ky1, kx2 - kx1, ky2 - ky1, kx1, ky1);
+				kgc, kx1, ky1, kx2 - kx1, ky2 - ky1, kx1, ky1);
+			    XSetFunction(dpy, kgc, gcv.function);
+			    XSetPlaneMask(dpy, kgc, gcv.plane_mask);
+			    XSetGraphicsExposures(dpy, kgc, gcv.graphics_exposures);
 			}
 		    }
 		    return;

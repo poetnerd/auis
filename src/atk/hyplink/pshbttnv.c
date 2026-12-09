@@ -113,6 +113,19 @@ static void pushbuttonview_setShade(struct pushbuttonview *self, double pct)
 } /* pushbuttonview_setShade */
 
 
+/* A style code outside the known set is drawn, sized and highlighted
+   exactly as pushbutton_PLAIN, so every switch on the style sees one of
+   the six real styles. */
+static int ButtonStyle(struct pushbutton *b)
+{
+    int style = pushbutton_GetStyle(b);
+
+    if (style < pushbutton_PLAIN || style > pushbutton_MOTIF)
+	return pushbutton_PLAIN;
+    return style;
+}
+
+
 boolean pushbuttonview__InitializeClass(struct classheader *c)
 {
     /* 
@@ -222,8 +235,10 @@ static void pushbuttonview_CacheSettings(struct pushbuttonview *self, struct pus
 	fgcolor = pushbutton_GetFGColor(b, fg_rgb);
 	bgcolor = pushbutton_GetBGColor(b, bg_rgb);
 
-	/* We need to set the colors to find out their interpretation 
-	   on the window server. */
+	/* We need to set the colors to find out their interpretation
+	   on the window server.  When a colour is given by name the RGB
+	   passed is only what the window system falls back to if it cannot
+	   parse the name, so use the defaults: black on white. */
 	pushbuttonview_SetForegroundColor(self, 
 					  fgcolor, 
 					  fg_rgb[0]*256L, 
@@ -231,9 +246,9 @@ static void pushbuttonview_CacheSettings(struct pushbuttonview *self, struct pus
 					  fg_rgb[2]*256L);
 	pushbuttonview_SetBackgroundColor(self,
 					  bgcolor,
-					  bg_rgb[0]*256L,
-					  bg_rgb[1]*256L,
-					  bg_rgb[2]*256L);
+					  bgcolor ? 65535L : bg_rgb[0]*256L,
+					  bgcolor ? 65535L : bg_rgb[1]*256L,
+					  bgcolor ? 65535L : bg_rgb[2]*256L);
 	
 	pushbuttonview_GetFGColor(self, 
 				  &(get_rgb[0]), 
@@ -341,7 +356,7 @@ void pushbuttonview__FullUpdate(struct pushbuttonview *self, enum view_UpdateTyp
 
 
   if (b && redraw) {
-    style = pushbutton_GetStyle(b);
+    style = ButtonStyle(b);
     my_graphic = (struct graphic *)pushbuttonview_GetDrawable(self);
     if (!(my_fontdesc = pushbutton_GetButtonFont(b))) {
       my_fontdesc= fontdesc_Create(FONT, FONTTYPE, FONTSIZE);
@@ -546,7 +561,7 @@ static void HighlightButton(struct pushbuttonview *self)
   double ulshade, lrshade;
   
   if (!(self->lit)) {
-    style = pushbutton_GetStyle(b);
+    style = ButtonStyle(b);
     pushbuttonview_GetLogicalBounds(self, &Rect);
     
     switch (style) {
@@ -660,7 +675,7 @@ static void UnhighlightButton(struct pushbuttonview *self)
   double ulshade, lrshade;
   
   if (self->lit) {
-    style = pushbutton_GetStyle(b);
+    style = ButtonStyle(b);
     pushbuttonview_GetLogicalBounds(self, &Rect);
     
     switch (style) {
@@ -834,7 +849,7 @@ enum view_DSattributes pushbuttonview__DesiredSize(struct pushbuttonview *self, 
   struct pushbutton *b = (struct pushbutton *) pushbuttonview_GetDataObject(self);
   int style;
 
-  style = pushbutton_GetStyle(b);
+  style = ButtonStyle(b);
 
   my_graphic = (struct graphic *)pushbuttonview_GetDrawable(self);
   if (!(my_fontdesc = pushbutton_GetButtonFont(b))) {
@@ -890,7 +905,7 @@ void pushbuttonview__GetOrigin(struct pushbuttonview *self, long width, long hei
   struct pushbutton *b = (struct pushbutton *) pushbuttonview_GetDataObject(self);
   int style;
 
-  style = pushbutton_GetStyle(b);
+  style = ButtonStyle(b);
 
   my_graphic = (struct graphic *)pushbuttonview_GetDrawable(self);
   if (!(my_fontdesc = pushbutton_GetButtonFont(b))) {
