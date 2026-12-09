@@ -658,6 +658,16 @@ misalignment bugs without an obvious way to visually verify the fix
 side-by-side; worth revisiting if cursor placement or footnote markers
 ever look subtly off.
 
+*Update 2026-12-08:* that deferral was wrong for `StringSize`/`TextSize`:
+the timeoday inset sized its box with core widths and drew with Xft
+advances, clipping "December 8, 202" and "8:19 PN". `StringSize`,
+`TextSize`, `CharSummary`'s `xSpacing`, and the `ATRIGHT`/
+`BETWEENLEFTANDRIGHT` offset in `xgraphic_DrawChars` now all sum the same
+`WidthTable` advances (plus `spaceShim` in `DrawChars`) whenever an Xft
+face is in use, so measured and drawn widths agree by construction;
+fonts without an Xft face keep core `XTextWidth`. `HeightTable` and the
+vertical metrics remain on core metrics.
+
 Two real bugs found live during rollout, both now fixed:
 
 1. **Icon/symbol fonts silently substituted with literal Latin glyphs.**

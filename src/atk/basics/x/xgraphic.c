@@ -594,13 +594,11 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
     /* Resolved once, up front, and reused both by the vertical-alignment
        math below and by the Xft painting block further down, to avoid
        repeated xfontdesc_GetXftFont lookups.  Horizontal alignment
-       (ATRIGHT/BETWEENLEFTANDRIGHT below) and per-character advance
-       widths still come from the core "dummy" XFontStruct via
-       fontdesc_WidthTable/XTextWidth -- deliberately not switched over,
-       since that's the same width source the Xft glyph-advance loop
-       below already uses, so horizontal positions stay self-consistent
-       with what actually gets drawn even though it's an approximation
-       of the real (now independently-resolved) glyph widths. */
+       (ATRIGHT/BETWEENLEFTANDRIGHT below) and the glyph-advance loop
+       both sum fontdesc_WidthTable, which holds the Xft font's
+       advances, so aligned text is placed by the width actually drawn.
+       Without an Xft font (or in XOR/INVERT mode) alignment uses core
+       XTextWidth. */
     XftFont *xftfont = NULL;
     if (self->header.graphic.currentFont != NULL &&
 	self->header.graphic.transferMode != graphic_XOR &&
@@ -656,7 +654,23 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
 	    y -= (vAscent + vDescent)>>1;
         }
         if (Operation&(graphic_ATRIGHT|graphic_BETWEENLEFTANDRIGHT)) {
-	    long LastXWidth;
+	    long LastXWidth = 0;
+#ifdef HAVE_XFT
+	    short *aw = NULL;
+	    if (xftfont)
+		aw = fontdesc_WidthTable(self->header.graphic.currentFont, (struct graphic *)self);
+	    if (aw) {
+		/* Same advances the Xft painting loop below applies. */
+		long k;
+		for (k = 0; k < TextLength; k++) {
+		    unsigned char c = (unsigned char)Text[k];
+		    LastXWidth += aw[c];
+		    if (c == ' ' && self->header.graphic.spaceShim)
+			LastXWidth += self->header.graphic.spaceShim;
+		}
+	    }
+	    else
+#endif
 	    LastXWidth = XTextWidth(
 	        &(fontdesc_GetRealFontDesc(self->header.graphic.currentFont, self)->dummy),
 	        Text,TextLength);

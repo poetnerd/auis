@@ -2820,3 +2820,29 @@ separately.
   its temporary file; `print_PREVIEWPOSTSCRIPT` removes its file;
   `SetPrinterType` uses bounded copies and line parsing and no longer
   leaks. See `claude-history/print-c-hardening-REPORT.md`.
+
+### 2026-12-08 — note insets with a non-text child or no child
+
+- `contrib/mit/annot/note.c`: `note__SetChild` calls `text_SetReadOnly`
+  only when the child is text (a table child crashed on reading).
+- `contrib/mit/annot/iconview.c`: `iconview__FullUpdate`'s
+  `view_MoveNoRedraw`/`view_Remove` case checks for a NULL child (a note
+  with no child crashed on its first redraw).
+
+### 2026-12-08 — string widths under Xft; timeoday formatter
+
+- `atk/basics/x/xfontd.c`: `xfontdesc__StringSize` and
+  `xfontdesc__TextSize` sum `xfontdesc_WidthTable` advances (the widths
+  `xgraphic_DrawChars` draws with) when the font has an Xft face; core
+  `XTextWidth` otherwise. `xfontdesc__CharSummary`'s `xSpacing` likewise.
+- `atk/basics/x/xgraphic.c`: `xgraphic_DrawChars`'s `graphic_ATRIGHT` /
+  `graphic_BETWEENLEFTANDRIGHT` offset sums the same widths (plus
+  `spaceShim` on spaces), core `XTextWidth` without Xft. Fixes text
+  clipped at its right end in every inset that sized itself with
+  `StringSize` (timeoday, writestamp, table cells, ...). Revises the
+  2026-08 scope note (`porting-assessment.md`). Static in `runapp`:
+  `make install` in `atk/basics/lib`, then relink.
+- `contrib/time/timeoday.c`: `tod` sized `(strlen(format)+1) *
+  maxdigraphlen + 16` (the old `strlen/2` bound overflowed on `%r`);
+  a lone trailing `%` stops both format loops instead of reading past
+  the NUL. Found by the `postscript` branch's timeoday print work.
