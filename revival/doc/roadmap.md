@@ -168,8 +168,16 @@ being front-loaded here.
   the cell text after it (`table/print.c`), and `check-cover.py`'s gray
   reader failed on Ghostscript's PGM comment, so its edge-ink checks had
   measured nothing (see `claude-history/print-phase4-clock-REPORT.md`).
+- **Done:** phase 4, timeoday and writestamp (2026-12-08): the formatted
+  time in the inset's own font on the text baseline, sized as on screen;
+  timeoday shows the print time (`SOURCE_DATE_EPOCH` when set),
+  writestamp its stored time; printing leaves the data untouched. Found
+  on the way: a heap overflow and a read past the end in timeoday's
+  formatter, and screen text clipped at its right end because string
+  widths were measured with core-font metrics under Xft (both fixed on
+  trunk; see `claude-history/print-phase4-timeoday-REPORT.md`).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: timeoday and writestamp; pushbutton and
+  7.2), in this order: pushbutton and
   link; fad; the containers (lset, cel, page, ness, then layout and
   box); sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
