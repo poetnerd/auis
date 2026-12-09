@@ -45,6 +45,8 @@ class timeoday: dataobject[dataobj] {
       WriteDataPart(FILE *fp);
       ReadDataPart(FILE *fp) returns long;
       InitializeDefaults() returns boolean;
+      FormatAt(long when) returns char *;
+      GetPrintTime() returns long;
     macromethods:
       GetTod() (self->tod)
       GetFont() (self->myfontdesc)

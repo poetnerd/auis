@@ -1,0 +1,111 @@
+\begindata{text,32500}
+\textdsversion{12}
+\template{default}
+Every format and font a writestamp can have.
+
+default: \begindata{writestamp,32510}
+Datastream version: 1
+%o %A, %Y
+andysans12
+1234567890
+\enddata{writestamp,32510}
+\view{writestampview,32510,32511,0,0} end.
+
+ampm: \begindata{writestamp,32520}
+Datastream version: 1
+%u:%M %P
+andysans12
+1234567890
+\enddata{writestamp,32520}
+\view{writestampview,32520,32521,0,0} end.
+
+midnight: \begindata{writestamp,32530}
+Datastream version: 1
+%u:%M %P
+andysans12
+1699920300
+\enddata{writestamp,32530}
+\view{writestampview,32530,32531,0,0} end.
+
+noon: \begindata{writestamp,32540}
+Datastream version: 1
+%u:%M %P
+andysans12
+1699963200
+\enddata{writestamp,32540}
+\view{writestampview,32540,32541,0,0} end.
+
+clock24: \begindata{writestamp,32550}
+Datastream version: 1
+%H:%M:%S %T
+andysans12
+1000000000
+\enddata{writestamp,32550}
+\view{writestampview,32550,32551,0,0} end.
+
+full: \begindata{writestamp,32560}
+Datastream version: 1
+%W, %o %Z, %Y %r
+andysans12
+1000000000
+\enddata{writestamp,32560}
+\view{writestampview,32560,32561,0,0} end.
+
+numeric: \begindata{writestamp,32570}
+Datastream version: 1
+%m/%d/%y %D %j %w
+andysans12
+1234567890
+\enddata{writestamp,32570}
+\view{writestampview,32570,32571,0,0} end.
+
+literal: \begindata{writestamp,32580}
+Datastream version: 1
+a%%b%nc%td
+andysans12
+1000000000
+\enddata{writestamp,32580}
+\view{writestampview,32580,32581,0,0} end.
+
+andy-bold: \begindata{writestamp,32590}
+Datastream version: 1
+%o %A, %Y
+andy14b
+1234567890
+\enddata{writestamp,32590}
+\view{writestampview,32590,32591,0,0} end.
+
+andy-italic: \begindata{writestamp,32600}
+Datastream version: 1
+%o %A, %Y
+andy10i
+1234567890
+\enddata{writestamp,32600}
+\view{writestampview,32600,32601,0,0} end.
+
+sans-large: \begindata{writestamp,32610}
+Datastream version: 1
+%o %A, %Y
+andysans24
+1234567890
+\enddata{writestamp,32610}
+\view{writestampview,32610,32611,0,0} end.
+
+type: \begindata{writestamp,32620}
+Datastream version: 1
+%o %A, %Y
+andytype12
+1234567890
+\enddata{writestamp,32620}
+\view{writestampview,32620,32621,0,0} end.
+
+font-empty: \begindata{writestamp,32630}
+Datastream version: 1
+%o %A, %Y
+
+1234567890
+\enddata{writestamp,32630}
+\view{writestampview,32630,32631,0,0} end.
+
+The end of the insets.
+\enddata{text,32500}

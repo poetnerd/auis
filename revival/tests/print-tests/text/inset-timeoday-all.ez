@@ -1,0 +1,189 @@
+\begindata{text,32200}
+\textdsversion{12}
+\template{default}
+Every format and font a timeoday can have.
+
+default: \begindata{timeoday,32210}
+Datastream version: 1
+%o %A, %Y
+andysans12
+\enddata{timeoday,32210}
+\view{timeodayview,32210,32211,0,0} end.
+
+ampm: \begindata{timeoday,32220}
+Datastream version: 1
+%u:%M %P
+andysans12
+\enddata{timeoday,32220}
+\view{timeodayview,32220,32221,0,0} end.
+
+numeric: \begindata{timeoday,32230}
+Datastream version: 1
+%m/%d/%y %O %A
+andysans12
+\enddata{timeoday,32230}
+\view{timeodayview,32230,32231,0,0} end.
+
+slashes: \begindata{timeoday,32240}
+Datastream version: 1
+%D
+andysans12
+\enddata{timeoday,32240}
+\view{timeodayview,32240,32241,0,0} end.
+
+ordinal: \begindata{timeoday,32250}
+Datastream version: 1
+%Z of %o, %Y
+andysans12
+\enddata{timeoday,32250}
+\view{timeodayview,32250,32251,0,0} end.
+
+clock24: \begindata{timeoday,32260}
+Datastream version: 1
+%H:%M:%S %T
+andysans12
+\enddata{timeoday,32260}
+\view{timeodayview,32260,32261,0,0} end.
+
+ampm-full: \begindata{timeoday,32270}
+Datastream version: 1
+%r
+andysans12
+\enddata{timeoday,32270}
+\view{timeodayview,32270,32271,0,0} end.
+
+days: \begindata{timeoday,32280}
+Datastream version: 1
+%j %w %W %a
+andysans12
+\enddata{timeoday,32280}
+\view{timeodayview,32280,32281,0,0} end.
+
+months: \begindata{timeoday,32290}
+Datastream version: 1
+%h %o
+andysans12
+\enddata{timeoday,32290}
+\view{timeodayview,32290,32291,0,0} end.
+
+literal: \begindata{timeoday,32300}
+Datastream version: 1
+a%%b%nc%td
+andysans12
+\enddata{timeoday,32300}
+\view{timeodayview,32300,32301,0,0} end.
+
+lone-percent: \begindata{timeoday,32310}
+Datastream version: 1
+100%
+andysans12
+\enddata{timeoday,32310}
+\view{timeodayview,32310,32311,0,0} end.
+
+empty-format: \begindata{timeoday,32320}
+Datastream version: 1
+
+andysans12
+\enddata{timeoday,32320}
+\view{timeodayview,32320,32321,0,0} end.
+
+short: \begindata{timeoday,32330}
+Datastream version: 1
+%A
+andysans12
+\enddata{timeoday,32330}
+\view{timeodayview,32330,32331,0,0} end.
+
+long-text: \begindata{timeoday,32340}
+Datastream version: 1
+%W, %o %Z, %Y at %H:%M:%S
+andysans12
+\enddata{timeoday,32340}
+\view{timeodayview,32340,32341,0,0} end.
+
+andy: \begindata{timeoday,32350}
+Datastream version: 1
+%o %A, %Y
+andy12
+\enddata{timeoday,32350}
+\view{timeodayview,32350,32351,0,0} end.
+
+andy-bold: \begindata{timeoday,32360}
+Datastream version: 1
+%o %A, %Y
+andy14b
+\enddata{timeoday,32360}
+\view{timeodayview,32360,32361,0,0} end.
+
+andy-italic: \begindata{timeoday,32370}
+Datastream version: 1
+%o %A, %Y
+andy10i
+\enddata{timeoday,32370}
+\view{timeodayview,32370,32371,0,0} end.
+
+andy-bolditalic: \begindata{timeoday,32380}
+Datastream version: 1
+%o %A, %Y
+andy18bi
+\enddata{timeoday,32380}
+\view{timeodayview,32380,32381,0,0} end.
+
+andy-fixed: \begindata{timeoday,32390}
+Datastream version: 1
+%o %A, %Y
+andy12f
+\enddata{timeoday,32390}
+\view{timeodayview,32390,32391,0,0} end.
+
+sans-small: \begindata{timeoday,32400}
+Datastream version: 1
+%o %A, %Y
+andysans8
+\enddata{timeoday,32400}
+\view{timeodayview,32400,32401,0,0} end.
+
+sans-bold: \begindata{timeoday,32410}
+Datastream version: 1
+%o %A, %Y
+andysans12b
+\enddata{timeoday,32410}
+\view{timeodayview,32410,32411,0,0} end.
+
+sans-italic: \begindata{timeoday,32420}
+Datastream version: 1
+%o %A, %Y
+andysans12i
+\enddata{timeoday,32420}
+\view{timeodayview,32420,32421,0,0} end.
+
+sans-large: \begindata{timeoday,32430}
+Datastream version: 1
+%o %A, %Y
+andysans24
+\enddata{timeoday,32430}
+\view{timeodayview,32430,32431,0,0} end.
+
+type: \begindata{timeoday,32440}
+Datastream version: 1
+%o %A, %Y
+andytype12
+\enddata{timeoday,32440}
+\view{timeodayview,32440,32441,0,0} end.
+
+type-bold: \begindata{timeoday,32450}
+Datastream version: 1
+%u:%M %P
+andytype14b
+\enddata{timeoday,32450}
+\view{timeodayview,32450,32451,0,0} end.
+
+font-empty: \begindata{timeoday,32460}
+Datastream version: 1
+%o %A, %Y
+
+\enddata{timeoday,32460}
+\view{timeodayview,32460,32461,0,0} end.
+
+The end of the insets.
+\enddata{text,32200}

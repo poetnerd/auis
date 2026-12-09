@@ -1,0 +1,36 @@
+\begindata{text,32000}
+\textdsversion{12}
+\template{default}
+A timeoday inset in text.
+
+Before the inset.
+
+The date here: \begindata{timeoday,32010}
+Datastream version: 1
+%o %A, %Y
+andysans12
+\enddata{timeoday,32010}
+\view{timeodayview,32010,32011,0,0} and text after it, and a time in a line: \begindata{timeoday,32020}
+Datastream version: 1
+%u:%M %P
+andy12
+\enddata{timeoday,32020}
+\view{timeodayview,32020,32021,0,0} with more text after it.
+
+An inset in a table cell:
+
+\begindata{table,32030}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{timeoday,32031}
+Datastream version: 1
+%o %A, %Y
+andysans12
+\enddata{timeoday,32031}
+	| 'beside	| 
+-	-	-	
+\enddata{table,32030}
+\view{spread,32030,32032,0,0} and text after the table.
+
+The end.
+\enddata{text,32000}

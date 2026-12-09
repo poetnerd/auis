@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -166,6 +166,27 @@ steps() {
 	    echo "  and a second-hand tail of -150: the hands run out to the box and are cut at it. Second round with"
 	    echo "  negative hand lengths: the hands start at the rim and point inward)"
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-timeoday) echo "inset-timeoday.ez (1 page: three time-of-day strings, each as the window shows it but in the"
+	    echo "  inset's own font, sitting on its text line: the date in sans, a time in Times (H:MM AM/PM) in the"
+	    echo "  middle of a line, and the date in a table cell)"
+	    echo "  $OK_PRINT  (the printed date is today's, or SOURCE_DATE_EPOCH's; the window and the page agree)"; echo "  $OK_PREVIEW" ;;
+	inset-writestamp) echo "inset-writestamp.ez (1 page: the same three places, but the time shown is the stored one,"
+	    echo "  February 13, 2009 and 11:31 PM, not today's, on screen and on paper)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-timeoday-all) echo "inset-timeoday-all.ez (1 page: 26 time strings after their captions, one for each format"
+	    echo "  directive (date and time fields, ordinal day, AM/PM, percent sign, an empty or trailing %) and font (andy,"
+	    echo "  andysans, andytype; plain, bold, italic, bold italic; 8 to 24 point). A window shows %n and %t"
+	    echo "  with whatever glyph X has for them; the page shows spaces. andy-fixed prints in Times, not a fixed font)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-writestamp-all) echo "inset-writestamp-all.ez (1 page: 13 stored times, 12:05 AM and 12:00 PM among them, in the"
+	    echo "  formats and fonts a write stamp can have; all show their stored time, not today's)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	timeoday-doc) echo "timeoday-doc.ez (only a time-of-day inset: ez opens a window showing the date; 1 page, the"
+	    echo "  date at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	writestamp-doc) echo "writestamp-doc.ez (only a write stamp: ez opens a window showing February 13, 2009; 1 page,"
+	    echo "  that date at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
 	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"
 	    echo "  white boxes with drop shadows.  Click Mom in the window first and File > Print again:"

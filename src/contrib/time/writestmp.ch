@@ -15,5 +15,6 @@ class writestamp[writestmp]: timeoday {
       WriteDataPart(FILE *fp);
       ReadDataPart(FILE *fp) returns long;
       UpdateTime();
+      GetPrintTime() returns long;
 };
 

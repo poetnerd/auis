@@ -90,6 +90,13 @@ void writestamp__UpdateTime(struct writestamp *self)
 }
 
 
+/* A write stamp prints the time stored in the document, not the time of printing. */
+long writestamp__GetPrintTime(struct writestamp *self)
+{
+  return(writestamp_GetTime(self));
+}
+
+
 void writestamp__WriteDataPart(struct writestamp *self, FILE *fp)
 {
 /*

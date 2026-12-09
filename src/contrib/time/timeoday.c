@@ -82,7 +82,21 @@ boolean timeoday__InitializeClass(struct classheader *c)
 }
 
 
-void timeoday__FormatTime(struct timeoday *self)
+/* What the formatter reads and writes, so it can format any time into any
+   buffer without touching the object. */
+struct fmtctx {
+  char *tod, *format;
+  long now;
+};
+
+/* Room for the longest output of a format: every format character yields at
+   most maxdigraphlen characters (the longest, %r, is 11 from two). */
+static long TodSize(char *format)
+{
+  return (strlen(format) + 1) * maxdigraphlen + 16;
+}
+
+static void FormatInto(struct fmtctx *self)
 {
 /*     Field Descriptors:
           n    insert a new-line character
@@ -117,6 +131,7 @@ void timeoday__FormatTime(struct timeoday *self)
   the_time = localtime(&(self->now));
   for(j = i = 0; self->format[i]; ++i) {
     if (self->format[i]=='%') {
+      if (self->format[i+1] == '\0') break;	/* a lone trailing % */
       switch(self->format[++i]) {
       case '%':
 	self->tod[j++] = '%';
@@ -224,7 +239,45 @@ void timeoday__FormatTime(struct timeoday *self)
     }
   }
   self->tod[j] = '\0';
+}
+
+
+void timeoday__FormatTime(struct timeoday *self)
+{
+  struct fmtctx c;
+
+  if (self->tod == NULL) return;
+  c.tod = self->tod;
+  c.format = self->format;
+  c.now = self->now;
+  FormatInto(&c);
   timeoday_NotifyObservers(self,observable_OBJECTCHANGED);
+}
+
+
+/* The string for the time `when`, in a new buffer the caller frees. The
+   object is not changed. */
+char *timeoday__FormatAt(struct timeoday *self, long when)
+{
+  struct fmtctx c;
+
+  c.format = self->format;
+  c.now = when;
+  c.tod = (char *) malloc(TodSize(self->format));
+  if (c.tod == NULL) return(NULL);
+  FormatInto(&c);
+  return(c.tod);
+}
+
+
+/* The time a printed copy shows: SOURCE_DATE_EPOCH when it is set (so
+   printed output can be reproduced exactly), else now. */
+long timeoday__GetPrintTime(struct timeoday *self)
+{
+  char *e = getenv("SOURCE_DATE_EPOCH");
+
+  if (e != NULL && *e != '\0') return(strtol(e, NULL, 10));
+  return((long) time(0));
 }
 
 
@@ -274,6 +327,7 @@ void timeoday__SetFormat(struct timeoday *self, char *format)
   self->epoch = SECMIN*MINHOUR*HOURDAY;
   for(i=0; self->format[i]; ++i) {
     if (self->format[i] == '%') {
+      if (self->format[i+1] == '\0') break;	/* a lone trailing % */
       switch(self->format[++i]) {
       case 'S': case 'T': case 'r':
 	self->epoch = MIN(self->epoch, 1);
@@ -288,7 +342,7 @@ void timeoday__SetFormat(struct timeoday *self, char *format)
     }
   }
   if (self->tod) free(self->tod);
-  self->tod = malloc(strlen(self->format)/2*maxdigraphlen+1);
+  self->tod = malloc(TodSize(self->format));
   UpdateTime(self);
 }
 
