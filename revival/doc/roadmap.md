@@ -182,8 +182,16 @@ being front-loaded here.
   placed on the baseline as on screen. A link prints as its button; a
   clickable PDF link (target file, position, `!command`) is a later
   feature (see `claude-history/print-phase4-pushbutton-REPORT.md`).
+- **Done:** phase 4, fad (2026-12-09): the first frame, as the screen
+  shows it when opened: lines, boxes, labels in mapped fonts, and icons
+  as bitmap images read headless from the installed PCF icon fonts.
+  Clipped to the picture frame like the screen (a measurement of all 21
+  fads in the tree found only invisible animation anchor points and
+  abandoned draft labels outside frames); a frame wider than the column
+  is scaled whole. Two array overruns in `fad.c` bounded (also on trunk;
+  see `claude-history/print-phase4-fad-REPORT.md`).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: fad; the containers (lset, cel, page, ness, then layout and
+  7.2), in this order: the containers (lset, cel, page, ness, then layout and
   box); sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
