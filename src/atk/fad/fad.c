@@ -95,7 +95,8 @@ struct fadpoint * fad__newpoint(struct fad *self, long x, long y)
 		for(iip = self->iconpoints; iip < self->iconpointend;iip++){
 			if((*iip)->x == x && (*iip)->y == y) break;
 			}
-		 if(iip == self->iconpointend) *(self->iconpointend++) = np;
+		 /* BOUNDS FIX (portable to trunk): iconpoints[] holds 200 entries */
+		 if(iip == self->iconpointend && self->iconpointend < self->iconpoints + 200) *(self->iconpointend++) = np;
 		}
 	return(np);
 	}
@@ -204,7 +205,17 @@ short fad__iconnum(struct fad *self, char *s)
 		if(strcmp(s,self->inmp[i]) == 0) break;
 		}
 	if(i == self->topinmp){
-		/* need test for too many fonts */
+		/* BEGIN BOUNDS FIX (portable to trunk): inmp[] and fontpt[] hold 15 entries and
+		   iconnamebuf 512 bytes; a datastream with more $N lines, or longer names, wrote past them */
+		if(self->topinmp > 1){
+			char *end = self->inmp[self->topinmp - 1];
+			while(*end != '\0') end++;
+			if(self->topinmp >= 15 || (end + 1 + strlen(s) + 1) > self->iconnamebuf + sizeof(self->iconnamebuf)){
+				self->currentfont = self->fontpt[self->topinmp - 1];
+				return(-(self->topinmp - 1));
+			}
+		}
+		/* END BOUNDS FIX */
 		if(self->topinmp == 1)  c = self->iconnamebuf;
 		else for(c = self->inmp[self->topinmp - 1]; *c != '\0'; c++) ;
 		self->inmp[self->topinmp++] = ++c;
