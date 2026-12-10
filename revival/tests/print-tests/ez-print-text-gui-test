@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -33,6 +33,7 @@ expected_pages() {
 	inset-calc) echo 2 ;;
 	inset-clock-all) echo 6 ;;
 	inset-pushbutton-all) echo 2 ;;
+	inset-fad-all) echo 6 ;;
 	inset-chart) echo 5 ;;
 	inset-chart-types) echo 7 ;;
 	inset-chart-areas) echo 6 ;;
@@ -211,6 +212,26 @@ steps() {
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	link-doc) echo "link-doc.ez (only a link: ez opens a window showing \"Go there\"; 1 page, the button at the top left"
 	    echo "  of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-fad) echo "inset-fad.ez (1 page: two drawings, each as the window shows its first frame: the first has the label"
+	    echo "  \"Hello\", a box, a line and a pencil icon; the second a line and a label. A drawing is 90 and 100 points"
+	    echo "  tall and as wide as the column. Do not click in the window: a click in a drawing's window adds to it)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-all) echo "inset-fad-all.ez (6 pages, 23 drawings after their captions: lines (with two one-pixel points), boxes"
+	    echo "  (one reversed, one flat, one a line), labels in six label fonts, an empty label, icons from icon12, con10"
+	    echo "  and con12 (the console and mail icons), two icon fonts in one drawing, an icon font that is not installed"
+	    echo "  (a dashed square where the icon would be: the window shows the character a fallback font gives), an animation button,"
+	    echo "  a mixed drawing, sizes (200 x 80; 120 x 60 and the default frame, where what lies outside the frame is cut off as"
+	    echo "  in the window: a label below it, far away anchor dots; a frame 600 wide, which the page scales whole to the"
+	    echo "  column), a label running past the column edge (cut off), and an empty drawing)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-frames) echo "inset-fad-frames.ez (1 page: a drawing with four frames; only frame 1 (\"Frame one\", a box and a line) is"
+	    echo "  on the page, as the window shows it when opened; the window's Next frame and Animate do not change the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-cell) echo "inset-fad-cell.ez (1 page: a 130 x 60 drawing (box, \"cell\", an icon) in the middle cell of a table)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	fad-doc) echo "fad-doc.ez (only a drawing: ez opens a window showing it; 1 page, the drawing at the top left of the"
+	    echo "  margin box: a label, a box, a line and the large icon)"
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
 	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
 	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"

@@ -1,0 +1,32 @@
+\begindata{text,34500}
+\textdsversion{12}
+\template{default}
+A fad with four frames: only the first prints.
+
+Frames:
+
+\begindata{fad,34510}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,120
+$F
+$S 10,30
+Frame one
+$B 10,40 120,90
+$V 130,40 230,90
+$F
+$S 10,30
+Frame two
+$B 40,40 150,90
+$F
+$S 10,30
+Frame three
+$V 10,10 100,100
+$F
+$$
+\enddata{fad,34510}
+\view{fadview,34510,34511,0,0}
+
+Text after the frames.
+\enddata{text,34500}

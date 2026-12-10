@@ -1,0 +1,379 @@
+\begindata{text,34100}
+\textdsversion{12}
+\template{default}
+Every kind of element a fad can hold.
+
+lines: \begindata{fad,34110}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$V 10,20 200,20
+$V 10,30 10,100
+$V 20,30 120,100
+$V 300,20 250,90
+$V 60,40 60,40
+$V 400,100 380,30
+$V 30,60 30,60
+$$
+\enddata{fad,34110}
+\view{fadview,34110,34111,0,0} end.
+
+boxes: \begindata{fad,34120}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$B 10,10 100,60
+$B 200,90 150,30
+$B 300,10 360,10
+$B 400,20 406,27
+$B 20,70 20,100
+$$
+\enddata{fad,34120}
+\view{fadview,34120,34121,0,0} end.
+
+labels-andy12: \begindata{fad,34130}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34130}
+\view{fadview,34130,34131,0,0} end.
+
+labels-andy14b: \begindata{fad,34140}
+$C 10
+$T 30
+$L andy14b
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34140}
+\view{fadview,34140,34141,0,0} end.
+
+labels-andysans10: \begindata{fad,34150}
+$C 10
+$T 30
+$L andysans10
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34150}
+\view{fadview,34150,34151,0,0} end.
+
+labels-andysans12i: \begindata{fad,34160}
+$C 10
+$T 30
+$L andysans12i
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34160}
+\view{fadview,34160,34161,0,0} end.
+
+labels-andytype12: \begindata{fad,34170}
+$C 10
+$T 30
+$L andytype12
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34170}
+\view{fadview,34170,34171,0,0} end.
+
+labels-andy18bi: \begindata{fad,34180}
+$C 10
+$T 30
+$L andy18bi
+$P 0,0,20000,110
+$F
+$S 10,20
+Plain label
+$S 10,50
+Another one, lower
+$S 200,80
+(parens) and ) a backslash \ here
+$S 330,20
+x
+$$
+\enddata{fad,34180}
+\view{fadview,34180,34181,0,0} end.
+
+labels-empty: \begindata{fad,34190}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$S 10,20
+
+$S 10,50
+after an empty label
+$$
+\enddata{fad,34190}
+\view{fadview,34190,34191,0,0} end.
+
+icons-icon12: \begindata{fad,34200}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$V 20,30 -1,33
+$V 60,30 -1,39
+$V 100,30 -1,40
+$V 140,30 -1,41
+$V 180,30 -1,42
+$V 230,60 -1,76
+$V 280,60 -1,35
+$V 320,60 -1,36
+$$
+\enddata{fad,34200}
+\view{fadview,34200,34201,0,0} end.
+
+icons-con10: \begindata{fad,34210}
+$N con10
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,70
+$F
+$V 20,25 -1,48
+$V 80,25 -1,49
+$V 140,25 -1,50
+$$
+\enddata{fad,34210}
+\view{fadview,34210,34211,0,0} end.
+
+icons-con12: \begindata{fad,34220}
+$N con12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,70
+$F
+$V 20,10 -1,48
+$V 80,10 -1,49
+$$
+\enddata{fad,34220}
+\view{fadview,34220,34221,0,0} end.
+
+icons-two-fonts: \begindata{fad,34230}
+$N icon12
+$N con10
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,80
+$F
+$V 20,40 -1,33
+$V 80,25 -2,48
+$V 150,60 -1,76
+$V 200,25 -2,49
+$$
+\enddata{fad,34230}
+\view{fadview,34230,34231,0,0} end.
+
+icons-missing-font: \begindata{fad,34240}
+$N nosuch12
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$V 20,40 -1,97
+$V 100,40 -2,33
+$S 150,40
+label beside
+$$
+\enddata{fad,34240}
+\view{fadview,34240,34241,0,0} end.
+
+animate: \begindata{fad,34250}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$A 50,60 -1,76
+$A 100,10 200,80
+$V 220,10 300,80
+$$
+\enddata{fad,34250}
+\view{fadview,34250,34251,0,0} end.
+
+mixed: \begindata{fad,34260}
+$N icon12
+$N con10
+$C 10
+$T 30
+$L andysans12b
+$P 0,0,20000,256
+$F
+$V 10,10 440,10
+$B 20,20 200,120
+$S 30,60
+label over a box
+$V 60,100 -1,33
+$V 20,20 200,120
+$V 100,100 -2,48
+$S 250,40
+second label
+$B 240,20 420,120
+$A 330,100 -1,76
+$V 10,200 440,230
+$$
+\enddata{fad,34260}
+\view{fadview,34260,34261,0,0} end.
+
+size-small: \begindata{fad,34270}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,200,80
+$F
+$B 5,5 190,70
+$S 15,30
+small
+$V 100,40 -1,33
+$V 15,60 180,40
+$$
+\enddata{fad,34270}
+\view{fadview,34270,34271,0,0} end.
+
+size-clipped: \begindata{fad,34280}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,120,60
+$F
+$B 10,10 300,100
+$S 20,40
+wider than the picture
+$V 10,10 300,100
+$V 200,60 -1,33
+$$
+\enddata{fad,34280}
+\view{fadview,34280,34281,0,0} end.
+
+wide: \begindata{fad,34290}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,600,200
+$F
+$V 10,10 590,190
+$B 20,20 560,180
+$S 100,100
+scaled whole
+$V 300,100 -1,76
+$$
+\enddata{fad,34290}
+\view{fadview,34290,34291,0,0} end.
+
+anchors-outside: \begindata{fad,34300}
+$C 10
+$T 30
+$L andy12
+$P 0,0,420,128
+$F
+$S 10,30
+Hello
+$B 10,40 100,90
+$V 2000,2000 2000,2000
+$V 900,700 900,700
+$V 3000,3000 -1,-1
+$$
+\enddata{fad,34300}
+\view{fadview,34300,34301,0,0} end.
+
+label-below-frame: \begindata{fad,34310}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,256
+$F
+$S 10,50
+visible label
+$B 10,70 200,120
+$S 10,300
+abandoned draft label below the frame
+$$
+\enddata{fad,34310}
+\view{fadview,34310,34311,0,0} end.
+
+wide-label: \begindata{fad,34320}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,110
+$F
+$S 380,30
+a label that runs past the column edge
+$V 10,80 100,80
+$$
+\enddata{fad,34320}
+\view{fadview,34320,34321,0,0} end.
+
+empty: \begindata{fad,34330}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,40
+$F
+$$
+\enddata{fad,34330}
+\view{fadview,34330,34331,0,0} end.
+
+The end of the drawings.
+\enddata{text,34100}
