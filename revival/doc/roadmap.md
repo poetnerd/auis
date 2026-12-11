@@ -221,6 +221,14 @@ being front-loaded here.
   leftovers, unknown background colour drawn black. chomp is not built
   (`MK_CHAMP`; K&R, untouched by M1-M4; depends on the date and an
   events file). See `claude-history/print-phase4-sbutton-REPORT.md`.
+- **Done:** phase 4, stroffet (2026-12-11): troff requests print
+  nothing (no text, no placeholder, not counted as skipped), by wdc's
+  choice; the troff path still passes them through.
+- **psview, decided (2026-12-11):** PostScript output passes the code
+  through as EPS at its print size; PDF runs Ghostscript (`pdfwrite`)
+  and embeds the result as a vector form XObject; without Ghostscript,
+  the labelled placeholder. To run after the checker split, as a
+  smaller session (Sonnet for the mechanical parts).
 - **Seen on screen, not print (2026-12-10):** a stacked lset inline in
   text loses its bottom child on screen; zip labels print smaller
   relative to the drawing than on screen (zip font scaling at print
@@ -231,10 +239,10 @@ being front-loaded here.
   per-glyph clip; sbutton threedee shadows on coloured buttons differ
   slightly in shade between screen and print.
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2): psview and stroffet. Then split the print checkers
+  7.2): split the print checkers first, then psview. Split the checkers
   (`check-text.py`, `check-cover.py`) into one module per inset family
   with a shared core, verified by identical PASS output. Until then
-  they print as placeholders; the sweep documents' not-printed counts
+  psview prints as a placeholder; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
 - **After all target insets print:** inline inset layout in `txtvps.c`.
   The print layout offers an inline inset the whole column width

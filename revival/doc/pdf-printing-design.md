@@ -289,7 +289,10 @@ Their current troff/PS code (T§3) is the specification.
   form XObject). Otherwise draw a labelled box. This is the only place
   Ghostscript would ever be used, and it is optional.
 - **stroffetview** holds raw troff. It has no meaning without troff, and
-  prints as a labelled box.
+  prints nothing at all (wdc, 2026-12-11: troff commands must not reach
+  the PDF or PostScript output): it offers the text printer an invisible
+  anchor (`textview_TextTag`) and is not counted as an inset that could
+  not be printed.
 
 ### 7.4 A generic fallback (to evaluate, not committed to)
 
