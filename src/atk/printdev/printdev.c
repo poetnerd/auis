@@ -111,3 +111,8 @@ boolean printdev__Passthrough(struct printdev *self, char *kind, char *data, lon
 {
     return FALSE;
 }
+
+long printdev__EmbedPostScript(struct printdev *self, double x, double y, double w, double h, double *bbox, char *code, long len)
+{
+    return printdev_EMBEDFAILED;
+}

@@ -22,6 +22,7 @@
 #include <printfont.ih>
 #include <printdev.ih>
 #include <pdfdev.eh>
+#include "pdfimp.h"
 
 #define OBJ_CATALOG 1
 #define OBJ_PAGES 2
@@ -685,4 +686,79 @@ void pdfdev__Image(struct pdfdev *self, double x, double y, double w, double h, 
 boolean pdfdev__Passthrough(struct pdfdev *self, char *kind, char *data, long len)
 {
     return FALSE;
+}
+
+/* ---- embedded PostScript, through Ghostscript ---- */
+
+static long ImpAlloc(void *rock)
+{
+    return newobj((struct pdfstate *)rock);
+}
+
+static void ImpBegin(void *rock, long n)
+{
+    beginobj((struct pdfstate *)rock, n);
+}
+
+static void ImpPut(void *rock, const void *data, size_t len)
+{
+    wr((struct pdfstate *)rock, data, len);
+}
+
+/* Ghostscript renders the program to a one-page PDF, which is copied in
+   as a form XObject (still vector) and drawn into the rectangle. Nothing
+   is written if gs is missing (EMBEDNOGS) or fails or its output cannot
+   be read (EMBEDFAILED). */
+long pdfdev__EmbedPostScript(struct pdfdev *self, double x, double y, double w, double h, double *bbox, char *code, long len)
+{
+    struct pdfstate *st = self->st;
+    unsigned char *pdf;
+    size_t pdflen;
+    struct pdfimp *imp;
+    struct pdfimp_out out;
+    double bw, bh, v[6];
+    long obj;
+    char tmp[48];
+    int nogs = 0;
+
+    if (!st->inpage || code == NULL || len <= 0 || bbox == NULL)
+	return printdev_EMBEDFAILED;
+    bw = bbox[2] - bbox[0];
+    bh = bbox[3] - bbox[1];
+    if (bw <= 0.0 || bh <= 0.0 || w <= 0.0 || h <= 0.0)
+	return printdev_EMBEDFAILED;
+    if (st->npageimgs >= st->imgcap) {
+	int nc = st->imgcap ? st->imgcap * 2 : 8;
+	long *np = (long *)realloc(st->pageimgs, sizeof(long) * nc);
+
+	if (np == NULL)
+	    return printdev_EMBEDFAILED;
+	st->pageimgs = np;
+	st->imgcap = nc;
+    }
+    pdf = pdfimp_Render(code, len, bbox, &pdflen, &nogs);
+    if (pdf == NULL)
+	return nogs ? printdev_EMBEDNOGS : printdev_EMBEDFAILED;
+    imp = pdfimp_Parse(pdf, pdflen);
+    if (imp == NULL) {
+	free(pdf);
+	return printdev_EMBEDFAILED;
+    }
+    out.alloc = ImpAlloc;
+    out.begin = ImpBegin;
+    out.put = ImpPut;
+    out.rock = (void *)st;
+    obj = pdfimp_Write(imp, &out, bw, bh);
+    pdfimp_Free(imp);
+    free(pdf);
+    st->pageimgs[st->npageimgs++] = obj;
+
+    cop(st, "q");
+    cop(st, "0 g 0 G 1 w 0 J 0 j 10 M [] 0 d");
+    v[0] = w / bw; v[1] = 0; v[2] = 0; v[3] = h / bh; v[4] = x; v[5] = y;
+    cnums(st, 6, v, "cm");
+    snprintf(tmp, sizeof(tmp), "/Im%ld Do", obj);
+    cop(st, tmp);
+    cop(st, "Q");
+    return printdev_EMBEDDONE;
 }

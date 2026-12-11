@@ -2,7 +2,8 @@
    buffered and written at Close, so the header carries the exact page
    count, bounding box and font list. Text uses the standard 14 fonts
    re-encoded to WinAnsi, matching pdfdev. Passthrough("PostScript", ...)
-   copies the data into the current page. If SOURCE_DATE_EPOCH is set it
+   copies the data into the current page; EmbedPostScript wraps a
+   program as an EPS (save, scale, showpage disabled, restore). If SOURCE_DATE_EPOCH is set it
    supplies the creation date so output is reproducible. */
 
 class psdev : printdev {
@@ -34,6 +35,8 @@ overrides:
     Image(double x, double y, double w, double h,
 	  long pixw, long pixh, int ncomp, unsigned char *pixels);
     Passthrough(char *kind, char *data, long len) returns boolean;
+    EmbedPostScript(double x, double y, double w, double h, double *bbox,
+		    char *code, long len) returns long;
 classprocedures:
     InitializeObject(struct psdev *self) returns boolean;
     FinalizeObject(struct psdev *self);

@@ -197,6 +197,8 @@ static void PrintOne(char *file)
 	ok = print_EndJob();
 	Check(ok, "job ended without a write error");
 	printf("INFO  %s.%s: %ld page(s), %ld inset(s) not printed\n", stem, ext[backend], pages[backend], Skipped(v));
+	if (*print_JobNotes() != '\0')	/* what ez's message line adds */
+	    printf("INFO  %s.%s: why: %s\n", stem, ext[backend], print_JobNotes());
     }
     Check(pages[0] > 0, "at least one page");
     Check(pages[0] == pages[1], "PDF and PostScript page counts agree");

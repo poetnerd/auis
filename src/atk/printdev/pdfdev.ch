@@ -1,5 +1,7 @@
 /* pdfdev: writes a PDF 1.4 file. Page content is compressed with zlib,
-   fonts are the standard 14 (not embedded), images are XObjects. If
+   fonts are the standard 14 (not embedded), images are XObjects.
+   EmbedPostScript has Ghostscript render the program to PDF and imports
+   that page as a vector form XObject (pdfimp.c). If
    SOURCE_DATE_EPOCH is set, it supplies the CreationDate so output is
    reproducible. */
 
@@ -32,6 +34,8 @@ overrides:
     Image(double x, double y, double w, double h,
 	  long pixw, long pixh, int ncomp, unsigned char *pixels);
     Passthrough(char *kind, char *data, long len) returns boolean;
+    EmbedPostScript(double x, double y, double w, double h, double *bbox,
+		    char *code, long len) returns long;
 classprocedures:
     InitializeObject(struct pdfdev *self) returns boolean;
     FinalizeObject(struct pdfdev *self);

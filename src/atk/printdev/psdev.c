@@ -22,6 +22,7 @@
 #include <printdev.ih>
 #include <psdev.eh>
 #include "winansi.h"
+#include "pdfimp.h"
 
 #define MAXFONTS 32
 
@@ -550,4 +551,46 @@ boolean psdev__Passthrough(struct psdev *self, char *kind, char *data, long len)
     dput(&st->body, data, (size_t)len);
     dputs(&st->body, "\ngrestore\n");
     return TRUE;
+}
+
+/* The program goes in as an encapsulated document: inside save/restore,
+   with showpage a no-op, the default graphics state, its bounding box
+   mapped onto the rectangle and clipped, and whatever it leaves on the
+   operand and dictionary stacks removed afterwards. A program with an
+   error would stop the whole job on the printer, so when Ghostscript
+   is at hand it runs the program first and nothing is copied if that
+   fails; without gs the program is copied in unchecked. */
+long psdev__EmbedPostScript(struct psdev *self, double x, double y, double w, double h, double *bbox, char *code, long len)
+{
+    struct psstate *st = self->st;
+    double bw, bh, v[4];
+
+    if (!st->inpage || code == NULL || len <= 0 || bbox == NULL)
+	return printdev_EMBEDFAILED;
+    bw = bbox[2] - bbox[0];
+    bh = bbox[3] - bbox[1];
+    if (bw <= 0.0 || bh <= 0.0 || w <= 0.0 || h <= 0.0)
+	return printdev_EMBEDFAILED;
+    if (pdfimp_Check(code, len, bbox) == 0)
+	return printdev_EMBEDFAILED;
+    dputs(&st->body, "/AUISpsState save def /AUISpsDicts countdictstack def /AUISpsOps count 1 sub def\n"
+	  "userdict begin /showpage {} def\n");
+    v[0] = x; v[1] = y;
+    cnums(st, 2, v, "translate");
+    v[0] = w / bw; v[1] = h / bh;
+    cnums(st, 2, v, "scale");
+    v[0] = -bbox[0]; v[1] = -bbox[1];
+    cnums(st, 2, v, "translate");
+    v[0] = bbox[0]; v[1] = bbox[1]; v[2] = bw; v[3] = bh;
+    cnums(st, 4, v, "rectclip");
+    dputs(&st->body, "newpath 0 setgray 0 setlinecap 1 setlinewidth 0 setlinejoin 10 setmiterlimit\n"
+	  "[] 0 setdash false setstrokeadjust false setoverprint\n"
+	  "%%BeginDocument: ps-inset\n");
+    dput(&st->body, code, (size_t)len);
+    if (code[len - 1] != '\n')
+	dputs(&st->body, "\n");
+    dputs(&st->body, "%%EndDocument\n"
+	  "count AUISpsOps sub {pop} repeat countdictstack AUISpsDicts sub {end} repeat\n"
+	  "AUISpsState restore\n");
+    return printdev_EMBEDDONE;
 }

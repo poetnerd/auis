@@ -1,0 +1,42 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Two ps insets in one document, one after the other.
+
+\begindata{ps,40600}
+438 244 1 140 50 
+\title{PostScript}
+\begindata{text,40601}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 0 0 140 50
+
+0 0.5 0 setrgbcolor 1 setlinewidth 1 1 138 48 rectstroke
+
+0 setgray /Courier findfont 12 scalefont setfont 8 20 moveto (First picture) show
+
+\enddata{text,40601}
+\enddata{ps,40600}
+\view{psview,40600,40602,0,0}
+
+\begindata{ps,40700}
+438 244 1 160 60 
+\title{PostScript}
+\begindata{text,40701}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 0 0 160 60
+
+0.6 0 0.6 setrgbcolor newpath 0 0 moveto 160 60 lineto 0 60 lineto closepath fill
+
+0 setgray /Times-Bold findfont 14 scalefont setfont 70 10 moveto (Second picture) show
+
+\enddata{text,40701}
+\enddata{ps,40700}
+\view{psview,40700,40702,0,0}
+
+The text after the pictures.
+
+\enddata{text,100}

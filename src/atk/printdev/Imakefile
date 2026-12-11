@@ -13,9 +13,11 @@ NormalATKRule()
 DynamicObject(printfont,,)
 DynamicObject(printdev,,)
 /* -L/usr/lib ahead of -lz, as for png.do: a stray libz.a in
-   /usr/local/lib otherwise shadows the system zlib. */
-DynamicMultiObject(pdfdev.do, pdfdev.o,,-L/usr/lib -lz $(MATHLIB))
-DynamicObject(psdev,,$(MATHLIB))
+   /usr/local/lib otherwise shadows the system zlib. pdfimp.o runs
+   Ghostscript for EmbedPostScript (pdfdev reads back its PDF, psdev
+   only checks that the program runs). */
+DynamicMultiObject(pdfdev.do, pdfdev.o pdfimp.o,,-L/usr/lib -lz $(MATHLIB))
+DynamicMultiObject(psdev.do, psdev.o pdfimp.o,,$(MATHLIB))
 /* noprint/noprintv: a test inset that must NEVER implement printing, so
    the print tests always get the placeholder box. */
 DynamicObject(noprint,,)

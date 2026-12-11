@@ -75,6 +75,18 @@ Both are found through fixed Homebrew paths in
 those if your Homebrew prefix isn't `/opt/homebrew`. zlib, used by the
 PNG reader, comes with macOS.
 
+**Optional: Ghostscript** — needed only to print or preview a document
+holding a PostScript (`ps`) inset as PDF:
+```
+brew install ghostscript
+```
+ez runs `gs` at print time to turn the inset's PostScript into PDF
+drawing (kept vector). Without it, everything else prints; each `ps`
+inset prints as a box reading "PostScript figure not printed:
+Ghostscript is not installed", and ez's message line says how many.
+Printing in PostScript does not need it. Nothing in the build uses it.
+(The print tests also use `gs` to read their PDFs.)
+
 ## Site configuration — required before your first build
 
 `src/config/site.h` hardcodes `DEFAULT_ANDREWDIR_ENV`, a path compiled

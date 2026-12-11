@@ -62,4 +62,12 @@ classprocedures:
     GetPageSize(long *w, long *h);
     PageCount() returns long;
     RegisterCleanup(void (*func)(void *rock), void *rock);
+    /* An inset that drew a placeholder can say why, for the person
+       printing: who identifies the inset (counted once per job however
+       often it is drawn), one and many are the message after the count,
+       e.g. "PostScript inset not printed: ..." / "PostScript insets not
+       printed: ...". JobNotes gives "N message" for each kind noted
+       since the last BeginJob, joined by "; ", or "" if none. */
+    NoteUnprinted(void *who, char *one, char *many);
+    JobNotes() returns char *;
 };

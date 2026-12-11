@@ -1,0 +1,27 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A ps inset without a bounding box prints at its print size, 150 by 80 points.
+
+\begindata{ps,40200}
+438 244 1 150 80 
+\title{PostScript}
+\begindata{text,40201}
+\textdsversion{12}
+% no bounding box: the print size, 150 by 80 points, is the picture
+
+0.9 0.6 0.2 setrgbcolor 0 0 150 80 rectfill
+
+0 setgray 1 setlinewidth 0.5 0.5 149 79 rectstroke
+
+/Times-Roman findfont 16 scalefont setfont
+
+12 32 moveto (No bounding box) show
+
+\enddata{text,40201}
+\enddata{ps,40200}
+\view{psview,40200,40202,0,0}
+
+The text after the picture.
+
+\enddata{text,100}

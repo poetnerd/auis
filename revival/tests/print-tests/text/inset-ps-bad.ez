@@ -1,0 +1,23 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A ps inset whose program has an error prints a placeholder at its print size.
+
+\begindata{ps,41000}
+438 244 1 180 70 
+\title{PostScript}
+\begindata{text,41001}
+\textdsversion{12}
+% this program fails: the operator does not exist
+
+0 0 moveto 100 100 lineto stroke
+
+notanoperatorxyz
+
+\enddata{text,41001}
+\enddata{ps,41000}
+\view{psview,41000,41002,0,0}
+
+The text after the placeholder.
+
+\enddata{text,100}

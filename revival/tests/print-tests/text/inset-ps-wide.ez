@@ -1,0 +1,29 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A ps inset 720 points wide is scaled down to the width of the column.
+
+\begindata{ps,40500}
+438 244 1 720 100 
+\title{PostScript}
+\begindata{text,40501}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 0 0 720 100
+
+0.2 0.5 0.9 setrgbcolor 0 0 720 100 rectfill
+
+1 setgray /Helvetica-Bold findfont 28 scalefont setfont
+
+20 38 moveto (Wide figure scaled to the column) show
+
+0 setgray 3 setlinewidth 1.5 1.5 717 97 rectstroke
+
+\enddata{text,40501}
+\enddata{ps,40500}
+\view{psview,40500,40502,0,0}
+
+The text after the picture.
+
+\enddata{text,100}

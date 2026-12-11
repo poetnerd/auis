@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc inset-stroffet"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc inset-stroffet inset-ps inset-ps-nobbox inset-ps-showpage inset-ps-image inset-ps-wide inset-ps-two inset-ps-doc inset-ps-empty inset-ps-bad"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -45,6 +45,7 @@ expected_pages() {
 	cont-layout) echo 2 ;;
 	cont-box-kinds) echo 3 ;;
 	inset-sbutton-layout) echo 2 ;;
+	inset-ps|inset-ps-*) echo 1 ;;
 	*) echo 1 ;;
     esac
 }
@@ -401,6 +402,36 @@ steps() {
 	inset-stroffet) echo "inset-stroffet.ez (1 page: three paragraphs of text; the troff requests, shown in the window as"
 	    echo "  small icons, print nothing at all: no icon, no troff text, no \"could not be printed\" box)"
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps) echo "inset-ps.ez (1 page: the window shows a PostScript icon in the second line; the print shows the"
+	    echo "  picture instead, 200 by 100 points: a blue frame, a red disc, the label \"Vector PS figure\" and a green"
+	    echo "  diagonal cut off at the frame's corners)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-nobbox) echo "inset-ps-nobbox.ez (1 page: an icon in the window; printed, an orange 150 by 80 box with a thin"
+	    echo "  black edge and \"No bounding box\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-showpage) echo "inset-ps-showpage.ez (1 page: the program calls showpage twice; one picture with both"
+	    echo "  \"Before showpage\" and \"After showpage\" in a thin blue frame, and the text after it on the same page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-image) echo "inset-ps-image.ez (1 page: a gray gradient square, 100 points, labelled \"Image PS figure\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-wide) echo "inset-ps-wide.ez (1 page: a blue band exactly the width of the text, white bold \"Wide figure"
+	    echo "  scaled to the column\", scaled down whole, not cut off)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-two) echo "inset-ps-two.ez (1 page: two pictures one above the other: \"First picture\" in a green frame,"
+	    echo "  then a purple triangle with \"Second picture\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-doc) echo "inset-ps-doc.ez (only a ps inset: ez opens a window with the PostScript icon; 1 page, a cream"
+	    echo "  300 by 200 picture with a circle and \"Only a PostScript inset\" at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-ps-empty) echo "inset-ps-empty.ez (1 page: the inset holds no PostScript; a dashed gray box 200 by 80 reading"
+	    echo "  \"A ps inset could not be printed\")"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-ps-bad) echo "inset-ps-bad.ez (1 page: the program has an error; a dashed gray box 180 by 70 reading"
+	    echo "  \"PostScript figure not printed: could not render this PostScript\", wrapped)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed; 1 PostScript inset not printed:'
+	    echo '            Ghostscript could not render its PostScript)."'
+	    echo '  Preview: the same, starting "Preview window should appear soon"' ;;
     esac
 }
 

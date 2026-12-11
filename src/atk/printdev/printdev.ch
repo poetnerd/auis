@@ -8,6 +8,11 @@
    for fills, strokes and text. Text bytes are Latin-1. Images are 8-bit
    gray (ncomp 1) or RGB (ncomp 3), top row first. */
 
+/* EmbedPostScript results */
+#define printdev_EMBEDDONE 1L
+#define printdev_EMBEDFAILED 0L
+#define printdev_EMBEDNOGS (-1L)
+
 class printdev {
 methods:
     /* job */
@@ -44,4 +49,12 @@ methods:
 	  long pixw, long pixh, int ncomp, unsigned char *pixels);
     /* raw backend-specific data; FALSE if this device cannot use it */
     Passthrough(char *kind, char *data, long len) returns boolean;
+    /* a PostScript program (one page; showpage is ignored) drawn into
+       the rectangle x y w h: bbox[0..3] (llx lly urx ury, in the
+       program's own space) is scaled to fill it and clipped to it.
+       Returns printdev_EMBEDDONE, or, with nothing drawn,
+       printdev_EMBEDNOGS (it needs Ghostscript and there is none) or
+       printdev_EMBEDFAILED (it could not render this program). */
+    EmbedPostScript(double x, double y, double w, double h, double *bbox,
+		    char *code, long len) returns long;
 };

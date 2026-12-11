@@ -1,0 +1,19 @@
+\begindata{ps,40800}
+438 244 1 300 200 
+\title{PostScript}
+\begindata{text,40801}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 0 0 300 200
+
+0.95 0.9 0.6 setrgbcolor 0 0 300 200 rectfill
+
+0 setgray 2 setlinewidth 1 1 298 198 rectstroke
+
+newpath 150 100 60 0 360 arc stroke
+
+/Helvetica findfont 18 scalefont setfont 40 20 moveto (Only a PostScript inset) show
+
+\enddata{text,40801}
+\enddata{ps,40800}

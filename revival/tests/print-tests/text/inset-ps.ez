@@ -1,0 +1,47 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Paragraph 1 of the ps fixture: the PostScript figure below draws a frame, a disc and a label.
+
+The figure \begindata{ps,40100}
+438 244 1 200 100 
+\title{PostScript}
+\begindata{text,40101}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 100 200 300 300
+
+%%Title: vector test figure
+
+%%EndComments
+
+% a frame, a disc, a diagonal that runs far outside the box, and a label
+
+0 0 1 setrgbcolor 2 setlinewidth
+
+102 202 196 96 rectstroke
+
+1 0 0 setrgbcolor
+
+newpath 150 250 30 0 360 arc fill
+
+0 0.6 0 setrgbcolor 4 setlinewidth
+
+newpath 0 0 moveto 1000 1000 lineto stroke
+
+0 setgray
+
+/Helvetica findfont 12 scalefont setfont
+
+185 262 moveto (Vector PS figure) show
+
+%%EOF
+
+\enddata{text,40101}
+\enddata{ps,40100}
+\view{psview,40100,40102,0,0} sits inline in this line.
+
+Paragraph 3 follows the figure and ends the document.
+
+\enddata{text,100}

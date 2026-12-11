@@ -1604,13 +1604,16 @@ static long UnprintedInsets(struct frame *self)
 
 static void ReportRequest(struct frame *self, char *done)
 {
-    char msg[200];
+    char msg[1300];
     long n = UnprintedInsets(self);
+    char *notes = print_JobNotes();	/* why some were not printed */
 
-    if (n > 0)
-	sprintf(msg, "%s (%ld inset%s could not be printed).", done, n, n == 1 ? "" : "s");
+    if (n > 0 && notes != NULL && *notes != '\0')
+	snprintf(msg, sizeof(msg), "%s (%ld inset%s could not be printed; %s).", done, n, n == 1 ? "" : "s", notes);
+    else if (n > 0)
+	snprintf(msg, sizeof(msg), "%s (%ld inset%s could not be printed).", done, n, n == 1 ? "" : "s");
     else
-	sprintf(msg, "%s.", done);
+	snprintf(msg, sizeof(msg), "%s.", done);
     message_DisplayString(self, 0, msg);
 }
 

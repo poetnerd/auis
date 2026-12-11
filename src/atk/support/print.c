@@ -396,6 +396,62 @@ static void ParsePaperSize(char *size, long *w, long *h)
     *h = (long) (fh * unit + 0.5);
 }
 
+/* Reasons insets were not printed in the current or last job: one entry
+   per inset, its message strings shared by insets with the same reason. */
+struct jobnote {
+    void *who;
+    char *one, *many;
+};
+static struct jobnote *jobnotes = NULL;
+static long njobnotes = 0, maxjobnotes = 0;
+
+void print__NoteUnprinted(struct classheader *ClassID, void *who, char *one, char *many)
+{
+    long i;
+    struct jobnote *nn;
+
+    if (one == NULL || many == NULL)
+	return;
+    for (i = 0; i < njobnotes; i++)
+	if (jobnotes[i].who == who && strcmp(jobnotes[i].one, one) == 0)
+	    return;
+    if (njobnotes >= maxjobnotes) {
+	long nc = maxjobnotes ? 2 * maxjobnotes : 8;
+
+	nn = (struct jobnote *) realloc(jobnotes, nc * sizeof(struct jobnote));
+	if (nn == NULL)
+	    return;
+	jobnotes = nn;
+	maxjobnotes = nc;
+    }
+    jobnotes[njobnotes].who = who;
+    jobnotes[njobnotes].one = one;
+    jobnotes[njobnotes++].many = many;
+}
+
+char *print__JobNotes(struct classheader *ClassID)
+{
+    static char buf[1024];
+    long i, j, n;
+    size_t used = 0;
+
+    buf[0] = '\0';
+    for (i = 0; i < njobnotes; i++) {
+	for (j = 0; j < i; j++)
+	    if (strcmp(jobnotes[j].one, jobnotes[i].one) == 0)
+		break;
+	if (j < i)
+	    continue;	/* this reason is already counted */
+	for (n = 0, j = i; j < njobnotes; j++)
+	    if (strcmp(jobnotes[j].one, jobnotes[i].one) == 0)
+		n++;
+	if (used < sizeof(buf))
+	    used += snprintf(buf + used, sizeof(buf) - used, "%s%ld %s", used ? "; " : "", n,
+			     n == 1 ? jobnotes[i].one : jobnotes[i].many);
+    }
+    return buf;
+}
+
 struct printdev *print__BeginJob(struct classheader *ClassID, struct view *v, int backend, char *filename, char *title)
 {
     struct printjob *job;
@@ -438,6 +494,7 @@ struct printdev *print__BeginJob(struct classheader *ClassID, struct view *v, in
     job->physh = ph;
     job->scale = (scalepct > 1 && scalepct != 100) ? (double) scalepct / 100.0 : 1.0;
     currentjob = job;
+    njobnotes = 0;
     return dev;
 }
 
