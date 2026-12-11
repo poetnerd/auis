@@ -199,12 +199,23 @@ being front-loaded here.
   In-memory lset options set by the HTML renderer (radius, border,
   shrinkwidth, toporigin) are not yet printed: phase 5. ness is not
   built (`MK_NESS`). See `claude-history/print-phase4-containers1-REPORT.md`.
+- **Done:** phase 4, containers II (2026-12-11): layout (every
+  component in its recorded rectangle, back to front, a part in front
+  hiding what lies behind it, an empty component a black block, scaled
+  down whole when wider than the column), box (a frame around its
+  child; an empty box shows its filler) and filler (the inset list the
+  screen shows, or the inset it holds). Checked against xwd captures.
+  Found on the way, fixed on trunk: two unnamed cels in one document
+  crashed ez (arbiterview), layout could not read its own empty
+  components, and Xft text drew through overlapping layout parts (clip
+  was the region's bounding box). See
+  `claude-history/print-phase4-containers2-REPORT.md`.
 - **Seen on screen, not print (2026-12-10):** a stacked lset inline in
   text loses its bottom child on screen; zip labels print smaller
   relative to the drawing than on screen (zip font scaling at print
   size; to check).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: containers II (layout and box); sbutton, compress and chomp; psview and stroffet. Until then
+  7.2), in this order: sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
 - **After all target insets print:** inline inset layout in `txtvps.c`.
