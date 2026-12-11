@@ -48,6 +48,10 @@ overrides:
     PostMenus(struct menulist *menulist);
     PostKeyState(struct keystate *keystate);
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
     Update();
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;

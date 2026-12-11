@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -39,6 +39,9 @@ expected_pages() {
 	inset-chart-areas) echo 6 ;;
 	pagenum) echo 5 ;;
 	contents) echo 8 ;;
+	cont-lset-split|cont-lset-kinds|cont-lset-leaf|cont-lset-doc-tall) echo 2 ;;
+	cont-cel) echo 3 ;;
+	cont-page-doc) echo 5 ;;
 	*) echo 1 ;;
     esac
 }
@@ -279,6 +282,51 @@ steps() {
 	eq-wide) echo "eq-wide.ez (an equation wider than the text area: 1 page, scaled"
 	    echo "  down to fit between the margins, none of it cut off)"
 	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-split) echo "cont-lset-split.ez (2 pages, 16 lsets after their captions: two cells side by side at 50, 30 and 80"
+	    echo "  percent, stacked at 50 and 25, a fixed 120 point left or right cell, a fixed 40 point top cell, no bar, no"
+	    echo "  seam, neither, a short cell centred in the row (vcenter), a top cell as tall as it wants (autoheight), a"
+	    echo "  split 700 wide that the page scales down to the column, and a minimum height. Each cell holds words like"
+	    echo "  haone hatwo; a stacked 50/25 split gives the top cell a share of the height that can cut its last line,"
+	    echo "  as the window does. Compare the cell edges and the black dividers with the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-nested) echo "cont-lset-nested.ez (1 page: three lsets nested three and four deep, side by side inside stacked and the"
+	    echo "  other way round, with fixed and percentage splits, some without seams or bars)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-kinds) echo "cont-lset-kinds.ez (2 pages: lsets whose cells hold text, a picture, a raster, a table, a zip drawing,"
+	    echo "  a figure, a drawing (fad), cels, a page stack, an lset and a text with a table in it; and three cells"
+	    echo '  with an inset that cannot print, which show a dashed box "A noprint inset could not be printed")'
+	    echo '  Print:   "Print request submitted (3 insets could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (3 insets could not be printed)."' ;;
+	cont-lset-leaf) echo "cont-lset-leaf.ez (2 pages: cells with a yellow, a light blue, a light yellow, green and grey background,"
+	    echo "  cell padding 12, padding per side, text at the top, middle and bottom of a tall row, a 100 wide block at"
+	    echo "  the left, middle and right of a stacked cell, a fixed height, a minimum height, and an empty cell, which"
+	    echo "  leaves a blank 256 point band as the window does)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-doc) echo "cont-lset-doc.ez (only an lset: ez opens a window of cells; 1 page, the cells in the margin box from the"
+	    echo "  top, text and a table)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-lset-doc-tall) echo "cont-lset-doc-tall.ez (only an lset of two stacked cells of a long text each: 2 pages, the lset cut into"
+	    echo "  page-high slices, each word on one page only)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-cel) echo "cont-cel.ez (3 pages, 12 cels after their captions: text, a picture, a raster, a table, a zip drawing, a"
+	    echo "  fad, a figure, text in a cel 200 by 60 points (its fifth line is cut off), text in a cel 150 wide, an"
+	    echo "  invisible cel, which prints nothing, a cel in a cel, and a cel with an inset that cannot print)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-cel-doc) echo "cont-cel-doc.ez (only a cel holding text: 1 page of text, its footer \"- 1 -\")"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-cel-doc-image) echo "cont-cel-doc-image.ez (only a cel holding a picture: 1 page, the 64 by 64 picture at the top left of the"
+	    echo "  margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-page) echo "cont-page.ez (1 page, six page stacks after their captions: each prints EVERY page, one below the next, not"
+	    echo "  only the one the window shows: three texts (the window shows the second), a text and a picture, a text and a"
+	    echo "  table, a text, a dashed box and a text, two dashed boxes around a text, and a cel)"
+	    echo '  Print:   "Print request submitted (3 insets could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (3 insets could not be printed)."' ;;
+	cont-page-doc) echo "cont-page-doc.ez (only a page stack of five pages, the window shows the second: 5 sheets, one per page in"
+	    echo "  order: a short text, a long text, a dashed box, a 64 by 64 picture at the top left, a text)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
     esac
 }
 

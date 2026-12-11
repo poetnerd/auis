@@ -1,0 +1,18 @@
+\begindata{cel,802}
+\V 2
+\begindata{text,801}
+\textdsversion{12}
+cx0one cx0two cx0three cx0four cx0five cx0six cx0seven cx0eight cx0nine cx0ten cx0eleven cx0twelve cx0thirteen cx0fourteen
+cx1one cx1two cx1three cx1four cx1five cx1six cx1seven cx1eight cx1nine cx1ten cx1eleven cx1twelve cx1thirteen cx1fourteen
+cx2one cx2two cx2three cx2four cx2five cx2six cx2seven cx2eight cx2nine cx2ten cx2eleven cx2twelve cx2thirteen cx2fourteen
+cx3one cx3two cx3three cx3four cx3five cx3six cx3seven cx3eight cx3nine cx3ten cx3eleven cx3twelve cx3thirteen cx3fourteen
+cx4one cx4two cx4three cx4four cx4five cx4six cx4seven cx4eight cx4nine cx4ten cx4eleven cx4twelve cx4thirteen cx4fourteen
+cx5one cx5two cx5three cx5four cx5five cx5six cx5seven cx5eight cx5nine cx5ten cx5eleven cx5twelve cx5thirteen cx5fourteen
+cx6one cx6two cx6three cx6four cx6five cx6six cx6seven cx6eight cx6nine cx6ten cx6eleven cx6twelve cx6thirteen cx6fourteen
+cx7one cx7two cx7three cx7four cx7five cx7six cx7seven cx7eight cx7nine cx7ten cx7eleven cx7twelve cx7thirteen cx7fourteen
+\enddata{text,801}
+0 801 0 0 0 0 
+>OBJ< text
+>VIEW< textview
+>REF< 
+\enddata{cel,802}

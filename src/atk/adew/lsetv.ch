@@ -81,6 +81,10 @@ overrides:
     LinkTree(struct view *parent);
     WantNewSize(struct view *requestor);
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
     InitChildren();
     CanView(char *TypeName) returns boolean;
 methods:

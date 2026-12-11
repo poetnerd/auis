@@ -58,8 +58,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/adew
 #include <textv.ih>
 #include <mark.ih>
 #include <txtvinfo.h>
+#include "adewprt.h"
 
 static int dolink(struct lsetview *self);
+static void DropPrintViews(struct lsetview *self);
 static int initkids(struct lsetview *self, struct lset *ls);
 static int lookuptype(char *ty);
 static int lsetview_DestroyView(struct lsetview *self);
@@ -449,6 +451,11 @@ static int dolink(struct lsetview *self)
     struct lset *ls;
     ls = Data(self);
     if(Islinked(self)){
+	/* A view that was printed before it was first drawn holds the
+	   views printing made for it (see PrintSub and PrintLeaf below);
+	   the real ones are made here. */
+	if(self->mode == lsetview_NeedLink)
+	    DropPrintViews(self);
 	self->mode = lsetview_UnInitialized;
 	if(ls->left && ls->right)
 	    initkids(self,ls);
@@ -1256,6 +1263,363 @@ void lsetview__Print(struct lsetview *self, FILE *file, char *processor, char *f
 	    view_Print(lself->obj[1] ,file, processor, finalFormat, topLevel);
     }
 }
+/* ---- printing through a printdev -----------------------------------
+   An lset prints from its data: every split and leaf lays itself out as
+   lpair and lsetview do on the screen (lpair_ComputeSizesFromTotal,
+   lpair_ResetDimensions, placechild above), one pixel to a point, and
+   each leaf prints its child view in the box it gets. The views printing
+   needs, a split's two lsetviews and a leaf's child, are made when first
+   wanted, headless, in the places the screen keeps them (obj[0], obj[1],
+   child and app), and are dropped again by dolink if the view is later
+   drawn for real. A split's minwidth is a floor on the width it lays out
+   at; the whole lset is scaled down, never up, when that is wider than
+   the width offered. */
+
+#define LS_EMPTY_H 256	/* an empty cell's height, lpair's STARTHEIGHT */
+
+static void DropPrintViews(struct lsetview *self)
+{
+    struct view *v;
+    int i;
+
+    for (i = 0; i < 2; i++) {
+	v = self->header.lpair.obj[i];
+	if (v != NULL) {
+	    self->header.lpair.obj[i] = NULL;
+	    view_UnlinkTree(v);
+	    view_Destroy(v);
+	}
+    }
+    if (self->app != NULL) {
+	v = self->app;
+	self->app = NULL;
+	self->child = NULL;
+	view_UnlinkTree(v);
+	view_Destroy(v);
+    }
+}
+
+static boolean IsSplitNode(struct lset *ls)
+{
+    return ls != NULL && ls->left != NULL && ls->right != NULL;
+}
+
+/* the split is side by side (lpair's vertical bar), not stacked */
+static boolean SideBySide(struct lset *ls)
+{
+    return ls->type == lsetview_MakeHorz || ls->type == lsetview_MakeHorzFixed || ls->type == lsetview_MakeHorzFixedRight;
+}
+
+/* lpair_ComputeSizes: what the two children get of total pixels, less the
+   one-pixel seam unless the split has none */
+static void SplitSizes(struct lset *ls, long total, long *c0, long *c1)
+{
+    long t = total;
+
+    if (total <= 0) {
+	*c0 = *c1 = 0;
+	return;
+    }
+    if (!ls->noseam)
+	t -= 1;
+    if (ls->type == lsetview_MakeHorzFixed || ls->type == lsetview_MakeVertFixed) {
+	*c0 = ls->pct < t ? ls->pct : t;
+	*c1 = t - *c0;
+    }
+    else if (ls->type == lsetview_MakeHorzFixedRight) {
+	*c1 = ls->pct < t ? ls->pct : t;
+	*c0 = t - *c1;
+    }
+    else {
+	*c1 = (ls->pct * t) / 100;
+	*c0 = t - *c1;
+    }
+}
+
+/* The child lsetview of a split's side i, the screen's if it has one. */
+static struct lsetview *PrintSub(struct lsetview *self, int i)
+{
+    struct lset *ls = Data(self);
+    struct dataobject *want = (struct dataobject *) (i == 0 ? ls->left : ls->right);
+    struct view *v = self->header.lpair.obj[i];
+
+    if (v != NULL && view_GetDataObject(v) == want)
+	return (struct lsetview *) v;
+    v = (struct view *) lsetview_Create(self->level + 1, (struct lset *) want, (struct view *) self);
+    self->header.lpair.obj[i] = v;
+    return (struct lsetview *) v;
+}
+
+/* A leaf's child view: the screen's, or one made now. NULL for an empty cell. */
+static struct view *PrintLeaf(struct lsetview *self)
+{
+    struct lset *ls = Data(self);
+    struct view *v;
+
+    if (self->child != NULL)
+	return self->child;
+    if (ls == NULL || ls->viewname[0] == '\0')
+	return NULL;
+    v = AdewMakeView(ls->viewname, ls->dobj);
+    if (v == NULL)
+	return NULL;
+    view_LinkTree(v, (struct view *) self);
+    self->child = v;
+    self->app = v;
+    return v;
+}
+
+/* a leaf's padding on each side: cellpadding, the CSS padding and the border */
+static void LeafPad(struct lset *ls, long *pl, long *pr, long *pt, long *pb)
+{
+    long bw = (ls->borderwidth > 0 && ls->bordercolor[0]) ? ls->borderwidth : 0;
+
+    *pl = ls->padding + ls->padleft + bw;
+    *pr = ls->padding + ls->padright + bw;
+    *pt = ls->padding + ls->padtop + bw;
+    *pb = ls->padding + ls->padbottom + bw;
+}
+
+/* the height a leaf wants at this width, as lsetview__DesiredSize reports it */
+static long LeafHeight(struct lsetview *self, long width, long height)
+{
+    struct lset *ls = Data(self);
+    struct view *v = PrintLeaf(self);
+    long pl, pr, pt, pb, w = width, h = height, dw = 0, dh = 0;
+
+    if (v == NULL)
+	return ls->fixedheight > 0 ? ls->fixedheight : LS_EMPTY_H;
+    LeafPad(ls, &pl, &pr, &pt, &pb);
+    if (pl + pr > 0 && w > pl + pr)
+	w -= pl + pr;
+    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && ls->contentwidth < w)
+	w = ls->contentwidth;
+    if (pt + pb > 0 && h > pt + pb)
+	h -= pt + pb;
+    if (view_GetDevPrintInterface(v, "generic") == NULL)
+	dh = ADEW_PH_H;
+    else
+	view_DesiredPrintSize(v, w, h, view_WidthSet, &dw, &dh);
+    dh += pt + pb;
+    if (ls->minheight > dh)
+	dh = ls->minheight;
+    if (ls->fixedheight > 0)
+	dh = ls->fixedheight;
+    return dh;
+}
+
+/* the height a node wants at this width: a side-by-side split the taller
+   of its halves, a stacked one the sum */
+static long NodeHeight(struct lsetview *self, long width, long height)
+{
+    struct lset *ls = Data(self);
+    long h, d0, d1, c0, c1;
+
+    if (ls == NULL)
+	return 0;
+    if (!IsSplitNode(ls))
+	return LeafHeight(self, width, height);
+    if (SideBySide(ls)) {
+	SplitSizes(ls, width, &c0, &c1);
+	d0 = NodeHeight(PrintSub(self, 0), c0, height);
+	d1 = NodeHeight(PrintSub(self, 1), c1, height);
+	h = d0 > d1 ? d0 : d1;
+    }
+    else {
+	d0 = NodeHeight(PrintSub(self, 0), width, height);
+	d1 = NodeHeight(PrintSub(self, 1), width, height);
+	h = d0 + d1;
+	/* The screen asks for the sum and then gives the bottom child pct
+	   percent of it, which can leave a child less than it needs (a
+	   narrow lset on the screen is usually tall enough). A percentage
+	   stack here is as tall as both children need to get their
+	   natural heights from the split. */
+	if (!ls->autoheight && ls->type != lsetview_MakeVertFixed && ls->pct > 0 && ls->pct < 100) {
+	    long need1 = (100 * d1 + ls->pct - 1) / ls->pct;
+	    long need0 = (100 * d0 + (100 - ls->pct) - 1) / (100 - ls->pct);
+	    long need = (need0 > need1 ? need0 : need1) + (ls->noseam ? 0 : 1);
+
+	    if (need > h)
+		h = need;
+	}
+    }
+    if (ls->minheight > h)
+	h = ls->minheight;
+    return h;
+}
+
+/* the width the node lays out at when offered width: at least the
+   minwidth of a split, and of the splits stacked inside it */
+static long PrintNatW(struct lsetview *self, long width)
+{
+    struct lset *ls = Data(self);
+    long n = width;
+
+    if (IsSplitNode(ls)) {
+	if (!SideBySide(ls)) {
+	    long a = PrintNatW(PrintSub(self, 0), width), b = PrintNatW(PrintSub(self, 1), width);
+
+	    n = a > b ? a : b;
+	}
+	if (ls->minwidth > n)
+	    n = ls->minwidth;
+    }
+    return n;
+}
+
+static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H);
+
+/* a child node in the box (x, y, w, h) from the top left of its parent's, H tall */
+static long DrawSub(struct printdev *d, struct lsetview *sub, long H, long x, long y, long w, long h)
+{
+    long n;
+
+    if (w < 1 || h < 1)
+	return 0;
+    printdev_Save(d);
+    printdev_Translate(d, (double) x, (double) (H - y - h));
+    printdev_ClipRect(d, 0.0, 0.0, (double) w, (double) h);
+    n = DrawNode(sub, d, w, h);
+    printdev_Restore(d);
+    return n;
+}
+
+/* Draws the node in its own box (0, 0) to (W, H); returns the number of
+   insets that could not be printed. */
+static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H)
+{
+    struct lset *ls = Data(self);
+    struct view *v;
+    long n = 0, seam, c0, c1;
+    long pl, pr, pt, pb;
+    double left, top, w, h, r, g, b;
+    char *what;
+
+    if (ls == NULL || W < 1 || H < 1)
+	return 0;
+    if (IsSplitNode(ls)) {
+	struct lsetview *a = PrintSub(self, 0), *bb = PrintSub(self, 1);
+	long x0, y0, w0, h0, x1, y1, w1, h1, dh;
+
+	seam = ls->noseam ? 0 : 1;
+	if (SideBySide(ls)) {
+	    SplitSizes(ls, W, &c0, &c1);
+	    x0 = 0; y0 = 0; w0 = c0; h0 = H;
+	    x1 = c0 + seam; y1 = 0; w1 = c1; h1 = H;
+	    if (ls->vcenter) {
+		dh = NodeHeight(a, w0, H);
+		if (dh > 0 && dh < H) { y0 = (H - dh) / 2; h0 = dh; }
+		dh = NodeHeight(bb, w1, H);
+		if (dh > 0 && dh < H) { y1 = (H - dh) / 2; h1 = dh; }
+	    }
+	}
+	else {
+	    SplitSizes(ls, H, &c0, &c1);
+	    if (ls->autoheight) {
+		dh = NodeHeight(a, W, H);
+		if (dh > 0) {
+		    if (dh > H)
+			dh = H;
+		    c0 = dh;
+		    c1 = H - dh;
+		}
+	    }
+	    x0 = 0; y0 = 0; w0 = W; h0 = c0;
+	    x1 = 0; y1 = c0 + seam; w1 = W; h1 = c1;
+	}
+	/* the divider is a black line in the seam; with no seam the second
+	   child's own background covers where it would be */
+	if (!ls->nobar && !ls->noseam) {
+	    printdev_Save(d);
+	    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+	    if (SideBySide(ls))
+		printdev_Rect(d, (double) c0, 0.0, 1.0, (double) H);
+	    else
+		printdev_Rect(d, 0.0, (double) (H - c0 - 1), (double) W, 1.0);
+	    printdev_Fill(d);
+	    printdev_Restore(d);
+	}
+	n += DrawSub(d, a, H, x0, y0, w0, h0);
+	n += DrawSub(d, bb, H, x1, y1, w1, h1);
+	return n;
+    }
+
+    /* a leaf: its background over the whole box, then the child inside the padding */
+    if (ls->bgcolor[0] != '\0' && print_LookUpColor(ls->bgcolor, &r, &g, &b)) {
+	printdev_Save(d);
+	printdev_SetRGB(d, r, g, b);
+	printdev_Rect(d, 0.0, 0.0, (double) W, (double) H);
+	printdev_Fill(d);
+	printdev_Restore(d);
+    }
+    v = PrintLeaf(self);
+    if (v == NULL)
+	return 0;
+    LeafPad(ls, &pl, &pr, &pt, &pb);
+    left = 0.0; top = 0.0; w = (double) W; h = (double) H;
+    if (W > pl + pr) { left = (double) pl; w = (double) (W - pl - pr); }
+    if (H > pt + pb) { top = (double) pt; h = (double) (H - pt - pb); }
+    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && (double) ls->contentwidth < w) {
+	if (ls->halign == lset_HALIGN_CENTER)
+	    left += (long) ((w - ls->contentwidth) / 2);
+	else if (ls->halign == lset_HALIGN_RIGHT)
+	    left += w - ls->contentwidth;
+	w = (double) ls->contentwidth;
+    }
+    what = ls->dobj != NULL ? class_GetTypeName(ls->dobj) : ls->viewname;
+    return AdewPrintChild(d, v, what, (double) H, left, top, w, h,
+			  ls->valign == lset_VALIGN_MIDDLE ? 1 : (ls->valign == lset_VALIGN_BOTTOM ? 2 : 0));
+}
+
+void *lsetview__GetDevPrintInterface(struct lsetview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void lsetview__DesiredPrintSize(struct lsetview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    long nat, h;
+
+    *dw = width;
+    *dh = 0;
+    if (Data(self) == NULL || width <= 0)
+	return;
+    nat = PrintNatW(self, width);
+    h = NodeHeight(self, nat, height);
+    if (nat > width)
+	h = AdewCeil((double) h * (double) width / (double) nat);
+    *dh = h < 1 ? 1 : h;
+}
+
+void lsetview__PrintDevRect(struct lsetview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    long nat, W = logw, H = logh, n;
+    double s = 1.0;
+
+    AdewSetSkipped((struct dataobject *) Data(self), 0);
+    if (Data(self) == NULL || logw < 1 || logh < 1)
+	return;
+    nat = PrintNatW(self, logw);
+    printdev_Save(d);
+    if (nat > logw) {
+	s = (double) logw / (double) nat;
+	W = nat;
+	H = AdewCeil((double) logh / s);
+	printdev_Translate(d, 0.0, (double) logh - (double) H * s);
+	printdev_Scale(d, s, s);
+    }
+    n = DrawNode(self, d, W, H);
+    printdev_Restore(d);
+    AdewSetSkipped((struct dataobject *) Data(self), n);
+}
+
+void lsetview__PrintDevDoc(struct lsetview *self, struct printdev *d, long pagew, long pageh)
+{
+    AdewPrintDoc((struct view *) self, d, pagew, pageh);
+}
+
 void lsetview__FinalizeObject(struct classheader *classID, struct lsetview *self)
 {
     if(self->menulist) menulist_Destroy(self->menulist);

@@ -1,0 +1,75 @@
+\begindata{lset,511}
+\V 9
+\begindata{lset,505}
+\V 9
+\begindata{lset,502}
+\V 9
+\begindata{text,501}
+\textdsversion{12}
+daone datwo dathree dafour dafive dasix
+\enddata{text,501}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 501 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,502}
+\begindata{lset,504}
+\V 9
+\begindata{text,503}
+\textdsversion{12}
+dbone dbtwo dbthree dbfour dbfive dbsix
+\enddata{text,503}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 503 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,504}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 502 504 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,505}
+\begindata{lset,510}
+\V 9
+\begindata{lset,507}
+\V 9
+\begindata{text,506}
+\textdsversion{12}
+dcone dctwo dcthree dcfour dcfive dcsix
+\enddata{text,506}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 506 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,507}
+\begindata{lset,509}
+\V 9
+\begindata{table,508}
+\cols 70 50
+-	-	
+| 'Item	| 'Qty	| 
+| 'Apples	| '12	| 
+-	-	
+\enddata{table,508}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 60 0 508 0 0 0
+>OBJ< table
+>VIEW< spread
+>REF< 
+>BGC< 
+\enddata{lset,509}
+2 50 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 507 509 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,510}
+1 40 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 505 510 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,511}

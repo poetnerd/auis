@@ -1,0 +1,312 @@
+\begindata{text,200}
+\textdsversion{12}
+\template{default}
+Container fixtures: lsets nested three deep.
+
+three deep, mixed:
+\begindata{lset,214}
+\V 9
+\begindata{lset,205}
+\V 9
+\begindata{lset,202}
+\V 9
+\begindata{text,201}
+\textdsversion{12}
+raone ratwo rathree rafour rafive
+\enddata{text,201}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 201 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,202}
+\begindata{lset,204}
+\V 9
+\begindata{text,203}
+\textdsversion{12}
+rbone rbtwo rbthree rbfour rbfive
+\enddata{text,203}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 203 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,204}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 202 204 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,205}
+\begindata{lset,213}
+\V 9
+\begindata{lset,212}
+\V 9
+\begindata{text,211}
+\textdsversion{12}
+rcone rctwo rcthree rcfour rcfive rcsix rcseven rceight
+\enddata{text,211}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 211 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,212}
+\begindata{lset,210}
+\V 9
+\begindata{lset,207}
+\V 9
+\begindata{text,206}
+\textdsversion{12}
+rdone rdtwo rdthree rdfour
+\enddata{text,206}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 206 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,207}
+\begindata{lset,209}
+\V 9
+\begindata{text,208}
+\textdsversion{12}
+reone retwo rethree refour
+\enddata{text,208}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 208 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,209}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 207 209 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,210}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 212 210 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,213}
+1 30 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 205 213 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,214}
+\view{lsetview,214,215,0,0}
+
+three deep, fixed, some seamless:
+\begindata{lset,229}
+\V 9
+\begindata{lset,220}
+\V 9
+\begindata{lset,217}
+\V 9
+\begindata{text,216}
+\textdsversion{12}
+qaone qatwo qathree qafour qafive
+\enddata{text,216}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 216 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,217}
+\begindata{lset,219}
+\V 9
+\begindata{text,218}
+\textdsversion{12}
+qbone qbtwo qbthree qbfour qbfive
+\enddata{text,218}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 218 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,219}
+12 50 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 217 219 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,220}
+\begindata{lset,228}
+\V 9
+\begindata{lset,227}
+\V 9
+\begindata{text,226}
+\textdsversion{12}
+qcone qctwo qcthree qcfour qcfive qcsix qcseven qceight
+\enddata{text,226}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 226 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,227}
+\begindata{lset,225}
+\V 9
+\begindata{lset,222}
+\V 9
+\begindata{text,221}
+\textdsversion{12}
+qdone qdtwo qdthree qdfour
+\enddata{text,221}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 221 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,222}
+\begindata{lset,224}
+\V 9
+\begindata{text,223}
+\textdsversion{12}
+qeone qetwo qethree qefour
+\enddata{text,223}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 223 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,224}
+13 60 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 222 224 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,225}
+11 70 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 227 225 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,228}
+1 40 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 220 228 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,229}
+\view{lsetview,229,230,0,0}
+
+a table of nested lsets:
+\begindata{lset,247}
+\V 9
+\begindata{lset,238}
+\V 9
+\begindata{lset,232}
+\V 9
+\begindata{text,231}
+\textdsversion{12}
+taone tatwo tathree
+\enddata{text,231}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 231 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,232}
+\begindata{lset,237}
+\V 9
+\begindata{lset,234}
+\V 9
+\begindata{text,233}
+\textdsversion{12}
+tbone tbtwo tbthree
+\enddata{text,233}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 233 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,234}
+\begindata{lset,236}
+\V 9
+\begindata{text,235}
+\textdsversion{12}
+tcone tctwo tcthree
+\enddata{text,235}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 235 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,236}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 234 236 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,237}
+1 50 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 232 237 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,238}
+\begindata{lset,246}
+\V 9
+\begindata{lset,240}
+\V 9
+\begindata{text,239}
+\textdsversion{12}
+tdone tdtwo tdthree
+\enddata{text,239}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 239 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,240}
+\begindata{lset,245}
+\V 9
+\begindata{lset,242}
+\V 9
+\begindata{text,241}
+\textdsversion{12}
+teone tetwo tethree
+\enddata{text,241}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 241 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,242}
+\begindata{lset,244}
+\V 9
+\begindata{text,243}
+\textdsversion{12}
+tfone tftwo tfthree
+\enddata{text,243}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 243 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,244}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 242 244 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,245}
+1 33 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 240 245 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,246}
+2 50 1 0 1 0 1 0 0 0 0 0 0 0 0 0 0 0 0 238 246 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,247}
+\view{lsetview,247,248,0,0}
+
+The end of the nested lsets.
+\enddata{text,200}

@@ -766,3 +766,720 @@ def clock_ink(stem, path, gs, clips, check, whole_page=False):
         c = clips[0]
         ok = bool(xs) and min(xs) >= c[0] - 1.5 and max(xs) <= c[2] + 1.5 and min(ys) >= h - c[3] - 1.5 and max(ys) <= h - c[1] + 1.5
         check(ok, "%s: all the ink on the page lies inside the face's box" % stem)
+
+
+# ---------------------------------------------------------------- containers
+# lset, cel and page fixtures (gen-cont-all.py).  The checks read the datastream
+# themselves, lay each container out the way lpair, lsetview, celview and pagev lay it
+# out on the screen (one pixel to a point), and compare with what the PDF drew: the
+# rectangle of every node and every leaf's content box (as clips), the divider bars,
+# background fills, the words of every text child (once each, in order, at the
+# right place, cut off where the box cuts them) and the placeholders.
+
+CT = 0.75		# tolerance, points
+LINE = 14.0		# a 12 point line of text, the layout's line height
+BASE = 12.0		# the first baseline of a line below its top
+LFIELDS = ("type pct nobar vcenter autoheight minwidth noseam valign minheight halign contentwidth padding "
+           "padtop padright padbottom padleft fixedheight application did lid rid pdoc").split()
+_TOK = re.compile(r"\\begindata\{(\w+),(\d+)\}|\\enddata\{(\w+),(\d+)\}|\\view\{([^}]*)\}")
+COLORS = {"yellow": (1.0, 1.0, 0.0)}
+
+
+class Unknown(Exception):
+    """a height the checker cannot know (a child whose size is its own business)"""
+
+
+def cont_walk(stream, unescape):
+    """the top-level q..Q blocks of a page, each a list of events in page coordinates: ("clip", bb, active clip),
+    ("fill" or "stroke", rgb, bb, dash, clip), ("text", s, x, y, size, clip), ("image", bb, clip)"""
+    ctm = [1.0, 0.0, 0.0, 1.0, 0.0, 0.0]
+    rgb, dash, clip = (0.0, 0.0, 0.0), False, None
+    stack, blocks, cur, path = [], [], None, []
+    L = stream.split("\n")
+    i = 0
+
+    def pt(x, y):
+        return (ctm[0] * x + ctm[4], ctm[3] * y + ctm[5])
+
+    def bbox(p):
+        xs = [q[0] for q in p]
+        ys = [q[1] for q in p]
+        return (min(xs), min(ys), max(xs), max(ys))
+
+    while i < len(L):
+        ln = L[i]
+        f = ln.split()
+        if ln == "q":
+            if not stack:
+                cur = []
+                blocks.append(cur)
+            stack.append((list(ctm), rgb, dash, clip))
+        elif ln == "Q" and stack:
+            ctm, rgb, dash, clip = stack.pop()
+            if not stack:
+                cur = None
+        elif ln.endswith(" cm") and len(f) == 7:
+            a, b, c, d, e, g = [float(v) for v in f[:6]]
+            ctm = [ctm[0] * a, 0.0, 0.0, ctm[3] * d, ctm[0] * e + ctm[4], ctm[3] * g + ctm[5]]
+        elif ln.endswith(" re W n") and len(f) == 7:
+            x, y, w, h = [float(v) for v in f[:4]]
+            bb = bbox([pt(x, y), pt(x + w, y + h)])
+            clip = _inter(clip, bb)
+            if cur is not None:
+                cur.append(("clip", bb, clip))
+        elif ln.endswith(" rg") and len(f) == 4:
+            rgb = tuple(float(v) for v in f[:3])
+        elif ln.endswith(" 0 d"):
+            dash = ln != "[] 0 d"
+        elif len(f) == 5 and f[4] == "re":
+            x, y, w, h = [float(v) for v in f[:4]]
+            path = [pt(x, y), pt(x + w, y + h)]
+        elif len(f) == 3 and f[2] == "m":
+            path = [pt(float(f[0]), float(f[1]))]
+        elif len(f) == 3 and f[2] == "l" and path:
+            path.append(pt(float(f[0]), float(f[1])))
+        elif len(f) == 7 and f[6] == "c" and path:
+            path += [pt(float(f[0]), float(f[1])), pt(float(f[2]), float(f[3])), pt(float(f[4]), float(f[5]))]
+        elif ln in ("f", "S", "B") and path:
+            if cur is not None:
+                bb = bbox(path)
+                if ln in ("f", "B"):
+                    cur.append(("fill", rgb, bb, dash, clip))
+                if ln in ("S", "B"):
+                    cur.append(("stroke", rgb, bb, dash, clip))
+            path = []
+        elif ln.startswith("BT "):
+            m = re.match(r"BT /F(\d+) ([\d.]+) Tf (-?[\d.]+) (-?[\d.]+) Td", ln)
+            tm = re.match(r"\((.*)\) Tj ET$", L[i + 1])
+            i += 1
+            x, y = pt(float(m.group(3)), float(m.group(4)))
+            if cur is not None:
+                cur.append(("text", unescape(tm.group(1)), x, y, float(m.group(2)) * abs(ctm[0]), clip))
+        elif ln.endswith(" Do") and cur is not None:
+            cur.append(("image", (ctm[4], ctm[5], ctm[0] + ctm[4], ctm[3] + ctm[5]), clip))
+        i += 1
+    return blocks
+
+
+def cont_parse(text):
+    root = {"kind": "file", "id": 0, "items": []}
+    stack = [root]
+    pos = 0
+    for m in _TOK.finditer(text):
+        if m.start() > pos:
+            stack[-1]["items"].append(("text", text[pos:m.start()]))
+        pos = m.end()
+        if m.group(1):
+            o = {"kind": m.group(1), "id": int(m.group(2)), "items": []}
+            stack[-1]["items"].append(("obj", o))
+            stack.append(o)
+        elif m.group(3):
+            if len(stack) > 1:
+                stack.pop()
+        else:
+            stack[-1]["items"].append(("view", m.group(5)))
+    if pos < len(text):
+        stack[-1]["items"].append(("text", text[pos:]))
+    return root
+
+
+def otext(o):
+    return "".join(t for k, t in o["items"] if k == "text")
+
+
+def okids(o):
+    return [x for k, x in o["items"] if k == "obj"]
+
+
+def cont_words(o):
+    """the words of a text object, not those of the objects inside it"""
+    t = otext(o)
+    t = re.sub(r"\\textdsversion\{\d+\}|\\template\{\w+\}", "", t)
+    return t.split()
+
+
+def cont_node(o):
+    t = otext(o)
+    m = re.search(r"(?m)^(-?\d+(?: -?\d+){21}) *$", t)
+    n = dict(zip(LFIELDS, [int(v) for v in m.group(1).split()]))
+    mm = re.search(r">OBJ< ?(.*)\n>VIEW< ?(.*)\n>REF< ?(.*)\n>BGC< ?(.*)\n", t)
+    n["bg"] = mm.group(4)
+    n["viewname"] = mm.group(2)
+    kids = {k["id"]: k for k in okids(o)}
+    n["obj"] = o
+    if n["lid"] and n["rid"]:
+        n["a"] = cont_node(kids[n["lid"]])
+        n["b"] = cont_node(kids[n["rid"]])
+    else:
+        n["child"] = kids.get(n["did"])
+    return n
+
+
+def c_cel(o):
+    t = otext(o)
+    m = re.search(r"(?m)^(-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) (-?\d+) *$", t)
+    f = dict(zip("app did pending desw desh mode".split(), [int(v) for v in m.groups()]))
+    kids = {k["id"]: k for k in okids(o)}
+    f["child"] = kids.get(f["did"])
+    return f
+
+
+def c_page(o):
+    """the labels and children of a page stack and the index of the one shown"""
+    kids = okids(o)
+    labels = [l for l in re.findall(r"(?m)^(\*?)([A-Za-z ]*)$", otext(o)) if l[1] and l[1] != "view"]
+    pages = []
+    k = 0
+    for star, name in labels:
+        pages.append((name, kids[k], star == "*"))
+        k += 1
+    cur = [i for i, p in enumerate(pages) if p[2]]
+    return pages, (cur[0] if cur else 0)
+
+
+def c_skips(o):
+    """the insets an object cannot print when it is printed as a child (text children keep their own)"""
+    if o is None:
+        return 0
+    k = o["kind"]
+    if k == "noprint":
+        return 1
+    if k == "cel":
+        f = c_cel(o)
+        return 0 if f["mode"] == 1 or f["app"] == 10 else c_skips(f["child"])
+    if k == "page":
+        pages, cur = c_page(o)
+        return sum(c_skips(p[1]) for p in pages)
+    if k == "lset":
+        return c_node_skips(cont_node(o))
+    return 0
+
+
+def c_node_skips(n):
+    if "a" in n:
+        return c_node_skips(n["a"]) + c_node_skips(n["b"])
+    return c_skips(n["child"])
+
+
+def c_side(n):
+    return n["type"] in (1, 11, 13)
+
+
+def c_sizes(n, total):
+    if total <= 0:
+        return 0, 0
+    t = total - (0 if n["noseam"] else 1)
+    if n["type"] in (11, 12):
+        c0 = min(n["pct"], t)
+        return c0, t - c0
+    if n["type"] == 13:
+        c1 = min(n["pct"], t)
+        return t - c1, c1
+    c1 = (n["pct"] * t) // 100
+    return t - c1, c1
+
+
+def c_pads(n):
+    return (n["padding"] + n["padleft"], n["padding"] + n["padright"], n["padding"] + n["padtop"], n["padding"] + n["padbottom"])
+
+
+def c_natw(n, w):
+    r = w
+    if "a" in n:
+        if not c_side(n):
+            r = max(c_natw(n["a"], w), c_natw(n["b"], w))
+        r = max(r, n["minwidth"])
+    return r
+
+
+def c_leaf_h(n, w, meas):
+    pl, pr, pt, pb = c_pads(n)
+    ch = n["child"]
+    if n["fixedheight"] > 0:
+        return n["fixedheight"]
+    if ch is None:
+        return 256
+    if ch["kind"] == "noprint":
+        dh = 20
+    elif ch["kind"] == "text":
+        dh = meas(n)
+    elif ch["kind"] == "lset":
+        dh = c_h(cont_node(ch), w - pl - pr if w > pl + pr else w, meas)
+    else:
+        raise Unknown()
+    dh += pt + pb
+    if n["minheight"] > dh:
+        dh = n["minheight"]
+    return dh
+
+
+def c_h(n, w, meas):
+    if "a" not in n:
+        return c_leaf_h(n, w, meas)
+    if c_side(n):
+        c0, c1 = c_sizes(n, w)
+        h = max(c_h(n["a"], c0, meas), c_h(n["b"], c1, meas))
+    else:
+        d0, d1 = c_h(n["a"], w, meas), c_h(n["b"], w, meas)
+        h = d0 + d1
+        p = n["pct"]
+        if not n["autoheight"] and n["type"] != 12 and 0 < p < 100:
+            # the split must give each child its natural height: the bottom p percent of what is left after the seam
+            need = max(-(-100 * d1 // p), -(-100 * d0 // (100 - p))) + (0 if n["noseam"] else 1)
+            h = max(h, need)
+    return max(h, n["minheight"])
+
+
+def c_lay(n, W, H, meas, out, ox, oy):
+    """appends ("node", x, y, w, h) for every child box, ("bar", ...) for every divider and ("leaf", x, y, w, h, n,
+    (content box)) for every leaf, in top-down coordinates from the root's top left"""
+    if "a" in n:
+        seam = 0 if n["noseam"] else 1
+        if c_side(n):
+            c0, c1 = c_sizes(n, W)
+            r = [[0, 0, c0, H], [c0 + seam, 0, c1, H]]
+            if n["vcenter"]:
+                for k, ch in enumerate((n["a"], n["b"])):
+                    dh = c_h(ch, r[k][2], meas)
+                    if 0 < dh < H:
+                        r[k][1] = (H - dh) // 2
+                        r[k][3] = dh
+            bar = (c0, 0, 1, H)
+        else:
+            c0, c1 = c_sizes(n, H)
+            if n["autoheight"]:
+                dh = c_h(n["a"], W, meas)
+                if dh > 0:
+                    dh = min(dh, H)
+                    c0, c1 = dh, H - dh
+            r = [[0, 0, W, c0], [0, c0 + seam, W, c1]]
+            bar = (0, c0, W, 1)
+        if not n["nobar"] and not n["noseam"]:
+            out.append(("bar", ox + bar[0], oy + bar[1], bar[2], bar[3]))
+        for ch, rr in zip((n["a"], n["b"]), r):
+            if rr[2] < 1 or rr[3] < 1:
+                continue
+            out.append(("node", ox + rr[0], oy + rr[1], rr[2], rr[3]))
+            c_lay(ch, rr[2], rr[3], meas, out, ox + rr[0], oy + rr[1])
+        return
+    pl, pr, pt, pb = c_pads(n)
+    left = top = 0
+    w, h = W, H
+    if W > pl + pr:
+        left, w = pl, W - pl - pr
+    if H > pt + pb:
+        top, h = pt, H - pt - pb
+    cw = n["contentwidth"]
+    if n["halign"] and cw > 0 and cw < w:
+        left += (w - cw) // 2 if n["halign"] == 2 else (w - cw if n["halign"] == 3 else 0)
+        w = cw
+    out.append(("leaf", ox, oy, W, H, n, (ox + left, oy + top, w, h)))
+
+
+def c_abs(root, s, x, y, w, h):
+    """a top-down box of the layout as page coordinates (x0, y0, x1, y1), root being the root's page box"""
+    x0 = root[0] + x * s
+    ytop = root[3] - y * s
+    return (x0, ytop - h * s, x0 + w * s, ytop)
+
+
+def c_near(a, b, tol=CT):
+    return all(abs(p - q) <= tol for p, q in zip(a, b))
+
+
+def c_color(spec):
+    if spec.startswith("#"):
+        return tuple(int(spec[i:i + 2], 16) / 255.0 for i in (1, 3, 5))
+    return COLORS[spec]
+
+
+def c_visible(e):
+    """a text event whose baseline start lies inside the clip in force"""
+    c = e[5]
+    return c is not None and c[0] - 0.01 <= e[2] <= c[2] + 0.01 and c[1] - 0.01 <= e[3] <= c[3] + 0.01
+
+
+def c_text_leaf(label, lf, rect, s, texts, check):
+    """the words of a text leaf: once each, in order, starting inside the content box (page coordinates
+    rect, layout scaled by s), the first line where the leaf's valign puts it, and only the lines the box's
+    bottom edge keeps shown"""
+    words = cont_words(lf["child"])
+    wset = set(words)
+    rec = [e for e in texts if e[1] in wset]
+    got = sorted(rec, key=lambda e: (-round(e[3], 1), e[2]))
+    drawn = [e[1] for e in got]
+    # a text taller than its box draws only the lines that fit whole, so the words drawn are the start of its words
+    check(drawn == words[:len(drawn)] and len(drawn) > 0, "%s: its words are drawn once each, in order (%d of %d drawn)" % (label, len(drawn), len(words)))
+    if not rec:
+        return
+    ys = sorted({round(e[3], 1) for e in rec}, reverse=True)
+    x0, y0, x1, y1 = rect
+    nl = len(ys)
+    if len(drawn) < len(words):
+        fit = int(((y1 - y0) / s + 1) // LINE)
+        check(nl == fit, "%s: the text is longer than its box, which keeps the %d lines that fit whole (%d drawn)" % (label, fit, nl))
+    else:
+        check(True, "%s: all %d words are drawn" % (label, len(words)))
+    # no ink outside the box: every line's baseline and its descent (2 pt) lie inside it
+    check(all(e[3] <= y1 + 0.01 and e[3] - 2 * s >= y0 - 0.01 for e in rec), "%s: every line, descenders included, lies inside the box (%.1f to %.1f)" % (label, y0, y1))
+    check(all(x0 - 0.1 <= e[2] <= x1 + 0.1 for e in rec), "%s: every word starts inside its box (x %.1f to %.1f)" % (label, x0, x1))
+    check(abs(min(e[2] for e in rec) - x0) <= 0.1, "%s: the first word of a line starts at the box's left edge %.1f" % (label, x0))
+    h = (y1 - y0) / s
+    dh = LINE * nl
+    shift = 0
+    if lf["valign"] in (2, 3) and dh < h:
+        shift = int((h - dh) / 2) if lf["valign"] == 2 else int(h - dh)
+    check(abs(ys[0] - (y1 - (shift + BASE) * s)) <= CT, "%s: first baseline %.1f is %.0f below the box top %.1f%s" % (label, ys[0], BASE * s, y1, "" if not shift else ", after %d of valign" % shift))
+    # the lines the box keeps: those whose baseline is at or above its bottom edge
+    keep = sum(1 for y in ys if y >= y0 - 0.01)
+    vis = {round(e[3], 1) for e in rec if c_visible(e)}
+    check(len(vis) == keep, "%s: %d of %d lines are inside the box and shown, the rest cut off (%d shown)" % (label, keep, nl, len(vis)))
+    return nl
+
+
+def cont_check_lset(label, o, blk, root, texts, check, meas_extra=None):
+    """one lset's block of events against the model; root is the lset box as page coordinates"""
+    n = cont_node(o)
+    W, H = int(round(root[2] - root[0])), int(round(root[3] - root[1]))
+    words_of = {}
+    for e in texts:
+        words_of.setdefault(e[1], []).append(e)
+
+    def meas(leaf):
+        ws = cont_words(leaf["child"])
+        ys = {round(e[3], 1) for w in ws for e in words_of.get(w, [])}
+        if not ys:
+            raise Unknown()
+        return int(LINE * len(ys))
+
+    nat = c_natw(n, W)
+    s = 1.0
+    Wl, Hl = W, H
+    if nat > W:
+        s = W / float(nat)
+        Wl = nat
+        Hl = int(H / s) + (1 if abs(H / s - int(H / s)) > 1e-9 else 0)
+    exp = []
+    try:
+        c_lay(n, Wl, Hl, meas, exp, 0, 0)
+    except Unknown:
+        check(False, "%s: the checker could not size a child" % label)
+        return n, s, None
+    clips = [e[1] for e in blk if e[0] == "clip"]
+    fills = [e for e in blk if e[0] == "fill"]
+    ok = True
+    missing = []
+    for item in exp:
+        if item[0] == "node":
+            bb = c_abs(root, s, item[1], item[2], item[3], item[4])
+            if not any(c_near(bb, c) for c in clips):
+                ok = False
+                missing.append(("node",) + tuple(round(v, 1) for v in bb))
+        elif item[0] == "leaf":
+            bb = c_abs(root, s, *item[6])
+            if not any(c_near(bb, c) for c in clips):
+                ok = False
+                missing.append(("content",) + tuple(round(v, 1) for v in bb))
+    nn = sum(1 for i in exp if i[0] == "node")
+    check(ok, "%s: all %d child boxes and every leaf's content box are where the splits put them%s" % (label, nn + sum(1 for i in exp if i[0] == "leaf"), "" if ok else " (missing %r)" % missing[:3]))
+    bars = [i for i in exp if i[0] == "bar"]
+    # the dividers of an lset that is the child of a leaf are drawn by that lset itself
+    inner = 0
+    for item in exp:
+        if item[0] == "leaf" and item[5]["child"] is not None and item[5]["child"]["kind"] == "lset":
+            inner += c_count_bars(cont_node(item[5]["child"]))
+    black = [f for f in fills if f[1] == (0.0, 0.0, 0.0) and min(f[2][2] - f[2][0], f[2][3] - f[2][1]) <= 1.01 * s and max(f[2][2] - f[2][0], f[2][3] - f[2][1]) > 3]
+    okb = True
+    for b in bars:
+        bb = c_abs(root, s, b[1], b[2], b[3], b[4])
+        if not any(c_near(bb, f[2]) for f in black):
+            okb = False
+    check(okb and len(black) == len(bars) + inner, "%s: %d divider bar%s drawn where the splits put %s (%d black lines, %d of them in lsets inside cells)" % (label, len(bars), "" if len(bars) == 1 else "s", "it" if len(bars) == 1 else "them", len(black), inner))
+    for item in exp:
+        if item[0] != "leaf":
+            continue
+        lf = item[5]
+        if lf["bg"]:
+            col = c_color(lf["bg"])
+            bb = c_abs(root, s, item[1], item[2], item[3], item[4])
+            check(any(c_near(col, f[1], 0.005) and c_near(bb, f[2]) for f in fills), "%s: leaf at %.0f,%.0f is filled %s over its whole box" % (label, item[1], item[2], lf["bg"]))
+    return n, s, exp
+
+
+def cont_leaves(label, s, exp, root, blk, texts, check):
+    """what each leaf of a laid-out lset drew: text children by their words, noprint children by their
+    placeholder, every other kind by some ink inside the leaf's content box"""
+    for item in exp:
+        if item[0] != "leaf":
+            continue
+        lf = item[5]
+        ch = lf["child"]
+        name = "%s leaf at %.0f,%.0f" % (label, item[1], item[2])
+        cb = c_abs(root, s, *item[6])
+        if ch is None:
+            continue
+        if ch["kind"] == "text":
+            c_text_leaf(name, lf, cb, s, texts, check)
+        elif ch["kind"] == "noprint":
+            ph = [e for e in blk if e[0] == "text" and e[1] == "A noprint inset could not be printed"]
+            inbox = [e for e in ph if cb[0] - 0.01 <= e[2] <= cb[2] and cb[1] - 0.01 <= e[3] <= cb[3] + 0.01]
+            dashed = [e for e in blk if e[0] == "stroke" and e[3] and cb[0] - 1 <= e[2][0] and e[2][2] <= cb[2] + 1 and cb[1] - 1 <= e[2][1] and e[2][3] <= cb[3] + 1]
+            check(len(inbox) == 1 and len(dashed) == 1, "%s: the noprint child's labelled dashed placeholder is drawn once in its box (%d labels, %d boxes)" % (name, len(inbox), len(dashed)))
+        elif ch["kind"] in ("image", "raster", "table", "zip", "fad", "figure"):
+            ink = [e for e in blk if e[0] in ("fill", "stroke", "image", "text") and e[-1] is not None
+                   and e[-1][0] >= cb[0] - CT and e[-1][1] >= cb[1] - CT and e[-1][2] <= cb[2] + CT and e[-1][3] <= cb[3] + CT
+                   and e[-1][2] > e[-1][0] and e[-1][3] > e[-1][1]]
+            check(len(ink) > 0, "%s: its %s is drawn inside the box (%d marks)" % (name, ch["kind"], len(ink)))
+
+
+def c_unwrap(ch):
+    """what a cel or page stack hands on to the printer: the innermost child it prints, or None for nothing"""
+    while ch is not None and ch["kind"] in ("cel", "page"):
+        if ch["kind"] == "cel":
+            f = c_cel(ch)
+            if f["mode"] == 1:
+                return None
+            ch = f["child"]
+        else:
+            pages, cur = c_page(ch)
+            ch = pages[cur][1] if pages else None
+    return ch
+
+
+def cont_child(label, ch, blk, root, texts, check, size=None):
+    """a cel's or page stack's child, printed in its box root (page coordinates): by kind, like the leaves of an lset;
+    size is the (width, height) the box should have, None where the child decides"""
+    W, H = root[2] - root[0], root[3] - root[1]
+    if size is not None:
+        check(abs(W - size[0]) <= CT and abs(H - size[1]) <= CT, "%s: the box is %.0f x %.0f as the container sizes it (%.2f x %.2f)" % (label, size[0], size[1], W, H))
+    k = ch["kind"]
+    if k == "text":
+        c_text_leaf(label, {"child": ch, "valign": 0}, root, 1.0, texts, check)
+    elif k == "noprint":
+        ph = [e for e in blk if e[0] == "text" and e[1] == "A noprint inset could not be printed"]
+        dashed = [e for e in blk if e[0] == "stroke" and e[3]]
+        check(len(ph) == 1 and len(dashed) == 1 and ph[0][2] >= root[0] and ph[0][3] >= root[1] - 0.01, "%s: the labelled dashed placeholder is drawn once in the box (%d labels, %d boxes)" % (label, len(ph), len(dashed)))
+    else:
+        ink = [e for e in blk if e[0] in ("fill", "stroke", "image", "text") and e[-1] is not None
+               and e[-1][0] >= root[0] - CT and e[-1][1] >= root[1] - CT and e[-1][2] <= root[2] + CT and e[-1][3] <= root[3] + CT
+               and e[-1][2] > e[-1][0] and e[-1][3] > e[-1][1]]
+        check(len(ink) > 0, "%s: its %s is drawn inside the box (%d marks)" % (label, k, len(ink)))
+        if k == "image":
+            im = [e for e in blk if e[0] == "image"]
+            check(len(im) == 1 and c_near(im[0][1], (root[0], root[3] - 64, root[0] + 64, root[3])), "%s: the 64 x 64 image sits at the top left of its box" % label)
+
+
+def cont_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
+    """check one container fixture: fix is its .ez, psts the content stream of each page of the PDF,
+    alltext every stream joined, log the driver's log"""
+    tree = cont_parse(open(fix, encoding="latin-1").read())
+    top = okids(tree)[0]
+    # a page's footer is a q..Q of its own; a container's block always starts with a clip
+    def real(b):
+        tx = [e[1] for e in b if e[0] == "text"]
+        return any(e[0] == "clip" for e in b) and not (tx and all(re.fullmatch(r"- \d+ -", t) for t in tx))
+    pageblocks = [[b for b in cont_walk(st, unescape) if real(b)] for st in psts]
+    m = re.search(r"INFO  %s\.pdf: (\d+) page\(s\), (\d+) inset\(s\) not printed" % re.escape(stem), log)
+    skipped = int(m.group(2)) if m else -1
+    if top["kind"] == "text":
+        insets = [x for k, x in top["items"] if k == "obj" and x["kind"] in ("lset", "cel", "page")]
+        want = sum(c_skips(o) for o in insets)
+        check(skipped == want, "%s: %d inset(s) not printed, the noprint children that are on a page (%d)" % (stem, want, skipped))
+        blocks = [b for pb in pageblocks for b in pb]
+        used = 0
+        for n, o in enumerate(insets):
+            label = "%s #%d (%s)" % (stem, n + 1, o["kind"])
+            if o["kind"] == "lset":
+                blk = blocks[used]
+                used += 1
+                texts = [e for e in blk if e[0] == "text"]
+                root = [e for e in blk if e[0] == "clip"][0][1]
+                check(abs(root[0] - 72) <= CT and abs(root[2] - 540) <= CT, "%s: it takes the whole 468 pt column" % label)
+                n_, s, exp = cont_check_lset(label, o, blk, root, texts, check)
+                if exp is not None:
+                    cont_leaves(label, s, exp, root, blk, texts, check)
+                    # words of children that are not text leaves in an lset child
+                    for item in exp:
+                        if item[0] == "leaf" and item[5]["child"] is not None and item[5]["child"]["kind"] in ("cel", "page", "lset"):
+                            inner = c_unwrap(item[5]["child"]) if item[5]["child"]["kind"] not in ("lset", "page") else None
+                            if item[5]["child"]["kind"] == "page":
+                                pws = [w for p in c_page(item[5]["child"])[0] if p[1]["kind"] == "text" for w in cont_words(p[1])]
+                                got = [e[1] for e in sorted([e for e in texts if e[1] in set(pws)], key=lambda e: (-round(e[3], 1), e[2]))]
+                                check(got == pws, "%s leaf at %.0f,%.0f (a page stack): the words of all its pages are drawn once each, in order" % (label, item[1], item[2]))
+                            if inner is not None and inner["kind"] == "text":
+                                cb = c_abs(root, s, *item[6])
+                                c_text_leaf("%s leaf at %.0f,%.0f (a %s)" % (label, item[1], item[2], item[5]["child"]["kind"]), {"child": inner, "valign": 0}, cb, s, texts, check)
+                            elif item[5]["child"]["kind"] == "lset":
+                                inl = cont_node(item[5]["child"])
+                                for lf in c_leaves(inl):
+                                    if lf["child"] is not None and lf["child"]["kind"] == "text":
+                                        ws = cont_words(lf["child"])
+                                        got = [e[1] for e in sorted([e for e in texts if e[1] in set(ws)], key=lambda e: (-round(e[3], 1), e[2]))]
+                                        check(got == ws, "%s: the lset inside a cell draws its %d words once each, in order" % (label, len(ws)))
+            elif o["kind"] == "page":
+                pages, cur = c_page(o)
+                blk = blocks[used]
+                used += 1
+                texts = [e for e in blk if e[0] == "text"]
+                root = [e for e in blk if e[0] == "clip"][0][1]
+                chs = [c_unwrap(p[1]) for p in pages]
+                chs = [c for c in chs if c is not None]
+                hs, known, allw = [], True, []
+                for c in chs:
+                    if c["kind"] == "text":
+                        ws = cont_words(c)
+                        allw += ws
+                        hs.append(LINE * len({round(e[3], 1) for e in texts if e[1] in set(ws)}))
+                    elif c["kind"] == "noprint":
+                        hs.append(20)
+                    elif c["kind"] == "image":
+                        hs.append(64)
+                    else:
+                        known = False
+                got = [e[1] for e in sorted([e for e in texts if e[1] in set(allw)], key=lambda e: (-round(e[3], 1), e[2]))]
+                check(got == allw, "%s: the words of all %d pages are drawn once each, in order, one page below the next (%d words)" % (label, len(pages), len(allw)))
+                if known:
+                    check(abs((root[3] - root[1]) - sum(hs)) <= CT, "%s: the box is as tall as its pages together, %d points (%.1f)" % (label, sum(hs), root[3] - root[1]))
+                nn = sum(1 for c in chs if c["kind"] == "noprint")
+                ph = [e for e in blk if e[0] == "text" and e[1] == "A noprint inset could not be printed"]
+                dashed = [e for e in blk if e[0] == "stroke" and e[3]]
+                check(len(ph) == nn and len(dashed) == nn, "%s: one labelled placeholder for each of the %d pages that cannot print (%d, %d)" % (label, nn, len(ph), len(dashed)))
+                ims = [e for e in blk if e[0] == "image"]
+                check(len(ims) == sum(1 for c in chs if c["kind"] == "image"), "%s: an image for each image page (%d)" % (label, len(ims)))
+            else:
+                ch = c_unwrap(o)
+                f = c_cel(o) if o["kind"] == "cel" else None
+                if ch is None:
+                    if o["kind"] == "cel" and f["mode"] == 1:
+                        words = [w for k in okids(o) for w in cont_words(k)] if okids(o) and okids(o)[0]["kind"] == "text" else []
+                        check(all(("(%s) Tj" % w) not in alltext for w in words), "%s: an invisible cel prints nothing, not its child's text" % label)
+                    continue
+                blk = blocks[used]
+                used += 1
+                texts = [e for e in blk if e[0] == "text"]
+                root = [e for e in blk if e[0] == "clip"][0][1]
+                size = None
+                if f is not None and (f["desw"] > 0 or f["desh"] > 0) and ch["kind"] == "text":
+                    w = min(f["desw"], 468) if f["desw"] > 0 else 468
+                    if f["desh"] > 0:
+                        size = (w, f["desh"])
+                    else:
+                        ws = set(cont_words(ch))
+                        size = (w, LINE * len({round(e[3], 1) for e in texts if e[1] in ws}))
+                elif ch["kind"] == "text":
+                    ws = set(cont_words(ch))
+                    size = (468, LINE * len({round(e[3], 1) for e in texts if e[1] in ws}))
+                elif ch["kind"] == "image":
+                    size = (64, 64)
+                cont_child(label, ch, blk, root, texts, check, size)
+                if o["kind"] == "page":
+                    pages, cur = c_page(o)
+                    for i, (nm, pc, star) in enumerate(pages):
+                        if i != cur and pc["kind"] == "text":
+                            check(all(("(%s) Tj" % w) not in alltext for w in cont_words(pc)), "%s: the page \"%s\" the screen does not show prints nothing" % (label, nm))
+        check(used == len(blocks), "%s: nothing else is drawn by a container (%d of %d blocks used)" % (stem, used, len(blocks)))
+    else:
+        # a document that is only a container
+        k = top["kind"]
+        if k == "lset":
+            n = cont_node(top)
+            blks = [pb[0] for pb in pageblocks]
+            texts1 = [e for e in blks[0] if e[0] == "text"]
+            words_of = {}
+            for e in texts1:
+                words_of.setdefault(e[1], []).append(e)
+
+            def meas(leaf):
+                ws = cont_words(leaf["child"])
+                ys = {round(e[3], 1) for w in ws for e in words_of.get(w, [])}
+                if not ys:
+                    raise Unknown()
+                return int(LINE * len(ys))
+            h = c_h(n, 468, meas)
+            npages = (h + 647) // 648
+            check(len(psts) == npages, "%s: %d page(s) for a box %d points tall (%d)" % (stem, npages, h, len(psts)))
+            want = c_node_skips(n)
+            check(skipped == want, "%s: %d inset(s) not printed (%d)" % (stem, want, skipped))
+            seen = {}
+            for pn, blk in enumerate(blks):
+                bottom = 72 + 648 - h + pn * 648
+                root = (72.0, float(bottom), 540.0, float(bottom + h))
+                texts = [e for e in blk if e[0] == "text"]
+                label = "%s page %d" % (stem, pn + 1)
+                n_, s, exp = cont_check_lset(label, top, blk, root, texts, check)
+                if exp is not None:
+                    cont_leaves(label, s, exp, root, blk, texts, check) if npages == 1 else None
+                for e in texts:
+                    if c_visible(e):
+                        seen[e[1]] = seen.get(e[1], 0) + 1
+            for lf in c_leaves(n):
+                if lf["child"] is not None and lf["child"]["kind"] == "text" and npages > 1:
+                    ws = cont_words(lf["child"])
+                    check(all(seen.get(w, 0) == 1 for w in ws), "%s: every one of the %d words of a text leaf is visible on exactly one page" % (stem, len(ws)))
+        elif k == "page":
+            pages, cur = c_page(top)
+            chs = [c_unwrap(p[1]) for p in pages]
+            check(len(psts) == len(chs), "%s: each of the %d pages starts a new sheet (%d sheets)" % (stem, len(chs), len(psts)))
+            allw = [w for c in chs if c["kind"] == "text" for w in cont_words(c)]
+            got = [t for t in re.findall(r"\((.*)\) Tj ET", alltext) if t in set(allw)]
+            check(got == allw, "%s: the %d words of all the text pages are printed once each, in order (%d)" % (stem, len(allw), len(got)))
+            nn = sum(1 for c in chs if c["kind"] == "noprint")
+            check(skipped == nn, "%s: %d inset(s) not printed, one per page that cannot print (%d)" % (stem, nn, skipped))
+            for i, c in enumerate(chs):
+                if i >= len(pageblocks):
+                    break
+                if c["kind"] == "noprint":
+                    check(any(e[0] == "text" and e[1] == "A noprint inset could not be printed" for b in pageblocks[i] for e in b), "%s: sheet %d holds the placeholder" % (stem, i + 1))
+                elif c["kind"] == "image":
+                    im = [e for b in pageblocks[i] for e in b if e[0] == "image"]
+                    check(len(im) == 1 and c_near(im[0][1], (72, 656, 136, 720)), "%s: sheet %d has the 64 x 64 image at the top left of the margin box" % (stem, i + 1))
+        else:
+            ch = c_unwrap(top)
+            if k == "page":
+                pages, cur = c_page(top)
+                for i, (nm, pc, star) in enumerate(pages):
+                    if i != cur and pc["kind"] == "text":
+                        check(all(("(%s) Tj" % w) not in alltext for w in cont_words(pc)), "%s: the page \"%s\" the screen does not show prints nothing" % (stem, nm))
+            if ch["kind"] == "text":
+                ws = cont_words(ch)
+                got = [pdf for pdf in re.findall(r"\((.*)\) Tj ET", alltext) if pdf in set(ws)]
+                check(got == ws, "%s: the %d words of the text it shows are printed once each, in order (%d)" % (stem, len(ws), len(got)))
+                check(skipped == 0, "%s: no inset is skipped (%d)" % (stem, skipped))
+            elif ch["kind"] == "image":
+                blk = pageblocks[0][0]
+                im = [e for e in blk if e[0] == "image"]
+                check(len(im) == 1 and c_near(im[0][1], (72, 656, 136, 720)), "%s: the 64 x 64 image sits at the top left of the margin box" % stem)
+                check(skipped == 0, "%s: no inset is skipped (%d)" % (stem, skipped))
+            check(len(psts) == 1, "%s: one page (%d)" % (stem, len(psts)))
+    rc, o1, e1 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".ps"])
+    rc2, o2, e2 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".pdf"])
+    sq = lambda b: re.sub(r"\s+", "", re.sub(r"A \S+ inset could not be printed", "", b.decode("utf-8", "replace")))
+    check(sq(o1) == sq(o2), "%s: PostScript text equals PDF text" % stem)
+
+
+def c_count_bars(n):
+    if "a" not in n:
+        return 0
+    return (1 if not n["nobar"] and not n["noseam"] else 0) + c_count_bars(n["a"]) + c_count_bars(n["b"])
+
+
+def c_leaves(n):
+    if "a" in n:
+        return c_leaves(n["a"]) + c_leaves(n["b"])
+    return [n]
+
+
+def cont_pages(path):
+    """the content stream of each page of a PDF, in order, and all of them joined"""
+    import zlib
+    data = open(path, "rb").read()
+    res = []
+    for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
+        try:
+            # a stream whose last compressed byte is a carriage return loses it to the pattern above
+            t = zlib.decompressobj().decompress(m.group(1)).decode("latin-1")
+        except zlib.error:
+            continue
+        if len(t) < 400000 and re.search(r"(?m)^BT |^q$", t):
+            res.append(t)
+    return res, "\n".join(res)

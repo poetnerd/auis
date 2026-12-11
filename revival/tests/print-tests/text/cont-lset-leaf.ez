@@ -1,0 +1,388 @@
+\begindata{text,400}
+\textdsversion{12}
+\template{default}
+Container fixtures: lset leaf options.
+
+bgcolor named and numeric:
+\begindata{lset,405}
+\V 9
+\begindata{lset,402}
+\V 9
+\begindata{text,401}
+\textdsversion{12}
+laone latwo lathree lafour lafive lasix
+\enddata{text,401}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 401 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< yellow
+\enddata{lset,402}
+\begindata{lset,404}
+\V 9
+\begindata{text,403}
+\textdsversion{12}
+lbone lbtwo lbthree lbfour lbfive lbsix
+\enddata{text,403}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 403 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #99ccff
+\enddata{lset,404}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 402 404 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,405}
+\view{lsetview,405,406,0,0}
+
+padding 12:
+\begindata{lset,411}
+\V 9
+\begindata{lset,408}
+\V 9
+\begindata{text,407}
+\textdsversion{12}
+lcone lctwo lcthree lcfour lcfive lcsix lcseven lceight
+\enddata{text,407}
+0 0 0 0 0 0 0 0 0 0 0 12 0 0 0 0 0 0 407 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ffffcc
+\enddata{lset,408}
+\begindata{lset,410}
+\V 9
+\begindata{text,409}
+\textdsversion{12}
+ldone ldtwo ldthree ldfour ldfive ldsix ldseven ldeight
+\enddata{text,409}
+0 0 0 0 0 0 0 0 0 0 0 12 0 0 0 0 0 0 409 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,410}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 408 410 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,411}
+\view{lsetview,411,412,0,0}
+
+padding per side 4 20 8 30:
+\begindata{lset,417}
+\V 9
+\begindata{lset,414}
+\V 9
+\begindata{text,413}
+\textdsversion{12}
+leone letwo lethree lefour lefive lesix leseven leeight
+\enddata{text,413}
+0 0 0 0 0 0 0 0 0 0 0 0 4 20 8 30 0 0 413 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ccffcc
+\enddata{lset,414}
+\begindata{lset,416}
+\V 9
+\begindata{text,415}
+\textdsversion{12}
+lfone lftwo lfthree lffour
+\enddata{text,415}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 415 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,416}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 414 416 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,417}
+\view{lsetview,417,418,0,0}
+
+valign top in a tall row:
+\begindata{lset,423}
+\V 9
+\begindata{lset,420}
+\V 9
+\begindata{text,419}
+\textdsversion{12}
+ltone lttwo ltthree
+\enddata{text,419}
+0 0 0 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 419 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #eeeeee
+\enddata{lset,420}
+\begindata{lset,422}
+\V 9
+\begindata{text,421}
+\textdsversion{12}
+lTone lTtwo lTthree
+\enddata{text,421}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100 0 421 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,422}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 420 422 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,423}
+\view{lsetview,423,424,0,0}
+
+valign middle in a tall row:
+\begindata{lset,429}
+\V 9
+\begindata{lset,426}
+\V 9
+\begindata{text,425}
+\textdsversion{12}
+lmone lmtwo lmthree
+\enddata{text,425}
+0 0 0 0 0 0 0 2 0 0 0 0 0 0 0 0 0 0 425 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #eeeeee
+\enddata{lset,426}
+\begindata{lset,428}
+\V 9
+\begindata{text,427}
+\textdsversion{12}
+lMone lMtwo lMthree
+\enddata{text,427}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100 0 427 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,428}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 426 428 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,429}
+\view{lsetview,429,430,0,0}
+
+valign bottom in a tall row:
+\begindata{lset,435}
+\V 9
+\begindata{lset,432}
+\V 9
+\begindata{text,431}
+\textdsversion{12}
+lbone lbtwo lbthree
+\enddata{text,431}
+0 0 0 0 0 0 0 3 0 0 0 0 0 0 0 0 0 0 431 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #eeeeee
+\enddata{lset,432}
+\begindata{lset,434}
+\V 9
+\begindata{text,433}
+\textdsversion{12}
+lBone lBtwo lBthree
+\enddata{text,433}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100 0 433 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,434}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 432 434 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,435}
+\view{lsetview,435,436,0,0}
+
+halign left, content 100 wide:
+\begindata{lset,441}
+\V 9
+\begindata{lset,438}
+\V 9
+\begindata{text,437}
+\textdsversion{12}
+hlone hltwo
+\enddata{text,437}
+0 0 0 0 0 0 0 0 0 1 100 0 0 0 0 0 0 0 437 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ddddff
+\enddata{lset,438}
+\begindata{lset,440}
+\V 9
+\begindata{text,439}
+\textdsversion{12}
+hLone hLtwo
+\enddata{text,439}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 439 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,440}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 438 440 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,441}
+\view{lsetview,441,442,0,0}
+
+halign center, content 100 wide:
+\begindata{lset,447}
+\V 9
+\begindata{lset,444}
+\V 9
+\begindata{text,443}
+\textdsversion{12}
+hcone hctwo
+\enddata{text,443}
+0 0 0 0 0 0 0 0 0 2 100 0 0 0 0 0 0 0 443 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ddddff
+\enddata{lset,444}
+\begindata{lset,446}
+\V 9
+\begindata{text,445}
+\textdsversion{12}
+hCone hCtwo
+\enddata{text,445}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 445 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,446}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 444 446 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,447}
+\view{lsetview,447,448,0,0}
+
+halign right, content 100 wide:
+\begindata{lset,453}
+\V 9
+\begindata{lset,450}
+\V 9
+\begindata{text,449}
+\textdsversion{12}
+hrone hrtwo
+\enddata{text,449}
+0 0 0 0 0 0 0 0 0 3 100 0 0 0 0 0 0 0 449 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ddddff
+\enddata{lset,450}
+\begindata{lset,452}
+\V 9
+\begindata{text,451}
+\textdsversion{12}
+hRone hRtwo
+\enddata{text,451}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 451 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,452}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 450 452 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,453}
+\view{lsetview,453,454,0,0}
+
+fixedheight 24 and minheight 60:
+\begindata{lset,459}
+\V 9
+\begindata{lset,456}
+\V 9
+\begindata{text,455}
+\textdsversion{12}
+lgone lgtwo lgthree lgfour lgfive lgsix lgseven lgeight lgnine lgten
+\enddata{text,455}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 24 0 455 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ffdddd
+\enddata{lset,456}
+\begindata{lset,458}
+\V 9
+\begindata{text,457}
+\textdsversion{12}
+lhone lhtwo
+\enddata{text,457}
+0 0 0 0 0 0 0 0 60 0 0 0 0 0 0 0 0 0 457 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< #ddffdd
+\enddata{lset,458}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 456 458 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,459}
+\view{lsetview,459,460,0,0}
+
+an empty cell beside a text:
+\begindata{lset,464}
+\V 9
+\begindata{lset,461}
+\V 9
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,461}
+\begindata{lset,463}
+\V 9
+\begindata{text,462}
+\textdsversion{12}
+lione litwo lithree lifour
+\enddata{text,462}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 462 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,463}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 461 463 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,464}
+\view{lsetview,464,465,0,0}
+
+The end of the leaf options.
+\enddata{text,400}

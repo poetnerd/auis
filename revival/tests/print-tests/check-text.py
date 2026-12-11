@@ -43,6 +43,10 @@ INSETS = {"inset-zip", "inset-zip-more", "inset-raster", "inset-wide", "inset-te
 NOORACLE |= {"inset-pushbutton", "inset-link", "inset-pushbutton-all", "inset-link-all", "pushbutton-doc", "link-doc"}
 INSETS |= {"inset-pushbutton", "inset-link", "inset-pushbutton-all", "inset-link-all", "pushbutton-doc", "link-doc"}
 NOORACLE |= {"inset-fad", "inset-fad-all", "inset-fad-frames", "inset-fad-cell", "fad-doc"}
+# the container fixtures (lset, cel, page; gen-cont-all.py): checked by check-cover.py's cont_layout
+CONTSTEMS = {"cont-lset-split", "cont-lset-nested", "cont-lset-kinds", "cont-lset-leaf", "cont-lset-doc", "cont-lset-doc-tall",
+             "cont-cel", "cont-cel-doc", "cont-cel-doc-image", "cont-page", "cont-page-doc"}
+NOORACLE |= CONTSTEMS
 INSETS |= {"inset-fad", "inset-fad-all", "inset-fad-frames", "inset-fad-cell", "fad-doc"}
 CLOCKSTEMS = {"inset-clock","clock-doc", "inset-clock-all", "clock-long"}
 CALCSTEMS = {"inset-calc", "calc-doc"}	# the calculator's key text interleaves with the document text: checked in layout, not by equality
@@ -620,6 +624,9 @@ def main(outdir, stems):
             continue
         if stem == "fad-repeat":
             fad_repeat(outdir)
+            continue
+        if stem == "cont-repeat":
+            cont_repeat(outdir)
             continue
         if stem == "notes-open":
             rc, out, err = gs(["-sDEVICE=nullpage", base + ".pdf"])
@@ -2438,6 +2445,23 @@ def fad_layout(stem, base, pages):
     rc2, out2, err2 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".pdf"])
     check(squeeze(strip_extras(out.decode("utf-8", "replace"))) == squeeze(strip_extras(out2.decode("utf-8", "replace"))), "%s: PostScript text equals PDF text" % stem)
 
+def cont_layout_hook(stem, base, pages):
+    import importlib.machinery, importlib.util
+    here = os.path.dirname(os.path.abspath(__file__))
+    loader = importlib.machinery.SourceFileLoader("check_cover", os.path.join(here, "check-cover.py"))
+    spec = importlib.util.spec_from_loader("check_cover", loader)
+    cc = importlib.util.module_from_spec(spec)
+    loader.exec_module(cc)
+    psts, alltext = cc.cont_pages(base + ".pdf")
+    cc.cont_layout(stem, base, os.path.join(here, "text", stem + ".ez"), psts, alltext, fixture_log(base), check, gs, pdf_string)
+
+def cont_repeat(outdir):
+    for stem in sorted(CONTSTEMS):
+        for ext in ("pdf", "ps"):
+            a = open(os.path.join(outdir, stem + "." + ext), "rb").read()
+            b = open(os.path.join(outdir, "repeat", stem + "." + ext), "rb").read()
+            check(a == b, "cont-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
+
 def fad_repeat(outdir):
     for stem in sorted(FADSTEMS):
         for ext in ("pdf", "ps"):
@@ -2474,6 +2498,8 @@ def layout(stem, base, pages):
         org_layout(stem, base, pages)
     elif stem in CHARTSTEMS:
         chart_layout(stem, base, pages)
+    elif stem in CONTSTEMS:
+        cont_layout_hook(stem, base, pages)
     elif stem in INSETS:
         inset_layout(stem, base, pages)
     elif stem in HELP_RASTERS:
