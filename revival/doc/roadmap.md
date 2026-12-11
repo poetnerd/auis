@@ -190,9 +190,21 @@ being front-loaded here.
   abandoned draft labels outside frames); a frame wider than the column
   is scaled whole. Two array overruns in `fad.c` bounded (also on trunk;
   see `claude-history/print-phase4-fad-REPORT.md`).
+- **Done:** phase 4, containers I (2026-12-10): lset (every split,
+  nested, leaf colours/padding/alignment, seams and bars), cel and page
+  print their children in the rectangles the screen gives them, each
+  clipped to its rectangle; a page stack prints every page (as troff
+  did); a whole-document lset prints at its content height (wdc), sliced
+  over pages when taller. Checked against xwd captures of the screen.
+  In-memory lset options set by the HTML renderer (radius, border,
+  shrinkwidth, toporigin) are not yet printed: phase 5. ness is not
+  built (`MK_NESS`). See `claude-history/print-phase4-containers1-REPORT.md`.
+- **Seen on screen, not print (2026-12-10):** a stacked lset inline in
+  text loses its bottom child on screen; zip labels print smaller
+  relative to the drawing than on screen (zip font scaling at print
+  size; to check).
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: the containers (lset, cel, page, ness, then layout and
-  box); sbutton, compress and chomp; psview and stroffet. Until then
+  7.2), in this order: containers II (layout and box); sbutton, compress and chomp; psview and stroffet. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
 - **After all target insets print:** inline inset layout in `txtvps.c`.
