@@ -2908,3 +2908,11 @@ separately.
   is 0 (`sbutton_PLAIN`); only -1 means unset. Found by the
   `postscript` branch's sbutton print fixtures. Static in `runapp`:
   `make install` in `atk/supportviews`, then relink.
+
+### 2026-12-11 — ps inset title reader holds fgetc() in an int
+
+- `contrib/mit/annot/ps.c`: `check_for_title` kept `fgetc()`'s result
+  in a `char`; on this signed-char platform a 0xFF byte in a title read
+  as EOF and ended the read as premature (on an unsigned-char platform,
+  EOF would never match and the loop would not end). Now `int`. Found
+  by the `postscript` branch's psview print work.
