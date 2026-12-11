@@ -309,7 +309,8 @@ def fad_layout(stem, base, pages):
         if stem == "inset-fad-cell":
             check(abs(W - fd["desw"]) < 0.01 and abs(H - fd["desh"]) < 0.01, "%s: box is the picture's own %d x %d inside its cell (%.2f x %.2f)" % (label, fd["desw"], fd["desh"], W, H))
         else:
-            ew, eh = min(468, fd["desw"]), fd["desh"]
+            # offered the rest of its line, as on the screen (the whole column on a line of its own)
+            ew, eh = min(int(540.0 - x0 + 1e-6), fd["desw"]), fd["desh"]
             if 468 < fd["desw"] < 20000:	# a frame wider than the column: scaled whole, the box as tall as the scaled frame
                 eh = int(fd["desh"] * 468.0 / fd["desw"] - 1e-6) + 1
             check(abs(W - ew) < 0.01 and abs(H - eh) < 0.01, "%s: box is %d x %d as the screen sizes it: the width offered cut to $P, the height $P, a wider frame scaled to the column (%.2f x %.2f)" % (label, ew, eh, W, H))
@@ -325,6 +326,9 @@ def fad_layout(stem, base, pages):
                     break
         # ink inside the box: strokes with half their width, fills, images, labels by their glyph boxes
         inside = True
+        # a drawing of no width of its own, narrowed to the rest of its line, may hold ink past
+        # its box that the box clips, as on the screen: it must still lie inside the column
+        XW = 468.0 if fd["desw"] >= 20000 and W < 468 and stem != "inset-fad-cell" else W
         for o in bx["ops"]:
             if o[0] == "text":
                 am = afm_extents(o[4]) if o[4] else {}
@@ -332,17 +336,17 @@ def fad_layout(stem, base, pages):
                 lo = min([o[2] + am.get(ord(c), (-200, 700))[0] * sz / 1000.0 for c in o[3]] or [o[2]])
                 hi = max([o[2] + am.get(ord(c), (-200, 700))[1] * sz / 1000.0 for c in o[3]] or [o[2]])
                 right = o[1] + sum(am.get(ord(c), (0, 0, 500))[2] for c in o[3]) * sz / 1000.0
-                if lo < -0.01 or hi > H + 0.01 or o[1] < -0.01 or right > W + 0.01:
+                if lo < -0.01 or hi > H + 0.01 or o[1] < -0.01 or right > XW + 0.01:
                     inside = False
             elif o[0] == "image":
-                if o[1] < -0.01 or o[2] < -0.01 or o[1] + o[3] > W + 0.01 or o[2] + o[4] > H + 0.01:
+                if o[1] < -0.01 or o[2] < -0.01 or o[1] + o[3] > XW + 0.01 or o[2] + o[4] > H + 0.01:
                     inside = False
             else:
                 half = o[1] / 2.0 if o[0] == "stroke" else 0.0
                 for p in (o[3] if o[0] == "stroke" else o[1]):
                     nums = p[1:] if p[0] != "re" else (p[1], p[2], p[1] + p[3], p[2] + p[4])
                     for i, v in enumerate(nums):
-                        if v - half < -0.01 or v + half > (W if i % 2 == 0 else H) + 0.01:
+                        if v - half < -0.01 or v + half > (XW if i % 2 == 0 else H) + 0.01:
                             inside = False
         # drawings that hold marks outside their frame (clipped to the box, as on the screen) say so in their caption name
         if stem == "inset-fad-all" and capnames[n] in ("size-clipped", "anchors-outside", "label-below-frame", "wide-label"):

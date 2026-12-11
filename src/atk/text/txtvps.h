@@ -60,6 +60,7 @@ struct textps_tmp_word {
     struct textps_style *style;
     long width;			/* including spaces */
     long spaces;
+    long blank;			/* spaces of a blank word dropped at a line start, kept to put back */
     long tmppos, tmptabnum;
     int breakable;		/* 0 no, 1 may, 2 end of line, 3 end of column, 4 end of page, 5 end of file */
     long footnotenumber;	/* footnote words */
@@ -67,6 +68,8 @@ struct textps_tmp_word {
     struct textps_locatag *tag;
     struct view *v;		/* wordflag_View words */
     long deswidth, desheight, askw;	/* size the view asked for, and the width it was asked at */
+    long classw;		/* the line width flexible was found for */
+    int flexible;		/* the view takes all the width it is offered */
     struct textview_insetdata inset;
 };
 

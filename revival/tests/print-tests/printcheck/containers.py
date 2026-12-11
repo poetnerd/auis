@@ -10,6 +10,12 @@ LINE = 14.0		# a 12 point line of text, the layout's line height
 
 BASE = 12.0		# the first baseline of a line below its top
 
+
+def offered(root):
+    """the width an inline container is offered, as on the screen: the rest of
+    the line from its left edge to the right margin, in whole points"""
+    return int(540.0 - root[0] + 1e-6)
+
 LFIELDS = ("type pct nobar vcenter autoheight minwidth noseam valign minheight halign contentwidth padding "
            "padtop padright padbottom padleft fixedheight application did lid rid pdoc").split()
 
@@ -505,7 +511,8 @@ def cont_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
                 used += 1
                 texts = [e for e in blk if e[0] == "text"]
                 root = [e for e in blk if e[0] == "clip"][0][1]
-                check(abs(root[0] - 72) <= CT and abs(root[2] - 540) <= CT, "%s: it takes the whole 468 pt column" % label)
+                check(root[0] >= 72 - CT and abs(root[2] - (root[0] + offered(root))) <= CT,
+                      "%s: it takes the rest of the line, whole points to the right margin (x %.1f-%.1f)" % (label, root[0], root[2]))
                 n_, s, exp = cont_check_lset(label, o, blk, root, texts, check)
                 if exp is not None:
                     cont_leaves(label, s, exp, root, blk, texts, check)
@@ -571,7 +578,7 @@ def cont_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
                 root = [e for e in blk if e[0] == "clip"][0][1]
                 size = None
                 if f is not None and (f["desw"] > 0 or f["desh"] > 0) and ch["kind"] == "text":
-                    w = min(f["desw"], 468) if f["desw"] > 0 else 468
+                    w = min(f["desw"], offered(root)) if f["desw"] > 0 else offered(root)
                     if f["desh"] > 0:
                         size = (w, f["desh"])
                     else:
@@ -579,7 +586,7 @@ def cont_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
                         size = (w, LINE * len({round(e[3], 1) for e in texts if e[1] in ws}))
                 elif ch["kind"] == "text":
                     ws = set(cont_words(ch))
-                    size = (468, LINE * len({round(e[3], 1) for e in texts if e[1] in ws}))
+                    size = (offered(root), LINE * len({round(e[3], 1) for e in texts if e[1] in ws}))
                 elif ch["kind"] == "image":
                     size = (64, 64)
                 cont_child(label, ch, blk, root, texts, check, size)
@@ -1057,7 +1064,7 @@ def cont2_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
                         c.child("%s leaf at %.0f,%.0f" % (label, item[1], item[2]), item[5]["child"], cb, s, 0, False)
                 continue
             try:
-                dw, dh = c2_size(o, 468, 792, "N")
+                dw, dh = c2_size(o, offered(root), 792, "N")
                 check(c_near((root[2] - root[0], root[3] - root[1]), (dw, dh)), "%s: the box the text gives it is %d x %d, its print size (%.1f x %.1f)" % (label, dw, dh, root[2] - root[0], root[3] - root[1]))
             except Unknown:
                 check(True, "%s: its size is its child's own business" % label)

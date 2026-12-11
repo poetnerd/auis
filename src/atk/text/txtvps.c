@@ -1149,6 +1149,8 @@ static void SlurpWord(struct textps_slurp *slurp)
 		wordpt->deswidth = 0;
 		wordpt->desheight = 0;
 		wordpt->askw = (-1);
+		wordpt->classw = (-1);
+		wordpt->flexible = FALSE;
 		wordpt->run = slurp->curstyle->runnum;
 		wordpt->style = slurp->curstyle;
 		breakable = 1;
@@ -1420,24 +1422,65 @@ static int PurgeSlurpedWords(struct textps_slurp *slurp, int eattoword)
 
 /* ---- line breaking ---- */
 
-/* Asks a view word how big it wants to be on a line linewidth wide (in
-   RESOLUTION units): once for each width. The view is asked for its print
-   size only; it has already said it can draw itself. */
-static void MeasureView(struct textps_slurp *slurp, struct textps_tmp_word *wd, long linewidth)
+/* The widest a view is offered when asked whether it takes all the width
+   it is given (in points). */
+#define VIEW_PROBE_MAX 1500
+
+/* Asks a view how big it wants to be when offered width (in RESOLUTION
+   units); returns the width in points and sets *hp to the height. The
+   view is asked for its print size only; it has already said it can draw
+   itself. */
+static long AskView(struct textps_slurp *slurp, struct view *v, long width, long *hp)
 {
     long w = 0, h = 0, pageh = 792;
 
-    if (wd->askw != linewidth) {
-	if (slurp->history != NULL && slurp->history->pageh > 0)
-	    pageh = slurp->history->pageh;
-	view_DesiredPrintSize(wd->v, linewidth / RESOLUTION, pageh, view_NoSet, &w, &h);
-	if (w < 0)
-	    w = 0;
-	if (h < 0)
-	    h = 0;
+    if (slurp->history != NULL && slurp->history->pageh > 0)
+	pageh = slurp->history->pageh;
+    view_DesiredPrintSize(v, width / RESOLUTION, pageh, view_NoSet, &w, &h);
+    if (w < 0)
+	w = 0;
+    if (h < 0)
+	h = 0;
+    *hp = h;
+    return w;
+}
+
+/* Sizes a view word at pos on a line linewidth wide (RESOLUTION units).
+   The screen offers an inset the rest of the line and moves it to the
+   next line if it wants more. A print inset scales itself down to the
+   width it is offered, so it is first asked at the whole line: an answer
+   narrower than the line is its fixed size. One that fills the line is
+   asked again at a wider width: if it fills that too it takes whatever it
+   is given, and is offered the rest of the line; otherwise it is wider
+   than the line and goes on a line of its own, scaled to it. */
+static void MeasureView(struct textps_slurp *slurp, struct textps_tmp_word *wd, long linewidth, long pos)
+{
+    long w, h, askw;
+
+    if (wd->classw != linewidth) {
+	long probe = 2 * (linewidth / RESOLUTION);
+
+	wd->flexible = FALSE;
+	w = AskView(slurp, wd->v, linewidth, &h);
 	wd->deswidth = w * RESOLUTION;
 	wd->desheight = h * RESOLUTION;
 	wd->askw = linewidth;
+	if (w >= linewidth / RESOLUTION) {
+	    if (probe > VIEW_PROBE_MAX)
+		probe = VIEW_PROBE_MAX;
+	    if (probe > linewidth / RESOLUTION) {
+		wd->flexible = (AskView(slurp, wd->v, probe * RESOLUTION, &h) >= probe);
+		wd->askw = (-1);	/* the last answer was the probe's: ask again */
+	    }
+	}
+	wd->classw = linewidth;
+    }
+    askw = (wd->flexible && pos > 0 && pos < linewidth) ? linewidth - pos : linewidth;
+    if (wd->askw != askw) {
+	w = AskView(slurp, wd->v, askw, &h);
+	wd->deswidth = w * RESOLUTION;
+	wd->desheight = h * RESOLUTION;
+	wd->askw = askw;
     }
     wd->width = wd->deswidth;
 }
@@ -1451,7 +1494,7 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
     long copyletstart, copyletend;
     struct textps_line *ln;
     struct textps_tmp_word *thiswd;
-    int firstwordat, eattoword, lasttabpos;
+    int firstwordat, eattoword, lasttabpos, blankend;
     long leftmargin, rightmargin;
     long lineheight, baseline;
     long wordwidth, wix, linewidth, unbrokenlength;
@@ -1474,6 +1517,26 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 
     while (wordat >= slurp->numwords)
 	SlurpWord(slurp);
+    blankend = firstwordat;
+    if (!firstlineinpara) {
+	/* as on the screen, blanks where a line wraps are taken up by the
+	   line before, so a wrapped line never starts with them; they are
+	   put back when the line is built, for a layout done again at
+	   another width */
+	for (;;) {
+	    while (blankend >= slurp->numwords)
+		SlurpWord(slurp);
+	    thiswd = &(slurp->tmpwords[blankend]);
+	    if (thiswd->start < 0 || thiswd->placeholder || thiswd->len != 0)
+		break;
+	    thiswd->blank = thiswd->spaces;
+	    thiswd->width = 0;
+	    thiswd->spaces = 0;
+	    blankend++;
+	    if (thiswd->breakable >= 2)
+		break;
+	}
+    }
     linestyle = slurp->tmpwords[firstwordat].style;
     linestyle->usage |= textps_style_inlinestart;
 
@@ -1541,7 +1604,7 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 			}
 			break;
 		    case wordflag_View:
-			MeasureView(slurp, thiswd, linewidth);
+			MeasureView(slurp, thiswd, linewidth, thiswd->tmppos);
 			wordwidth = thiswd->width;
 			break;
 		    default:
@@ -1561,8 +1624,12 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    }
 	}
 
-	if (widthsofar + unbrokenlength >= linewidth) {
-	    if (eattoword == firstwordat) {
+	/* an inset that takes exactly the rest of the line fits on it */
+	if (widthsofar + unbrokenlength > linewidth
+	    || (widthsofar + unbrokenlength == linewidth
+		&& !(breakable != 0 && wordat > firstwordat
+		     && slurp->tmpwords[wordat - 1].start == wordflag_View))) {
+	    if (eattoword <= blankend) {
 		/* the first unbreakable string does not fit: break it here */
 		if (slurp->tmpwords[wordat - 1].start == wordflag_Tab
 		    || slurp->tmpwords[wordat - 1].placeholder) {
@@ -1822,6 +1889,11 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
     }
     else
 	ln->letters = (char *) malloc(1);
+
+    for (ix = firstwordat; ix < blankend; ix++) {
+	slurp->tmpwords[ix].spaces = slurp->tmpwords[ix].blank;
+	slurp->tmpwords[ix].width = slurp->tmpwords[ix].blank;
+    }
 
     *breakableptr = breakable;
     *eattowordptr = eattoword;
@@ -2671,6 +2743,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 			    sliceshown = shown;
 			    sliceremain = ln->words[wx].vheight - shown;
 			    sliceend = (breakable == 5) ? 5 : 0;
+			    breakable = 3;	/* the rest follows in the next column, even at the end of the text */
 			    break;
 			}
 		}

@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc inset-stroffet inset-ps inset-ps-nobbox inset-ps-showpage inset-ps-image inset-ps-wide inset-ps-two inset-ps-doc inset-ps-empty inset-ps-bad"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc inset-stroffet inset-ps inset-ps-nobbox inset-ps-showpage inset-ps-image inset-ps-wide inset-ps-two inset-ps-doc inset-ps-empty inset-ps-bad inline-layout"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -432,6 +432,11 @@ steps() {
 	    echo '  Print:   "Print request submitted (1 inset could not be printed; 1 PostScript inset not printed:'
 	    echo '            Ghostscript could not render its PostScript)."'
 	    echo '  Preview: the same, starting "Preview window should appear soon"' ;;
+	inline-layout) echo "inline-layout.ez (1 page; print and window should place each inset alike: \"Alpha\", the text"
+	    echo "  inset, the clock and the Delta/Echo/Foxtrot row beside their captions; the too-wide Bravo button"
+	    echo "  first on the next line; Golf starting a line and Hotel ending it; India, Juliet, Kilo, Lima in a"
+	    echo "  row; in the long paragraph no line starts with a space, including the one after the M5 button)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
     esac
 }
 

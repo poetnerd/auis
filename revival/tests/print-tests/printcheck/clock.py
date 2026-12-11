@@ -233,7 +233,14 @@ def clock_inset_layout(stem, base, pages):
     log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
     clips, clockpage = clock_layout(stem, base + ".pdf", log, check, gs, ps, pdf_string, fonts, afm_widths, specs, 1700000000, pages_n,
                                        shrunk=(2,) if stem == "inset-clock" else (), spanpages=pages)
-    if stem != "clock-doc":
+    if stem == "inset-clock-all":
+        # each clock follows its caption ("name:") on the line: as on the screen it is offered the rest of
+        # the line, from the caption and its blank (3 pt in Times 12) to the right margin, and its face is
+        # centred in that
+        caps = [(x1, y) for p in pages for x0, x1, y, size, t in p if t.endswith(":")]
+        off = [i for i, c in enumerate(clips) if i >= len(caps) or abs((c[0] + c[2]) / 2 - (caps[i][0] + 3.0 + 540.0) / 2) > 1.5]
+        check(len(caps) == len(clips) and not off, "%s: each face is centred in the rest of its caption's line (off-centre: %s)" % (stem, off))
+    elif stem != "clock-doc":
         # the text layer offers a clock the whole column, and the face is centred in it (in a table cell, in the cell)
         off = [i for i, c in enumerate(clips) if abs((c[0] + c[2]) / 2 - 306.0) > 1.0]
         # (inset-clock: the mid-line clock follows a word on its line, so its box starts after the word; the cell one is in its cell)
