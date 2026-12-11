@@ -532,27 +532,34 @@ void xgraphic__SetFont(struct xgraphic *self, struct fontdesc *ChosenFont)
 #define xgraphic_LENGTHGIVEN 1
 
 #ifdef HAVE_XFT
-/* Physical (global) bounding rectangle of the same effective clip that
-   xgraphic_LocalSetClippingRect applies to the plain-X11 GC (visual bounds
-   intersected with any client clipping region and the current update
-   region). XftDraw has no notion of a GC's clip, so callers that draw via
-   Xft need this to stay bounded to their pane instead of the whole window. */
-static void xgraphic_GetClipBoundingRect(struct xgraphic *self, XRectangle *xrect)
+/* The same effective clip that xgraphic_LocalSetClippingRect applies to
+   the plain-X11 GC (visual region or bounds, intersected with any client
+   clipping region and the current update region), as a new X Region in
+   physical (global) coordinates; the caller destroys it. XftDraw has no
+   notion of a GC's clip, so text drawn via Xft is clipped to this. It must
+   be the region itself, not its bounding box: a view whose visual region is
+   not a rectangle (a layout component partly covered by one in front of it)
+   would otherwise draw its text over the part covered. */
+static Region xgraphic_GetClipXRegion(struct xgraphic *self)
 {
     struct rectangle Temp;
     struct xgraphic_UpdateBlock *updateBlk;
+    Region result = XCreateRegion();
 
     updateBlk = xgraphic_FindUpdateBlock(xgraphic_XDisplay(self), xgraphic_XWindow(self));
 
     if (self->header.graphic.visualRegion == NULL &&
 	self->header.graphic.clippingRegion == NULL &&
 	! updateBlk->updateRegionInUse) {
+	XRectangle xrect;
+
 	xgraphic_GetVisualBounds(self, &Temp);
 	physical_LogicalToGlobalRect(self, &Temp);
-	xrect->x = rectangle_Left(&Temp);
-	xrect->y = rectangle_Top(&Temp);
-	xrect->width = rectangle_Width(&Temp);
-	xrect->height = rectangle_Height(&Temp);
+	xrect.x = rectangle_Left(&Temp);
+	xrect.y = rectangle_Top(&Temp);
+	xrect.width = rectangle_Width(&Temp);
+	xrect.height = rectangle_Height(&Temp);
+	XUnionRectWithRegion(&xrect, result, result);
     }
     else {
 	struct region *clipRegion;
@@ -578,9 +585,29 @@ static void xgraphic_GetClipBoundingRect(struct xgraphic *self, XRectangle *xrec
 			     region_GetRegionData(clipRegion));
 	}
 
-	XClipBox(region_GetRegionData(clipRegion), xrect);
+	XUnionRegion(region_GetRegionData(clipRegion), result, result);
 	region_Destroy(clipRegion);
     }
+    return result;
+}
+
+/* Clip XFTD to the glyph cell CELL intersected with the pane region PANE;
+   returns FALSE (clip left unchanged) when they do not meet. */
+static boolean xgraphic_SetXftCellClip(XftDraw *xftd, Region pane, XRectangle *cell)
+{
+    Region r;
+    boolean meets;
+
+    if (cell->width == 0 || cell->height == 0)
+	return FALSE;
+    r = XCreateRegion();
+    XUnionRectWithRegion(cell, r, r);
+    XIntersectRegion(r, pane, r);
+    meets = ! XEmptyRegion(r);
+    if (meets)
+	XftDrawSetClip(xftd, r);
+    XDestroyRegion(r);
+    return meets;
 }
 #endif /* HAVE_XFT */
 
@@ -698,13 +725,16 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
 		int gy = physical_LogicalYToGlobalY(self, y);
 		int spaceShim = self->header.graphic.spaceShim;
 		XRectangle paneClip;
+		Region paneRgn;
 
 		/* XftDraw has no notion of the GC clip the rest of this
 		   file maintains (xgraphic_LocalSetClippingRect) - without
 		   this, Xft-rendered text ignores the owning pane/inset's
-		   bounds entirely and can draw into surrounding content. */
-		xgraphic_GetClipBoundingRect(self, &paneClip);
-		XftDrawSetClipRectangles(xftd, 0, 0, &paneClip, 1);
+		   bounds entirely and can draw into surrounding content.
+		   paneClip is only its bounding box, for the kick below. */
+		paneRgn = xgraphic_GetClipXRegion(self);
+		XClipBox(paneRgn, &paneClip);
+		XftDrawSetClip(xftd, paneRgn);
 
 		/* Place each glyph at its X11-metric position and clip it
 		   to its advance cell.  Clipping prevents right-side bearing
@@ -723,43 +753,32 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
 			if (ch == ' ' && spaceShim) adv += spaceShim;
 			if (adv > 0) {
 			    XRectangle clip;
-			    long x1, y1, x2, y2;
 			    clip.x = (short)cx;
 			    clip.y = (short)clip_y;
 			    clip.width  = (unsigned short)adv;
 			    clip.height = (unsigned short)fh;
-			    /* intersect the per-glyph cell with the pane clip */
-			    x1 = (clip.x > paneClip.x) ? clip.x : paneClip.x;
-			    y1 = (clip.y > paneClip.y) ? clip.y : paneClip.y;
-			    x2 = ((clip.x + clip.width) < (paneClip.x + paneClip.width)) ?
-				  (clip.x + clip.width) : (paneClip.x + paneClip.width);
-			    y2 = ((clip.y + clip.height) < (paneClip.y + paneClip.height)) ?
-				  (clip.y + clip.height) : (paneClip.y + paneClip.height);
-			    if (x2 > x1 && y2 > y1) {
-				clip.x = x1; clip.y = y1;
-				clip.width = x2 - x1; clip.height = y2 - y1;
-			    } else {
-				clip.width = clip.height = 0;
-			    }
-			    if (self->header.graphic.transferMode == graphic_WHITE) {
+			    /* clip to the per-glyph cell within the pane region */
+			    if (! xgraphic_SetXftCellClip(xftd, paneRgn, &clip))
+				/* nothing of this cell is visible */ ;
+			    else if (self->header.graphic.transferMode == graphic_WHITE) {
 				/* Erase: AA overdraw can't restore edge pixels; fill
 				   the advance cell with the background color instead
 				   of drawing the glyph shape. */
-				if (clip.width > 0 && clip.height > 0)
-				    XftDrawRect(xftd, &fgc, clip.x, clip.y,
-					clip.width, clip.height);
+				XftDrawRect(xftd, &fgc, clip.x, clip.y,
+				    clip.width, clip.height);
 			    } else {
 				XftChar8 c8 = (XftChar8)ch;
-				XftDrawSetClipRectangles(xftd, 0, 0, &clip, 1);
 				XftDrawString8(xftd, &fgc, xftfont, cx, gy, &c8, 1);
 			    }
 			} else {
 			    XftChar8 c8 = (XftChar8)ch;
+			    XftDrawSetClip(xftd, paneRgn);
 			    XftDrawString8(xftd, &fgc, xftfont, cx, gy, &c8, 1);
 			}
 			cx += adv;
 		    }
 		    XftDrawDestroy(xftd);
+		    XDestroyRegion(paneRgn);
 		    /* Xft/Render draws into a rootless XQuartz window are not
 		       reliably recomposited to the native window surface on their
 		       own -- the pixels land correctly in the server-side drawable
@@ -799,28 +818,19 @@ static void xgraphic_DrawChars(struct xgraphic *self, char *Text, short Operatio
 		if (self->header.graphic.transferMode == graphic_WHITE) {
 		    /* Erase: fill the string's advance band with the
 		       background color instead of AA-overdrawing it. */
+		    /* (the pane region set above clips the band) */
 		    XGlyphInfo extents;
-		    XRectangle clip;
-		    long x1, y1, x2, y2;
 		    XftTextExtents8(dpy, xftfont, (XftChar8 *)Text,
 			TextLength, &extents);
-		    clip.x = (short)gx;
-		    clip.y = (short)(gy - xftfont->ascent);
-		    clip.width  = (unsigned short)extents.xOff;
-		    clip.height = (unsigned short)(xftfont->ascent + xftfont->descent);
-		    x1 = (clip.x > paneClip.x) ? clip.x : paneClip.x;
-		    y1 = (clip.y > paneClip.y) ? clip.y : paneClip.y;
-		    x2 = ((clip.x + clip.width) < (paneClip.x + paneClip.width)) ?
-			  (clip.x + clip.width) : (paneClip.x + paneClip.width);
-		    y2 = ((clip.y + clip.height) < (paneClip.y + paneClip.height)) ?
-			  (clip.y + clip.height) : (paneClip.y + paneClip.height);
-		    if (x2 > x1 && y2 > y1)
-			XftDrawRect(xftd, &fgc, x1, y1, x2 - x1, y2 - y1);
+		    if (extents.xOff > 0)
+			XftDrawRect(xftd, &fgc, gx, gy - xftfont->ascent,
+			    extents.xOff, xftfont->ascent + xftfont->descent);
 		} else {
 		    XftDrawString8(xftd, &fgc, xftfont, gx, gy,
 			(XftChar8 *)Text, TextLength);
 		}
 		XftDrawDestroy(xftd);
+		XDestroyRegion(paneRgn);
 		return;
 	    }
 	}

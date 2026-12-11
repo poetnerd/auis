@@ -2880,3 +2880,16 @@ separately.
   component's four coordinates, the form `layout__Write` writes for a
   component with no object; it returned BADFORMAT. Both found by the
   `postscript` branch's layout/box/filler print fixtures.
+
+### 2026-12-11 — Xft text clipped to the real clip region
+
+- `atk/basics/x/xgraphic.c`: `xgraphic_GetClipBoundingRect` becomes
+  `xgraphic_GetClipXRegion`, which returns the GC's effective clip
+  (visual region, client clip, update region) as an X `Region`, not its
+  bounding box. Each Xft glyph is clipped to its advance cell
+  intersected with that region (`xgraphic_SetXftCellClip`), and erasing
+  and the no-width-table fallback are clipped the same way. Text behind
+  an overlapping layout component no longer draws through the one in
+  front. Captures of calc, lset and justified-text fixtures were
+  pixel-identical before and after, apart from a scrollbar mark. Static
+  in `runapp`: `make install` in `atk/basics/lib`, then relink.

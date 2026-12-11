@@ -1421,6 +1421,17 @@ reader only accepted a comma after the four numbers, so any layout
 with an empty component reopened as "The layout inset is not
 supported".
 
+**Text that drew through the part in front (2026-12-11).** Printing a
+layout whose parts overlap hid what lay behind the front part, and the
+screen did not: the text of the parts behind showed through between
+the words in front. The printed version was the right one. A layout
+draws its front part first and takes that rectangle out of the area
+the parts behind may draw in, and lines and fills obeyed that. Text
+did not, because our Xft rendering, which has no use for the X
+graphics context's clip, was clipped only to the bounding box of that
+area, which for an L-shaped area covers the front part too. Each
+glyph's clip is now its own cell inside the real area.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
