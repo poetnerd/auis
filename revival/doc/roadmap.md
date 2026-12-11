@@ -224,11 +224,18 @@ being front-loaded here.
 - **Done:** phase 4, stroffet (2026-12-11): troff requests print
   nothing (no text, no placeholder, not counted as skipped), by wdc's
   choice; the troff path still passes them through.
-- **psview, decided (2026-12-11):** PostScript output passes the code
-  through as EPS at its print size; PDF runs Ghostscript (`pdfwrite`)
-  and embeds the result as a vector form XObject; without Ghostscript,
-  the labelled placeholder. To run after the checker split, as a
-  smaller session (Sonnet for the mechanical parts).
+- **Done:** print checker split (2026-12-11): `check-text.py` is a thin
+  driver over `printcheck/`, a core plus one module per inset family;
+  output byte-identical before and after.
+- **Done:** phase 4, psview (2026-12-11): PostScript output passes the
+  code through as EPS at its print size (checked first with gs when
+  present); PDF runs Ghostscript (`-dSAFER`, `pdfwrite`) and copies the
+  page in as a vector form XObject (`printdev/pdfimp.c`). Failure says
+  why: placeholder "PostScript figure not printed: Ghostscript is not
+  installed" or "...: could not render this PostScript", and ez's
+  message line after a print names the count and how to install
+  Ghostscript. Documented in `psinset.help` and `quickstart.md`
+  (optional dependency). See `claude-history/print-phase4-psview-REPORT.md`.
 - **Seen on screen, not print (2026-12-10):** a stacked lset inline in
   text loses its bottom child on screen; zip labels print smaller
   relative to the drawing than on screen (zip font scaling at print
@@ -238,12 +245,8 @@ being front-loaded here.
   italic Xft text loses the overhang of its last glyph to the
   per-glyph clip; sbutton threedee shadows on coloured buttons differ
   slightly in shade between screen and print.
-- **Next step:** the rest of phase 4, the small insets (design section
-  7.2): split the print checkers first, then psview. Split the checkers
-  (`check-text.py`, `check-cover.py`) into one module per inset family
-  with a shared core, verified by identical PASS output. Until then
-  psview prints as a placeholder; the sweep documents' not-printed counts
-  (README 10, clock.help 20, xmas 4, ...) measure progress.
+- **Next step:** phase 4's target insets all print (2026-12-11). Next
+  is the deferred inline layout below; then phase 5 (mail).
 - **After all target insets print:** inline inset layout in `txtvps.c`.
   The print layout offers an inline inset the whole column width
   (`MeasureView`) where the screen offers the rest of the line, so a
