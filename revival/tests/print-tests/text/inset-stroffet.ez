@@ -1,0 +1,40 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Paragraph 1 of the stroffet fixture, with enough words to be recognised.
+
+Paragraph 2 has troff requests here \begindata{stroffet,9202}
+200 100 1
+\title{troff}
+\begindata{text,9204}
+\textdsversion{12}
+.sp 2
+.ne 3i
+TROFFONLYWORD
+\enddata{text,9204}
+\enddata{stroffet,9202}
+\view{stroffetview,9202,9206,0,0} and the sentence goes on after them.
+
+\begindata{stroffet,9212}
+200 100 1
+\title{troff}
+\begindata{text,9214}
+\textdsversion{12}
+.bp
+TROFFONLYWORD
+\enddata{text,9214}
+\enddata{stroffet,9212}
+\view{stroffetview,9212,9216,0,0}
+
+Paragraph 4 of the stroffet fixture, with enough words to be recognised.
+\begindata{stroffet,9222}
+200 100 1
+\title{troff}
+\begindata{text,9224}
+\textdsversion{12}
+.sp 1
+TROFFONLYWORD
+\enddata{text,9224}
+\enddata{stroffet,9222}
+\view{stroffetview,9222,9226,0,0}
+\enddata{text,100}

@@ -2954,6 +2954,15 @@ def layout(stem, base, pages):
         inset_layout(stem, base, pages)
     elif stem in HELP_RASTERS:
         help_rasters(stem, base)
+    elif stem == "inset-stroffet":
+        # troff requests print nothing: no troff text, no placeholder, not counted as skipped
+        text = " ".join(t for pg in pages for (x0, x1, y, sz, t) in pg)
+        check("TROFFONLYWORD" not in text and ".sp" not in text and ".bp" not in text,
+              "inset-stroffet: no troff request or text is printed")
+        check("could not be printed" not in text, "inset-stroffet: no placeholder is drawn")
+        check(re.search(r"INFO  inset-stroffet\.pdf: \d+ page\(s\), 0 inset\(s\) not printed", fixture_log(base)) is not None,
+              "inset-stroffet: no inset is counted as not printed")
+        check("goes on after them" in text and "Paragraph 4" in text, "inset-stroffet: the text around the requests prints")
     elif stem == "justify-double":
         # every line of a fully justified paragraph but its last reaches the right margin, whether
         # or not the next word was already read when the line filled up
