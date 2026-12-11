@@ -2870,3 +2870,13 @@ separately.
   overflow (reuses the last font); `fad__newpoint` stops adding to
   `iconpoints[200]` when full. Found by the `postscript` branch's fad
   print work; no datastream in the tree reaches either limit.
+
+### 2026-12-11 — arbiterview unnamed cels, layout empty components
+
+- `atk/adew/arbiterv.c`: `arbiterview__registername` and both
+  name-lookup loops skip a cel whose refname is NULL (an unnamed cel,
+  such as a filler, is still listed); two in one document segfaulted.
+- `atk/layout/layout.c`: `readASCII` accepts `>` straight after a
+  component's four coordinates, the form `layout__Write` writes for a
+  component with no object; it returned BADFORMAT. Both found by the
+  `postscript` branch's layout/box/filler print fixtures.

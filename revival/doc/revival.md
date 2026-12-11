@@ -1409,6 +1409,18 @@ icon-font line, or long font names, wrote past its fifteen-entry font
 tables and 512-byte name buffer, and a two-hundred-and-first icon point
 past its point table. No file in the tree triggers either.
 
+**Two fillers, one crash; a layout that could not read itself
+(2026-12-11).** Print fixtures for the layout insets turned up two old
+bugs. A document holding two empty boxes (or any two unnamed cels:
+a filler is a cel) crashed ez as it drew: the arbiter keeps every cel
+on a list, unnamed ones with no name at all, and three lookups compared
+names without checking for that, so the second unnamed cel read
+through a null pointer. And layout's reader rejected what layout's
+writer produces: an empty component is saved as `<l,t,w,h>`, but the
+reader only accepted a comma after the four numbers, so any layout
+with an empty component reopened as "The layout inset is not
+supported".
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
