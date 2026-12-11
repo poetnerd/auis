@@ -1432,6 +1432,20 @@ graphics context's clip, was clipped only to the bounding box of that
 area, which for an L-shaped area covers the front part too. Each
 glyph's clip is now its own cell inside the real area.
 
+**One-letter buttons (2026-12-11).** A test page of sbutton styles,
+each row ending in buttons labelled "A", "?" and "g", came up on
+screen with its captions gone and its lines spread far apart, and
+differently in two builds. sbuttonv sizes a one-letter button from
+that letter's own height, and in that branch never fetched the font
+summary that every style then reads, so the button's height and its
+baseline came from whatever the stack held. Three smaller sbutton
+faults were fixed alongside: a plain button group saved without its
+style and came back as Motif; in a grid whose last row is short, the
+leftover pixels were reckoned from the whole box, which could push the
+last button off the bottom; and an unknown background colour name was
+drawn black, hiding black label text, where pushbutton already falls
+back to white.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

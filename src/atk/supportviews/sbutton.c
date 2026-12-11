@@ -233,7 +233,7 @@ void sbutton__WritePrefs(struct classheader *c, FILE *fp, struct sbutton_prefs *
     int i;
     char buf[1024];
     fprintf(fp, "\\newprefs\n\n");
-    if(sbutton_GetStyle(prefs)>0) {
+    if(sbutton_GetStyle(prefs)>=0) {	/* 0 is sbutton_PLAIN; -1 is unset */
 	fprintf(fp, "\\style\n");
 	sprintf(buf, "%d", sbutton_GetStyle(prefs));
 	WriteLine(fp, buf);
