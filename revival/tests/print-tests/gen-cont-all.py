@@ -334,6 +334,134 @@ def page_doc():
                                        ("Third", noprint(d)), ("Fourth", image(d)), ("Fifth", text(d, words("ps", 12)))], 1)[0])
 
 
+# ---- layouts, boxes and fillers ----------------------------------------------
+def layout(doc, comps):
+    """a free-form layout: comps are (left, top, width, height, flag, child) in the order written (front first);
+    a child of None is a component with no object, written without the flag"""
+    i = doc.id()
+    s = "\\begindata{layout,%d}\n" % i
+    for l, t, w, h, flag, ch in comps:
+        if ch is None:
+            s += "<%d,%d,%d,%d>\n" % (l, t, w, h)
+        else:
+            s += "<%d,%d,%d,%d,%s>\n" % (l, t, w, h, flag) + ch[0]
+    s += "\\enddata{layout,%d}\n" % i
+    return (s, i, "layout", "layoutview")
+
+
+def box(doc, child):
+    i = doc.id()
+    s = "\\begindata{box,%d}\n%s\\enddata{box,%d}\n" % (i, child[0] if child is not None else "", i)
+    return (s, i, "box", "boxview")
+
+
+def filler(doc, child=None, desw=0, desh=0):
+    """a filler: empty (the screen's list of insets) or holding the child, as a cel does"""
+    i = doc.id()
+    s = "\\begindata{filler,%d}\n\\V 2\n" % i
+    if child is None:
+        s += "0 0 0 %d %d 0 \n>OBJ< \n>VIEW< \n>REF< \n" % (desw, desh)
+    else:
+        s += child[0] + "0 %d 0 %d %d 0 \n>OBJ< %s\n>VIEW< %s\n>REF< %s\n" % (child[1], desw, desh, child[2], child[3], child[2])
+    s += "\\enddata{filler,%d}\n" % i
+    return (s, i, "filler", "fillerview")
+
+
+def layout_doc():
+    d = Doc(1200)
+    out = head(1200, "Container fixtures: layouts.")
+    out += ("several children of mixed kinds:\n" + inline(d, layout(d, [
+        (10, 10, 200, 60, "V", text(d, words("ya", 12))),
+        (230, 10, 64, 64, "F", image(d)),
+        (310, 10, 140, 60, "V", table(d)),
+        (10, 84, 200, 30, "V", noprint(d)),
+        (230, 84, 220, 30, "*", text(d, words("yb", 5)))])) + "\n\n")
+    out += ("overlapping: a text in front of a text, a black empty component behind both:\n" + inline(d, layout(d, [
+        (60, 20, 160, 44, "V", text(d, words("yc", 6))),
+        (0, 0, 300, 90, "V", text(d, words("yd", 30))),
+        (200, 60, 140, 60, "V", None)])) + "\n\n")
+    out += ("reading order: the third is wholly inside the second, so it goes in front of it:\n" + inline(d, layout(d, [
+        (300, 0, 150, 30, "V", text(d, words("ye", 4))),
+        (0, 0, 280, 80, "V", text(d, words("yf", 24))),
+        (40, 20, 150, 30, "V", text(d, words("yg", 6)))])) + "\n\n")
+    out += ("a background (all zero) behind a component that runs out to the right and bottom edges:\n" + inline(d, layout(d, [
+        (250, 40, 0, 0, "V", text(d, words("yh", 8))),
+        (20, 10, 400, 30, "V", text(d, words("yi", 4))),
+        (0, 0, 0, 0, "V", text(d, words("yj", 40)))])) + "\n\n")
+    out += ("partly outside: a negative left and top, cut to the layout's edge:\n" + inline(d, layout(d, [
+        (-40, -20, 200, 60, "V", text(d, words("yk", 12))),
+        (200, 10, 120, 30, "V", text(d, words("yl", 4)))])) + "\n\n")
+    out += ("wider than the column, 640 wide: scaled down to fit:\n" + inline(d, layout(d, [
+        (0, 0, 300, 40, "V", text(d, words("ym", 8))),
+        (320, 0, 320, 40, "V", text(d, words("yn", 8)))])) + "\n\n")
+    out += "an empty layout, a blank 100 point square:\n" + inline(d, layout(d, [])) + "\n\n"
+    out += "The end of the layouts.\n\\enddata{text,1200}\n"
+    write("cont-layout.ez", out)
+
+
+def layout_nested_doc():
+    d = Doc(1300)
+    out = head(1300, "Container fixtures: layouts, boxes and fillers inside each other.")
+    out += ("a layout holding a box, an empty filler and a filler holding text:\n" + inline(d, layout(d, [
+        (10, 10, 180, 60, "V", box(d, text(d, words("za", 6)))),
+        (200, 10, 120, 110, "V", filler(d)),
+        (330, 10, 130, 60, "V", filler(d, text(d, words("zb", 6))))])) + "\n\n")
+    out += "a box holding a layout:\n" + inline(d, box(d, layout(d, [
+        (0, 0, 200, 40, "V", text(d, words("zc", 6))),
+        (220, 10, 200, 30, "V", noprint(d))]))) + "\n\n"
+    out += "a box in a box:\n" + inline(d, box(d, box(d, text(d, words("zd", 8))))) + "\n\n"
+    out += ("a box in an lset cell, beside a text:\n" + inline(d, split(d, "H", 50, leaf(d, box(d, text(d, words("ze", 10)))),
+                                                                   T(d, "zf", 10))) + "\n\n")
+    out += "a layout in a box in a layout:\n" + inline(d, layout(d, [
+        (20, 10, 300, 70, "V", box(d, layout(d, [(0, 0, 140, 40, "V", text(d, words("zg", 6))),
+                                                  (150, 0, 130, 40, "V", text(d, words("zh", 6)))])))])) + "\n\n"
+    out += "The end of the nesting.\n\\enddata{text,1300}\n"
+    write("cont-layout-nested.ez", out)
+
+
+def box_docs():
+    d = Doc(1400)
+    out = head(1400, "Container fixtures: boxes.")
+    out += "a box around text:\n" + inline(d, box(d, text(d, words("xa", 20)))) + "\n\n"
+    out += "a box around an image:\n" + inline(d, box(d, image(d))) + "\n\n"
+    out += "a box around a table:\n" + inline(d, box(d, table(d))) + "\n\n"
+    out += "a box around something that cannot print:\n" + inline(d, box(d, noprint(d))) + "\n\n"
+    out += "an empty box, which shows a filler:\n" + inline(d, box(d, None)) + "\n\n"
+    out += "a box around a filler holding text:\n" + inline(d, box(d, filler(d, text(d, words("xb", 6))))) + "\n\n"
+    out += "The end of the boxes.\n\\enddata{text,1400}\n"
+    write("cont-box.ez", out)
+    d = Doc(1500)
+    out = head(1500, "Container fixtures: boxes around drawings.")
+    out += "a box around a raster:\n" + inline(d, box(d, raster(d))) + "\n\n"
+    out += "a box around a zip drawing:\n" + inline(d, box(d, zipdraw(d))) + "\n\n"
+    out += "a box around a fad:\n" + inline(d, box(d, fad(d))) + "\n\n"
+    out += "a box around a figure:\n" + inline(d, box(d, figure(d))) + "\n\n"
+    out += "The end of the drawings.\n\\enddata{text,1500}\n"
+    write("cont-box-kinds.ez", out)
+    d = Doc(1600)
+    write("cont-box-doc.ez", box(d, text(d, "\n".join(words("xd%d" % k, 14) for k in range(6))))[0])
+
+
+def filler_docs():
+    d = Doc(1700)
+    out = head(1700, "Container fixtures: fillers.")
+    out += "an empty filler, its list of insets cut at 100 points:\n" + inline(d, filler(d)) + "\n\n"
+    out += "an empty filler 160 by 200, the whole list:\n" + inline(d, filler(d, desw=160, desh=200)) + "\n\n"
+    out += "a filler holding text:\n" + inline(d, filler(d, text(d, words("wa", 12)))) + "\n\n"
+    out += "a filler holding an image:\n" + inline(d, filler(d, image(d))) + "\n\n"
+    out += "a filler holding something that cannot print:\n" + inline(d, filler(d, noprint(d))) + "\n\n"
+    out += "The end of the fillers.\n\\enddata{text,1700}\n"
+    write("cont-filler.ez", out)
+    d = Doc(1800)
+    write("cont-filler-doc.ez", filler(d)[0])
+    d = Doc(1900)
+    write("cont-layout-doc.ez", layout(d, [
+        (20, 20, 200, 80, "V", text(d, words("vb", 16))),
+        (240, 20, 64, 64, "V", image(d)),
+        (20, 120, 400, 40, "V", text(d, words("vc", 10))),
+        (320, 20, 100, 60, "V", None)])[0])
+
+
 def main():
     split_doc()
     nested_doc()
@@ -342,6 +470,10 @@ def main():
     lset_docs()
     cel_doc()
     page_doc()
+    layout_doc()
+    layout_nested_doc()
+    box_docs()
+    filler_docs()
 
 
 if __name__ == "__main__":

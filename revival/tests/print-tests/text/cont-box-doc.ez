@@ -1,0 +1,11 @@
+\begindata{box,1602}
+\begindata{text,1601}
+\textdsversion{12}
+xd0one xd0two xd0three xd0four xd0five xd0six xd0seven xd0eight xd0nine xd0ten xd0eleven xd0twelve xd0thirteen xd0fourteen
+xd1one xd1two xd1three xd1four xd1five xd1six xd1seven xd1eight xd1nine xd1ten xd1eleven xd1twelve xd1thirteen xd1fourteen
+xd2one xd2two xd2three xd2four xd2five xd2six xd2seven xd2eight xd2nine xd2ten xd2eleven xd2twelve xd2thirteen xd2fourteen
+xd3one xd3two xd3three xd3four xd3five xd3six xd3seven xd3eight xd3nine xd3ten xd3eleven xd3twelve xd3thirteen xd3fourteen
+xd4one xd4two xd4three xd4four xd4five xd4six xd4seven xd4eight xd4nine xd4ten xd4eleven xd4twelve xd4thirteen xd4fourteen
+xd5one xd5two xd5three xd5four xd5five xd5six xd5seven xd5eight xd5nine xd5ten xd5eleven xd5twelve xd5thirteen xd5fourteen
+\enddata{text,1601}
+\enddata{box,1602}

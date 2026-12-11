@@ -56,6 +56,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 
 #include <box.ih>
 #include <boxview.eh>
+#include "../adew/adewprt.h"
 
 static boolean boxview_debug=0;
 /* replace child view with another object */
@@ -451,4 +452,138 @@ void boxview__Print(struct boxview *self, FILE *f, char *processor, char *finalF
 
     if (toplevel && class_IsLoaded("texttroff"))
 	texttroff_EndDoc(f);
+}
+
+/* ---- printing through a printdev -----------------------------------
+   The box prints as the screen draws it: a one point black frame on the
+   outermost ring of its rectangle, and the child in the rectangle inside
+   the frame's width (BoxWidth). The child view is the screen's, or one
+   made now the way InitChild makes it, kept for the screen to use. An
+   empty box shows a filler on the screen (InitChild puts one in the box);
+   printing draws a filler made for the occasion and leaves the box as it
+   is. A child that cannot print gets the labelled placeholder and is
+   counted in the box's "printinsetsskipped". */
+
+static struct view *BoxPrintChild(struct boxview *self)
+{
+    struct box *b = getBox(self);
+    struct view *v;
+
+    if (self->child != NULL)
+	return self->child;
+    if (b == NULL || b->contents == NULL)
+	return NULL;
+    v = AdewMakeView(dataobject_ViewName(b->contents), b->contents);
+    if (v == NULL)
+	return NULL;
+    view_LinkTree(v, &getView(self));
+    self->child = v;
+    return v;
+}
+
+/* the filler an empty box shows, made headless; *fp gets its data object */
+static struct view *BoxFiller(struct boxview *self, struct dataobject **fp)
+{
+    struct dataobject *f;
+    struct view *v;
+
+    *fp = NULL;
+    if (class_Load("filler") == NULL || (f = (struct dataobject *) class_NewObject("filler")) == NULL)
+	return NULL;
+    v = AdewMakeView("fillerview", f);
+    if (v == NULL) {
+	dataobject_Destroy(f);
+	return NULL;
+    }
+    *fp = f;
+    return v;
+}
+
+static void BoxDropFiller(struct view *v, struct dataobject *f)
+{
+    if (v != NULL)
+	view_Destroy(v);
+    if (f != NULL)
+	dataobject_Destroy(f);
+}
+
+void *boxview__GetDevPrintInterface(struct boxview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+/* as boxview__DesiredSize: the child's size inside the frame, plus the frame */
+void boxview__DesiredPrintSize(struct boxview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    int tw = boxview_BoxWidth(self);
+    struct box *b = getBox(self);
+    struct dataobject *f = NULL;
+    struct view *child;
+    long cw = 0, ch = 0;
+
+    *dw = 0;
+    *dh = 0;
+    if (b == NULL)
+	return;
+    child = (b->contents == NULL) ? BoxFiller(self, &f) : BoxPrintChild(self);
+    if (child != NULL && view_GetDevPrintInterface(child, "generic") != NULL)
+	view_DesiredPrintSize(child, width - 2 * tw, height - 2 * tw, pass, &cw, &ch);
+    else {
+	cw = width - 2 * tw;
+	ch = ADEW_PH_H;
+    }
+    if (f != NULL)
+	BoxDropFiller(child, f);
+    *dw = cw + 2 * tw;
+    *dh = ch + 2 * tw;
+    if (*dw > width)
+	*dw = width;
+    if (*dw < 2 * tw)
+	*dw = 2 * tw;
+}
+
+void boxview__PrintDevRect(struct boxview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    int tw = boxview_BoxWidth(self);
+    struct box *b = getBox(self);
+    struct dataobject *f = NULL;
+    struct view *child;
+    double W = (double) logw, H = (double) logh;
+    long n = 0;
+
+    if (b == NULL)
+	return;
+    AdewSetSkipped((struct dataobject *) b, 0);
+    if (logw < 1 || logh < 1)
+	return;
+    printdev_Save(d);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_Rect(d, 0.0, H - 1.0, W, 1.0);
+    printdev_Fill(d);
+    printdev_Rect(d, 0.0, 0.0, W, 1.0);
+    printdev_Fill(d);
+    printdev_Rect(d, 0.0, 0.0, 1.0, H);
+    printdev_Fill(d);
+    printdev_Rect(d, W - 1.0, 0.0, 1.0, H);
+    printdev_Fill(d);
+    printdev_Restore(d);
+    if (b->contents == NULL) {
+	child = BoxFiller(self, &f);
+	if (child != NULL)
+	    n = AdewPrintChildIn(d, child, "filler", H, (double) tw, (double) tw, W - 2 * tw, H - 2 * tw);
+	BoxDropFiller(child, f);
+    }
+    else {
+	child = BoxPrintChild(self);
+	n = AdewPrintChildIn(d, child, class_GetTypeName(b->contents), H, (double) tw, (double) tw, W - 2 * tw, H - 2 * tw);
+    }
+    AdewSetSkipped((struct dataobject *) b, n);
+}
+
+/* A document that is only a box: the box at the width of the margin box. */
+void boxview__PrintDevDoc(struct boxview *self, struct printdev *d, long pagew, long pageh)
+{
+    AdewPrintDoc((struct view *) self, d, pagew, pageh);
 }

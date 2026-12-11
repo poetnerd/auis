@@ -47,6 +47,10 @@ NOORACLE |= {"inset-fad", "inset-fad-all", "inset-fad-frames", "inset-fad-cell",
 CONTSTEMS = {"cont-lset-split", "cont-lset-nested", "cont-lset-kinds", "cont-lset-leaf", "cont-lset-doc", "cont-lset-doc-tall",
              "cont-cel", "cont-cel-doc", "cont-cel-doc-image", "cont-page", "cont-page-doc"}
 NOORACLE |= CONTSTEMS
+# containers II (layout, box, filler; gen-cont-all.py): checked by check-cover.py's cont2_layout
+CONT2STEMS = {"cont-layout", "cont-layout-nested", "cont-layout-doc", "cont-box", "cont-box-kinds", "cont-box-doc",
+              "cont-filler", "cont-filler-doc"}
+NOORACLE |= CONT2STEMS
 INSETS |= {"inset-fad", "inset-fad-all", "inset-fad-frames", "inset-fad-cell", "fad-doc"}
 CLOCKSTEMS = {"inset-clock","clock-doc", "inset-clock-all", "clock-long"}
 CALCSTEMS = {"inset-calc", "calc-doc"}	# the calculator's key text interleaves with the document text: checked in layout, not by equality
@@ -2453,10 +2457,11 @@ def cont_layout_hook(stem, base, pages):
     cc = importlib.util.module_from_spec(spec)
     loader.exec_module(cc)
     psts, alltext = cc.cont_pages(base + ".pdf")
-    cc.cont_layout(stem, base, os.path.join(here, "text", stem + ".ez"), psts, alltext, fixture_log(base), check, gs, pdf_string)
+    run = cc.cont2_layout if stem in CONT2STEMS else cc.cont_layout
+    run(stem, base, os.path.join(here, "text", stem + ".ez"), psts, alltext, fixture_log(base), check, gs, pdf_string)
 
 def cont_repeat(outdir):
-    for stem in sorted(CONTSTEMS):
+    for stem in sorted(CONTSTEMS | CONT2STEMS):
         for ext in ("pdf", "ps"):
             a = open(os.path.join(outdir, stem + "." + ext), "rb").read()
             b = open(os.path.join(outdir, "repeat", stem + "." + ext), "rb").read()
@@ -2498,7 +2503,7 @@ def layout(stem, base, pages):
         org_layout(stem, base, pages)
     elif stem in CHARTSTEMS:
         chart_layout(stem, base, pages)
-    elif stem in CONTSTEMS:
+    elif stem in CONTSTEMS or stem in CONT2STEMS:
         cont_layout_hook(stem, base, pages)
     elif stem in INSETS:
         inset_layout(stem, base, pages)

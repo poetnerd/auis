@@ -1,0 +1,122 @@
+\begindata{text,1300}
+\textdsversion{12}
+\template{default}
+Container fixtures: layouts, boxes and fillers inside each other.
+
+a layout holding a box, an empty filler and a filler holding text:
+\begindata{layout,1306}
+<10,10,180,60,V>
+\begindata{box,1302}
+\begindata{text,1301}
+\textdsversion{12}
+zaone zatwo zathree zafour zafive zasix
+\enddata{text,1301}
+\enddata{box,1302}
+<200,10,120,110,V>
+\begindata{filler,1303}
+\V 2
+0 0 0 0 0 0 
+>OBJ< 
+>VIEW< 
+>REF< 
+\enddata{filler,1303}
+<330,10,130,60,V>
+\begindata{filler,1305}
+\V 2
+\begindata{text,1304}
+\textdsversion{12}
+zbone zbtwo zbthree zbfour zbfive zbsix
+\enddata{text,1304}
+0 1304 0 0 0 0 
+>OBJ< text
+>VIEW< textview
+>REF< text
+\enddata{filler,1305}
+\enddata{layout,1306}
+\view{layoutview,1306,1307,0,0}
+
+a box holding a layout:
+\begindata{box,1311}
+\begindata{layout,1310}
+<0,0,200,40,V>
+\begindata{text,1308}
+\textdsversion{12}
+zcone zctwo zcthree zcfour zcfive zcsix
+\enddata{text,1308}
+<220,10,200,30,V>
+\begindata{noprint,1309}
+\enddata{noprint,1309}
+\enddata{layout,1310}
+\enddata{box,1311}
+\view{boxview,1311,1312,0,0}
+
+a box in a box:
+\begindata{box,1315}
+\begindata{box,1314}
+\begindata{text,1313}
+\textdsversion{12}
+zdone zdtwo zdthree zdfour zdfive zdsix zdseven zdeight
+\enddata{text,1313}
+\enddata{box,1314}
+\enddata{box,1315}
+\view{boxview,1315,1316,0,0}
+
+a box in an lset cell, beside a text:
+\begindata{lset,1322}
+\V 9
+\begindata{lset,1319}
+\V 9
+\begindata{box,1318}
+\begindata{text,1317}
+\textdsversion{12}
+zeone zetwo zethree zefour zefive zesix zeseven zeeight zenine zeten
+\enddata{text,1317}
+\enddata{box,1318}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1318 0 0 0
+>OBJ< box
+>VIEW< boxview
+>REF< 
+>BGC< 
+\enddata{lset,1319}
+\begindata{lset,1321}
+\V 9
+\begindata{text,1320}
+\textdsversion{12}
+zfone zftwo zfthree zffour zffive zfsix zfseven zfeight zfnine zften
+\enddata{text,1320}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1320 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,1321}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1319 1321 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,1322}
+\view{lsetview,1322,1323,0,0}
+
+a layout in a box in a layout:
+\begindata{layout,1328}
+<20,10,300,70,V>
+\begindata{box,1327}
+\begindata{layout,1326}
+<0,0,140,40,V>
+\begindata{text,1324}
+\textdsversion{12}
+zgone zgtwo zgthree zgfour zgfive zgsix
+\enddata{text,1324}
+<150,0,130,40,V>
+\begindata{text,1325}
+\textdsversion{12}
+zhone zhtwo zhthree zhfour zhfive zhsix
+\enddata{text,1325}
+\enddata{layout,1326}
+\enddata{box,1327}
+\enddata{layout,1328}
+\view{layoutview,1328,1329,0,0}
+
+The end of the nesting.
+\enddata{text,1300}

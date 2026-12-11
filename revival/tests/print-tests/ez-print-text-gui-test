@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -42,6 +42,8 @@ expected_pages() {
 	cont-lset-split|cont-lset-kinds|cont-lset-leaf|cont-lset-doc-tall) echo 2 ;;
 	cont-cel) echo 3 ;;
 	cont-page-doc) echo 5 ;;
+	cont-layout) echo 2 ;;
+	cont-box-kinds) echo 3 ;;
 	*) echo 1 ;;
     esac
 }
@@ -327,6 +329,38 @@ steps() {
 	    echo "  order: a short text, a long text, a dashed box, a 64 by 64 picture at the top left, a text)"
 	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
 	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout) echo "cont-layout.ez (2 pages, seven layouts after their captions, each as the window shows it, with no"
+	    echo "  authoring frames: texts, a picture, a table and a dashed box \"A noprint inset could not be printed\" side"
+	    echo "  by side; a text in front of another and a black block behind them; a text wholly inside another, in front"
+	    echo "  of it; a text running to the right and bottom edges over a background text; texts at negative positions,"
+	    echo "  pulled to the top left; a layout 640 wide, shrunk to the column; and an empty layout, which prints nothing)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout-nested) echo "cont-layout-nested.ez (1 page: a layout holding a framed box, an empty filler listing \"Select an inset\""
+	    echo "  and inset names, and a filler holding text; a box around a layout with a dashed box; a box in a box; a box"
+	    echo "  in an lset cell; a layout in a box in a layout)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout-doc) echo "cont-layout-doc.ez (only a layout: 1 page, texts, a picture and a black block where the window shows"
+	    echo "  them, in the margin box from the top)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-box) echo "cont-box.ez (1 page, boxes after their captions, each a thin black frame around its inset: text, a picture,"
+	    echo "  a table, a dashed box \"A noprint inset could not be printed\", an empty box, which shows the filler's"
+	    echo "  \"Select an inset\" list, and a filler holding text)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-box-kinds) echo "cont-box-kinds.ez (3 pages: framed boxes around a raster, a zip drawing, a drawing (fad) and a figure)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-box-doc) echo "cont-box-doc.ez (only a box: 1 page, a thin black frame around six lines of text, in the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-filler) echo "cont-filler.ez (1 page, fillers after their captions: two empty fillers, which print the \"Select an"
+	    echo "  inset\" list the window shows, the first cut off at 100 points, the second 160 by 200 showing it all; fillers holding text and a"
+	    echo "  picture; and a filler with an inset that cannot print, a dashed box)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-filler-doc) echo "cont-filler-doc.ez (only an empty filler: 1 page, \"Select an inset\" and the whole inset list at the"
+	    echo "  top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
     esac
 }
 

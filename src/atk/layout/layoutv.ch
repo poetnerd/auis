@@ -99,6 +99,10 @@ overrides:
   LinkTree(struct view *parent);
   ObservedChanged(struct observable *changed, long status);
   Print(FILE *f, char *processor, char *finalFormat, boolean toplevel);
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+  PrintDevDoc(struct printdev *d, long pagew, long pageh);
 
 methods:
   SetSelection(struct component *c);

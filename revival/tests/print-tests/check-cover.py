@@ -952,6 +952,8 @@ def c_skips(o):
         return sum(c_skips(p[1]) for p in pages)
     if k == "lset":
         return c_node_skips(cont_node(o))
+    if k in C2KINDS:
+        return c2_skips(o)
     return 0
 
 
@@ -1005,6 +1007,8 @@ def c_leaf_h(n, w, meas):
         dh = meas(n)
     elif ch["kind"] == "lset":
         dh = c_h(cont_node(ch), w - pl - pr if w > pl + pr else w, meas)
+    elif ch["kind"] in C2KINDS:
+        dh = c2_size(ch, w - pl - pr if w > pl + pr else w, 100000, "W")[1]
     else:
         raise Unknown()
     dh += pt + pb
@@ -1188,6 +1192,8 @@ def cont_check_lset(label, o, blk, root, texts, check, meas_extra=None):
     for item in exp:
         if item[0] == "leaf" and item[5]["child"] is not None and item[5]["child"]["kind"] == "lset":
             inner += c_count_bars(cont_node(item[5]["child"]))
+        elif item[0] == "leaf" and item[5]["child"] is not None and item[5]["child"]["kind"] in C2KINDS:
+            inner += c2_black_lines(item[5]["child"])
     black = [f for f in fills if f[1] == (0.0, 0.0, 0.0) and min(f[2][2] - f[2][0], f[2][3] - f[2][1]) <= 1.01 * s and max(f[2][2] - f[2][0], f[2][3] - f[2][1]) > 3]
     okb = True
     for b in bars:
@@ -1483,3 +1489,440 @@ def cont_pages(path):
         if len(t) < 400000 and re.search(r"(?m)^BT |^q$", t):
             res.append(t)
     return res, "\n".join(res)
+
+
+# ---------------------------------------------------------------- containers II
+# layout, box and filler fixtures (gen-cont-all.py).  The checks read the datastream themselves:
+# the layout's components and the order layout__Read leaves them in (each new component goes
+# behind the others, except in front of one that would hide it), their rectangles as vLeft..vBottom
+# give them, the box's one point frame and the child three points inside it, the filler's list of
+# insets; then compare with the clips, fills and words the PDF drew, in drawing order.
+
+C2KINDS = ("layout", "box", "filler")
+C2_INSETS = ["Ask...", "box", "text", "raster", "table", "zip", "fad", "pshbttn", "clock", "timeoday", "link"]
+C2_TEXTS = []		# the text events of the block being checked, for measuring text children
+_COMP = re.compile(r"<(-?\d+),(-?\d+),(-?\d+),(-?\d+)(?:,([VF*]+))?>")
+
+
+def c2_comps(o):
+    """a layout's components in the order written: dicts l t w h flags child"""
+    comps, pending = [], None
+    for k, x in o["items"]:
+        if k == "text":
+            for m in _COMP.finditer(x):
+                c = {"l": int(m.group(1)), "t": int(m.group(2)), "w": int(m.group(3)), "h": int(m.group(4)),
+                     "flags": m.group(5), "child": None}
+                comps.append(c)
+                pending = c if m.group(5) else None
+        elif k == "obj" and pending is not None:
+            pending["child"] = x
+            pending = None
+    return comps
+
+
+def _obscures(b, c):
+    R = lambda q: q["l"] + q["w"]
+    B = lambda q: q["t"] + q["h"]
+    return ((b["l"] <= 0 or (c["l"] > 0 and b["l"] <= c["l"])) and (b["w"] <= 0 or (c["w"] > 0 and R(b) >= R(c)))
+            and (b["t"] <= 0 or (c["t"] > 0 and b["t"] <= c["t"])) and (b["h"] <= 0 or (c["h"] > 0 and B(b) >= B(c))))
+
+
+def c2_order(o):
+    """the components front to back as layout__Read leaves them: CreateComponent puts each in front, Demote
+    moves it behind every component, or just in front of the first (after the frontmost) that would hide it"""
+    lst = []
+    for c in c2_comps(o):
+        if not lst:
+            lst = [c]
+            continue
+        for i in range(len(lst)):
+            nxt = lst[i + 1] if i + 1 < len(lst) else None
+            if nxt is None or _obscures(nxt, c):
+                lst.insert(i + 1, c)
+                break
+    return lst
+
+
+def c2_natural(o):
+    w = h = 100
+    for c in c2_comps(o):
+        if c["w"] > 0:
+            w = max(w, c["l"] + c["w"])
+        if c["h"] > 0:
+            h = max(h, c["t"] + c["h"])
+    return w, h
+
+
+def c2_rect(c, W, H):
+    return (max(c["l"], 0), max(c["t"], 0), W if c["w"] <= 0 else c["l"] + c["w"], H if c["h"] <= 0 else c["t"] + c["h"])
+
+
+def c2_text_lines(o):
+    ws = set(cont_words(o))
+    ys = {round(e[3], 1) for e in C2_TEXTS if e[1] in ws}
+    if not ys:
+        raise Unknown()
+    return len(ys)
+
+
+def c2_size(o, width, height, pas):
+    """the print size an object asks for, as its DesiredPrintSize computes it; pas is N (no set), W or H"""
+    k = o["kind"] if o is not None else "emptyfiller"
+    if k == "text":
+        return width, int(LINE * c2_text_lines(o))
+    if k == "image":
+        return 64, 64
+    if k == "layout":
+        natw, nath = c2_natural(o)
+        W = width if (pas == "W" and width > natw) else natw
+        if W > width:
+            dw, dh = width, -(-nath * width // W)
+        else:
+            dw, dh = W, nath
+        if pas == "H" and height > 0:
+            dh = height
+        return dw, max(dh, 1)
+    if k == "box":
+        ch = c2_box_child(o)
+        if ch is not None and ch["kind"] == "noprint":
+            cw, chh = width - 6, 20
+        else:
+            cw, chh = c2_size(ch, width - 6, height - 6, pas)
+        return max(min(cw + 6, width), 6), chh + 6
+    if k in ("filler", "emptyfiller"):
+        f = c_cel(o) if o is not None else {"desw": 0, "desh": 0, "child": None, "mode": 0, "app": 0}
+        ch = f["child"]
+        desw, desh = max(f["desw"], 0), max(f["desh"], 0)
+        if ch is not None and ch["kind"] != "noprint" and desw == 0 and desh == 0:
+            return c2_size(ch, width, height, pas)
+        pw, ph = desw or width, desh or height
+        if ch is not None and ch["kind"] != "noprint":
+            dw, dh = c2_size(ch, pw, ph, "H" if desh else ("W" if desw else pas))
+        elif ch is not None:
+            dw, dh = width, 20
+        else:
+            dw, dh = 100, 100
+        if desh:
+            dh = desh
+        if desw:
+            dw = desw
+        return min(dw, width), min(dh, height)
+    raise Unknown()
+
+
+def c2_box_child(o):
+    kids = okids(o)
+    return kids[0] if kids else None
+
+
+def c2_skips(o):
+    if o is None:
+        return 0
+    k = o["kind"]
+    if k == "noprint":
+        return 1
+    if k == "layout":
+        return sum(c2_skips(c["child"]) for c in c2_comps(o))
+    if k == "box":
+        return c2_skips(c2_box_child(o))
+    if k == "filler":
+        f = c_cel(o)
+        return 0 if f["mode"] == 1 or f["app"] == 10 else c2_skips(f["child"])
+    return c_skips(o)
+
+
+def c2_black_lines(o):
+    """the one point black lines an object draws itself: a box's four frame edges"""
+    if o is None:
+        return 0
+    k = o["kind"]
+    if k == "box":
+        return 4 + c2_black_lines(c2_box_child(o))
+    if k == "layout":
+        return sum(c2_black_lines(c["child"]) for c in c2_comps(o))
+    if k == "filler":
+        return c2_black_lines(c_cel(o)["child"])
+    return 0
+
+
+def _find(blk, start, pred):
+    for i in range(start, len(blk)):
+        if pred(blk[i]):
+            return i
+    return -1
+
+
+def _inside(e, r, tol=CT):
+    """the event's ink is inside r: the clip in force is, or (a fill or stroke) its own outline is"""
+    c = e[-1]
+    if c is not None and c[0] >= r[0] - tol and c[1] >= r[1] - tol and c[2] <= r[2] + tol and c[3] <= r[3] + tol:
+        return True
+    if e[0] in ("fill", "stroke"):
+        b = e[2]
+        return b[0] >= r[0] - tol and b[1] >= r[1] - tol and b[2] <= r[2] + tol and b[3] <= r[3] + tol
+    return False
+
+
+class C2:
+    """one block's checks; cur is the index in the block of the last event matched, which moves forward only"""
+    def __init__(self, blk, check):
+        self.blk = blk
+        self.check = check
+        self.texts = [e for e in blk if e[0] == "text"]
+
+    def clip_at(self, start, bb):
+        return _find(self.blk, start, lambda e: e[0] == "clip" and c_near(e[1], bb))
+
+    def fill_at(self, start, bb, rgb):
+        return _find(self.blk, start, lambda e: e[0] == "fill" and c_near(e[1], rgb, 0.005) and c_near(e[2], bb))
+
+    def obj(self, label, o, bb, s, start):
+        """o drawn in its logical box bb (page coordinates, s points to a unit), its events from start on;
+        returns the index after which o's events were found"""
+        k = o["kind"] if o is not None else "emptyfiller"
+        if k == "layout":
+            return self.layout(label, o, bb, s, start)
+        if k == "box":
+            return self.box(label, o, bb, s, start)
+        return self.filler(label, o, bb, s, start)
+
+    def child(self, label, ch, rect, s, start, fill):
+        """a child printed in rect: a container child fills it when fill (a layout or box parent), else is drawn
+        at its print size at the top left; returns the index of its first event"""
+        x0, y0, x1, y1 = rect
+        w, h = (x1 - x0) / s, (y1 - y0) / s
+        k = ch["kind"] if ch is not None else "emptyfiller"
+        if k == "text":
+            c_text_leaf(label, {"child": ch, "valign": 0}, rect, s, self.texts, self.check)
+            return start
+        if k == "noprint":
+            i = _find(self.blk, start, lambda e: e[0] == "text" and e[1] == "A noprint inset could not be printed")
+            j = _find(self.blk, start, lambda e: e[0] == "stroke" and e[3])
+            ok = i >= 0 and j >= 0 and x0 - 0.01 <= self.blk[i][2] <= x1 and y0 - 0.01 <= self.blk[i][3] <= y1 + 0.01
+            ok = ok and self.blk[j][2][0] >= x0 - 1 and self.blk[j][2][2] <= x1 + 1 and self.blk[j][2][3] <= y1 + 1
+            self.check(ok, "%s: the noprint child's labelled dashed placeholder is in its box, at most 20 points tall" % label)
+            return start
+        if k in C2KINDS or k == "emptyfiller":
+            if fill:
+                cb = rect
+            else:
+                dw, dh = c2_size(ch, int(round(w)), int(round(h)), "W")
+                cb = (x0, y1 - dh * s, x0 + dw * s, y1)
+            return self.obj(label, ch, cb, s, start)
+        if k == "image":
+            i = _find(self.blk, start, lambda e: e[0] == "image")
+            self.check(i >= 0 and c_near(self.blk[i][1], (x0, y1 - 64 * s, x0 + 64 * s, y1)),
+                       "%s: the 64 x 64 image sits at the top left of its box" % label)
+            return start
+        ink = [e for e in self.blk[start:] if e[0] in ("fill", "stroke", "image", "text") and _inside(e, rect)]
+        self.check(len(ink) > 0, "%s: its %s is drawn inside its box (%d marks)" % (label, k, len(ink)))
+        return start
+
+    def layout(self, label, o, bb, s, start):
+        x0, y0, x1, y1 = bb
+        logw, logh = int(round((x1 - x0) / s)), int(round((y1 - y0) / s))
+        natw, nath = c2_natural(o)
+        s2, W, H = s, logw, logh
+        if natw > logw:
+            s2 = s * logw / float(natw)
+            W = natw
+            H = -(-logh * natw // logw)
+        lb = (x0, y1 - H * s2, x0 + W * s2, y1)
+        order = c2_order(o)
+        if not order:
+            later = [e for e in self.blk[start:] if e[0] != "clip" and _inside(e, bb)]
+            self.check(not later, "%s: an empty layout draws nothing in its %d x %d box" % (label, logw, logh))
+            return start
+        i = self.clip_at(start, lb)
+        self.check(i >= 0, "%s: the layout is %d x %d%s, at its box's top left" % (label, W, H, "" if s2 == s else ", scaled by %.3f" % (s2 / s)))
+        if i < 0:
+            return start
+        if s2 != s:
+            self.check(abs((x1 - x0) - W * s2) <= CT, "%s: scaled down to fit its %.0f point width exactly" % (label, x1 - x0))
+        cur = i + 1
+        rects = [c2_rect(c, W, H) for c in order]
+        starts = []
+        for k in range(len(order) - 1, -1, -1):
+            c = order[k]
+            l, t, r, b = rects[k]
+            if r <= l or b <= t:
+                continue
+            pr = (x0 + l * s2, y1 - b * s2, x0 + r * s2, y1 - t * s2)
+            name = "%s component <%d,%d,%d,%d> %s" % (label, c["l"], c["t"], c["w"], c["h"], c["child"]["kind"] if c["child"] else "(none)")
+            behind = any(rr[0] < r and l < rr[2] and rr[1] < b and t < rr[3] and rr[2] > rr[0] and rr[3] > rr[1] for rr in rects[k + 1:])
+            first = None
+            if c["child"] is None:
+                j = self.fill_at(cur, pr, (0.0, 0.0, 0.0))
+                self.check(j >= 0, "%s: the empty component is the black rectangle the screen fills" % name)
+                if j >= 0:
+                    starts.append((j, pr))
+                    cur = j + 1
+                continue
+            if behind:
+                j = self.fill_at(cur, pr, (1.0, 1.0, 1.0))
+                self.check(j >= 0, "%s: blanked white over what lies behind it, before it is drawn" % name)
+                if j >= 0:
+                    first = j
+                    cur = j + 1
+            if c["child"]["kind"] == "noprint":
+                # the labelled placeholder: its dashed outline, then its own clip, at the top of the rectangle
+                ph = (pr[0], pr[3] - min(b - t, 20) * s2, pr[2], pr[3])
+                j = _find(self.blk, cur, lambda e: e[0] == "stroke" and e[3] and _inside(e, ph))
+                jc = self.clip_at(j, ph) if j >= 0 else -1
+                self.check(jc >= 0, "%s: its placeholder is at the top of its rectangle, %d points tall, back to front" % (name, min(b - t, 20)))
+                if jc < 0:
+                    continue
+                starts.append((first if first is not None else j, pr, j))
+                cur = jc + 1
+                self.child(name, c["child"], pr, s2, j, True)
+                continue
+            j = self.clip_at(cur, pr)
+            self.check(j >= 0, "%s: drawn in its rectangle %s, back to front" % (name, tuple(round(v, 1) for v in pr)))
+            if j < 0:
+                continue
+            starts.append((first if first is not None else j, pr, j))
+            cur = j + 1
+            self.child(name, c["child"], pr, s2, j, True)
+        # every child's ink lies inside its own rectangle
+        for n, st in enumerate(starts):
+            if len(st) < 3:
+                continue
+            end = starts[n + 1][0] if n + 1 < len(starts) else len(self.blk)
+            bad = [e for e in self.blk[st[2]:end] if e[0] in ("fill", "stroke", "image", "text", "clip") and not _inside(e, st[1])]
+            self.check(not bad, "%s: child %d's ink lies inside its own rectangle (%d marks outside)" % (label, n + 1, len(bad)))
+        return cur
+
+    def box(self, label, o, bb, s, start):
+        x0, y0, x1, y1 = bb
+        frame = [(x0, y1 - s, x1, y1), (x0, y0, x1, y0 + s), (x0, y0, x0 + s, y1), (x1 - s, y0, x1, y1)]
+        idx = [self.fill_at(start, f, (0.0, 0.0, 0.0)) for f in frame]
+        self.check(all(i >= 0 for i in idx), "%s: the box's one point black frame is on the edges of its %.0f x %.0f box" % (label, (x1 - x0) / s, (y1 - y0) / s))
+        cur = max(idx) + 1 if all(i >= 0 for i in idx) else start
+        inner = (x0 + 3 * s, y0 + 3 * s, x1 - 3 * s, y1 - 3 * s)
+        j = self.clip_at(cur, inner)
+        self.check(j >= 0, "%s: the child is printed three points inside the frame" % label)
+        if j < 0:
+            return cur
+        ch = c2_box_child(o)
+        # (a placeholder strokes its outline before it clips, so the child's events start at cur)
+        self.child(label + " (child)", ch, inner, s, cur, True)
+        bad = [e for e in self.blk[j:] if e[0] in ("fill", "stroke", "image", "text") and _inside(e, bb) and not _inside(e, inner)]
+        self.check(not bad, "%s: nothing but the frame is drawn between the frame and the child's box (%d marks)" % (label, len(bad)))
+        return j + 1
+
+    def filler(self, label, o, bb, s, start):
+        x0, y0, x1, y1 = bb
+        f = c_cel(o) if o is not None else {"child": None, "mode": 0, "app": 0, "desw": 0, "desh": 0}
+        ch = f["child"]
+        if ch is not None:
+            j = self.clip_at(start, bb)
+            self.check(j >= 0, "%s: the filler prints its child as a cel does, in its box" % label)
+            if j >= 0:
+                self.child(label + " (child)", ch, bb, s, j, False)
+            return j + 1 if j >= 0 else start
+        j = self.clip_at(start, bb)
+        self.check(j >= 0, "%s: the empty filler's list is cut at its %.0f x %.0f box" % (label, (x1 - x0) / s, (y1 - y0) / s))
+        if j < 0:
+            return start
+        H = (y1 - y0) / s
+        want = [("Select an inset", 5, 5 + 12)]
+        for i, name in enumerate(C2_INSETS):
+            top = 10 + (i + 1) * 14
+            if top >= H:
+                break
+            want.append((name, 10, top + 12))
+        got = [e for e in self.blk[j:] if e[0] == "text" and e[1] in set(n for n, a, b in want)][:len(want)]
+        ok = len(got) == len(want) and all(g[1] == w[0] and abs(g[2] - (x0 + w[1] * s)) <= CT and abs(g[3] - (y1 - w[2] * s)) <= CT
+                                           for g, w in zip(got, want))
+        self.check(ok, "%s: \"Select an inset\" and the %d inset names whose lines start inside the box, 14 points apart, as the screen lists them" % (label, len(want) - 1))
+        shown = [g[1] for g in got if c_visible(g)]
+        keep = [w[0] for w in want if y1 - w[2] * s >= y0 - 0.01]
+        self.check(shown == keep, "%s: the box's bottom edge cuts the list after %d lines (%d shown)" % (label, len(keep), len(shown)))
+        return j + 1
+
+
+def cont2_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
+    """check one layout/box/filler fixture (see cont_layout for the arguments)"""
+    tree = cont_parse(open(fix, encoding="latin-1").read())
+    top = okids(tree)[0]
+
+    def real(b):
+        tx = [e[1] for e in b if e[0] == "text"]
+        return any(e[0] == "clip" for e in b) and not (tx and all(re.fullmatch(r"- \d+ -", t) for t in tx))
+    pageblocks = [[b for b in cont_walk(st, unescape) if real(b)] for st in psts]
+    m = re.search(r"INFO  %s\.pdf: (\d+) page\(s\), (\d+) inset\(s\) not printed" % re.escape(stem), log)
+    skipped = int(m.group(2)) if m else -1
+    if top["kind"] == "text":
+        insets = [x for k, x in top["items"] if k == "obj"]
+        want = sum(c2_skips(o) if o["kind"] in C2KINDS else c_skips(o) for o in insets)
+        check(skipped == want, "%s: %d inset(s) not printed, the noprint children (%d)" % (stem, want, skipped))
+        blocks = [b for pb in pageblocks for b in pb]
+        check(len(blocks) == len(insets), "%s: one block of drawing per container (%d of %d)" % (stem, len(blocks), len(insets)))
+        for n, (o, blk) in enumerate(zip(insets, blocks)):
+            label = "%s #%d (%s)" % (stem, n + 1, o["kind"])
+            C2_TEXTS[:] = [e for e in blk if e[0] == "text"]
+            root = [e for e in blk if e[0] == "clip"][0][1]
+            c = C2(blk, check)
+            if o["kind"] == "lset":
+                n_, s, exp = cont_check_lset(label, o, blk, root, c.texts, check)
+                if exp is None:
+                    continue
+                cont_leaves(label, s, exp, root, blk, c.texts, check)
+                for item in exp:
+                    if item[0] == "leaf" and item[5]["child"] is not None and item[5]["child"]["kind"] in C2KINDS:
+                        cb = c_abs(root, s, *item[6])
+                        c.child("%s leaf at %.0f,%.0f" % (label, item[1], item[2]), item[5]["child"], cb, s, 0, False)
+                continue
+            try:
+                dw, dh = c2_size(o, 468, 792, "N")
+                check(c_near((root[2] - root[0], root[3] - root[1]), (dw, dh)), "%s: the box the text gives it is %d x %d, its print size (%.1f x %.1f)" % (label, dw, dh, root[2] - root[0], root[3] - root[1]))
+            except Unknown:
+                check(True, "%s: its size is its child's own business" % label)
+            c.obj(label, o, root, 1.0, 0)
+            for t in c2_texts(o):
+                c2_words_once(label, t, c.texts, check)
+    else:
+        k = top["kind"]
+        check(len(psts) == 1, "%s: one page (%d)" % (stem, len(psts)))
+        blk = pageblocks[0][0]
+        C2_TEXTS[:] = [e for e in blk if e[0] == "text"]
+        c = C2(blk, check)
+        if k == "filler" and c_cel(top)["child"] is None:
+            bb = (72.0, 72.0, 540.0, 720.0)
+            label = "%s (only an empty filler)" % stem
+            c.filler(label, top, bb, 1.0, 0)
+            names = [e[1] for e in c.texts]
+            check(names == ["Select an inset"] + C2_INSETS, "%s: the window's whole list, in the margin box" % label)
+        else:
+            dw, dh = c2_size(top, 468, 648, "N")
+            bb = (72.0, 720.0 - dh, 72.0 + dw, 720.0)
+            c.obj("%s (only a %s)" % (stem, k), top, bb, 1.0, 0)
+            for t in c2_texts(top):
+                c2_words_once(stem, t, c.texts, check)
+        want = c2_skips(top)
+        check(skipped == want, "%s: %d inset(s) not printed (%d)" % (stem, want, skipped))
+    rc, o1, e1 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".ps"])
+    rc2, o2, e2 = gs(["-sDEVICE=txtwrite", "-sOutputFile=-", base + ".pdf"])
+    sq = lambda b: re.sub(r"\s+", "", re.sub(r"A \S+ inset could not be printed", "", b.decode("utf-8", "replace")))
+    check(sq(o1) == sq(o2), "%s: PostScript text equals PDF text" % stem)
+
+
+def c2_words_once(label, t, texts, check):
+    """a text child's words are drawn once each: all of them, or the first k where its box cuts it off"""
+    ws = cont_words(t)
+    seq = [e[1] for e in sorted([e for e in texts if e[1] in set(ws)], key=lambda e: (-round(e[3], 1), e[2]))]
+    k = len(seq)
+    check(k > 0 and seq == ws[:k],
+          "%s: the text child %s... draws its words once each, in order, %s (%d of %d)" % (label, ws[0], "all of them" if k == len(ws) else "the first ones, its box cuts the rest", k, len(ws)))
+
+
+def c2_texts(o):
+    """the text objects inside o, at any depth below layouts, boxes, fillers and lsets"""
+    out = []
+    for k, x in o["items"]:
+        if k == "obj":
+            if x["kind"] == "text":
+                out.append(x)
+            elif x["kind"] in C2KINDS or x["kind"] in ("lset", "cel"):
+                out += c2_texts(x)
+    return out

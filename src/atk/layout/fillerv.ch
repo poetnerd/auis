@@ -50,6 +50,8 @@ overrides:
   Hit(enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
   ReceiveInputFocus();
   LoseInputFocus();
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+  PrintDevDoc(struct printdev *d, long pagew, long pageh);
 
 methods:
   SetDataObjectByName(char *dataname);	/* replace myself */

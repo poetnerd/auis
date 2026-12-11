@@ -137,6 +137,46 @@ static long AdewPrintChild(struct printdev *d, struct view *child, char *what, d
     return skipped > 0 ? skipped : 0;
 }
 
+/* A container view (a box, layout, cel or lset) draws itself to the edges of
+   whatever box it is given on the screen, its frame or its own children
+   with it, where other views draw at their own size. */
+static int AdewFillsBox(struct view *child)
+{
+    char *n;
+
+    if (child == NULL)
+	return 0;
+    n = class_GetTypeName(child);
+    return class_IsTypeByName(n, "boxview") || class_IsTypeByName(n, "layoutview")
+	|| class_IsTypeByName(n, "celview") || class_IsTypeByName(n, "lsetview");
+}
+
+/* As AdewPrintChild, for a parent that gives the child a box of its own
+   choosing, as a layout gives each component its recorded rectangle: a
+   container child gets the whole box (AdewFillsBox); any other child its
+   print size at the box's width, at the top left, clipped to the box. */
+static long AdewPrintChildIn(struct printdev *d, struct view *child, char *what, double H, double left, double top, double width, double height)
+{
+    struct rectangle vis;
+    long dw = (long) width, dh = (long) height, skipped;
+
+    if (!AdewFillsBox(child) || view_GetDevPrintInterface(child, "generic") == NULL)
+	return AdewPrintChild(d, child, what, H, left, top, width, height, 0);
+    if (dw < 1 || dh < 1)
+	return 0;
+    vis.left = 0;
+    vis.top = dh;
+    vis.width = dw;
+    vis.height = dh;
+    printdev_Save(d);
+    printdev_ClipRect(d, left, H - top - height, width, height);
+    printdev_Translate(d, left, H - top - dh);
+    view_PrintDevRect(child, d, dw, dh, &vis);
+    printdev_Restore(d);
+    skipped = AdewGetSkipped(view_GetDataObject(child));
+    return skipped > 0 ? skipped : 0;
+}
+
 /* A document that is only a container: the container's size at the width of
    the margin box, sliced over as many pages as it is tall. The margin is
    72 points unless the page is small. */
