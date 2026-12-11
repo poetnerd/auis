@@ -2862,3 +2862,11 @@ separately.
   transfer mode had set; cured a white patch behind Motif button
   labels). Static in `runapp`: `make install` in `atk/basics/lib`, then
   relink.
+
+### 2026-12-09 — fad array bounds
+
+- `atk/fad/fad.c`: `fad__iconnum` stops adding icon fonts at the
+  15-entry `inmp[]`/`fontpt[]` limit or when `iconnamebuf[512]` would
+  overflow (reuses the last font); `fad__newpoint` stops adding to
+  `iconpoints[200]` when full. Found by the `postscript` branch's fad
+  print work; no datastream in the tree reaches either limit.

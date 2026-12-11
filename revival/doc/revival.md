@@ -1404,6 +1404,21 @@ in some modes it was not a plain copy. Unknown styles now draw as
 plain, a bad background name falls back to white, and the self-copy
 always copies plainly.
 
+**Labels hidden for thirty years (2026-12-09).** Before choosing how to
+print a fad drawing whose marks reach past its picture frame, every fad
+in the tree was measured. Only two drawings had anything outside their
+frames. The "Hello" animation's extra marks are zero-length anchor
+points that later frames move things to, invisible on screen. The AMS
+demo's architecture diagram (`src/ams/demo/d10`) has two labels below
+its frame, "Client Program" and "Message Database (in Andrew File
+System)": leftovers from an earlier draft (the box now reads "Message
+Database"), never deleted because the screen clipped them out of sight.
+Printing clips to the frame as the screen does, so they stay hidden.
+The same pass bounded two array overruns in fad's reader: a sixteenth
+icon-font line, or long font names, wrote past its fifteen-entry font
+tables and 512-byte name buffer, and a two-hundred-and-first icon point
+past its point table. No file in the tree triggers either.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
