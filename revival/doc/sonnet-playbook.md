@@ -231,6 +231,15 @@ pointer.
 - **Read only what you need.** The print checkers are large; read the
   section you extend (find it with `grep -n`) and the shared helpers it
   calls, not the whole file. Read build logs through `grep`, not whole.
+- **Where the print checks live (2026-12-11).** `revival/tests/print-tests/
+  check-text.py` is only a driver; the checks are the package
+  `printcheck/`, one module per inset family (`core.py` = shared helpers
+  plus the registry, `containers.py`, `clock.py`, `notes.py`, ...). To add
+  a family: create `printcheck/<family>.py` with its layout function,
+  end it with `register(STEMS, layout=fn, ...)` (and `register_run` for
+  repeat-style runs), add it to the import in `printcheck/__init__.py`.
+  `core.py`'s docstring has the details. Read core's docstring and your
+  own family's module only.
 
 ## LP64 bug classes to keep in mind
 
