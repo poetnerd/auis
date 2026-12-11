@@ -114,9 +114,12 @@ static void InitFGBG(struct view *self, struct sbutton_prefs *prefs, double *fg,
     if(fgcolor==NULL) fgcolor=deffg?deffg:"black";
 
     /* This is necessary for consistent results on monochrome machines, the color setting functions try to pick a stipple on monochrome screens and they determine which stipple to use based on the fg (or bg for setfg) color in effect */ 
-    view_SetBackgroundColor(self, bgcolor, 0, 0, 0);
+    /* The RGB after a name is only what the window system uses if it
+       cannot parse the name: an unknown background is white, as for
+       pushbutton, not black (which hid black text). */
+    view_SetBackgroundColor(self, bgcolor, 65535L, 65535L, 65535L);
     view_SetForegroundColor(self, fgcolor, 0, 0, 0);
-    view_SetBackgroundColor(self, bgcolor, 0, 0, 0);
+    view_SetBackgroundColor(self, bgcolor, 65535L, 65535L, 65535L);
 
     view_GetBGColor(self, &bg[0], &bg[1], &bg[2]);
     view_GetFGColor(self, &fg[0], &fg[1], &fg[2]);
@@ -833,7 +836,12 @@ void sbuttonv__FullUpdate(struct sbuttonv *self, enum view_UpdateType type, long
 	      x=rectangle_Left(&vr) + self->hborder;
 	      if(count>0 && count<b->cols) {
 		  self->specialwidth = maxwidth = (rectangle_Width(&vr) - 2*self->hborder + self->hspacing)/count;
-		  hleftovers=rectangle_Width(&vr)%maxwidth;
+		  /* the pixels left over when the short row's width is
+		     shared among its count buttons (one more each for the
+		     first few), as the full rows share theirs among the
+		     columns; the remainder of the whole box width could
+		     push the last button off the bottom */
+		  hleftovers=(rectangle_Width(&vr) - 2*self->hborder + self->hspacing)%count;
 	      }
 	      y+=MAXHEIGHT(row, maxheight, vleftovers);
 	      row++;
@@ -1219,7 +1227,7 @@ enum view_DSattributes sbuttonv__DesiredSize(struct sbuttonv *self, long width, 
     long maxheight=0;
     long maxwidth=0;
     struct fontdesc *my_fontdesc;
-    struct FontSummary *my_FontSummary;
+    struct FontSummary *my_FontSummary = NULL;
     struct graphic *my_graphic;
     struct sbutton *b = sbuttonv_ButtonData(self);
     int style;
@@ -1243,6 +1251,9 @@ enum view_DSattributes sbuttonv__DesiredSize(struct sbuttonv *self, long width, 
 	if (my_fontdesc) {
 	    char *label=sbutton_GetLabel(b, count) ? sbutton_GetLabel(b, count) : NO_MSG;
 	    struct fontdesc_charInfo ci;
+	    /* every style below reads my_FontSummary: fetch it for a
+	       one-letter label too (it was left unset there) */
+	    my_FontSummary = fontdesc_FontSummary(my_fontdesc, my_graphic);
 	    if(strlen(label)==1) {
 		fontdesc_CharSummary(my_fontdesc, my_graphic, *label, &ci);
 		lwidth=ci.width+4;
@@ -1298,12 +1309,12 @@ void sbuttonv__GetOrigin(struct sbuttonv *self, long width, long height, long *o
   our font above the baseline
 */
 
-  struct FontSummary *my_FontSummary;
+  struct FontSummary *my_FontSummary = NULL;
   struct fontdesc *my_fontdesc;
   struct graphic *my_graphic;
   struct sbutton *b = sbuttonv_ButtonData(self);
   int style, bdepth;
-  long maxheight, maxbelow=0;
+  long maxheight = 0, maxbelow=0;
   struct sbutton_prefs *prefs=b->count?sbutton_GetPrefs(b, b->count-1):NULL;
 
   /* This only really makes sense if there is only one button... should I check and do something different if there is more than one button?  this should at least still do the right thing for one button. */
@@ -1314,18 +1325,21 @@ void sbuttonv__GetOrigin(struct sbuttonv *self, long width, long height, long *o
     my_fontdesc= fontdesc_Create(FONT, FONTTYPE, FONTSIZE);
   }
   if (my_fontdesc) {
+      /* the styles below read my_FontSummary for a one-letter label
+	 too; it was left unset there, and *originY with it */
+      my_FontSummary =  fontdesc_FontSummary(my_fontdesc, my_graphic);
       if(b->count && sbutton_GetLabel(b, b->count-1) && strlen(sbutton_GetLabel(b, b->count-1))==1) {
 	  struct fontdesc_charInfo ci;
 	  fontdesc_CharSummary(my_fontdesc, my_graphic, sbutton_GetLabel(b, b->count-1)[0], &ci);
 	  maxheight=ci.height+4;
-      } else {
-	  my_FontSummary =  fontdesc_FontSummary(my_fontdesc, my_graphic);
+      } else if (my_FontSummary) {
 	  maxheight=my_FontSummary->maxHeight;
 	  maxbelow=my_FontSummary->maxBelow;
       }
   }
 
   *originX = 0;
+  *originY = 0;
   switch (style) {
     case sbutton_PLAIN:
     case sbutton_PLAINBOX:
@@ -1333,14 +1347,14 @@ void sbuttonv__GetOrigin(struct sbuttonv *self, long width, long height, long *o
 	*originY = maxheight - maxbelow + 1 + sbuttonv_GetVBorder(self);
       break;
     case sbutton_MOTIF:
-      bdepth = (prefs->bdepth > 0 ? prefs->bdepth : MOTIFBUTTONDEPTH);
-      if (my_FontSummary) 
+      bdepth = (prefs && prefs->bdepth > 0 ? prefs->bdepth : MOTIFBUTTONDEPTH);
+      if (my_FontSummary)
 	*originY = maxheight - maxbelow + 1 + TEXTPAD + bdepth + sbuttonv_GetVBorder(self);
       break;
     case sbutton_BOXEDRECT:
     case sbutton_THREEDEE:
-      bdepth = (prefs->bdepth > 0 ? prefs->bdepth : BUTTONDEPTH);
-      if (my_FontSummary) 
+      bdepth = (prefs && prefs->bdepth > 0 ? prefs->bdepth : BUTTONDEPTH);
+      if (my_FontSummary)
 	*originY = maxheight - maxbelow + 1 + TEXTPAD + bdepth + sbuttonv_GetVBorder(self);
       break;
   }

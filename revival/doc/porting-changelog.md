@@ -2893,3 +2893,18 @@ separately.
   front. Captures of calc, lset and justified-text fixtures were
   pixel-identical before and after, apart from a scrollbar mark. Static
   in `runapp`: `make install` in `atk/basics/lib`, then relink.
+
+### 2026-12-11 — sbutton one-letter labels, plain style, short rows, colours
+
+- `atk/supportviews/sbuttonv.c`: `DesiredSize` and `GetOrigin` fetch
+  the font summary for a one-letter label too (it was read
+  uninitialised by every style), `GetOrigin` sets `*originY` on every
+  path and tolerates an sbutton with no buttons (NULL prefs); the
+  short last row's leftover pixels are the row width modulo its button
+  count (was the whole box width modulo the button width); `InitFGBG`
+  passes white as the fallback for a background colour name the window
+  system cannot parse (was black), as `pshbttnv.c` does.
+- `atk/supportviews/sbutton.c`: `WritePrefs` writes the style when it
+  is 0 (`sbutton_PLAIN`); only -1 means unset. Found by the
+  `postscript` branch's sbutton print fixtures. Static in `runapp`:
+  `make install` in `atk/supportviews`, then relink.
