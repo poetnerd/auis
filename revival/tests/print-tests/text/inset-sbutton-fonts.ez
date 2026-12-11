@@ -1,0 +1,357 @@
+\begindata{text,37100}
+\textdsversion{12}
+\template{default}
+Fonts: Andy, AndySans and AndyType, sizes and faces.
+
+font-andy12: \begindata{sbutton,37110}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andy12
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37110}
+\view{sbttnav,37110,37111,0,0} end.
+
+font-andy14b: \begindata{sbutton,37120}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andy14b
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37120}
+\view{sbttnav,37120,37121,0,0} end.
+
+font-andy10i: \begindata{sbutton,37130}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andy10i
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37130}
+\view{sbttnav,37130,37131,0,0} end.
+
+font-andy18bi: \begindata{sbutton,37140}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andy18bi
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37140}
+\view{sbttnav,37140,37141,0,0} end.
+
+font-andy12f: \begindata{sbutton,37150}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andy12f
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37150}
+\view{sbttnav,37150,37151,0,0} end.
+
+font-andysans8: \begindata{sbutton,37160}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andysans8
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37160}
+\view{sbttnav,37160,37161,0,0} end.
+
+font-andysans12i: \begindata{sbutton,37170}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andysans12i
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37170}
+\view{sbttnav,37170,37171,0,0} end.
+
+font-andysans24: \begindata{sbutton,37180}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andysans24
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37180}
+\view{sbttnav,37180,37181,0,0} end.
+
+font-andytype12: \begindata{sbutton,37190}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andytype12
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37190}
+\view{sbttnav,37190,37191,0,0} end.
+
+font-andytype14b: \begindata{sbutton,37200}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\font
+andytype14b
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37200}
+\view{sbttnav,37200,37201,0,0} end.
+
+font-default: \begindata{sbutton,37210}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+Font test
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Ag
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,37210}
+\view{sbttnav,37210,37211,0,0} end.
+
+The end of the sbuttons.
+\enddata{text,37100}

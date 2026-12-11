@@ -1,0 +1,151 @@
+\begindata{text,34000}
+\textdsversion{12}
+\template{default}
+Sbutton insets in text.
+
+Before the insets.
+
+One button here: \begindata{sbutton,34010}
+Datastream version: 10
+1 1 1 Rows 1
+\newprefs
+
+\name
+Default
+\endprefs
+
+\label
+Press Me
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34010}
+\view{sbttnav,34010,34011,0,0} and text after it.
+
+A row of three: \begindata{sbutton,34020}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+Open
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Save
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Quit
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34020}
+\view{sbttnav,34020,34021,0,0} with more text after it.
+
+A grid of four: \begindata{sbutton,34030}
+Datastream version: 10
+4 2 2 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+North
+\litp
+False
+\prefs
+0
+\end
+
+\label
+East
+\litp
+False
+\prefs
+0
+\end
+
+\label
+South
+\litp
+False
+\prefs
+0
+\end
+
+\label
+West
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,34030}
+\view{sbttnav,34030,34031,0,0} after the grid.
+
+An sbutton in a table cell:
+
+\begindata{table,34040}
+\cols 80 160 80
+-	-	-	
+| ^Label	| \begindata{sbutton,34041}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+3
+\name
+Default
+\endprefs
+
+\label
+Yes
+\litp
+False
+\prefs
+0
+\end
+
+\label
+No
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34041}
+	| 'beside	| 
+-	-	-	
+\enddata{table,34040}
+\view{spread,34040,34042,0,0} and text after the table.
+
+The end.
+\enddata{text,34000}

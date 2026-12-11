@@ -1,0 +1,13 @@
+\begindata{compress,35500}
+\textdsversion{12}
+\template{default}
+Folded line 1 of a document that is only a compress.
+
+Folded line 2 of a document that is only a compress.
+
+Folded line 3 of a document that is only a compress.
+
+Folded line 4 of a document that is only a compress.
+
+Folded line 5 of a document that is only a compress.\
+\enddata{compress,35500}

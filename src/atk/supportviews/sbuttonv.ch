@@ -98,8 +98,13 @@ class sbuttonv: view {
     GetOrigin(long width, long height, long *originX, long *originY);
     SetDataObject(struct dataobject *d);
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    GetPrintOrigin(long w, long h, long *x, long *y);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
 
-    
+
   methods:
     WhichButton(long x, long y) returns int;
     SetActiveMouseButtons(unsigned char active, unsigned char deactive) returns unsigned char;

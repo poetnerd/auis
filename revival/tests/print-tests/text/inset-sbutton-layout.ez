@@ -1,0 +1,559 @@
+\begindata{text,35100}
+\textdsversion{12}
+\template{default}
+Rows, columns, grids, growth policies, groups and long labels.
+
+row4: \begindata{sbutton,35110}
+Datastream version: 10
+4 1 4 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+One
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Two
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Three
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Four
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35110}
+\view{sbttnav,35110,35111,0,0} end.
+
+column: \begindata{sbutton,35120}
+Datastream version: 10
+4 4 1 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+One
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Two
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Three
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Four
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35120}
+\view{sbttnav,35120,35121,0,0} end.
+
+grid23: \begindata{sbutton,35130}
+Datastream version: 10
+6 2 3 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+a1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+a2
+\litp
+False
+\prefs
+0
+\end
+
+\label
+a3
+\litp
+False
+\prefs
+0
+\end
+
+\label
+b1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+b2
+\litp
+False
+\prefs
+0
+\end
+
+\label
+b3
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35130}
+\view{sbttnav,35130,35131,0,0} end.
+
+short-row: \begindata{sbutton,35140}
+Datastream version: 10
+5 2 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+c1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+c2
+\litp
+False
+\prefs
+0
+\end
+
+\label
+c3
+\litp
+False
+\prefs
+0
+\end
+
+\label
+d1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+d2
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35140}
+\view{sbttnav,35140,35141,0,0} end.
+
+grow-rows: \begindata{sbutton,35150}
+Datastream version: 10
+5 1 2 Rows 1
+\newprefs
+
+\style
+1
+\name
+Default
+\endprefs
+
+\label
+e1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+e2
+\litp
+False
+\prefs
+0
+\end
+
+\label
+e3
+\litp
+False
+\prefs
+0
+\end
+
+\label
+e4
+\litp
+False
+\prefs
+0
+\end
+
+\label
+e5
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35150}
+\view{sbttnav,35150,35151,0,0} end.
+
+grow-columns: \begindata{sbutton,35160}
+Datastream version: 10
+5 2 1 Columns 1
+\newprefs
+
+\style
+3
+\name
+Default
+\endprefs
+
+\label
+f1
+\litp
+False
+\prefs
+0
+\end
+
+\label
+f2
+\litp
+False
+\prefs
+0
+\end
+
+\label
+f3
+\litp
+False
+\prefs
+0
+\end
+
+\label
+f4
+\litp
+False
+\prefs
+0
+\end
+
+\label
+f5
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35160}
+\view{sbttnav,35160,35161,0,0} end.
+
+fixed-overflow: \begindata{sbutton,35170}
+Datastream version: 10
+3 1 1 Fixed 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+Shown
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Hidden
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Hidden too
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35170}
+\view{sbttnav,35170,35171,0,0} end.
+
+mixed-widths: \begindata{sbutton,35180}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Medium label
+\litp
+False
+\prefs
+0
+\end
+
+\label
+x
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35180}
+\view{sbttnav,35180,35181,0,0} end.
+
+groups: \begindata{sbutton,35190}
+Datastream version: 10
+3 1 3 Rows 4
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\newprefs
+
+\style
+1
+\font
+andy14b
+\name
+Group 1
+\endprefs
+
+\newprefs
+
+\style
+2
+\font
+andysans10
+\name
+Group 2
+\endprefs
+
+\newprefs
+
+\style
+0
+\font
+andytype12
+\name
+Group 3
+\endprefs
+
+\label
+Boxed group
+\litp
+False
+\prefs
+1
+\end
+
+\label
+Threedee group
+\litp
+False
+\prefs
+2
+\end
+
+\label
+Plain group
+\litp
+False
+\prefs
+3
+\done
+
+\enddata{sbutton,35190}
+\view{sbttnav,35190,35191,0,0} end.
+
+long: \begindata{sbutton,35200}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+A long label with a good many words in it
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Another long label, also with many words
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,35200}
+\view{sbttnav,35200,35201,0,0} end.
+
+overwide: \begindata{sbutton,35210}
+Datastream version: 10
+1 1 1 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+A single label so long that the button is wider than the whole column of text
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35210}
+\view{sbttnav,35210,35211,0,0} end.
+
+labels: \begindata{sbutton,35220}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+Open (file) \\ save
+\litp
+False
+\prefs
+0
+\trigger
+opentrigger
+\end
+
+\label
+
+\litp
+False
+\prefs
+0
+\end
+
+\label
+0123456789 !?&
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,35220}
+\view{sbttnav,35220,35221,0,0} end.
+
+The end of the sbuttons.
+\enddata{text,35100}

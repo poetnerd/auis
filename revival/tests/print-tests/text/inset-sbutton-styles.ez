@@ -1,0 +1,535 @@
+\begindata{text,34100}
+\textdsversion{12}
+\template{default}
+Every sbutton style, with a lit button and one-letter labels.
+
+plain: \begindata{sbutton,34110}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+0
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34110}
+\view{sbttnav,34110,34111,0,0} end.
+
+plain-letters: \begindata{sbutton,34120}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+0
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34120}
+\view{sbttnav,34120,34121,0,0} end.
+
+boxed: \begindata{sbutton,34130}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+1
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34130}
+\view{sbttnav,34130,34131,0,0} end.
+
+boxed-letters: \begindata{sbutton,34140}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+1
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34140}
+\view{sbttnav,34140,34141,0,0} end.
+
+threedee: \begindata{sbutton,34150}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34150}
+\view{sbttnav,34150,34151,0,0} end.
+
+threedee-letters: \begindata{sbutton,34160}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+2
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34160}
+\view{sbttnav,34160,34161,0,0} end.
+
+plainbox: \begindata{sbutton,34170}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+3
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34170}
+\view{sbttnav,34170,34171,0,0} end.
+
+plainbox-letters: \begindata{sbutton,34180}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+3
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34180}
+\view{sbttnav,34180,34181,0,0} end.
+
+motif: \begindata{sbutton,34190}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34190}
+\view{sbttnav,34190,34191,0,0} end.
+
+motif-letters: \begindata{sbutton,34200}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34200}
+\view{sbttnav,34200,34201,0,0} end.
+
+unknown-style: \begindata{sbutton,34210}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+7
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34210}
+\view{sbttnav,34210,34211,0,0} end.
+
+unknown-style-letters: \begindata{sbutton,34220}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+7
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34220}
+\view{sbttnav,34220,34221,0,0} end.
+
+unset-style: \begindata{sbutton,34230}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\name
+Default
+\endprefs
+
+\label
+First
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit one
+\litp
+True
+\prefs
+0
+\end
+
+\label
+Third
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34230}
+\view{sbttnav,34230,34231,0,0} end.
+
+unset-style-letters: \begindata{sbutton,34240}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\name
+Default
+\endprefs
+
+\label
+A
+\litp
+False
+\prefs
+0
+\end
+
+\label
+?
+\litp
+True
+\prefs
+0
+\end
+
+\label
+g
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,34240}
+\view{sbttnav,34240,34241,0,0} end.
+
+The end of the sbuttons.
+\enddata{text,34100}

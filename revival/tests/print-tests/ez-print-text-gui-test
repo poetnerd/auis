@@ -17,7 +17,7 @@
 TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
 HERE="$TREE/revival/tests/print-tests"
 SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
-ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc"
 DOCS="$ALLDOCS"
 export ANDREWDIR="$TREE/build"
 # Keep the X server's authorization cookie reachable after HOME is swapped.
@@ -44,6 +44,7 @@ expected_pages() {
 	cont-page-doc) echo 5 ;;
 	cont-layout) echo 2 ;;
 	cont-box-kinds) echo 3 ;;
+	inset-sbutton-layout) echo 2 ;;
 	*) echo 1 ;;
     esac
 }
@@ -361,6 +362,41 @@ steps() {
 	cont-filler-doc) echo "cont-filler-doc.ez (only an empty filler: 1 page, \"Select an inset\" and the whole inset list at the"
 	    echo "  top left of the margin box)"
 	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton) echo "inset-sbutton.ez (1 page: sbuttons as the window shows them: one gray Motif \"Press Me\" in a"
+	    echo "  sentence, a row Open/Save/Quit, a 2 by 2 three-dimensional grid with West lit (white label), and a"
+	    echo "  simple-box Yes/No row in a table cell. Each sits on the baseline of the text before it (the first row's labels)."
+	    echo "  Do not click the buttons: a click lights a button in the window, and the page would follow)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-styles) echo "inset-sbutton-styles.ez (1 page: each style as a row of three with the middle one lit, then a row of"
+	    echo "  one-letter labels A ? g: plain (lit = inverted), boxed (lit = the frame inverted, black), three-dimensional"
+	    echo "  (lit = white label), simple box (lit = inverted), Motif (lit = pressed in), unknown style 7 and no style,"
+	    echo "  which both draw as Motif. A one-letter label is centred on its capital height, so g sits a little low)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-layout) echo "inset-sbutton-layout.ez (2 pages: a row of four, a column of four, a 2 by 3 grid, 5 buttons in 2 by 3"
+	    echo "  (the short last row shares out the width), rows and columns grown for 5 buttons, a Fixed 1 by 1 grid that"
+	    echo "  shows only \"Shown\", widths shared by A / Medium label / x, three button groups with their own styles and fonts,"
+	    echo "  two rows too wide for the column (scaled down to it), and labels with ( ) and \\, an empty one (\"Push Me\") and digits)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-colors) echo "inset-sbutton-colors.ez (1 page: blue on yellow in every style, every color slot set (red labels,"
+	    echo "  yellow label shadows, a light blue face), hex colors, white on black, capitalised names, and unknown"
+	    echo "  names (an unknown background is white, anything else black). Each row has its second button lit; a lit"
+	    echo "  plain or simple-box button shows the colors the window's invert gives)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-fonts) echo "inset-sbutton-fonts.ez (1 page: Motif rows in eleven fonts: Andy (Times) 10 to 18 in each face,"
+	    echo "  AndySans (Helvetica) 8, 12 italic and 24, AndyType (Courier), and the default AndySans 12 bold. andy12f"
+	    echo "  prints in Times, not a fixed font)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-doc) echo "inset-sbutton-doc.ez (only an sbutton: ez opens a window of six Motif buttons, Save lit; 1 page, the"
+	    echo "  2 by 3 grid at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-compress) echo "inset-compress.ez (1 page: seven compress boxes, each a thin outline around \"n compressed lines\" in"
+	    echo "  small sans: 3 lines at the very start, 1, 2 and 150 lines inside a C function, 1 in the middle of a line,"
+	    echo "  a box holding another box (it reads 6, though 10 lines are hidden: the window shows 6 too), and 4 lines"
+	    echo "  ending the text. No hidden line prints. Do not click a box: a click opens it in the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-compress-doc) echo "inset-compress-doc.ez (only a compress: ez opens it as plain text, five lines \"Folded line N of"
+	    echo "  a document that is only a compress\"; 1 page of those lines, no box)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
     esac
 }
 
