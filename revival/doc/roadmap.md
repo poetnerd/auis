@@ -210,12 +210,30 @@ being front-loaded here.
   components, and Xft text drew through overlapping layout parts (clip
   was the region's bounding box). See
   `claude-history/print-phase4-containers2-REPORT.md`.
+- **Done:** phase 4, sbutton and compress (2026-12-11): sbutton prints
+  every style lit and unlit, every colour slot, font, grid and pref,
+  through a layout shared with the screen; compress prints its
+  "n compressed lines" box, never the hidden text, except that a
+  document that is only a compress prints its text (wdc's choice; the
+  screen shows a box). Checked against xwd captures. Fixed on trunk on
+  the way: one-letter buttons sized from an uninitialised font summary
+  (lost captions, huge lines), plain style not saved, short-row
+  leftovers, unknown background colour drawn black. chomp is not built
+  (`MK_CHAMP`; K&R, untouched by M1-M4; depends on the date and an
+  events file). See `claude-history/print-phase4-sbutton-REPORT.md`.
 - **Seen on screen, not print (2026-12-10):** a stacked lset inline in
   text loses its bottom child on screen; zip labels print smaller
   relative to the drawing than on screen (zip font scaling at print
-  size; to check).
+  size; to check). (2026-12-11:) a document that is only a compress
+  shows "0 compressed lines" (it holds 5); a compress inside another
+  under-counts the outer one after a read, on screen and in print;
+  italic Xft text loses the overhang of its last glyph to the
+  per-glyph clip; sbutton threedee shadows on coloured buttons differ
+  slightly in shade between screen and print.
 - **Next step:** the rest of phase 4, the small insets (design section
-  7.2), in this order: sbutton, compress and chomp; psview and stroffet. Until then
+  7.2): psview and stroffet. Then split the print checkers
+  (`check-text.py`, `check-cover.py`) into one module per inset family
+  with a shared core, verified by identical PASS output. Until then
   they print as placeholders; the sweep documents' not-printed counts
   (README 10, clock.help 20, xmas 4, ...) measure progress.
 - **After all target insets print:** inline inset layout in `txtvps.c`.

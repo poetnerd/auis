@@ -218,6 +218,20 @@ pointer.
   Earlier reports blamed such denials on "the classifier" or a usage
   window; it was this rule.
 
+- **Shell commands (2026-12-11).** A command that changes anything
+  (build, install, edit, copy, move, fossil) is one plain command per
+  Bash call: no `;`, `&&`, loops or command substitution, so each
+  change is visible and permission prompts stay simple. A command that
+  only reads may pipe into read-only filters to trim its output:
+  `grep -n x f | head -40`, `make ... > log 2>&1` then
+  `grep -E 'error|warning' log | head`, `wc -l a b`, `sort`, `tail`.
+  This replaces "redirect to a scratchpad file and Read it", which
+  cost two or three round trips per look. Still never `rm`, never
+  `sed -i`; edit files with the file-editing tool.
+- **Read only what you need.** The print checkers are large; read the
+  section you extend (find it with `grep -n`) and the shared helpers it
+  calls, not the whole file. Read build logs through `grep`, not whole.
+
 ## LP64 bug classes to keep in mind
 
 When a value reads as a huge positive number, or lldb shows
