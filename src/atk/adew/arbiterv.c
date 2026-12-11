@@ -89,7 +89,7 @@ struct celview * arbiterview__lookupname(struct arbiterview *self, char *ViewNam
     for(v = (self->celviewlist), i = 0; i < self->celcount; v++,i++){	
 	cl = Cel((*v));
 	st = cel_GetRefName(cl);
-	if(*st == *ViewName && strcmp(st,ViewName) == 0){
+	if(st != NULL && *st == *ViewName && strcmp(st,ViewName) == 0){
 	    return *v;
 	}
     }
@@ -279,7 +279,7 @@ for(v = (self->celviewlist), i = 0; i < self->celcount; v++,i++){
 #endif /* 0 */
     if(refname == NULL || *refname == '\0') return FALSE;
     clp = Cel((*v));
-    if(*refname == *(cel_GetRefName(clp)) && strcmp(refname,cel_GetRefName(clp)) == 0 && cv != *v )
+    if(cel_GetRefName(clp) != NULL && *refname == *(cel_GetRefName(clp)) && strcmp(refname,cel_GetRefName(clp)) == 0 && cv != *v )
 	return FALSE;
 }
 #ifdef DEBUG
@@ -548,7 +548,7 @@ printf("Self = %ld\n",self);
 	for(v = (self->celviewlist), i = 0; i < self->celcount; v++,i++){	
 	    cl = Cel((*v));
 	    st = cel_GetRefName(cl);
-	    if(*st == *ViewName && strcmp(st,ViewName) == 0){
+	    if(st != NULL && *st == *ViewName && strcmp(st,ViewName) == 0){
 #ifdef DEBUG
 printf("Found via arbiter - Returning %d\n",val);
 #endif /* DEBUG */

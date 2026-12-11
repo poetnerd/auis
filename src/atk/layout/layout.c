@@ -221,7 +221,9 @@ static long /* returns read error status */ readASCII(struct layout *self, FILE 
 		c->varies = TRUE;
 		ch = getc(f);
 		havechild = FALSE;
-		if (ch != ',')
+		if (ch == '>')
+		    ;	/* a component with no object, as layout__Write writes it */
+		else if (ch != ',')
 		    ungetc(ch, f);
 		else {
 		    havechild = TRUE;
