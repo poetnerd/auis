@@ -245,15 +245,27 @@ being front-loaded here.
   italic Xft text loses the overhang of its last glyph to the
   per-glyph clip; sbutton threedee shadows on coloured buttons differ
   slightly in shade between screen and print.
-- **Next step:** phase 4's target insets all print (2026-12-11). Next
-  is the deferred inline layout below; then phase 5 (mail).
-- **After all target insets print:** inline inset layout in `txtvps.c`.
-  The print layout offers an inline inset the whole column width
-  (`MeasureView`) where the screen offers the rest of the line, so a
-  flexible-width inset (clock, text inset) drops below its caption
-  instead of sitting beside it; and a line that starts right after an
-  inset begins with a space. Long-standing and disruptive (moves many
-  goldens), so deferred until the insets are done.
+- **Done:** inline inset layout (2026-12-11): an inline inset is
+  offered the rest of the line as on screen (`drawtxtv.c:331`); a size
+  answer that fills the column is probed at min(2W, 1500 pt) to tell a
+  flexible inset (placed beside its caption) from a fixed one too wide
+  for the column (own line, scaled down); a soft-wrapped line takes no
+  width for its leading blanks (`drawtxtv.c:1148`). Also fixed: a tall
+  inset ending the text stopped after its first page when split
+  (render_test). 23 goldens changed. Checked against xwd captures. Left:
+  the placeholder for an unprintable inset still takes a full-width line
+  where the screen shows the inset inline. See
+  `claude-history/print-inline-layout-REPORT.md`.
+- **Next step:** phase 4's target insets all print (2026-12-11), and
+  the inline layout is done. Next is the value family; then phase 5
+  (mail).
+- **Added to phase 4 (2026-12-11, wdc):** the value family
+  (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
+  buttons, bar graphs, on/off, check, four-way, click list, entry and
+  string fields, ...). Missed by the original plan; still placeholders
+  in `piano_isolated` (15) and `xmas` (1). A full inventory of view
+  classes without print support is in
+  `claude-history/print-inventory-REPORT.md`.
 - **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
