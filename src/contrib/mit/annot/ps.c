@@ -54,7 +54,7 @@ static int check_for_title(struct ps *self, FILE *file)
 {
     char * match = "title{";
     char title[1024];
-    char c;
+    int c;		/* fgetc's result: a char cannot hold EOF apart from 0xFF */
     int x;
 
     while (*match != '\0') {
