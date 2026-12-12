@@ -35,12 +35,16 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/valu
  
 
 #include <class.h>
+#include <string.h>
 #include <value.h>
 #include <atom.ih>
 #include <atomlist.ih>
 #include <graphic.ih>
 #include <rm.ih>
 #include <view.ih>
+#include <printdev.ih>
+#include <printgr.ih>
+#include <print.ih>
 #include <valuev.eh>
 static int DA(struct valueview *self);
 static int DBV(struct valueview *self);
@@ -226,6 +230,12 @@ static struct resourceList par[MAXPAR];
 int setpar = 0;
 void valueview__GetManyParameters(struct valueview *self, struct resourceList *resources, struct atomlist *name, struct atomlist *class)
 {
+    register struct resourceList *r;
+
+    /* a view with no parent (printing an unlinked inset) is asked for
+       nothing above it, so nothing would mark the list */
+    for (r = resources; r->name != NULL; r++)
+	r->found = FALSE;
     super_GetManyParameters( self, resources, name, class );
     if(setpar){
 	register int i;
@@ -555,6 +565,106 @@ void valueview__GetCenter( self, x, y )
   *x = self->x + (self->width >> 1);
   *y = self->y + (self->height >> 1);
 }
+/* ---- printing through a printdev ------------------------------------
+   Every value view prints what its screen code draws: PrintDevRect puts
+   a printgraphic in place of the view's drawable, looks the parameters
+   up again (so tiles and fonts come from the print drawable), draws from
+   scratch exactly as a full screen update does, and puts the drawable
+   back.  A subclass that cannot be drawn this way (one that draws
+   through child views) overrides GetDevPrintInterface to answer NULL
+   and gets the placeholder. */
+
+#define VALUEVIEW_PRINTSIZE 75	/* as DesiredSize */
+
+void *valueview__GetDevPrintInterface(struct valueview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+/* The screen asks for 75 x 75 and takes whatever it is given (both
+   dimensions flexible); a dimension the parent has set is kept. */
+void valueview__DesiredPrintSize(struct valueview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    *dw = VALUEVIEW_PRINTSIZE;
+    *dh = VALUEVIEW_PRINTSIZE;
+    if (pass == view_WidthSet && width > 0)
+	*dw = width;
+    if (pass == view_HeightSet && height > 0)
+	*dh = height;
+    if (width > 0 && *dw > width) *dw = width;
+    if (height > 0 && *dh > height) *dh = height;
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+void valueview__PrintDevRect(struct valueview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct printgraphic *pg;
+    struct graphic *saved, *back, *border, *mask;
+    long x = self->x, y = self->y, w = self->width, h = self->height;
+    long vx = self->viewx, vy = self->viewy, vw = self->viewwidth, vh = self->viewheight;
+    long bad;
+
+    if (logw <= 0 || logh <= 0 || d == NULL)
+	return;
+    pg = printgraphic_New();
+    if (pg == NULL)
+	return;
+    printgraphic_SetDevice(pg, d, logw, logh);
+    saved = self->header.view.drawable;
+    back = self->back;
+    border = self->border;
+    mask = self->deactivationMask;
+    self->back = self->border = self->deactivationMask = NULL;
+    self->header.view.drawable = (struct graphic *) pg;
+
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) logw, (double) logh);
+    LookupParameters(self);
+    DrawFromScratch(self);
+    printgraphic_Finish(pg);
+    printdev_Restore(d);
+
+    bad = printgraphic_Unsupported(pg);
+    if (bad > 0)
+	fprintf(stderr, "valueview: %s used %ld drawing operation%s paper cannot show\n",
+		class_GetTypeName(self), bad, bad == 1 ? "" : "s");
+    self->header.view.drawable = saved;
+    self->back = back;
+    self->border = border;
+    self->deactivationMask = mask;
+    self->x = x; self->y = y; self->width = w; self->height = h;
+    self->viewx = vx; self->viewy = vy; self->viewwidth = vw; self->viewheight = vh;
+    printgraphic_Destroy(pg);
+    /* The subclass measured and laid itself out for paper; on screen it
+       is drawn again from scratch at the next update. */
+    if (valueview_GetIM(self) != NULL)
+	valueview_RequestFullUpdate(self);
+}
+
+/* A document that is only this value: one page, the value at the top
+   left of the margin box. */
+void valueview__PrintDevDoc(struct valueview *self, struct printdev *d, long pagew, long pageh)
+{
+    long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long w, h;
+
+    if (areaw <= 0 || areah <= 0)
+	return;
+    valueview_DesiredPrintSize(self, areaw, areah, view_NoSet, &w, &h);
+    if (!print_NewPage(print_UsualPageNumbering))
+	return;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+    printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - (double) h);
+    valueview_PrintDevRect(self, d, w, h, NULL);
+    printdev_Restore(d);
+}
+
 void valueview__ReceiveInputFocus(struct valueview *self)
 {
     valueview_PostMenus(self,NULL);

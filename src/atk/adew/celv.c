@@ -212,8 +212,13 @@ void celview__Print(struct celview *self, FILE *file, char *processor, char *fin
    switches it on), so there is nothing else to print. An invisible cel
    prints nothing and takes no room; a cel with no child is the blank
    100 by 100 box the screen shows; a cel whose child cannot print gets
-   the labelled placeholder, which is also what a value cel (a control
-   made by prompting) gets, since its view is made by asking the user. */
+   the labelled placeholder.  A value cel (a control) prints its control
+   when it has a parameter script; one with none is set up by asking the
+   user, and gets the placeholder.  While a value cel prints, the
+   control's parameters come straight from the script (the screen posts
+   them to the window's resource database, which there may not be). */
+
+static struct celview *printingcel = NULL;
 
 #define CEL_NOTHING 0	/* invisible */
 #define CEL_EMPTY 1	/* no child */
@@ -227,7 +232,7 @@ static int CelPrintState(struct celview *self, struct view **childp)
     *childp = NULL;
     if (c == NULL || c->mode == cel_INVISIBLE)
 	return CEL_NOTHING;
-    if (c->application == cel_VALUE)
+    if (c->application == cel_VALUE && c->script == NULL)
 	return CEL_NOPRINT;
     if (self->truechild == NULL && c->dataObject != NULL && c->viewType != NULL && *c->viewType != '\0')
 	celview_makeview(self, c);
@@ -305,8 +310,13 @@ void celview__PrintDevRect(struct celview *self, struct printdev *d, long logw, 
     AdewSetSkipped((struct dataobject *) c, 0);
     st = CelPrintState(self, &child);
     if (logw >= 1 && logh >= 1) {
-	if (st == CEL_CHILD || st == CEL_NOPRINT)
+	if (st == CEL_CHILD || st == CEL_NOPRINT) {
+	    struct celview *was = printingcel;
+
+	    printingcel = self;
 	    n = AdewPrintChild(d, st == CEL_CHILD ? child : NULL, CelWhat(c), (double) logh, 0.0, 0.0, (double) logw, (double) logh, 0);
+	    printingcel = was;
+	}
     }
     AdewSetSkipped((struct dataobject *) c, n);
 }
@@ -322,8 +332,12 @@ void celview__PrintDevDoc(struct celview *self, struct printdev *d, long pagew, 
     if (c == NULL)
 	return;
     if (CelPrintState(self, &child) == CEL_CHILD) {
+	struct celview *was = printingcel;
+
 	before = print_PageCount();
+	printingcel = self;
 	view_PrintDevDoc(child, d, pagew, pageh);
+	printingcel = was;
 	if (print_PageCount() != before) {
 	    AdewSetSkipped((struct dataobject *) c, AdewGetSkipped(view_GetDataObject(child)));
 	    return;
@@ -1043,6 +1057,37 @@ printf("leaving RLtoS\n");
 #endif /* DEBUG */
 return TRUE;
 }
+/* Answer resources from the cel's parameter script, as PostParameters
+   would have posted them; a line with an empty value is not an answer. */
+static void ScriptParameters(struct celview *self, struct resourceList *resources)
+{
+    struct cel *ls = Data(self);
+    struct resourceList rl;
+    char *buf, *cp, *el, tbuf[512];
+    long len, x;
+
+    if (ls == NULL || ls->script == NULL || (len = text_GetLength(ls->script)) <= 0)
+	return;
+    buf = malloc(len + 1);
+    if (buf == NULL)
+	return;
+    text_CopySubString(ls->script, 0, len, buf, FALSE);
+    buf[len] = '\0';
+    for (cp = buf; cp < buf + len && (el = strchr(cp, '\n')) != NULL; cp = el + 1) {
+	*el = '\0';
+	if (el == cp || !StringToResourceList(&rl, cp) || rl.data == (long) UNSETFLAG)
+	    continue;
+	strncpy(tbuf, atomlisttostring(rl.name), sizeof(tbuf) - 1);
+	tbuf[sizeof(tbuf) - 1] = '\0';
+	for (x = 0; resources[x].name != NULL; ++x)
+	    if (resources[x].type == rl.type && strcmp(tbuf, atomlisttostring(resources[x].name)) == 0) {
+		resources[x].found = TRUE;
+		resources[x].data = rl.data;
+	    }
+    }
+    free(buf);
+}
+
 void celview__GetManyParameters(struct celview *self, struct resourceList *resources, struct atomlist *name, struct atomlist *class)
 {
     int x;
@@ -1056,6 +1101,10 @@ void celview__GetManyParameters(struct celview *self, struct resourceList *resou
 	fprintf(stdout,"get-many mis match %d %d (%d)\n",self->level,x,self->script);fflush(stdout);
 #endif
 
+    if (self == printingcel) {
+	ScriptParameters(self, resources);
+	return;
+    }
     if(self->script != NULL && self->level <  x ){
 /*	fprintf(stdout,"get-many mis match %d %d \n",self->level,x);fflush(stdout);*/
 	/*  # of RESOURCES requested != # of resources stored in cel */

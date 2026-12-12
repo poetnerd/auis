@@ -39,6 +39,7 @@ DOBJS = buffer.do \
 	mark.do \
 	nstdmark.do \
 	print.do \
+	printgr.do \
 	rectlist.do \
 	style.do \
 	stylesht.do \
@@ -59,6 +60,7 @@ IHFILES = buffer.ih \
 	mark.ih \
 	nstdmark.ih \
 	print.ih \
+	printgr.ih \
 	rectlist.ih \
 	style.ih \
 	stylesht.ih \
@@ -94,6 +96,9 @@ NormalATKRule()
 
 DynamicObject(buffer, ${UTILLIB}, ${BSDLIB})
 DynamicObject(print, ${UTILLIB}, )
+/* printgraphic: a drawable on a printdev, for views that print by
+   running their screen drawing code; loaded only, not in libsupport.a */
+DynamicObject(printgr, ${UTILLIB}, $(MATHLIB))
 DynamicObject(complete, ${UTILLIB}, ${BSDLIB})
 DynamicObject(ghash, ${UTILLIB}, ${BSDLIB})
 DynamicObject(strcache, ${UTILLIB}, ${BSDLIB})

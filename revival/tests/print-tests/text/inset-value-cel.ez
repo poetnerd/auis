@@ -1,0 +1,376 @@
+\begindata{text,41000}
+\textdsversion{12}
+\template{default}
+Every value view in a value cel.
+
+sliderV cel: \begindata{cel,41010}
+\V 2
+\begindata{value,41011}
+>37
+\enddata{value,41011}
+10 41011 1 90 120 0 
+>OBJ< value
+>VIEW< sliderV
+>REF< ref41010
+\begindata{text,41012}
+\textdsversion{12}
+[string] <label> (Volume)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (12)
+
+[long] <max_value> (50)
+
+[long] <min_value> (10)
+
+\enddata{text,41012}
+\enddata{cel,41010}
+\view{celview,41010,41015,0,0} after it.
+
+sliderstrV cel: \begindata{cel,41020}
+\V 2
+\begindata{value,41021}
+>61
+\enddata{value,41021}
+10 41021 1 90 120 0 
+>OBJ< value
+>VIEW< sliderstrV
+>REF< ref41020
+\begindata{text,41022}
+\textdsversion{12}
+[string] <label> (Treble)
+
+[string] <bodyfont> (andy)
+
+[long] <bodyfont-size> (10)
+
+\enddata{text,41022}
+\enddata{cel,41020}
+\view{celview,41020,41025,0,0} after it.
+
+stringV cel: \begindata{cel,41030}
+\V 2
+\begindata{value,41031}
+>0
+\enddata{value,41031}
+10 41031 1 120 40 0 
+>OBJ< value
+>VIEW< stringV
+>REF< ref41030
+\begindata{text,41032}
+\textdsversion{12}
+[string] <label> (Greeting)
+
+[string] <bodyfont> (andytype)
+
+[long] <bodyfont-size> (12)
+
+[string] <foreground-color> (blue)
+
+[string] <background-color> (yellow)
+
+\enddata{text,41032}
+\enddata{cel,41030}
+\view{celview,41030,41035,0,0} after it.
+
+buttonV cel: \begindata{cel,41040}
+\V 2
+\begindata{value,41041}
+>0
+\enddata{value,41041}
+10 41041 1 100 40 0 
+>OBJ< value
+>VIEW< buttonV
+>REF< ref41040
+\begindata{text,41042}
+\textdsversion{12}
+[string] <label> (Launch)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (14)
+
+[string] <foreground-color> (red)
+
+[string] <style> (4)
+
+\enddata{text,41042}
+\enddata{cel,41040}
+\view{celview,41040,41045,0,0} after it.
+
+onoffV cel: \begindata{cel,41050}
+\V 2
+\begindata{value,41051}
+>1
+\enddata{value,41051}
+10 41051 1 90 80 0 
+>OBJ< value
+>VIEW< onoffV
+>REF< ref41050
+\begindata{text,41052}
+\textdsversion{12}
+[string] <top label> (Lights)
+
+[string] <bottom label> (Dark)
+
+[string] <bodyfont> (andy)
+
+[long] <bodyfont-size> (12)
+
+\enddata{text,41052}
+\enddata{cel,41050}
+\view{celview,41050,41055,0,0} after it.
+
+checkv cel: \begindata{cel,41060}
+\V 2
+\begindata{value,41061}
+>1
+\enddata{value,41061}
+10 41061 1 110 30 0 
+>OBJ< value
+>VIEW< checkv
+>REF< ref41060
+\begindata{text,41062}
+\textdsversion{12}
+[string] <label> (Agreed)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (12)
+
+\enddata{text,41062}
+\enddata{cel,41060}
+\view{celview,41060,41065,0,0} after it.
+
+controlV cel: \begindata{cel,41070}
+\V 2
+\begindata{value,41071}
+>0
+\enddata{value,41071}
+10 41071 1 100 40 0 
+>OBJ< value
+>VIEW< controlV
+>REF< ref41070
+\begindata{text,41072}
+\textdsversion{12}
+[string] <label> (Control)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (12)
+
+[string] <background-color> (lightgray)
+
+\enddata{text,41072}
+\enddata{cel,41070}
+\view{celview,41070,41075,0,0} after it.
+
+thumbV cel: \begindata{cel,41080}
+\V 2
+\begindata{value,41081}
+>7
+\enddata{value,41081}
+10 41081 1 80 100 0 
+>OBJ< value
+>VIEW< thumbV
+>REF< ref41080
+\begindata{text,41082}
+\textdsversion{12}
+[string] <label> (Speed)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (10)
+
+[long] <max_value> (20)
+
+\enddata{text,41082}
+\enddata{cel,41080}
+\view{celview,41080,41085,0,0} after it.
+
+thumbstrV cel: \begindata{cel,41090}
+\V 2
+\begindata{value,41091}
+>12
+\enddata{value,41091}
+10 41091 1 80 100 0 
+>OBJ< value
+>VIEW< thumbstrV
+>REF< ref41090
+\begindata{text,41092}
+\textdsversion{12}
+[string] <label> (Pitch)
+
+[string] <bodyfont> (andy)
+
+[long] <bodyfont-size> (12)
+
+\enddata{text,41092}
+\enddata{cel,41090}
+\view{celview,41090,41095,0,0} after it.
+
+bargraphV cel: \begindata{cel,41100}
+\V 2
+\begindata{value,41101}
+>70
+\enddata{value,41101}
+10 41101 1 80 120 0 
+>OBJ< value
+>VIEW< bargraphV
+>REF< ref41100
+\begindata{text,41102}
+\textdsversion{12}
+[string] <label> (Level)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (10)
+
+\enddata{text,41102}
+\enddata{cel,41100}
+\view{celview,41100,41105,0,0} after it.
+
+pianoV cel: \begindata{cel,41110}
+\V 2
+\begindata{value,41111}
+>5
+\enddata{value,41111}
+10 41111 1 160 80 0 
+>OBJ< value
+>VIEW< pianoV
+>REF< ref41110
+\begindata{text,41112}
+\textdsversion{12}
+[string] <':' separated labels> (Ca:Cb:Da:Db:Ea:Fa:Fb:Ga:Gb:Aa:Ab:Ba)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (8)
+
+\enddata{text,41112}
+\enddata{cel,41110}
+\view{celview,41110,41115,0,0} after it.
+
+fourwayV cel: \begindata{cel,41120}
+\V 2
+\begindata{value,41121}
+>2
+\enddata{value,41121}
+10 41121 1 120 80 0 
+>OBJ< value
+>VIEW< fourwayV
+>REF< ref41120
+\begindata{text,41122}
+\textdsversion{12}
+[string] <':' separated labels> (North:East:South:West)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (10)
+
+\enddata{text,41122}
+\enddata{cel,41120}
+\view{celview,41120,41125,0,0} after it.
+
+clicklistV cel: \begindata{cel,41130}
+\V 2
+\begindata{value,41131}
+>0
+\enddata{value,41131}
+10 41131 1 100 60 0 
+>OBJ< value
+>VIEW< clicklistV
+>REF< ref41130
+\begindata{text,41132}
+\textdsversion{12}
+[string] <label> (Choices)
+
+\enddata{text,41132}
+\enddata{cel,41130}
+\view{celview,41130,41135,0,0} after it.
+
+enterstrV cel: \begindata{cel,41140}
+\V 2
+\begindata{value,41141}
+>0
+\enddata{value,41141}
+10 41141 1 120 40 0 
+>OBJ< value
+>VIEW< enterstrV
+>REF< ref41140
+\begindata{text,41142}
+\textdsversion{12}
+[string] <label> (Name)
+
+\enddata{text,41142}
+\enddata{cel,41140}
+\view{celview,41140,41145,0,0} after it.
+
+menterstrV cel: \begindata{cel,41150}
+\V 2
+\begindata{value,41151}
+>0
+\enddata{value,41151}
+10 41151 1 120 60 0 
+>OBJ< value
+>VIEW< menterstrV
+>REF< ref41150
+\begindata{text,41152}
+\textdsversion{12}
+[string] <label> (Lines)
+
+\enddata{text,41152}
+\enddata{cel,41150}
+\view{celview,41150,41155,0,0} after it.
+
+mbuttonv cel: \begindata{cel,41160}
+\V 2
+\begindata{value,41161}
+>0
+\enddata{value,41161}
+10 41161 1 150 40 0 
+>OBJ< value
+>VIEW< mbuttonv
+>REF< ref41160
+\begindata{text,41162}
+\textdsversion{12}
+[string] <label> (One:Two:Three)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (10)
+
+\enddata{text,41162}
+\enddata{cel,41160}
+\view{celview,41160,41165,0,0} after it.
+
+GetRecV cel: \begindata{cel,41170}
+\V 2
+\begindata{value,41171}
+>0
+\enddata{value,41171}
+10 41171 1 80 80 0 
+>OBJ< value
+>VIEW< GetRecV
+>REF< ref41170
+\begindata{text,41172}
+\textdsversion{12}
+\enddata{text,41172}
+\enddata{cel,41170}
+\view{celview,41170,41175,0,0} after it.
+
+sliderV cel: \begindata{cel,41180}
+\V 2
+\begindata{value,41181}
+>20
+\enddata{value,41181}
+10 41181 0 90 120 0 
+>OBJ< value
+>VIEW< sliderV
+>REF< ref41180
+\enddata{cel,41180}
+\view{celview,41180,41185,0,0} after it.
+
+The end.
+\enddata{text,41000}

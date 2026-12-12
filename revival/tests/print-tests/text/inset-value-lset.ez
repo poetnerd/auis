@@ -1,0 +1,139 @@
+\begindata{text,42000}
+\textdsversion{12}
+\template{default}
+Value cels in an lset panel.
+
+\begindata{lset,42030}
+\V 1
+\begindata{lset,42010}
+\V 1
+\begindata{lset,42150}
+\V 1
+\begindata{cel,42100}
+\V 2
+\begindata{value,42101}
+>37
+\enddata{value,42101}
+10 42101 1 0 0 0 
+>OBJ< value
+>VIEW< sliderV
+>REF< lsetsliderV
+\begindata{text,42102}
+\textdsversion{12}
+[string] <label> (Volume)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (12)
+
+[long] <max_value> (50)
+
+[long] <min_value> (10)
+
+\enddata{text,42102}
+\enddata{cel,42100}
+0 0 5 42100 0 0 0
+>OBJ< cel
+>VIEW< celview
+>REF< 
+\enddata{lset,42150}
+\begindata{lset,42250}
+\V 1
+\begindata{cel,42200}
+\V 2
+\begindata{value,42201}
+>1
+\enddata{value,42201}
+10 42201 1 0 0 0 
+>OBJ< value
+>VIEW< onoffV
+>REF< lsetonoffV
+\begindata{text,42202}
+\textdsversion{12}
+[string] <top label> (Lights)
+
+[string] <bottom label> (Dark)
+
+[string] <bodyfont> (andy)
+
+[long] <bodyfont-size> (12)
+
+\enddata{text,42202}
+\enddata{cel,42200}
+0 0 5 42200 0 0 0
+>OBJ< cel
+>VIEW< celview
+>REF< 
+\enddata{lset,42250}
+1 50 0 0 42150 42250 0
+>OBJ< 
+>VIEW< 
+>REF< 
+\enddata{lset,42010}
+\begindata{lset,42020}
+\V 1
+\begindata{lset,42350}
+\V 1
+\begindata{cel,42300}
+\V 2
+\begindata{value,42301}
+>5
+\enddata{value,42301}
+10 42301 1 0 0 0 
+>OBJ< value
+>VIEW< pianoV
+>REF< lsetpianoV
+\begindata{text,42302}
+\textdsversion{12}
+[string] <':' separated labels> (Ca:Cb:Da:Db:Ea:Fa:Fb:Ga:Gb:Aa:Ab:Ba)
+
+[string] <bodyfont> (andysans)
+
+[long] <bodyfont-size> (8)
+
+\enddata{text,42302}
+\enddata{cel,42300}
+0 0 5 42300 0 0 0
+>OBJ< cel
+>VIEW< celview
+>REF< 
+\enddata{lset,42350}
+\begindata{lset,42450}
+\V 1
+\begindata{cel,42400}
+\V 2
+\begindata{value,42401}
+>12
+\enddata{value,42401}
+10 42401 1 0 0 0 
+>OBJ< value
+>VIEW< thumbstrV
+>REF< lsetthumbstrV
+\begindata{text,42402}
+\textdsversion{12}
+[string] <label> (Pitch)
+
+[string] <bodyfont> (andy)
+
+[long] <bodyfont-size> (12)
+
+\enddata{text,42402}
+\enddata{cel,42400}
+0 0 5 42400 0 0 0
+>OBJ< cel
+>VIEW< celview
+>REF< 
+\enddata{lset,42450}
+1 50 0 0 42350 42450 0
+>OBJ< 
+>VIEW< 
+>REF< 
+\enddata{lset,42020}
+2 50 0 0 42010 42020 0
+>OBJ< 
+>VIEW< 
+>REF< 
+\enddata{lset,42030}
+\view{lsetview,42030,42031,0,0}
+The end.
+\enddata{text,42000}

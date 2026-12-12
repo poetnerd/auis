@@ -114,6 +114,9 @@ InstallFile(value.h, ${INSTINCFLAGS}, ${DESTDIR}/include/atk)
 
 FontRule()
 DeclareFont(values25)
+/* the bitmap source too: printing draws its glyphs (see printgr.c) */
+MkdirTarget(${DESTDIR}/lib/printfonts)
+InstallFile(values25.fdb, ${INSTINCFLAGS}, ${DESTDIR}/lib/printfonts)
 
 LibraryTarget(libvalue.a, $(OBJS))
 InstallLibrary(libvalue.a, ${DESTDIR}/lib/atk)

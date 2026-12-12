@@ -77,6 +77,28 @@ struct fontdesc_charInfo {
     short ySpacing;		/* vert dist from this origin to next */
 };
 
+/* Font metrics for a graphic that is not a window, such as a print
+   drawable.  Such a drawable stores a table here; the metric methods
+   (TextSize, StringSize, WidthTable, HeightTable, FontSummary,
+   CharSummary, GetRealFontDesc) hand any graphic for which Handles()
+   answers TRUE to these routines instead of asking the window system.
+   The window system's own cached tables are not touched.  These are
+   functions, not a shared variable, so that dynamically loaded code
+   referring to them still loads where they are not linked. */
+struct graphic;
+struct fontdesc;
+struct fontdesc_devmetrics {
+    boolean (*Handles)(struct graphic *gr);
+    long (*TextSize)(struct fontdesc *fd, struct graphic *gr, char *text, long len);
+    short *(*WidthTable)(struct fontdesc *fd, struct graphic *gr);
+    short *(*HeightTable)(struct fontdesc *fd, struct graphic *gr);
+    struct FontSummary *(*Summary)(struct fontdesc *fd, struct graphic *gr);
+    void (*CharSummary)(struct fontdesc *fd, struct graphic *gr, char c, struct fontdesc_charInfo *ci);
+};
+/* the table, if gr answers metrics itself; otherwise NULL */
+extern struct fontdesc_devmetrics *fontdesc_DeviceMetrics(struct graphic *gr);
+extern void fontdesc_SetDeviceMetrics(struct fontdesc_devmetrics *m);
+
 
 class fontdesc {
 methods:

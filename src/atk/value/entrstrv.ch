@@ -36,6 +36,8 @@ overrides:
   DrawButtonText(char *text,long len,struct rectangle *rect,struct rectangle*rect2,boolean pushd);
 Hit(enum view_MouseAction type, long x, long y, long numberOfClicks)
     returns struct view *;
+   /* the typed text is a child view: not printed by the value drawing */
+   GetDevPrintInterface(char *type) returns void *;
 
 classprocedures:
    InitializeObject(struct enterstrV *self) returns boolean;

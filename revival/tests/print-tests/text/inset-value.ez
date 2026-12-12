@@ -1,0 +1,92 @@
+\begindata{text,40000}
+\textdsversion{12}
+\template{default}
+Every value view in text, with no parameters.
+
+sliderV here: \begindata{value,40010}
+>3
+\enddata{value,40010}
+\view{sliderV,40010,40011,0,0} after it.
+
+sliderstrV here: \begindata{value,40020}
+>3
+\enddata{value,40020}
+\view{sliderstrV,40020,40021,0,0} after it.
+
+stringV here: \begindata{value,40030}
+>3
+\enddata{value,40030}
+\view{stringV,40030,40031,0,0} after it.
+
+buttonV here: \begindata{value,40040}
+>3
+\enddata{value,40040}
+\view{buttonV,40040,40041,0,0} after it.
+
+onoffV here: \begindata{value,40050}
+>3
+\enddata{value,40050}
+\view{onoffV,40050,40051,0,0} after it.
+
+checkv here: \begindata{value,40060}
+>3
+\enddata{value,40060}
+\view{checkv,40060,40061,0,0} after it.
+
+controlV here: \begindata{value,40070}
+>3
+\enddata{value,40070}
+\view{controlV,40070,40071,0,0} after it.
+
+thumbV here: \begindata{value,40080}
+>3
+\enddata{value,40080}
+\view{thumbV,40080,40081,0,0} after it.
+
+thumbstrV here: \begindata{value,40090}
+>3
+\enddata{value,40090}
+\view{thumbstrV,40090,40091,0,0} after it.
+
+bargraphV here: \begindata{value,40100}
+>3
+\enddata{value,40100}
+\view{bargraphV,40100,40101,0,0} after it.
+
+pianoV here: \begindata{value,40110}
+>3
+\enddata{value,40110}
+\view{pianoV,40110,40111,0,0} after it.
+
+fourwayV here: \begindata{value,40120}
+>3
+\enddata{value,40120}
+\view{fourwayV,40120,40121,0,0} after it.
+
+clicklistV here: \begindata{value,40130}
+>3
+\enddata{value,40130}
+\view{clicklistV,40130,40131,0,0} after it.
+
+enterstrV here: \begindata{value,40140}
+>3
+\enddata{value,40140}
+\view{enterstrV,40140,40141,0,0} after it.
+
+menterstrV here: \begindata{value,40150}
+>3
+\enddata{value,40150}
+\view{menterstrV,40150,40151,0,0} after it.
+
+mbuttonv here: \begindata{value,40160}
+>3
+\enddata{value,40160}
+\view{mbuttonv,40160,40161,0,0} after it.
+
+GetRecV here: \begindata{value,40170}
+>3
+\enddata{value,40170}
+\view{GetRecV,40170,40171,0,0} after it.
+
+The end.
+\enddata{text,40000}

@@ -115,6 +115,12 @@ static long AdewPrintChild(struct printdev *d, struct view *child, char *what, d
 	return 1;
     }
     view_DesiredPrintSize(child, (long) width, (long) height, view_WidthSet, &dw, &dh);
+    /* A value control (slider, button, ...) takes whatever box its parent
+       gives it on the screen, in both dimensions. */
+    if (class_IsTypeByName(class_GetTypeName(child), "valueview")) {
+	dw = (long) width;
+	dh = (long) height;
+    }
     if (dw < 1 || dh < 1)
 	return 0;
     if (valign != 0 && (double) dh < height)
