@@ -534,20 +534,36 @@ vanishes leaving only the text caret in its place.
 \section{Printing and Previewing with \typewriter{ps} insets}\leftindent{
 
 }
-\leftindent{To see how the document will appear in the final printout, choose 
-the \bold{Preview} option from the \italic{File} menu.  EZ opens a separate 
-Preview window that displays a picture of the final document as it will appear 
-when printed.  For more information, see the \italic{preview }help document.
+\leftindent{The window never shows what your PostScript draws; it shows the
+inset's icon, or the code itself when the inset is open.  To see the drawing,
+choose \bold{Preview} from the \italic{File} menu, which shows the document as
+it will print, or \bold{Print}.
 
 
-A space which can be set with the Set Pixel Size and Set Inch Size commands 
-will be reserved blank at thelocation of the \typewriter{ps} inset in the 
-document.  Unless your system is set up to use Display PostScript, the 
-PostScript code will not be translated and will not appear in the window -- 
-you will only see the position and size of the spave left for it.  In this 
-case, to see what the translated PostScript will look like, you must use the 
-\bold{Print} option from the\italic{ File} menu.  See \bold{Warnings 
-}and\bold{ Advice }below.
+The drawing fills the printing space you set with \bold{Set Inch Size},
+\bold{Set Point Size} or \bold{Scan for bounds}, at the place the inset sits
+in the text.  A drawing wider than the text column is scaled down to fit it.
+
+
+When EZ prints in PostScript, your code goes to the printer as it is, inside
+the reserved space.  When it prints or previews as PDF, which is what
+\bold{Preview} uses, EZ first runs \bold{Ghostscript} (the \typewriter{gs}
+program) to turn your PostScript into PDF drawing, so the figure stays sharp
+at any size.  Ghostscript is a separate program that AUIS does not include.
+On a Mac with Homebrew, install it with
+
+
+\typewriter{brew install ghostscript}
+
+
+If Ghostscript is not installed, the PDF shows a box reading "PostScript
+figure not printed: Ghostscript is not installed" where the figure belongs,
+and EZ's message line says how many PostScript insets were not printed. If
+Ghostscript is installed but cannot run your code, the box reads "could not
+render this PostScript" instead: check the code for errors (see
+\bold{Warnings} and \bold{Advice} below).  Printing in PostScript needs no
+Ghostscript, but a printer that meets an error in your code may print nothing
+at all.
 
 }
 \section{Pop-up menu meanings
@@ -597,9 +613,9 @@ See \bold{Warnings }and \bold{Advice}.
 \section{Warnings
 
 }\leftindent{
-You are entirely responsible for the validity and visibility of your 
-PostScript code included in the inset.  No interpretation or checking of the 
-PostScript is done at this time.
+You are entirely responsible for the validity and visibility of your
+PostScript code included in the inset.  EZ does not check it; only
+Ghostscript, when printing to PDF, runs it before it reaches the page.
 
 
 The size of the open PostScript inset on the screen and the size of the blank 

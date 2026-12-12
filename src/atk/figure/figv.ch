@@ -91,6 +91,9 @@ class figview [figv] : view {
       LoseInputFocus();
       ObservedChanged(struct figure *dobj, long status);
       Print(FILE *file, char *processor, char *finalFormat, boolean toplevel);
+      GetDevPrintInterface(char *type) returns void *;
+      DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+      PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
       GetApplicationLayer() returns struct view *;
       GetInterface(char *interface_name) returns struct scrollfns *;
       PostMenus(struct menulist *ml);
@@ -132,6 +135,9 @@ macromethods:
       ToPrintPixY(val)  (((val)-(self)->originy)/figview_FigUPerPix)
       ToPrintPixW(val)  ((val)/figview_FigUPerPix)
       ToPrintPixH(val)  ((val)/figview_FigUPerPix)
+      DevX(val)  ((double)((val)-(self)->originx)/(double)figview_FigUPerPix)
+      DevY(val)  ((double)((val)-(self)->originy)/(double)figview_FigUPerPix)
+      DevW(val)  ((double)(val)/(double)figview_FigUPerPix)
       ToDefFigX(val)  (((((val))*figview_FigUPerPix*72)/(figview_GetHorizontalResolution(self)))+(self)->originx)
       ToDefFigY(val)  (((((val))*figview_FigUPerPix*72)/(figview_GetVerticalResolution(self)))+(self)->originy)
       ToDefFigW(val)   (((val)*figview_FigUPerPix*72)/(figview_GetHorizontalResolution(self)))

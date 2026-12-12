@@ -81,6 +81,10 @@ END-SPECIFICATION  ************************************************************/
 #include "chart.ih"
 #include "chartv.ih"
 #include "chartobj.eh"
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
+#include <fontdesc.ih>
 #include <ctype.h>
 static int Draw_Bottom_Scale(struct chartobj *self);
 static int Draw_Horizontal_Labels(struct chartobj *self, int left, int top, int width, int height);
@@ -95,6 +99,7 @@ static int Generate_Shadows(struct chartobj *self);
 static int Prepare_Horizontal_Scale(struct chartobj *self);
 static int Prepare_Vertical_Scale(struct chartobj *self);
 static int Print_Horizontal_Labels(struct chartobj *self, int left, int width, int middle);
+static void Print_Grid_Line(struct chartobj *self, long y);
 static int Print_Labels(struct chartobj *self);
 static int Print_Left_Scale(struct chartobj *self);
 static int Print_Scales(struct chartobj *self);
@@ -342,26 +347,126 @@ char * chartobj__Moniker(struct chartobj *self)
   return  "UNKNOWN";
   }
 
+/* The geometry of the chart inside the body: scales, labels and the area left
+   for the chart itself.  The sizes are those of the widest scale value (sw x
+   sh) and of an "M" in the label font (lw x lh); the screen measures them with
+   a drawable, printing with font metrics. */
+static void Layout_Chart(struct chartobj *self, long SW_, long SH_, long LW_, long LH_)
+  {
+  ChartLeft = Left;  ChartTop = Top;  ChartWidth = Width;  ChartHeight = Height;
+  LeftScaleLeft    = LeftScaleTop    = LeftScaleWidth    = LeftScaleHeight    = 0;
+  RightScaleLeft   = RightScaleTop   = RightScaleWidth   = RightScaleHeight   = 0;
+  TopScaleLeft     = TopScaleTop     = TopScaleWidth     = TopScaleHeight     = 0;
+  BottomScaleLeft  = BottomScaleTop  = BottomScaleWidth  = BottomScaleHeight  = 0;
+  LeftLabelsLeft   = LeftLabelsTop   = LeftLabelsWidth   = LeftLabelsHeight   = 0;
+  RightLabelsLeft  = RightLabelsTop  = RightLabelsWidth  = RightLabelsHeight  = 0;
+  TopLabelsLeft    = TopLabelsTop    = TopLabelsWidth    = TopLabelsHeight    = 0;
+  BottomLabelsLeft = BottomLabelsTop = BottomLabelsWidth = BottomLabelsHeight = 0;
+  if ( !ScalesSuppressed )
+    { DEBUG(Prepare for Scales);
+    if ( ScalePositions & chartv_Left )
+	{
+	LeftScaleLeft    = ChartLeft;
+	LeftScaleTop     = ChartTop;
+	LeftScaleWidth   = SW_ + 20;
+	LeftScaleHeight  = ChartHeight;
+	ChartLeft	+= LeftScaleWidth;
+	ChartWidth	-= LeftScaleWidth;
+	}
+    if ( ScalePositions & chartv_Right )
+	{
+	RightScaleTop     = ChartTop;
+	RightScaleWidth   = SW_ + 20;
+	RightScaleLeft    = ChartRight;
+	RightScaleHeight  = ChartHeight;
+	ChartWidth	 -= RightScaleWidth;
+	}
+    if ( ScalePositions & chartv_Top )
+	{
+	TopScaleLeft      = ChartLeft;
+	TopScaleTop       = ChartTop;
+	TopScaleWidth     = ChartWidth;
+	TopScaleHeight    = SH_ + 20;
+	ChartHeight	 -= TopScaleHeight;
+	LeftScaleTop     += TopScaleHeight;
+	RightScaleTop    += TopScaleHeight;
+	LeftScaleHeight  -= TopScaleHeight;
+	RightScaleHeight -= TopScaleHeight;
+	}
+    if ( ScalePositions & chartv_Bottom )
+	{
+	BottomScaleLeft   = ChartLeft;
+	BottomScaleWidth  = ChartWidth;
+	BottomScaleHeight = SH_ + 20;
+	BottomScaleTop    = ChartBottom - BottomScaleHeight;
+	ChartHeight	 -= BottomScaleHeight;
+	LeftScaleHeight  -= TopScaleHeight;
+	RightScaleHeight -= TopScaleHeight;
+	}
+    }
+  if ( !LabelsSuppressed )
+    { DEBUG(Prepare for Labels);
+    if ( LabelPositions & chartv_Left )
+	{
+	LeftLabelsLeft    = ChartLeft;
+	LeftLabelsTop     = ChartTop;
+	LeftLabelsWidth   = LW_ + 20;
+	LeftLabelsHeight  = ChartHeight;
+	ChartLeft	 += LeftLabelsWidth;
+	ChartWidth	 -= LeftLabelsWidth;
+	}
+    if ( LabelPositions & chartv_Right )
+	{
+	RightLabelsTop     = ChartTop;
+	RightLabelsWidth   = LW_ + 20;
+	RightLabelsLeft    = ChartRight;
+	RightLabelsHeight  = ChartHeight;
+	ChartWidth	  -= RightLabelsWidth;
+	}
+    if ( LabelPositions & chartv_Top )
+	{
+	TopLabelsLeft      = ChartLeft;
+	TopLabelsTop       = ChartTop;
+	TopLabelsWidth     = ChartWidth;
+	TopLabelsHeight    = LH_ + 20;
+	ChartHeight	  -= TopLabelsHeight;
+	LeftLabelsTop     += TopLabelsHeight;
+	RightLabelsTop    += TopLabelsHeight;
+	LeftLabelsHeight  -= TopLabelsHeight;
+	RightLabelsHeight -= TopLabelsHeight;
+	}
+    if ( LabelPositions & chartv_Bottom )
+	{
+	BottomLabelsLeft   = ChartLeft;
+	BottomLabelsWidth  = ChartWidth;
+	BottomLabelsHeight = LH_ + 20;
+	BottomLabelsTop    = ChartBottom - BottomLabelsHeight;
+	ChartHeight	  -= BottomLabelsHeight;
+	LeftLabelsHeight  -= TopLabelsHeight;
+	RightLabelsHeight -= TopLabelsHeight;
+	}
+    }
+  DEBUGdt(ItemValueSpan,chart_ItemValueSpan(Chart));
+  PixelsPerUnit = (1.0*ChartHeight) /
+	(1.0*((chart_ItemValueSpan( Chart ) > 0) ?
+	     chart_ItemValueSpan( Chart ) : 1));
+  DEBUGgt(PixelsPerUnit,PixelsPerUnit);
+  PixelsPerInterval = PixelsPerUnit * chart_ItemValueRangeInterval( Chart );
+  DEBUGgt(PixelsPerInterval,PixelsPerInterval);
+  ChartBaseLine = ChartTop + chart_ItemValueGreatest( Chart )*PixelsPerInterval;
+  }
+
 void chartobj__FullUpdate(struct chartobj *self, enum view_UpdateType type, long left, long top, long width, long height)
   {
   char				  value_string[25];
-  long				  W, H;
+  long				  W = 0, H = 0, sw, sh;
 
   IN(chartobj_FullUpdate);
   super_FullUpdate( self, type, left, top, width, height );
   if ( ! chartobj_BypassUpdate(self)  &&  Height > 0  &&
 	(type == view_FullRedraw || type == view_LastPartialRedraw) )
     { DEBUG(Not Bypassed);
-    ChartLeft = Left;  ChartTop = Top;  ChartWidth = Width;  ChartHeight = Height;
     Generate_Shadows( self );
-    LeftScaleLeft    = LeftScaleTop    = LeftScaleWidth    = LeftScaleHeight    = 0;
-    RightScaleLeft   = RightScaleTop   = RightScaleWidth   = RightScaleHeight   = 0;
-    TopScaleLeft     = TopScaleTop     = TopScaleWidth     = TopScaleHeight     = 0;
-    BottomScaleLeft  = BottomScaleTop  = BottomScaleWidth  = BottomScaleHeight  = 0;
-    LeftLabelsLeft   = LeftLabelsTop   = LeftLabelsWidth   = LeftLabelsHeight   = 0;
-    RightLabelsLeft  = RightLabelsTop  = RightLabelsWidth  = RightLabelsHeight  = 0;
-    TopLabelsLeft    = TopLabelsTop    = TopLabelsWidth    = TopLabelsHeight    = 0;
-    BottomLabelsLeft = BottomLabelsTop = BottomLabelsWidth = BottomLabelsHeight = 0;
     if ( !ScalesSuppressed )
       { DEBUG(Prepare for Scales);
       DottedGraphic = fontdesc_CvtCharToGraphic( GraphicFont,
@@ -369,98 +474,14 @@ void chartobj__FullUpdate(struct chartobj *self, enum view_UpdateType type, long
       sprintf( value_string, "%ld", chart_ItemValueGreatest( Chart) );
       fontdesc_StringSize( ScaleFont, chartobj_GetDrawable( self ),
 			   value_string, &W, &H );
-      if ( ScalePositions & chartv_Left )
-	{
-	LeftScaleLeft    = ChartLeft;
-	LeftScaleTop     = ChartTop;
-	LeftScaleWidth   = W + 20;
-	LeftScaleHeight  = ChartHeight;
-	ChartLeft	+= LeftScaleWidth;
-	ChartWidth	-= LeftScaleWidth;
-	}
-      if ( ScalePositions & chartv_Right )
-	{
-	RightScaleTop     = ChartTop;
-	RightScaleWidth   = W + 20;
-	RightScaleLeft    = ChartRight;
-	RightScaleHeight  = ChartHeight;
-	ChartWidth	 -= RightScaleWidth;
-	}
-      if ( ScalePositions & chartv_Top )
-	{
-	TopScaleLeft      = ChartLeft;
-	TopScaleTop       = ChartTop;
-	TopScaleWidth     = ChartWidth;
-	TopScaleHeight    = H + 20;
-	ChartHeight	 -= TopScaleHeight;
-	LeftScaleTop     += TopScaleHeight;
-	RightScaleTop    += TopScaleHeight;
-	LeftScaleHeight  -= TopScaleHeight;
-	RightScaleHeight -= TopScaleHeight;
-	}
-      if ( ScalePositions & chartv_Bottom )
-	{
-	BottomScaleLeft   = ChartLeft;
-	BottomScaleWidth  = ChartWidth;
-	BottomScaleHeight = H + 20;
-	BottomScaleTop    = ChartBottom - BottomScaleHeight;
-	ChartHeight	 -= BottomScaleHeight;
-	LeftScaleHeight  -= TopScaleHeight;
-	RightScaleHeight -= TopScaleHeight;
-	}
       }
+    sw = W;  sh = H;
     if ( !LabelsSuppressed )
-      { DEBUG(Prepare for Labels);
+      {
       fontdesc_StringSize( LabelFont, chartobj_GetDrawable( self ),
 			   "M", &W, &H );
-      if ( LabelPositions & chartv_Left )
-	{
-	LeftLabelsLeft    = ChartLeft;
-	LeftLabelsTop     = ChartTop;
-	LeftLabelsWidth   = W + 20;
-	LeftLabelsHeight  = ChartHeight;
-	ChartLeft	 += LeftLabelsWidth;
-	ChartWidth	 -= LeftLabelsWidth;
-	}
-      if ( LabelPositions & chartv_Right )
-	{
-	RightLabelsTop     = ChartTop;
-	RightLabelsWidth   = W + 20;
-	RightLabelsLeft    = ChartRight;
-	RightLabelsHeight  = ChartHeight;
-	ChartWidth	  -= RightLabelsWidth;
-	}
-      if ( LabelPositions & chartv_Top )
-	{
-	TopLabelsLeft      = ChartLeft;
-	TopLabelsTop       = ChartTop;
-	TopLabelsWidth     = ChartWidth;
-	TopLabelsHeight    = H + 20;
-	ChartHeight	  -= TopLabelsHeight;
-	LeftLabelsTop     += TopLabelsHeight;
-	RightLabelsTop    += TopLabelsHeight;
-	LeftLabelsHeight  -= TopLabelsHeight;
-	RightLabelsHeight -= TopLabelsHeight;
-	}
-      if ( LabelPositions & chartv_Bottom )
-	{
-	BottomLabelsLeft   = ChartLeft;
-	BottomLabelsWidth  = ChartWidth;
-	BottomLabelsHeight = H + 20;
-	BottomLabelsTop    = ChartBottom - BottomLabelsHeight;
-	ChartHeight	  -= BottomLabelsHeight;
-	LeftLabelsHeight  -= TopLabelsHeight;
-	RightLabelsHeight -= TopLabelsHeight;
-	}
       }
-    DEBUGdt(ItemValueSpan,chart_ItemValueSpan(Chart));
-    PixelsPerUnit = (1.0*ChartHeight) /
-	(1.0*((chart_ItemValueSpan( Chart ) > 0) ?
-	     chart_ItemValueSpan( Chart ) : 1));
-    DEBUGgt(PixelsPerUnit,PixelsPerUnit);
-    PixelsPerInterval = PixelsPerUnit * chart_ItemValueRangeInterval( Chart );
-    DEBUGgt(PixelsPerInterval,PixelsPerInterval);
-    ChartBaseLine = ChartTop + chart_ItemValueGreatest( Chart )*PixelsPerInterval;
+    Layout_Chart( self, sw, sh, W, H );
     if ( !ScalesSuppressed )
       {
       LeftScaleHeight  -= BottomLabelsHeight + 1;
@@ -669,6 +690,130 @@ void chartobj__PrintChart(struct chartobj *self)
   chartobj_MoveTo( self, Center, Middle );
   chartobj_DrawString( self, "MISSING PrintChart METHOD", Balanced );
   OUT(chartobj_PrintChart);
+  }
+
+/* ---- printing through a printdev (no window needed) ----
+   The chart is laid out in its natural body size (400 x 300 pixels, wider for
+   many items, 320 square for a pie), 80 pixels to the inch, with its titles
+   and legends sized from font metrics around it, and scaled down to fit and
+   never up.  Nothing in the view is changed that a window would keep, so a
+   live window is unaffected (chartv prints through a view of its own). */
+
+#define  DevPixelsPerInch   80.0
+
+static void Dev_Measure(char *font_name, char *string, long *w, long *h)
+  {
+  char			      family[257];
+  long			      style, size, pfstyle = 0;
+  struct printfont	     *f;
+
+  *w = *h = 0;
+  fontdesc_ExplodeFontName( font_name ? font_name : "andysans8", family, sizeof(family), &style, &size );
+  if ( style & fontdesc_Bold )    pfstyle |= printfont_BOLD;
+  if ( style & fontdesc_Italic )  pfstyle |= printfont_ITALIC;
+  if ( size <= 0 )  size = 12;
+  if ( (f = printfont_Lookup( family, pfstyle )) == NULL )  return;
+  *w = (long) (printfont_StringWidth( f, string, strlen( string ), (double) size ) + 0.999);
+  *h = (long) (printfont_Ascent( f, (double) size ) + printfont_Descent( f, (double) size ) + 0.999);
+  }
+
+static void Dev_Body_Size(struct chartobj *self, long *w, long *h)
+  {
+  long			      count = Chart ? chart_ItemCount( Chart ) : 0;
+
+  *w = 400;  *h = 300;
+  if ( ScalesSuppressed  &&  LabelsSuppressed )
+    *w = *h = 320;
+    else
+    if ( count * 28 + 60 > *w )  *w = count * 28 + 60;
+  }
+
+static void Dev_Printer(struct chartobj *self)
+  {
+  char			      value_string[25];
+  long			      sw = 0, sh = 0, lw = 0, lh = 0;
+
+  Generate_Shadows( self );
+  if ( !ScalesSuppressed )
+    {
+    sprintf( value_string, "%ld", chart_ItemValueGreatest( Chart ) );
+    Dev_Measure( ScaleFontName, value_string, &sw, &sh );
+    }
+  if ( !LabelsSuppressed )
+    Dev_Measure( LabelFontName, "M", &lw, &lh );
+  Layout_Chart( self, sw, sh, lw, lh );
+  ScaleTick = 1;
+  if ( !ScalesSuppressed )
+    {
+    LeftScaleHeight  -= BottomLabelsHeight + 1;
+    RightScaleHeight -= BottomLabelsHeight + 1;
+    Print_Scales( self );
+    }
+  if ( !LabelsSuppressed )
+    Print_Labels( self );
+  Set_Shadows( self );
+  chartobj_PrintChart( self );
+  }
+
+void * chartobj__GetDevPrintInterface(struct chartobj *self, char *type)
+  {
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+  }
+
+void chartobj__DesiredPrintSize(struct chartobj *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+  {
+  long			      bw, bh, ow, oh;
+  double		      w, h;
+
+  Dev_Body_Size( self, &bw, &bh );
+  chartobj_PrintDevEnclosedSize( self, bw, bh, &ow, &oh );
+  w = ow * 72.0 / DevPixelsPerInch;
+  h = oh * 72.0 / DevPixelsPerInch;
+  if ( width > 0  &&  w > (double) width )
+    {
+    h = h * (double) width / w;
+    w = (double) width;
+    }
+  *dw = (long)( w + 0.5 );
+  *dh = (long)( h + 0.5 );
+  if ( *dw < 1 )  *dw = 1;
+  if ( *dh < 1 )  *dh = 1;
+  }
+
+void chartobj__PrintDevRect(struct chartobj *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+  {
+  long			      bw, bh;
+
+  if ( Chart == NULL )  return;
+  Dev_Body_Size( self, &bw, &bh );
+  chartobj_PrintDevFitBody( self, d, logw, logh, bw, bh, (void (*)()) Dev_Printer );
+  }
+
+/* A document that is only a chart: one page, the chart at the top left of the
+   margin box, scaled down when the box is smaller. */
+void chartobj__PrintDevDoc(struct chartobj *self, struct printdev *d, long pagew, long pageh)
+  {
+  long			      marginw = (pagew >= 288) ? 72 : 0;
+  long			      marginh = (pageh >= 288) ? 72 : 0;
+  long			      areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+  long			      w, h;
+  double		      scale = 1.0, sy;
+
+  if ( areaw <= 0  ||  areah <= 0 )  return;
+  chartobj_DesiredPrintSize( self, 1000000L, 1000000L, view_NoSet, &w, &h );
+  if ( w > areaw )  scale = (double) areaw / (double) w;
+  sy = (double) areah / (double) h;
+  if ( sy < scale )  scale = sy;
+  if ( !print_NewPage( print_UsualPageNumbering ) )  return;
+  printdev_Save( d );
+  printdev_ClipRect( d, (double) marginw, (double) marginh, (double) areaw, (double) areah );
+  printdev_Translate( d, (double) marginw, (double) marginh + (double) areah - scale * (double) h );
+  if ( scale < 1.0 )
+    printdev_Scale( d, scale, scale );
+  chartobj_PrintDevRect( self, d, w, h, NULL );
+  printdev_Restore( d );
   }
 
 void chartobj__Print(struct chartobj *self, FILE *file, char *processor, char *format, boolean top_level)
@@ -896,6 +1041,14 @@ static int Print_Scales(struct chartobj *self)
   OUT(Print_Scales);
   }
 
+/* the screen draws a dotted line across the chart at each tick; paper gets a light gray one */
+static void Print_Grid_Line(struct chartobj *self, long y)
+  {
+  chartobj_SetPrintGrayLevel( self, 0.7 );
+  chartobj_PrintLine( self, LeftScaleRight, y, LeftScaleRight + ChartWidth, y );
+  chartobj_SetPrintGrayLevel( self, 0.0 );
+  }
+
 static int Print_Left_Scale(struct chartobj *self)
   {
   register long			  value, y, adjust,
@@ -906,19 +1059,19 @@ static int Print_Left_Scale(struct chartobj *self)
   Prepare_Vertical_Scale( self );
   chartobj_PrintLine( self, LeftScaleBarX, LeftScaleTop, LeftScaleBarX, LeftScaleBottom );
   chartobj_PrintLine( self, LeftScaleBarX, LeftScaleTop, LeftScaleRight, LeftScaleTop );
-/*  chartobj_FillTrapezoid( self, LeftScaleRight, LeftScaleTop, ChartWidth,
-				LeftScaleRight, LeftScaleTop, ChartWidth, DottedGraphic );*/
+  Print_Grid_Line( self, LeftScaleTop );
   chartobj_PrintLine( self, LeftScaleBarX, LeftScaleBottom, LeftScaleRight, LeftScaleBottom );
-/*  chartobj_FillTrapezoid( self, LeftScaleRight, LeftScaleBottom, ChartWidth,
-				LeftScaleRight, LeftScaleBottom, ChartWidth, DottedGraphic );*/
+  Print_Grid_Line( self, LeftScaleBottom );
   value = chart_ItemValueLeast( Chart);
   if ( (ScaleTick > 0) && (adjust = value % ScaleTick) )
     value -= ScaleTick + adjust;
+  else  value = chart_ItemValueLeast( Chart);
   sprintf( value_string, "%ld", value );
   chartobj_PrintString( self, LeftScaleBarX-5, LeftScaleBottom, value_string, RightBottom );
   value = chart_ItemValueGreatest( Chart);
   if ( (ScaleTick > 0) && (adjust = value % ScaleTick) )
     value += ScaleTick - adjust;
+  else  value = chart_ItemValueGreatest( Chart);
   sprintf( value_string, "%ld", value );
   chartobj_PrintString( self, LeftScaleBarX-5, LeftScaleTop, value_string, RightTop );
   if ( y_increment = PixelsPerUnit * ScaleTick )
@@ -930,8 +1083,7 @@ static int Print_Left_Scale(struct chartobj *self)
     while ( y < (LeftScaleBottom - half_y_increment) )	/* as the screen: the last labelled tick is drawn too */
       {
       chartobj_PrintLine( self, LeftScaleBarX, y, LeftScaleRight, y );
-/*      chartobj_FillTrapezoid( self, LeftScaleRight, y, ChartWidth,
-				    LeftScaleRight, y, ChartWidth, DottedGraphic );*/
+      Print_Grid_Line( self, y );
       chartobj_PrintLine( self, LeftScaleBarX, y + half_y_increment,
 				LeftScaleRight - 5, y + half_y_increment );
       value = value -= ScaleTick;

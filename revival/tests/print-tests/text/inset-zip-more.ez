@@ -1,0 +1,39 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the zip with symbols and nested insets.
+
+A drawing\begindata{zip,9720}
+%ViewWidth 426
+%ViewHeight 512
+*D;-1000,1400
+N8.5X11
+>-1000,1400
+*P;-900,900
+TFlowChart;3
+G1
+>-300,500
+*P;100,900
+TMathematical;1
+G1
+>700,500
+*G;-950,-100
+>950,-1300
+*I;-900,-200
+>-100,-600
+\begindata{text,9721}
+\textdsversion{12}
+\template{default}
+Nestedwords inside
+\enddata{text,9721}
+*I;100,-200
+>900,-1200
+\begindata{noprint,9722}
+\enddata{noprint,9722}
+
+\enddata{zip,9720}
+\view{zipview,9720,9723,0,0} after the drawing.
+
+After the zip drawing.
+
+\enddata{text,100}

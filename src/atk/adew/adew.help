@@ -53,6 +53,25 @@ a piano \italic{\helptopic{inset}} that can be sent through the mail, and can
 play back an enclosed tune.}
 
 
+}\section{Printing}\leftindent{
+
+
+An ADEW panel prints as the window draws it: its cells keep their places
+and sizes, and buttons, sliders, keys and the other value insets show the
+values they hold now.  Choose \bold{Preview} from the \italic{File} menu to
+see the page before you print it.
+
+
+A text shown in a cell with a scroll bar prints with its scroll bar, and
+shows the lines that fit, from the top.  Where you have scrolled to in the
+window does not matter: the same document always prints the same way.  The
+scroll bars of the document itself never print.
+
+
+A panel wider than the text column is scaled down to fit it.  An inset that
+cannot print shows a box with its name in its place.
+
+
 }\section{Learning more about ADEW}
 
 \leftindent{

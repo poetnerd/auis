@@ -1,0 +1,45 @@
+\begindata{text,33000}
+\textdsversion{12}
+\template{default}
+A pushbutton inset in text.
+
+Before the inset.
+
+The button here: \begindata{pushbutton,33010}
+Datastream version: 2
+Press Me
+2
+andysans12b
+black
+white
+\enddata{pushbutton,33010}
+\view{pushbuttonview,33010,33011,0,0} and text after it, and a plain one in a line: \begindata{pushbutton,33020}
+Datastream version: 2
+a plain one
+0
+andy12
+black
+white
+\enddata{pushbutton,33020}
+\view{pushbuttonview,33020,33021,0,0} with more text after it.
+
+An inset in a table cell:
+
+\begindata{table,33030}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{pushbutton,33031}
+Datastream version: 2
+In a cell
+1
+andysans12b
+black
+white
+\enddata{pushbutton,33031}
+	| 'beside	| 
+-	-	-	
+\enddata{table,33030}
+\view{spread,33030,33032,0,0} and text after the table.
+
+The end.
+\enddata{text,33000}

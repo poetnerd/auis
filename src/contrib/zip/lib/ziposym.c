@@ -68,6 +68,9 @@ END-SPECIFICATION  ************************************************************/
 #include <fontdesc.ih>
 #include <zipobj.ih>
 #include <ziposym.eh>
+#include <atom.ih>
+#include <dataobj.ih>
+#include <printdev.ih>
 #include <sys/param.h>
 #include <sys/stat.h>
 #include <ctype.h>
@@ -416,6 +419,25 @@ long ziposymbol__Print_Object(struct ziposymbol *self, zip_type_figure figure, z
   if ( algorithm = Symbol_Algorithm( self, figure ) )
     Draw_Symbol( self, figure, pane, algorithm, left, top, width, height,
 	       x_factor, y_factor, true );
+  else if ( Print->dev )
+    {
+    /* symbol set not found: a dashed box, counted as skipped, and keep printing the rest */
+    struct printdev *d = Print->dev;
+    struct atom *A = atom_Intern("printinsetsskipped");
+    struct atom *type = NULL;
+    long cur = 0;
+
+    printdev_Save( d );
+    printdev_SetDash( d, 3.0, 2.0 );
+    printdev_SetLineWidth( d, 0.75 );
+    printdev_SetRGB( d, 0.0, 0.0, 0.0 );
+    printdev_Rect( d, left / 100.0, top / 100.0, width / 100.0, height / 100.0 );
+    printdev_Stroke( d );
+    printdev_Restore( d );
+    type = NULL;
+    if ( !dataobject_Get( (struct dataobject *) Data, A, &type, &cur ) )  cur = 0;
+    dataobject_Put( (struct dataobject *) Data, A, atom_Intern("printoption"), cur + 1 );
+    }
     else  status = zip_failure;
   OUT(ziposymbol__Print_Object);
   return  status;

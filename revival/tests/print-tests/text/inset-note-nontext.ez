@@ -1,0 +1,28 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+A note whose child is a table\begindata{note,9204}
+200 100 1 
+\title{Table}
+\begindata{table,9300}
+\cols 90 60
+-	-	
+| Item	| Qty	| 
+| Apples	| 12	| 
+-	-	
+\enddata{table,9300}
+\enddata{note,9204}
+\view{noteview,9204,9208,0,0} follows.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

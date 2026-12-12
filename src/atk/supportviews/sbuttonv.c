@@ -44,6 +44,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <owatch.ih>
 #include <cursor.ih>
 #include <view.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
 
 #include "sbutton.ih"
 #include "sbuttonv.eh"
@@ -193,12 +196,13 @@ static void MyOldSetShade(struct view *self, struct sbutton_prefs *prefs, double
 }
 
 
-static void MyNewComputeColor(struct view *self, struct sbutton_prefs *prefs, double *foreground, double *background, int color, double *result)
+/* The new shadow colors, for a monochrome display or not; printing asks
+   for color. */
+static void NewComputeColor(boolean mono, double *foreground, double *background, int color, double *result)
 {
     long br, bg, bb;
     long rr=0, rg=0, rb=0;
-    boolean mono=(view_DisplayClass(self)&graphic_Monochrome)?TRUE:FALSE;
-    
+
     br=(long)(background[0]*65535.0);
     bg=(long)(background[1]*65535.0);
     bb=(long)(background[2]*65535.0);
@@ -243,6 +247,12 @@ static void MyNewComputeColor(struct view *self, struct sbutton_prefs *prefs, do
 	    break;
     }
 }
+
+static void MyNewComputeColor(struct view *self, struct sbutton_prefs *prefs, double *foreground, double *background, int color, double *result)
+{
+    NewComputeColor((view_DisplayClass(self)&graphic_Monochrome)?TRUE:FALSE, foreground, background, color, result);
+}
+
 static void MyNewSetShade(struct view *self, struct sbutton_prefs *prefs, double *foreground, double *background, int color)
 {
     double pct;
@@ -772,6 +782,43 @@ static void EnsureInfo(struct sbuttonv *self)
 #define MAXWIDTH(col, max, left) ((col)<(left)?max+1:max)
 #define MAXHEIGHT(row, max, left) ((row)<(left)?max+1:max)
 
+/* The rectangle of every button in the box vr, into info[i].rect: rows and
+   columns from the top left, the last button first; a short last row
+   shares out the whole width.  Gives the column width, the width in the
+   last row, and the row height. */
+static void LayoutButtons(struct sbuttonv *self, struct sbutton *b, struct rectangle *vr, struct sbuttonv_info *info, int *pmaxwidth, int *pspecialwidth, int *pmaxheight)
+{
+    int count=b->count;
+    int maxwidth=(rectangle_Width(vr) - 2*self->hborder + self->hspacing)/b->cols;
+    int maxheight=(rectangle_Height(vr) - 2*self->vborder + self->vspacing)/b->rows;
+    int x=rectangle_Left(vr) + self->hborder, y=rectangle_Top(vr) + self->vborder;
+    int vleftovers=(rectangle_Height(vr)  - 2*self->vborder + self->vspacing) % b->rows;
+    int hleftovers=(rectangle_Width(vr) - 2*self->hborder + self->hspacing) % b->cols;
+    int col=0;
+    int row=0;
+
+    *pmaxwidth=*pspecialwidth=maxwidth;
+    *pmaxheight=maxheight;
+    while(--count>=0) {
+	rectangle_SetRectSize( &info[count].rect, x, y, MAXWIDTH(col, maxwidth, hleftovers) - self->hspacing, MAXHEIGHT(row, maxheight, vleftovers) - self->vspacing);
+	x+=MAXWIDTH(col, maxwidth, hleftovers);
+	col++;
+	if(x + MAXWIDTH(col, maxwidth-1, hleftovers) + self->hborder - self->hspacing> rectangle_Right(vr)) {
+	    col=0;
+	    x=rectangle_Left(vr) + self->hborder;
+	    if(count>0 && count<b->cols) {
+		/* a short last row shares out the same width the full rows
+		   do; its leftover pixels are of that width, not of the whole
+		   box (which could push its last button off the bottom) */
+		*pspecialwidth = maxwidth = (rectangle_Width(vr) - 2*self->hborder + self->hspacing)/count;
+		hleftovers=(rectangle_Width(vr) - 2*self->hborder + self->hspacing)%count;
+	    }
+	    y+=MAXHEIGHT(row, maxheight, vleftovers);
+	    row++;
+	}
+    }
+}
+
 void sbuttonv__FullUpdate(struct sbuttonv *self, enum view_UpdateType type, long left, long top, long width, long height)
 {
 /*
@@ -806,45 +853,21 @@ void sbuttonv__FullUpdate(struct sbuttonv *self, enum view_UpdateType type, long
 
 
   if (b) {
-      int count=b->count;
-      int maxwidth=(rectangle_Width(&vr) - 2*self->hborder + self->hspacing)/b->cols;
-      int maxheight=(rectangle_Height(&vr) - 2*self->vborder + self->vspacing)/b->rows;
-      int x=rectangle_Left(&vr) + self->hborder, y=rectangle_Top(&vr) + self->vborder;
-      int vleftovers=(rectangle_Height(&vr)  - 2*self->vborder + self->vspacing) % b->rows;
-      int hleftovers=(rectangle_Width(&vr) - 2*self->hborder + self->hspacing) % b->cols;
-      int col=0;
-      int row=0;
+      int count;
+      int maxwidth, specialwidth, maxheight;
       struct sbuttonv_view_info v;
-      
-      self->maxwidth=self->specialwidth=maxwidth;
-      self->maxheight=maxheight;
 
-       
       if(redraw) sbuttonv_SaveViewState((struct view *)self, &v);
       EnsureInfo(self);
-      
-      while(--count>=0) {
-	  rectangle_SetRectSize( &self->info[count].rect, x, y, MAXWIDTH(col, maxwidth, hleftovers) - self->hspacing, MAXHEIGHT(row, maxheight, vleftovers) - self->vspacing);
-	  if(redraw) {
+
+      LayoutButtons(self, b, &vr, self->info, &maxwidth, &specialwidth, &maxheight);
+      self->maxwidth=maxwidth;
+      self->specialwidth=specialwidth;
+      self->maxheight=maxheight;
+      if(redraw) {
+	  for(count=b->count-1;count>=0;count--) {
 	      self->info[count].drawflag=0;
 	      sbuttonv_DrawButton((struct view *)self, &BUTTONS(self)[count], &self->info[count].rect);
-	  }
-	  x+=MAXWIDTH(col, maxwidth, hleftovers);
-	  col++;
-	  if(x + MAXWIDTH(col, maxwidth-1, hleftovers) + self->hborder - self->hspacing> rectangle_Right(&vr)) {
-	      col=0;
-	      x=rectangle_Left(&vr) + self->hborder;
-	      if(count>0 && count<b->cols) {
-		  self->specialwidth = maxwidth = (rectangle_Width(&vr) - 2*self->hborder + self->hspacing)/count;
-		  /* the pixels left over when the short row's width is
-		     shared among its count buttons (one more each for the
-		     first few), as the full rows share theirs among the
-		     columns; the remainder of the whole box width could
-		     push the last button off the bottom */
-		  hleftovers=(rectangle_Width(&vr) - 2*self->hborder + self->hspacing)%count;
-	      }
-	      y+=MAXHEIGHT(row, maxheight, vleftovers);
-	      row++;
 	  }
       }
       if(redraw) sbuttonv_RestoreViewState((struct view *)self, &v);
@@ -1473,4 +1496,494 @@ void sbuttonv__Print(struct sbuttonv *self, FILE *file, char *processor, char *f
 		/* if (topLevel)
 			texttroff_EndDoc(file); */
 	}
+}
+
+
+/* ---- printing through a printdev (no window needed) ----
+   The buttons are drawn as FullUpdate draws them, one point to a pixel,
+   from the top left of the view's box: the size DesiredSize asks for, the
+   same layout (LayoutButtons), and each button as DrawButton and, when it
+   is lit, HighlightButton draw it, in its own style, colors and font.  The
+   sizes come from the printer font's metrics instead of the screen font's.
+   A label is centred to the half point; a one-letter label is centred on
+   its capital height, as the screen centres the letter's own ink.  An
+   inverted area (a lit plain or simple-box button, the frame of a lit
+   boxed one) takes the colors the screen's plane-masked invert gives.
+   Too wide a view is scaled down to fit, never up. */
+
+struct sblabel {
+    struct printfont *pf;
+    double size;
+    char *text;
+    long len;
+    double sw;		/* exact width of the label */
+    long lw, lh;	/* the label's size as the screen measures it */
+    long asc, desc;	/* ascent and descent of the font */
+    long cap;		/* capital height, for a one-letter label */
+};
+
+static long SbCeil(double v)
+{
+    long n = (long) v;
+
+    if ((double) n < v) n++;
+    return n;
+}
+
+static void SbLabelMetrics(struct sbutton_info *si, struct sblabel *m)
+{
+    struct fontdesc *fd = sbutton_GetFont(si->prefs);
+    char *family = FONT;
+    long style = FONTTYPE, pfstyle = 0;
+
+    m->size = (double) FONTSIZE;
+    if (fd != NULL) {
+	if (fontdesc_GetFontFamily(fd) != NULL) family = fontdesc_GetFontFamily(fd);
+	style = fontdesc_GetFontStyle(fd);
+	if (fontdesc_GetFontSize(fd) > 0) m->size = (double) fontdesc_GetFontSize(fd);
+    }
+    if (style & fontdesc_Bold) pfstyle |= printfont_BOLD;
+    if (style & fontdesc_Italic) pfstyle |= printfont_ITALIC;
+    m->pf = printfont_Lookup(family, pfstyle);
+    m->text = si->label ? si->label : NO_MSG;
+    m->len = strlen(m->text);
+    m->sw = 0.0;
+    m->lw = m->lh = 1;
+    m->asc = m->desc = m->cap = 0;
+    if (m->pf == NULL) return;
+    m->sw = printfont_StringWidth(m->pf, m->text, m->len, m->size);
+    m->asc = SbCeil(printfont_Ascent(m->pf, m->size));
+    m->desc = SbCeil(printfont_Descent(m->pf, m->size));
+    m->cap = SbCeil(m->pf->capheight * m->size / 1000.0);
+    if (m->len == 1) {
+	m->lw = SbCeil(m->sw) + 4;
+	m->lh = m->cap + 4;
+    } else {
+	m->lw = SbCeil(m->sw);
+	m->lh = m->asc + m->desc;
+    }
+}
+
+/* DesiredSize's size for one button */
+static void SbButtonSize(struct sbutton_info *si, struct sblabel *m, long *w, long *h)
+{
+    int bdepth;
+
+    switch (DEFAULTSTYLE(sbutton_GetStyle(si->prefs))) {
+	case sbutton_MOTIF:
+	    bdepth = (si->prefs->bdepth > 0 ? si->prefs->bdepth : MOTIFBUTTONDEPTH);
+	    *w = m->lw + 2*TEXTPAD + 2*bdepth;
+	    *h = m->lh + 2*TEXTPAD + 2*bdepth;
+	    break;
+	case sbutton_BOXEDRECT:
+	case sbutton_THREEDEE:
+	    bdepth = (si->prefs->bdepth > 0 ? si->prefs->bdepth : BUTTONDEPTH);
+	    *w = m->lw + 2*TEXTPAD + 2*bdepth;
+	    *h = m->lh + 2*TEXTPAD + 2*bdepth;
+	    break;
+	default:	/* plain, simple box */
+	    *w = m->lw + 2*TEXTPAD + 2*EXTRATEXTPAD;
+	    *h = m->lh + 2*TEXTPAD;
+	    break;
+    }
+}
+
+/* The size the screen asks for: the widest and tallest button in every
+   place of the grid, with the borders and spacing between. */
+static void SbNaturalSize(struct sbuttonv *self, struct sbutton *b, long *pw, long *ph)
+{
+    long maxwidth = 0, maxheight = 0, w, h;
+    int i;
+    struct sblabel m;
+
+    for (i = b->count - 1; i >= 0; i--) {
+	SbLabelMetrics(&BUTTONS(self)[i], &m);
+	SbButtonSize(&BUTTONS(self)[i], &m, &w, &h);
+	if (w > maxwidth) maxwidth = w;
+	if (h > maxheight) maxheight = h;
+    }
+    *ph = (maxheight + self->vspacing) * b->rows + 2*self->vborder - self->vspacing;
+    *pw = (maxwidth + self->hspacing) * b->cols + 2*self->hborder - self->hspacing;
+    if (*pw < 1) *pw = 1;
+    if (*ph < 1) *ph = 1;
+}
+
+/* A named color, as the screen allocates it: an unknown name is white as
+   a background, black as anything else. */
+static void SbNamedColor(char *name, boolean back, double *rgb)
+{
+    if (!print_LookUpColor(name, &rgb[0], &rgb[1], &rgb[2]))
+	rgb[0] = rgb[1] = rgb[2] = back ? 1.0 : 0.0;
+}
+
+/* InitFGBG for print: the button's foreground and background. */
+static void SbFGBG(struct sbutton_prefs *prefs, double *fg, double *bg, double *pixfg, double *pixbg)
+{
+    char *bgcolor = sbutton_GetBackground(prefs);
+    char *fgcolor = sbutton_GetForeground(prefs);
+    char *deffg, *defbg;
+    int i;
+
+    graphic_GetDefaultColors(&deffg, &defbg);
+    if (bgcolor == NULL) bgcolor = defbg ? defbg : "white";
+    if (fgcolor == NULL) fgcolor = deffg ? deffg : "black";
+    SbNamedColor(bgcolor, TRUE, bg);
+    SbNamedColor(fgcolor, FALSE, fg);
+    for (i = 0; i < 3; i++) {
+	pixfg[i] = fg[i];
+	pixbg[i] = bg[i];
+    }
+    if (sbutton_GetBackground(prefs) == NULL && DEFAULTSTYLE(prefs->style) == sbutton_MOTIF && newcolors) {
+	if (bg[0] == 0.0 && bg[1] == 0.0 && bg[2] == 0.0)
+	    bg[0] = bg[1] = bg[2] = 0.40;
+	else if (bg[0] == 1.0 && bg[1] == 1.0 && bg[2] == 1.0)
+	    bg[0] = bg[1] = bg[2] = 0.80;
+    }
+}
+
+struct sbcolors {
+    double fg[3], bg[3];	/* the button's colors, after InitFGBG */
+    double pixfg[3], pixbg[3];	/* the view's own, whose difference an invert flips */
+};
+
+/* MySetShade for print; invert gives the color an invert leaves there. */
+static void SbShade(struct printdev *d, struct sbutton_prefs *prefs, struct sbcolors *c, int color, boolean invert)
+{
+    double rgb[3];
+
+    if (prefs->colors[color])
+	SbNamedColor(prefs->colors[color], FALSE, rgb);
+    else if (newcolors && DEFAULTSTYLE(prefs->style) == sbutton_MOTIF)
+	NewComputeColor(FALSE, c->fg, c->bg, color, rgb);
+    else
+	MyOldComputeColor(NULL, prefs, c->fg, c->bg, color, rgb);
+    if (invert) {
+	/* the invert flips the bits in which the view's foreground and
+	   background pixels differ */
+	int i;
+
+	for (i = 0; i < 3; i++) {
+	    long v = (long) (rgb[i] * 255.0 + 0.5);
+	    long mask = ((long) (c->pixfg[i] * 255.0 + 0.5)) ^ ((long) (c->pixbg[i] * 255.0 + 0.5));
+
+	    rgb[i] = (double) (v ^ mask) / 255.0;
+	}
+    }
+    printdev_SetRGB(d, rgb[0], rgb[1], rgb[2]);
+}
+
+/* A rectangle given from the top left, in a box H tall. */
+static void SbRect(struct printdev *d, long H, double x, double y, double w, double h)
+{
+    printdev_Rect(d, x, (double) H - y - h, w, h);
+}
+
+/* The label at (x, y), as DrawText places it: centred both ways, or (left)
+   from x and centred up and down. */
+static void SbText(struct printdev *d, long H, struct sblabel *m, long x, long y, boolean left)
+{
+    double px, base;
+
+    if (!left && m->len == 1) {
+	px = (double) x - m->sw / 2.0;
+	base = (double) y + (double) m->cap / 2.0;
+    } else {
+	px = left ? (double) x : (double) x - m->sw / 2.0;
+	base = (double) (y + m->asc - ((m->asc + m->desc) >> 1));
+    }
+    printdev_ShowText(d, px, (double) H - base, m->text, m->len);
+}
+
+/* DrawLabel for print */
+static void SbLabel(struct printdev *d, long H, struct sbutton_prefs *prefs, struct sbcolors *c, struct sblabel *m, boolean lit, boolean invert, long x, long y, boolean left)
+{
+    int slb = sbutton_LABELBG, slf = sbutton_LABELFG;
+
+    if (*m->text == '\0') return;
+    switch (DEFAULTSTYLE(sbutton_GetStyle(prefs))) {
+	case sbutton_THREEDEE:
+	    if (lit) {
+		slb = sbutton_LABELFG;
+		slf = sbutton_LABELBG;
+	    }
+	    /* FALLTHROUGH */
+	case sbutton_MOTIF:
+	    SbShade(d, prefs, c, slb, invert);
+	    SbText(d, H, m, x + 1, y, left);
+	    SbText(d, H, m, x, y + 1, left);
+	    SbText(d, H, m, x + 1, y + 1, left);
+	    SbShade(d, prefs, c, slf, invert);
+	    SbText(d, H, m, x, y, left);
+	    break;
+	default:
+	    SbShade(d, prefs, c, sbutton_LABELFG, invert);
+	    SbText(d, H, m, x, y, left);
+	    break;
+    }
+}
+
+/* Where DrawButton puts the label of a button in r: (tx, ty) and whether
+   it starts at tx rather than being centred on it. */
+static void SbLabelPlace(struct sbutton_info *si, struct sblabel *m, struct rectangle *r, long *tx, long *ty, boolean *left)
+{
+    int style = DEFAULTSTYLE(sbutton_GetStyle(si->prefs));
+    long l = r->left, t = r->top, w = r->width, h = r->height, bd;
+
+    *left = FALSE;
+    switch (style) {
+	case sbutton_BOXEDRECT:
+	    bd = (si->prefs->bdepth > 0 ? si->prefs->bdepth : BUTTONDEPTH);
+	    l += bd;
+	    t += bd;
+	    w -= 2*bd + 1;
+	    h -= 2*bd + 1;
+	    if (m->lw > w) {
+		*tx = TEXTPAD + l;
+		*left = TRUE;
+	    } else *tx = TEXTPAD + l + ((w - 1) / 2);
+	    *ty = TEXTPAD + t + ((h - 1) / 2);
+	    return;
+	case sbutton_MOTIF:
+	case sbutton_THREEDEE:
+	    bd = (si->prefs->bdepth > 0 ? si->prefs->bdepth : (style == sbutton_MOTIF ? MOTIFBUTTONDEPTH : BUTTONDEPTH));
+	    l += bd;
+	    t += bd;
+	    w -= 2*bd;
+	    h -= 2*bd;
+	    break;
+	default:
+	    break;
+    }
+    if (m->lw > w) {
+	*tx = l + TEXTPAD;
+	*left = TRUE;
+    } else *tx = l + ((w - 1) / 2);
+    *ty = t + ((h - 1) / 2);
+}
+
+/* DrawButton, then HighlightButton when the button is lit, for print; the
+   button's rectangle r is given from the top left of a box H tall. */
+static void SbDrawButton(struct printdev *d, long H, struct sbutton_info *si, struct rectangle *r)
+{
+    struct sbutton_prefs *prefs = si->prefs;
+    int style = DEFAULTSTYLE(sbutton_GetStyle(prefs));
+    struct sblabel m;
+    struct sbcolors c;
+    long tx, ty, bd;
+    long l = r->left, t = r->top, w = r->width, h = r->height;
+    boolean left, inv;
+
+    SbLabelMetrics(si, &m);
+    if (m.pf == NULL) return;
+    SbFGBG(prefs, c.fg, c.bg, c.pixfg, c.pixbg);
+    printdev_SetFont(d, m.pf, m.size);
+    /* a lit plain or simple-box button is inverted all over */
+    inv = si->lit && (style == sbutton_PLAIN || style == sbutton_PLAINBOX);
+    SbLabelPlace(si, &m, r, &tx, &ty, &left);
+
+    if (style != sbutton_THREEDEE && style != sbutton_MOTIF) {
+	/* the face is erased to the top color first */
+	SbShade(d, prefs, &c, sbutton_TOP, inv);
+	SbRect(d, H, (double) l, (double) t, (double) w, (double) h);
+	printdev_Fill(d);
+    }
+    switch (style) {
+	case sbutton_BOXEDRECT:
+	    bd = (prefs->bdepth > 0 ? prefs->bdepth : BUTTONDEPTH);
+	    SbShade(d, prefs, &c, sbutton_FOREGROUND, FALSE);
+	    SbRect(d, H, l + 0.5, t + 0.5, (double) (w - 1), (double) (h - 1));
+	    printdev_Stroke(d);
+	    SbRect(d, H, l + bd + 0.5, t + bd + 0.5, (double) (w - 2*bd - 1), (double) (h - 2*bd - 1));
+	    printdev_Stroke(d);
+	    break;
+
+	case sbutton_MOTIF:
+	case sbutton_THREEDEE: {
+	    int ts = sbutton_TOPSHADOW, bs = sbutton_BOTTOMSHADOW;
+	    long x2, y2, w2, h2;
+
+	    bd = (prefs->bdepth > 0 ? prefs->bdepth : (style == sbutton_MOTIF ? MOTIFBUTTONDEPTH : BUTTONDEPTH));
+	    x2 = l + bd;
+	    y2 = t + bd;
+	    w2 = w - 2*bd;
+	    h2 = h - 2*bd;
+	    if (si->lit && style == sbutton_MOTIF) {
+		/* pressed in: the shadows change places */
+		ts = sbutton_BOTTOMSHADOW;
+		bs = sbutton_TOPSHADOW;
+	    }
+	    SbShade(d, prefs, &c, ts, FALSE);	/* left bar */
+	    SbRect(d, H, (double) l, (double) t, (double) bd, (double) h);
+	    printdev_Fill(d);
+	    SbShade(d, prefs, &c, bs, FALSE);	/* right bar */
+	    SbRect(d, H, (double) (l + w - bd), (double) t, (double) bd, (double) h);
+	    printdev_Fill(d);
+	    /* lower trapezoid */
+	    printdev_MoveTo(d, (double) x2, (double) (H - (y2 + h2)));
+	    printdev_LineTo(d, (double) (x2 + w2), (double) (H - (y2 + h2)));
+	    printdev_LineTo(d, (double) (l + w), (double) (H - (t + h)));
+	    printdev_LineTo(d, (double) l, (double) (H - (t + h)));
+	    printdev_ClosePath(d);
+	    printdev_Fill(d);
+	    SbShade(d, prefs, &c, ts, FALSE);	/* upper trapezoid */
+	    printdev_MoveTo(d, (double) l, (double) (H - t));
+	    printdev_LineTo(d, (double) (l + w), (double) (H - t));
+	    printdev_LineTo(d, (double) (x2 + w2), (double) (H - y2));
+	    printdev_LineTo(d, (double) x2, (double) (H - y2));
+	    printdev_ClosePath(d);
+	    printdev_Fill(d);
+	    SbShade(d, prefs, &c, sbutton_TOP, FALSE);	/* the middle box */
+	    SbRect(d, H, (double) x2, (double) y2, (double) w2, (double) h2);
+	    printdev_Fill(d);
+	    break;
+	}
+
+	case sbutton_PLAINBOX:
+	    SbShade(d, prefs, &c, sbutton_FOREGROUND, inv);
+	    SbRect(d, H, l + 0.5, t + 0.5, (double) (w - 1), (double) (h - 1));
+	    printdev_Stroke(d);
+	    break;
+
+	default:	/* plain */
+	    break;
+    }
+    SbLabel(d, H, prefs, &c, &m, FALSE, inv, tx, ty, left);
+
+    if (!si->lit) return;
+    if (style == sbutton_BOXEDRECT) {
+	/* the frame between the outer edge and the inner rectangle is
+	   inverted: its face and the outer line */
+	bd = (prefs->bdepth > 0 ? prefs->bdepth : BUTTONDEPTH);
+	SbShade(d, prefs, &c, sbutton_TOP, TRUE);
+	SbRect(d, H, (double) l, (double) t, (double) w, (double) bd);
+	printdev_Fill(d);
+	SbRect(d, H, (double) l, (double) (t + h - bd), (double) w, (double) bd);
+	printdev_Fill(d);
+	SbRect(d, H, (double) l, (double) (t + bd), (double) bd, (double) (h - 2*bd));
+	printdev_Fill(d);
+	SbRect(d, H, (double) (l + w - bd), (double) (t + bd), (double) bd, (double) (h - 2*bd));
+	printdev_Fill(d);
+	SbShade(d, prefs, &c, sbutton_FOREGROUND, TRUE);
+	SbRect(d, H, l + 0.5, t + 0.5, (double) (w - 1), (double) (h - 1));
+	printdev_Stroke(d);
+    } else if (style == sbutton_THREEDEE) {
+	/* the label again, in its lit colors, centred on the whole button */
+	SbLabel(d, H, prefs, &c, &m, TRUE, FALSE, l + ((w - 1) / 2), t + ((h - 1) / 2), FALSE);
+    }
+}
+
+/* The scale that fits the natural size into w by h: never more than 1. */
+static double SbScale(long W, long H, long w, long h)
+{
+    double s = 1.0;
+
+    if (w > 0 && W > w) s = (double) w / (double) W;
+    if (h > 0 && (double) H * s > (double) h) s = (double) h / (double) H;
+    return s;
+}
+
+void *sbuttonv__GetDevPrintInterface(struct sbuttonv *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void sbuttonv__DesiredPrintSize(struct sbuttonv *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct sbutton *b = sbuttonv_ButtonData(self);
+    long W, H;
+
+    if (b == NULL || b->count <= 0) {
+	*dw = *dh = 1;
+	return;
+    }
+    SbNaturalSize(self, b, &W, &H);
+    *dw = W;
+    *dh = H;
+    if (width > 0 && W > width) {
+	/* too wide for the column: scaled down to it */
+	*dw = width;
+	*dh = SbCeil((double) H * (double) width / (double) W);
+    }
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+/* The text baseline is the baseline of the first button's label. */
+void sbuttonv__GetPrintOrigin(struct sbuttonv *self, long w, long h, long *x, long *y)
+{
+    struct sbutton *b = sbuttonv_ButtonData(self);
+    struct sbuttonv_info *info;
+    struct rectangle vr;
+    struct sblabel m;
+    long W, H, tx, ty;
+    int mw, sw, mh;
+    boolean left;
+    double base;
+
+    *x = 0;
+    *y = 0;
+    if (b == NULL || b->count <= 0) return;
+    SbNaturalSize(self, b, &W, &H);
+    info = (struct sbuttonv_info *) malloc(b->count * sizeof(struct sbuttonv_info));
+    if (info == NULL) return;
+    rectangle_SetRectSize(&vr, 0, 0, W, H);
+    LayoutButtons(self, b, &vr, info, &mw, &sw, &mh);
+    SbLabelMetrics(&BUTTONS(self)[b->count - 1], &m);
+    SbLabelPlace(&BUTTONS(self)[b->count - 1], &m, &info[b->count - 1].rect, &tx, &ty, &left);
+    free(info);
+    if (!left && m.len == 1)
+	base = (double) ty + (double) m.cap / 2.0;
+    else
+	base = (double) (ty + m.asc - ((m.asc + m.desc) >> 1));
+    *y = (long) (base * SbScale(W, H, w, h) + 0.5);
+}
+
+void sbuttonv__PrintDevRect(struct sbuttonv *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct sbutton *b = sbuttonv_ButtonData(self);
+    struct sbuttonv_info *info;
+    struct rectangle vr;
+    long W, H;
+    int mw, sw, mh, i;
+    double s;
+
+    if (b == NULL || b->count <= 0 || logw <= 0 || logh <= 0) return;
+    SbNaturalSize(self, b, &W, &H);
+    info = (struct sbuttonv_info *) malloc(b->count * sizeof(struct sbuttonv_info));
+    if (info == NULL) return;
+    rectangle_SetRectSize(&vr, 0, 0, W, H);
+    LayoutButtons(self, b, &vr, info, &mw, &sw, &mh);
+    s = SbScale(W, H, logw, logh);
+
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) logw, (double) logh);
+    printdev_Translate(d, 0.0, (double) logh - (double) H * s);
+    if (s != 1.0) printdev_Scale(d, s, s);
+    printdev_SetLineWidth(d, 1.0);
+    for (i = b->count - 1; i >= 0; i--)
+	SbDrawButton(d, H, &BUTTONS(self)[i], &info[i].rect);
+    printdev_Restore(d);
+    free(info);
+}
+
+/* A document that is only buttons: one page, the buttons at the top left
+   of the margin box. */
+void sbuttonv__PrintDevDoc(struct sbuttonv *self, struct printdev *d, long pagew, long pageh)
+{
+    long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long w, h;
+
+    if (areaw <= 0 || areah <= 0) return;
+    sbuttonv_DesiredPrintSize(self, areaw, areah, view_NoSet, &w, &h);
+    if (h > areah) h = areah;
+    if (!print_NewPage(print_UsualPageNumbering)) return;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+    printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - (double) h);
+    sbuttonv_PrintDevRect(self, d, w, h, NULL);
+    printdev_Restore(d);
 }

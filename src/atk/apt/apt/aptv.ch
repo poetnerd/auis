@@ -168,6 +168,7 @@ methods:
   PrintFilledRoundBox( long left, long top, long width, long height, long mode, long shade );
   PrintLine( long x1, long y1, long x2, long y2 );
   PrintCircle( long x1, long y1, long radius );
+  PrintOval( long left, long top, long width, long height, long filled );
   PrintSlice( long x1, long y1, long radius, long start_angle, long end_angle,
 	       long shade_numerator, long shade_denominator, long mode  );
   PrintMoveTo( long x, long y );
@@ -185,6 +186,9 @@ methods:
   SetPrintFont( char *font_name );
   ResetPrintFont( );
   PrintString( long x1, long y1, char *string, long mode );
+  PrintDevFit( struct printdev *d, long logw, long logh, long pixel_width, long pixel_height, void (*printer)() );
+  PrintDevEnclosedSize( long body_width, long body_height, long *outer_width, long *outer_height );
+  PrintDevFitBody( struct printdev *d, long logw, long logh, long body_width, long body_height, void (*printer)() );
 
   SetHelpString( char *string );
   SetHelpFileName( char *file_name);

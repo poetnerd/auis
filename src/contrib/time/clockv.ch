@@ -43,6 +43,10 @@ class clockview[clockv]: view {
   Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
   Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
   PostMenus(struct menulist *ml);
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long width, long height, enum view_DSpass pass, long *dw, long *dh);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+  PrintDevDoc(struct printdev *d, long pagew, long pageh);
  data:
   struct clock_time lastclockface;
   int need_full_update;

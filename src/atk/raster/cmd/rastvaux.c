@@ -51,11 +51,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/rast
 #include <scroll.ih>
 #include <environ.ih>
 #include <rect.h>
+#include <math.h>
 #include <txttroff.ih>
 #include <rastimg.ih>
 #include <raster.ih>
 #include <rastoolv.ih>
 #include <heximage.ih>
+#include <printdev.ih>
+#include <print.ih>
 #include <dispbox.h>
 static int RedrawRaster(struct rasterview *self, enum view_UpdateType type, long left, long top, long width, long height);
 
@@ -1049,6 +1052,192 @@ void rasterview__Print(struct rasterview *self, FILE *file, char *processor, cha
 	    texttroff_EndDoc(file); }
 
     LEAVE(rasterview__Print);
+}
+
+/* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *\
+ *
+ *	Printing through a printdev
+ *
+ *	The printed region is ViewSelection.  At the default scale the image is
+ *	shrunk to fit (never enlarged); at an explicit scale it is printed at
+ *	exactly that scale and tiled over pages if it does not fit.  Nothing here
+ *	writes a scale back into the raster.
+ *	
+\* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
+
+#define PRINT_MARGIN 36		/* points */
+#define PRINT_NOMINALW (6*72)	/* largest default-scale image as a parent sees it: 6" by 9" */
+#define PRINT_NOMINALH (9*72)
+
+/* Gets the selection's pixel rectangle and its size in points at the
+   raster's own scale.  Returns FALSE if there is nothing to print. */
+static boolean PrintExtent(struct rasterview *self, struct raster **rasp, long *left, long *top, long *width, long *height, double *fullw, double *fullh)
+{
+    struct raster *ras = (struct raster *) rasterview_GetDataObject(self);
+
+    if (ras == NULL || raster_GetPix(ras) == NULL)
+	return FALSE;
+    rectangle_GetRectSize(&self->ViewSelection, left, top, width, height);
+    if (*width <= 0 || *height <= 0)
+	return FALSE;
+    *rasp = ras;
+    *fullw = (double) *width * (double) ras->xScale / (double) raster_UNITSCALE;
+    *fullh = (double) *height * (double) ras->yScale / (double) raster_UNITSCALE;
+    return TRUE;
+}
+
+static boolean IsDefaultScale(struct raster *ras)
+{
+    return ras->xScale == raster_UNITSCALE / 2 && ras->yScale == raster_UNITSCALE / 2;
+}
+
+/* Proportional shrink factor (at most 1) that fits a w by h image in aw by ah. */
+static double FitFactor(double w, double h, double aw, double ah)
+{
+    double f = 1.0;
+
+    if (w > aw && w > 0.0)
+	f = aw / w;
+    if (h * f > ah && h > 0.0)
+	f = ah / h;
+    return f;
+}
+
+void *rasterview__GetDevPrintInterface(struct rasterview *self, char *type)
+{
+    if (strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void rasterview__DesiredPrintSize(struct rasterview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct raster *ras;
+    long left, top, w, h;
+    double fw, fh;
+
+    if (!PrintExtent(self, &ras, &left, &top, &w, &h, &fw, &fh)) {
+	*dw = 0;
+	*dh = 0;
+	return;
+    }
+    if (IsDefaultScale(ras)) {
+	double f = FitFactor(fw, fh, (double) PRINT_NOMINALW, (double) PRINT_NOMINALH);
+
+	fw *= f;
+	fh *= f;
+    }
+    *dw = (long) (fw + 0.5);
+    *dh = (long) (fh + 0.5);
+}
+
+void rasterview__PrintDevRect(struct rasterview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct raster *ras;
+    struct rasterimage *pix;
+    long left, top, width, height, vleft, vtop, vright, vbottom, vw, vh, row, x;
+    double fw, fh, xd, yd;
+    long rowbytes;
+    unsigned char *rowbuf, *gray;
+    unsigned char black, white;
+
+    if (!PrintExtent(self, &ras, &left, &top, &width, &height, &fw, &fh))
+	return;
+    if (logw <= 0 || logh <= 0)
+	return;
+    pix = raster_GetPix(ras);
+    /* The parent's rectangle is the image: points per raster pixel follow from it. */
+    xd = (double) logw / (double) width;
+    yd = (double) logh / (double) height;
+
+    vleft = left;
+    vright = left + width;
+    vtop = top;
+    vbottom = top + height;
+    if (visrect != NULL) {
+	double vtopy = (double) visrect->top;
+	double vboty = vtopy - (double) visrect->height;
+
+	vleft = left + (long) floor((double) visrect->left / xd);
+	vright = left + (long) ceil((double) (visrect->left + visrect->width) / xd);
+	vtop = top + (long) floor(((double) logh - vtopy) / yd);
+	vbottom = top + (long) ceil(((double) logh - vboty) / yd);
+	if (vleft < left) vleft = left;
+	if (vtop < top) vtop = top;
+	if (vright > left + width) vright = left + width;
+	if (vbottom > top + height) vbottom = top + height;
+    }
+    vw = vright - vleft;
+    vh = vbottom - vtop;
+    if (vw <= 0 || vh <= 0)
+	return;
+
+    rowbytes = (vw + 7) / 8;
+    rowbuf = (unsigned char *) malloc((size_t) rowbytes + 16);
+    gray = (unsigned char *) malloc((size_t) vw * (size_t) vh);
+    if (rowbuf == NULL || gray == NULL) {
+	free(rowbuf);
+	free(gray);
+	return;
+    }
+    /* A set bit is black unless the raster is inverted. */
+    black = (ras->options & raster_INVERT) ? 255 : 0;
+    white = 255 - black;
+    for (row = vtop; row < vbottom; row++) {
+	unsigned char *out = gray + (size_t) (row - vtop) * (size_t) vw;
+
+	rasterimage_GetRow(pix, vleft, row, vw, (short *) rowbuf);
+	for (x = 0; x < vw; x++)
+	    out[x] = ((rowbuf[x >> 3] >> (7 - (x & 7))) & 1) ? black : white;
+    }
+    printdev_Image(d, (double) (vleft - left) * xd,
+		   (double) logh - (double) (vbottom - top) * yd,
+		   (double) vw * xd, (double) vh * yd,
+		   vw, vh, 1, gray);
+    free(rowbuf);
+    free(gray);
+}
+
+void rasterview__PrintDevDoc(struct rasterview *self, struct printdev *d, long pagew, long pageh)
+{
+    struct raster *ras;
+    long left, top, width, height;
+    long marginw = (pagew >= 4 * PRINT_MARGIN) ? PRINT_MARGIN : 0;
+    long marginh = (pageh >= 4 * PRINT_MARGIN) ? PRINT_MARGIN : 0;
+    long areaw = pagew - 2 * marginw;
+    long areah = pageh - 2 * marginh;
+    long wpts, hpts, posx, posy;
+    double fw, fh;
+    struct rectangle vis;
+
+    if (!PrintExtent(self, &ras, &left, &top, &width, &height, &fw, &fh))
+	return;
+    if (IsDefaultScale(ras)) {
+	double f = FitFactor(fw, fh, (double) areaw, (double) areah);
+
+	fw *= f;
+	fh *= f;
+    }
+    wpts = (long) (fw + 0.5);
+    hpts = (long) (fh + 0.5);
+    if (wpts < 1) wpts = 1;
+    if (hpts < 1) hpts = 1;
+
+    /* posx, posy: upper-left corner of this page's piece, from the image's upper left */
+    for (posy = 0; posy < hpts; posy += areah)
+	for (posx = 0; posx < wpts; posx += areaw) {
+	    if (!print_NewPage(print_UsualPageNumbering))
+		return;
+	    vis.left = posx;
+	    vis.top = hpts - posy;
+	    vis.width = areaw;
+	    vis.height = areah;
+	    printdev_Save(d);
+	    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+	    printdev_Translate(d, (double) (marginw - posx), (double) (marginh + posy + areah - hpts));
+	    rasterview_PrintDevRect(self, d, wpts, hpts, &vis);
+	    printdev_Restore(d);
+	}
 }
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - *\

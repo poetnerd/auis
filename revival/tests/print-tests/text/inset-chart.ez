@@ -1,0 +1,123 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the charts.
+
+A histogram of monthly sales \begindata{chart, 9510}
+TopTitle Swimsuits R Us:  Monthly Sales, 1989
+TopTitleFontName AndySans16b
+BottomLegendFontName Andy8
+ChartType Histogram
+Item Name(Jan.);Type(Integer);Value(550);Position(1);
+Item Name(Feb.);Type(Integer);Value(591);Position(2);
+Item Name(Mar.);Type(Integer);Value(673);Position(3);
+Item Name(Apr.);Type(Integer);Value(903);Position(4);
+Item Name(May);Type(Integer);Value(1188);Position(5);
+Item Name(June);Type(Integer);Value(1438);Position(6);
+Item Name(July);Type(Integer);Value(1489);Position(7);
+Item Name(Aug.);Type(Integer);Value(1387);Position(8);
+Item Name(Sept.);Type(Integer);Value(897);Position(9);
+Item Name(Oct.);Type(Integer);Value(647);Position(10);
+Item Name(Nov.);Type(Integer);Value(581);Position(11);
+Item Name(Dec.);Type(Integer);Value(795);Position(12);
+\enddata{chart, 9510}
+\view{chartv,9510,9511,0,0} in the middle of a line.
+
+Positive and negative values:
+
+\begindata{chart, 9520}
+TopTitle Profit and Loss
+BottomLegend Quarterly results
+ChartType Histogram
+Item Name(Q1);Type(Integer);Value(30);Position(1);
+Item Name(Q2);Type(Integer);Value(-20);Position(2);
+Item Name(Q3);Type(Integer);Value(45);Position(3);
+Item Name(Q4);Type(Integer);Value(-5);Position(4);
+Item Name(Q5);Type(Integer);Value(0);Position(5);
+Item Name(Q6);Type(Integer);Value(60);Position(6);
+Item Name(Q7);Type(Integer);Value(-45);Position(7);
+\enddata{chart, 9520}
+\view{chartv,9520,9521,0,0} then more text.
+
+One item \begindata{chart, 9530}
+TopTitle Single
+ChartType Histogram
+Item Name(Only);Type(Integer);Value(42);Position(1);
+\enddata{chart, 9530}
+\view{chartv,9530,9531,0,0} and no items \begindata{chart, 9540}
+TopTitle Empty chart
+ChartType Histogram
+\enddata{chart, 9540}
+\view{chartv,9540,9541,0,0} and all zero \begindata{chart, 9550}
+TopTitle Zero values
+ChartType Histogram
+Item Name(Zed);Type(Integer);Value(0);Position(1);
+Item Name(Zip);Type(Integer);Value(0);Position(2);
+Item Name(Zap);Type(Integer);Value(0);Position(3);
+\enddata{chart, 9550}
+\view{chartv,9550,9551,0,0} together.
+
+Large values widen the scale:
+
+\begindata{chart, 9560}
+TopTitle Big numbers
+ChartType Histogram
+Item Name(Alpha);Type(Integer);Value(123456);Position(1);
+Item Name(Beta);Type(Integer);Value(98765);Position(2);
+Item Name(Gamma);Type(Integer);Value(150000);Position(3);
+Item Name(Delta);Type(Integer);Value(7);Position(4);
+\enddata{chart, 9560}
+\view{chartv,9560,9561,0,0} follows.
+
+Twenty-four items:
+
+\begindata{chart, 9570}
+TopTitle Many items
+ChartType Histogram
+Item Name(M1);Type(Integer);Value(47);Position(1);
+Item Name(M2);Type(Integer);Value(84);Position(2);
+Item Name(M3);Type(Integer);Value(31);Position(3);
+Item Name(M4);Type(Integer);Value(68);Position(4);
+Item Name(M5);Type(Integer);Value(15);Position(5);
+Item Name(M6);Type(Integer);Value(52);Position(6);
+Item Name(M7);Type(Integer);Value(89);Position(7);
+Item Name(M8);Type(Integer);Value(36);Position(8);
+Item Name(M9);Type(Integer);Value(73);Position(9);
+Item Name(M10);Type(Integer);Value(20);Position(10);
+Item Name(M11);Type(Integer);Value(57);Position(11);
+Item Name(M12);Type(Integer);Value(94);Position(12);
+Item Name(M13);Type(Integer);Value(41);Position(13);
+Item Name(M14);Type(Integer);Value(78);Position(14);
+Item Name(M15);Type(Integer);Value(25);Position(15);
+Item Name(M16);Type(Integer);Value(62);Position(16);
+Item Name(M17);Type(Integer);Value(99);Position(17);
+Item Name(M18);Type(Integer);Value(46);Position(18);
+Item Name(M19);Type(Integer);Value(83);Position(19);
+Item Name(M20);Type(Integer);Value(30);Position(20);
+Item Name(M21);Type(Integer);Value(67);Position(21);
+Item Name(M22);Type(Integer);Value(14);Position(22);
+Item Name(M23);Type(Integer);Value(51);Position(23);
+Item Name(M24);Type(Integer);Value(88);Position(24);
+\enddata{chart, 9570}
+\view{chartv,9570,9571,0,0} end of that.
+
+A chart in a table cell:
+
+\begindata{table,9580}
+\cols 80 200 80
+-	-	-	
+| ^Label	| \begindata{chart, 9590}
+TopTitle Cell
+ChartType Histogram
+Item Name(Tea);Type(Integer);Value(3);Position(1);
+Item Name(Milk);Type(Integer);Value(5);Position(2);
+Item Name(Rum);Type(Integer);Value(9);Position(3);
+\enddata{chart, 9590}
+	| 'beside	| 
+-	-	-	
+\enddata{table,9580}
+\view{spread,9580,9581,0,0} and text after the table.
+
+The end of the charts.
+
+\enddata{text,100}

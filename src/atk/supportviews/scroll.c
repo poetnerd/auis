@@ -44,6 +44,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <sbuttonv.ih>
 #include <sbutton.ih>
 #include <region.ih>
+#include <printdev.ih>
+#include <printgr.ih>
 #include <point.h>
 #include <rect.h>
 #include <scroll.eh>
@@ -1863,4 +1865,209 @@ void scroll__UnlinkNotification(struct scroll *self, struct view *unlinkedTree)
 
     updatelist_DeleteTree(self->updatelist, unlinkedTree);
     super_UnlinkNotification(self, unlinkedTree);
+}
+
+/* ---- printing through a printdev -----------------------------------
+   A document's own scroll view prints as a document (PrintDevDoc): its
+   scrollee alone, with no bar. A scroll view printed in a box
+   (PrintDevRect, DesiredPrintSize: one a cel or lset cell shows its child
+   in) prints its bars as the screen draws them, through a printgraphic in
+   place of its drawable: the same layout (compute_inner), border, bar,
+   end buttons and elevator, the elevator showing the part of the scrollee
+   the box shows, from its top. The scrollee gets the rest of the box.
+   The screen state the layout code writes is put back afterwards. */
+
+struct scrollprintsave {
+    struct graphic *drawable;
+    struct scrollstate desired;
+    struct rectangle childrect, fullinterior;
+    struct rectangle interiors[scroll_SIDES], topbutton[scroll_SIDES], botbutton[scroll_SIDES];
+    boolean prefsready;
+};
+
+static void PrintBegin(struct scroll *self, struct printgraphic *pg, struct printdev *d, long w, long h, struct scrollprintsave *s)
+{
+    int i;
+
+    s->drawable = self->header.view.drawable;
+    s->desired = self->desired;
+    s->childrect = self->childrect;
+    s->fullinterior = self->fullinterior;
+    for (i = 0; i < scroll_SIDES; i++) {
+	s->interiors[i] = self->interiors[i];
+	s->topbutton[i] = self->topbutton[i];
+	s->botbutton[i] = self->botbutton[i];
+    }
+    s->prefsready = self->prefsready;
+    printgraphic_SetDevice(pg, d, w, h);
+    self->header.view.drawable = (struct graphic *) pg;
+    if (!self->prefsready)
+	InitPrefs(self);
+}
+
+static void PrintEnd(struct scroll *self, struct scrollprintsave *s)
+{
+    int i;
+
+    self->header.view.drawable = s->drawable;
+    self->desired = s->desired;
+    self->childrect = s->childrect;
+    self->fullinterior = s->fullinterior;
+    for (i = 0; i < scroll_SIDES; i++) {
+	self->interiors[i] = s->interiors[i];
+	self->topbutton[i] = s->topbutton[i];
+	self->botbutton[i] = s->botbutton[i];
+    }
+    /* prefs read through the printgraphic are not the window's */
+    if (!s->prefsready) {
+	sfree(self->prefs);
+	sfree(self->matteprefs);
+	sfree(self->boxprefs);
+	sfree(self->buttonprefs);
+	sfree(self->elevatorprefs);
+	sfree(self->dotprefs);
+	self->prefsready = FALSE;
+    }
+}
+
+#define SCROLL_MEASURE_H 100000	/* a box tall enough to show every bar */
+
+void scroll__PrintDevDoc(struct scroll *self, struct printdev *d, long pagew, long pageh)
+{
+    if (self->scrollee != NULL)
+	view_PrintDevDoc(self->scrollee, d, pagew, pageh);
+}
+
+void scroll__PrintDevRect(struct scroll *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct printgraphic *pg;
+    struct scrollprintsave s;
+    struct rectangle cr, vis;
+    long dw = 0, dh = 0, h;
+    int i;
+
+    if (self->scrollee == NULL || logw < 1 || logh < 1)
+	return;
+    pg = (self->child != NULL) ? printgraphic_New() : NULL;
+    if (pg == NULL) {
+	view_PrintDevRect(self->scrollee, d, logw, logh, visrect);
+	return;
+    }
+    PrintBegin(self, pg, d, logw, logh, &s);
+    compute_inner(self, FALSE);
+    cr = self->childrect;
+    if (!self->prefsready || self->desired.location == 0 || cr.width < 1 || cr.height < 1) {
+	PrintEnd(self, &s);
+	printgraphic_Destroy(pg);
+	view_PrintDevRect(self->scrollee, d, logw, logh, visrect);
+	return;
+    }
+    view_DesiredPrintSize(self->scrollee, cr.width, SCROLL_MEASURE_H, view_WidthSet, &dw, &dh);
+    if (dh < 1)
+	dh = cr.height;
+    h = dh < cr.height ? dh : cr.height;
+    for (i = 0; i < scroll_TYPES; i++) {
+	struct scrollbar *bar = &self->desired.bar[i];
+	long tot = (i == scroll_VERT) ? dh : cr.width;
+	long seen = (i == scroll_VERT) ? h : cr.width;
+
+	bar->total.beg = 0;
+	bar->total.end = tot > 0 ? tot : 1;
+	bar->seen.beg = 0;
+	bar->seen.end = seen;
+	bar->dot.beg = 0;
+	bar->dot.end = -1;	/* no dot: paper has no selection */
+    }
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) logw, (double) logh);
+    compute_inner(self, TRUE);
+    for (i = 0; i < scroll_SIDES; i++)
+	if (self->desired.location & (1 << i))
+	    draw_bar(self, i);
+    printgraphic_Finish(pg);
+    printdev_Restore(d);
+    cr = self->childrect;
+    PrintEnd(self, &s);
+    printgraphic_Destroy(pg);
+
+    /* the scrollee in the rest, from its top: a text the lines that fit,
+       on the white the screen's child erases its rectangle to */
+    vis.left = 0;
+    vis.top = h;
+    vis.width = cr.width;
+    vis.height = h;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) cr.left, (double) (logh - cr.top - cr.height), (double) cr.width, (double) cr.height);
+    printdev_Save(d);
+    printdev_SetRGB(d, 1.0, 1.0, 1.0);
+    printdev_Rect(d, (double) cr.left, (double) (logh - cr.top - cr.height), (double) cr.width, (double) cr.height);
+    printdev_Fill(d);
+    printdev_Restore(d);
+    printdev_Translate(d, (double) cr.left, (double) (logh - cr.top - h));
+    view_PrintDevRect(self->scrollee, d, cr.width, h, &vis);
+    printdev_Restore(d);
+}
+
+void *scroll__GetDevPrintInterface(struct scroll *self, char *type)
+{
+    if (self->scrollee != NULL)
+	return view_GetDevPrintInterface(self->scrollee, type);
+    return NULL;
+}
+
+/* the scrollee's size at what the bars leave of the box, and the bars */
+void scroll__DesiredPrintSize(struct scroll *self, long w, long h, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct printgraphic *pg;
+    struct scrollprintsave s;
+    long ow = 0, oh = 0, mh = (h > 0 && h < SCROLL_MEASURE_H) ? h : SCROLL_MEASURE_H;
+
+    if (self->scrollee == NULL) {
+	super_DesiredPrintSize(self, w, h, pass, dw, dh);
+	return;
+    }
+    pg = (self->child != NULL && w > 0) ? printgraphic_New() : NULL;
+    if (pg != NULL) {
+	PrintBegin(self, pg, NULL, w, mh, &s);
+	compute_inner(self, FALSE);
+	if (self->prefsready && self->desired.location != 0 && self->childrect.width > 0 && self->childrect.height > 0) {
+	    ow = w - self->childrect.width;
+	    oh = mh - self->childrect.height;
+	}
+	PrintEnd(self, &s);
+	printgraphic_Destroy(pg);
+    }
+    view_DesiredPrintSize(self->scrollee, w - ow, (h > oh) ? h - oh : h, pass, dw, dh);
+    *dw += ow;
+    *dh += oh;
+}
+
+void scroll__GetPrintOrigin(struct scroll *self, long w, long h, long *x, long *y)
+{
+    if (self->scrollee != NULL)
+	view_GetPrintOrigin(self->scrollee, w, h, x, y);
+    else
+	super_GetPrintOrigin(self, w, h, x, y);
+}
+
+struct view_printoptlist *scroll__PrintOptions(struct scroll *self)
+{
+    if (self->scrollee != NULL)
+	return view_PrintOptions(self->scrollee);
+    return super_PrintOptions(self);
+}
+
+long scroll__GetPrintOption(struct scroll *self, struct atom *opt)
+{
+    if (self->scrollee != NULL)
+	return view_GetPrintOption(self->scrollee, opt);
+    return super_GetPrintOption(self, opt);
+}
+
+void scroll__SetPrintOption(struct scroll *self, struct view_printopt *opt, long value)
+{
+    if (self->scrollee != NULL)
+	view_SetPrintOption(self->scrollee, opt, value);
+    else
+	super_SetPrintOption(self, opt, value);
 }

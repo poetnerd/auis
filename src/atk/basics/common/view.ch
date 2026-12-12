@@ -92,6 +92,18 @@ enum view_DescriberErrs {
 
 #include <graphic.ih>
 
+struct printdev;
+
+struct view_printopt {
+    struct atom *name, *type;
+    char *label;
+};
+struct view_printoptlist {
+    struct view_printopt *list;	/* array of options */
+    int numoptions;
+    struct view_printoptlist *parent;
+};
+
 class view : observable[observe] {
 overrides:
     ObservedChanged (struct observable *changed, long value);
@@ -153,6 +165,16 @@ methods:
 /* Support for selections ala X */
     LoseSelectionOwnership();
     WriteSelection(FILE *out) returns long;
+
+/* Printing through a printdev (units are points, origin bottom-left, y up) */
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    GetPrintOrigin(long w, long h, long *x, long *y);
+    PrintOptions() returns struct view_printoptlist *;
+    GetPrintOption(struct atom *opt) returns long;
+    SetPrintOption(struct view_printopt *opt, long value);
 
 macromethods:
     MoveToPt(Pt) (graphic_MoveToPt((self)->drawable,(Pt)))

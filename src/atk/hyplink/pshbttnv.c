@@ -50,6 +50,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/hypl
 #include <proctbl.ih>
 #include <view.ih>
 #include <txttroff.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
 #include <pshbttnv.eh>
 static void HighlightButton(struct pushbuttonview *self);
 static void OutputLabel(FILE *f, char *l);
@@ -934,6 +937,278 @@ void pushbuttonview__GetOrigin(struct pushbuttonview *self, long width, long hei
 }
 
 
+/* ---- printing through a printdev (no window needed) ----
+   The button is drawn as FullUpdate draws it, one point to a pixel, from the
+   top left of its box: the same styles, depths, shades, padding and label
+   position, with the label in the button's own font and colors.  The sizes
+   come from the printer font's metrics instead of the screen font's.  The
+   label sits on the baseline GetPrintOrigin names in every style, and a
+   label with no padding is centred to the half point rather than the pixel. */
+
+struct pbmetrics {
+    struct printfont *pf;
+    double size;
+    long tw;		/* width of the label */
+    long asc, desc;	/* ascent and descent of the font */
+    long pad, depth;	/* label padding and border depth of the style */
+    char *text;
+};
+
+static long PbCeil(double v)
+{
+    long n = (long) v;
+
+    if ((double) n < v) n++;
+    return(n);
+}
+
+static void PbMetrics(struct pushbuttonview *self, struct pbmetrics *m)
+{
+    struct pushbutton *b = (struct pushbutton *) pushbuttonview_GetDataObject(self);
+    struct fontdesc *fd = pushbutton_GetButtonFont(b);
+    char *family = FONT;
+    long style = FONTTYPE, pfstyle = 0;
+
+    m->size = (double) FONTSIZE;
+    if (fd != NULL) {
+	if (fontdesc_GetFontFamily(fd) != NULL) family = fontdesc_GetFontFamily(fd);
+	style = fontdesc_GetFontStyle(fd);
+	if (fontdesc_GetFontSize(fd) > 0) m->size = (double) fontdesc_GetFontSize(fd);
+    }
+    if (style & fontdesc_Bold) pfstyle |= printfont_BOLD;
+    if (style & fontdesc_Italic) pfstyle |= printfont_ITALIC;
+    m->pf = printfont_Lookup(family, pfstyle);
+    m->text = pushbutton_GetText(b) ? pushbutton_GetText(b) : NO_MSG;
+    m->tw = 1;
+    m->asc = 0;
+    m->desc = 0;
+    if (m->pf != NULL) {
+	m->tw = PbCeil(printfont_StringWidth(m->pf, m->text, strlen(m->text), m->size));
+	m->asc = PbCeil(printfont_Ascent(m->pf, m->size));
+	m->desc = PbCeil(printfont_Descent(m->pf, m->size));
+    }
+    m->pad = TEXTPAD;
+    switch (pushbutton_GetStyle(b)) {
+	case pushbutton_MOTIF:
+	    m->depth = MOTIFBUTTONDEPTH;
+	    break;
+	case pushbutton_BOXEDRECT:
+	case pushbutton_ROUNDRECT:
+	case pushbutton_THREEDEE:
+	    m->depth = BUTTONDEPTH;
+	    break;
+	default:	/* plain, simple box, and any style the screen draws as plain */
+	    m->pad = 0;
+	    m->depth = 0;
+	    break;
+    }
+}
+
+/* A button color: its name, else its stored RGB bytes. */
+static void PbColor(struct pushbutton *b, boolean fore, double *rgb)
+{
+    unsigned char bytes[3];
+    char *name = fore ? pushbutton_GetFGColor(b, bytes) : pushbutton_GetBGColor(b, bytes);
+
+    if (name != NULL) {
+	if (!print_LookUpColor(name, &rgb[0], &rgb[1], &rgb[2]))
+	    rgb[0] = rgb[1] = rgb[2] = fore ? 0.0 : 1.0;	/* an unknown name: black on white */
+    } else {
+	rgb[0] = bytes[0] / 255.0;
+	rgb[1] = bytes[1] / 255.0;
+	rgb[2] = bytes[2] / 255.0;
+    }
+}
+
+void *pushbuttonview__GetDevPrintInterface(struct pushbuttonview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return((void *) self);
+    return(NULL);
+}
+
+void pushbuttonview__DesiredPrintSize(struct pushbuttonview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct pbmetrics m;
+
+    PbMetrics(self, &m);
+    *dw = m.tw + 2 * (m.pad + m.depth);
+    *dh = m.asc + m.desc + 2 * (m.pad + m.depth);
+    if (width > 0 && *dw > width) *dw = width;	/* a label wider than the column is clipped to it */
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+/* The label sits on the text baseline. */
+void pushbuttonview__GetPrintOrigin(struct pushbuttonview *self, long w, long h, long *x, long *y)
+{
+    struct pbmetrics m;
+
+    PbMetrics(self, &m);
+    *x = 0;
+    *y = m.asc + m.pad + m.depth;
+}
+
+/* One filled quadrilateral of a bevel, y down in box coordinates. */
+static void PbQuad(struct printdev *d, long h, double x0, double y0, double x1, double y1, double x2, double y2, double x3, double y3)
+{
+    printdev_MoveTo(d, x0, (double) h - y0);
+    printdev_LineTo(d, x1, (double) h - y1);
+    printdev_LineTo(d, x2, (double) h - y2);
+    printdev_LineTo(d, x3, (double) h - y3);
+    printdev_ClosePath(d);
+    printdev_Fill(d);
+}
+
+static void PbShade(struct printdev *d, double *fg, double *bg, double pct)
+{
+    printdev_SetRGB(d, fg[0] * pct + bg[0] * (1.0 - pct), fg[1] * pct + bg[1] * (1.0 - pct), fg[2] * pct + bg[2] * (1.0 - pct));
+}
+
+/* The label, centred on x, its baseline y below the top of the box. */
+static void PbLabel(struct printdev *d, struct pbmetrics *m, long h, double x, double y)
+{
+    double w = printfont_StringWidth(m->pf, m->text, strlen(m->text), m->size);
+
+    printdev_ShowText(d, x - w / 2.0, (double) h - y, m->text, strlen(m->text));
+}
+
+void pushbuttonview__PrintDevRect(struct pushbuttonview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct pushbutton *b = (struct pushbutton *) pushbuttonview_GetDataObject(self);
+    struct pbmetrics m;
+    double fg[3], bg[3];
+    long style, bd, tx, ty;
+    long w = logw, h = logh;
+
+    if (logw <= 0 || logh <= 0) return;
+    PbMetrics(self, &m);
+    if (m.pf == NULL) return;
+    PbColor(b, TRUE, fg);
+    PbColor(b, FALSE, bg);
+    style = pushbutton_GetStyle(b);
+    bd = m.depth;
+    ty = m.pad + bd + m.asc;	/* the baseline the print origin names */
+
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) w, (double) h);
+    printdev_SetLineWidth(d, 1.0);
+    printdev_SetFont(d, m.pf, m.size);
+    if (style != pushbutton_THREEDEE && style != pushbutton_MOTIF) {
+	/* the face is erased to the background first */
+	printdev_SetRGB(d, bg[0], bg[1], bg[2]);
+	printdev_Rect(d, 0.0, 0.0, (double) w, (double) h);
+	printdev_Fill(d);
+    }
+    printdev_SetRGB(d, fg[0], fg[1], fg[2]);
+
+    switch (style) {
+	case pushbutton_BOXEDRECT:
+	    printdev_Rect(d, 0.5, 0.5, (double) (w - 1), (double) (h - 1));
+	    printdev_Stroke(d);
+	    printdev_Rect(d, (double) bd + 0.5, 0.5 + (double) bd, (double) (w - 1 - 2 * bd), (double) (h - 1 - 2 * bd));
+	    printdev_Stroke(d);
+	    tx = TEXTPAD + (bd + (w - 1 - 2 * bd)) / 2;
+	    PbLabel(d, &m, h, (double) tx, (double) ty);
+	    break;
+
+	case pushbutton_ROUNDRECT: {
+	    /* outline of width-1 by height-BUTTONDEPTH with corner radius BUTTONDEPTH */
+	    double ow = (double) (w - 1), oh = (double) (h - BUTTONDEPTH), r = (double) BUTTONDEPTH, k;
+	    double x0 = 0.5, y0 = (double) h - 0.5;	/* printdev y of the top edge */
+
+	    if (r > ow / 2.0) r = ow / 2.0;
+	    if (r > oh / 2.0) r = oh / 2.0;
+	    k = r * 0.5523;
+	    printdev_MoveTo(d, x0 + r, y0);
+	    printdev_LineTo(d, x0 + ow - r, y0);
+	    printdev_CurveTo(d, x0 + ow - r + k, y0, x0 + ow, y0 - r + k, x0 + ow, y0 - r);
+	    printdev_LineTo(d, x0 + ow, y0 - oh + r);
+	    printdev_CurveTo(d, x0 + ow, y0 - oh + r - k, x0 + ow - r + k, y0 - oh, x0 + ow - r, y0 - oh);
+	    printdev_LineTo(d, x0 + r, y0 - oh);
+	    printdev_CurveTo(d, x0 + r - k, y0 - oh, x0, y0 - oh + r - k, x0, y0 - oh + r);
+	    printdev_LineTo(d, x0, y0 - r);
+	    printdev_CurveTo(d, x0, y0 - r + k, x0 + r - k, y0, x0 + r, y0);
+	    printdev_ClosePath(d);
+	    printdev_Stroke(d);
+	    tx = TEXTPAD + (w - 1) / 2;
+	    PbLabel(d, &m, h, (double) tx, (double) ty);
+	    break;
+	}
+
+	case pushbutton_MOTIF:
+	case pushbutton_THREEDEE: {
+	    double ulshade, lrshade, topshade;
+	    long x2 = bd, y2 = bd, w2 = w - 2 * bd, h2 = h - 2 * bd;
+
+	    if (style == pushbutton_MOTIF) {
+		ulshade = MOTIFULSHADE;
+		lrshade = MOTIFLRSHADE;
+		topshade = MOTIFTOPSHADE;
+	    } else {
+		ulshade = ULSHADE;
+		lrshade = LRSHADE;
+		topshade = TOPSHADE;
+	    }
+	    PbShade(d, fg, bg, ulshade);	/* left bar */
+	    printdev_Rect(d, 0.0, 0.0, (double) bd, (double) h);
+	    printdev_Fill(d);
+	    PbShade(d, fg, bg, lrshade);	/* right bar */
+	    printdev_Rect(d, (double) (w - bd), 0.0, (double) bd, (double) h);
+	    printdev_Fill(d);
+	    /* lower trapezoid */
+	    PbQuad(d, h, (double) x2, (double) (y2 + h2), (double) (x2 + w2), (double) (y2 + h2), (double) w, (double) h, 0.0, (double) h);
+	    PbShade(d, fg, bg, ulshade);	/* upper trapezoid */
+	    PbQuad(d, h, 0.0, 0.0, (double) w, 0.0, (double) (x2 + w2), (double) y2, (double) x2, (double) y2);
+	    PbShade(d, fg, bg, topshade);	/* the middle box */
+	    printdev_Rect(d, (double) x2, (double) h - (double) (y2 + h2), (double) w2, (double) h2);
+	    printdev_Fill(d);
+	    tx = TEXTPAD + (x2 + w2) / 2;
+	    if (style != pushbutton_MOTIF) {
+		/* the raised look: a background-colored shadow below and right */
+		PbShade(d, fg, bg, 0.0);
+		PbLabel(d, &m, h, (double) (tx + 1), (double) ty);
+		PbLabel(d, &m, h, (double) tx, (double) (ty + 1));
+		PbLabel(d, &m, h, (double) (tx + 1), (double) (ty + 1));
+	    }
+	    PbShade(d, fg, bg, 1.0);
+	    PbLabel(d, &m, h, (double) tx, (double) ty);
+	    break;
+	}
+
+	case pushbutton_PLAINBOX:
+	    printdev_Rect(d, 0.5, 0.5, (double) (w - 1), (double) (h - 1));
+	    printdev_Stroke(d);
+	    PbLabel(d, &m, h, (double) w / 2.0, (double) ty);
+	    break;
+
+	default:	/* plain text */
+	    PbLabel(d, &m, h, (double) w / 2.0, (double) ty);
+	    break;
+    }
+    printdev_Restore(d);
+}
+
+/* A document that is only this button: one page, the button at the top left
+   of the margin box. */
+void pushbuttonview__PrintDevDoc(struct pushbuttonview *self, struct printdev *d, long pagew, long pageh)
+{
+    long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long w, h;
+
+    if (areaw <= 0 || areah <= 0) return;
+    pushbuttonview_DesiredPrintSize(self, areaw, areah, view_NoSet, &w, &h);
+    if (!print_NewPage(print_UsualPageNumbering)) return;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+    printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - (double) h);
+    pushbuttonview_PrintDevRect(self, d, w, h, NULL);
+    printdev_Restore(d);
+}
+
+
 static void LabelProc(struct pushbuttonview *self, long param)
 {
     /*

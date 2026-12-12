@@ -200,6 +200,10 @@ END-SPECIFICATION  ************************************************************/
 #include "zipstat.ih"
 #include "zipobj.ih"
 #include "zipv.eh"
+#define pixels_per_inch	80.0
+#include "printdev.ih"
+#include "atom.ih"
+#include "dataobj.ih"
 #include <string.h>
 #include <stdlib.h>
 
@@ -664,6 +668,68 @@ struct view * zipview__Hit(struct zipview *self, enum view_MouseAction action, l
   return  view;
   }
 
+/* ---- printing through a printdev (no window needed) ---- */
+
+static void ZipDevNatural(struct zipview *self, double *w, double *h)
+  {
+  long pw = DesiredWidth ? DesiredWidth : (BlockWidth ? BlockWidth : zipview_default_block_width);
+  long ph = DesiredHeight ? DesiredHeight : (BlockHeight ? BlockHeight : zipview_default_block_height);
+
+  *w = pw * 72.0 / pixels_per_inch;
+  *h = ph * 72.0 / pixels_per_inch;
+  if ( *w < 1.0 )  *w = 1.0;
+  if ( *h < 1.0 )  *h = 1.0;
+  }
+
+void *zipview__GetDevPrintInterface(struct zipview *self, char *type)
+  {
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+  }
+
+/* natural size, scaled down (never up) to the width offered */
+void zipview__DesiredPrintSize(struct zipview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+  {
+  double w, h;
+
+  ZipDevNatural( self, &w, &h );
+  if ( width > 0  &&  w > (double) width )
+    {
+    h = h * (double) width / w;
+    w = (double) width;
+    }
+  *dw = (long)( w + 0.5 );
+  *dh = (long)( h + 0.5 );
+  if ( *dw < 1 )  *dw = 1;
+  if ( *dh < 1 )  *dh = 1;
+  }
+
+void zipview__PrintDevRect(struct zipview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+  {
+  double w, h, s;
+
+  if ( logw <= 0  ||  logh <= 0 )  return;
+  dataobject_Put( (struct dataobject *) Data, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), 0L );
+  ZipDevNatural( self, &w, &h );
+  s = 1.0;
+  if ( (double) logw < w )  s = (double) logw / w;
+  if ( (double) logh < h * s )  s = (double) logh / h;
+  Initialize_Printing( self );
+  if ( PaneAnchor == NULL )
+    Prepare_Default_Pane( self );
+  if ( Printing == NULL  ||  Pane == NULL )  return;
+  zipview_Set_Print_Dimensions( self, w / 72.0, h / 72.0 );
+  Printer->dev = d;
+  printdev_Save( d );
+  printdev_Translate( d, 0.0, (double) logh );
+  printdev_Scale( d, s, -s );		/* y down, in points, origin top-left */
+  printdev_ClipRect( d, 0.0, 0.0, w, h );
+  zipview_Print_Pane( self, Pane );
+  printdev_Restore( d );
+  Printer->dev = NULL;
+  }
+
 void zipview__Print(struct zipview *self, FILE *file, char *processor, char *format, boolean top_level)
   {
   register float		      inch_width, inch_height;
@@ -677,7 +743,6 @@ void zipview__Print(struct zipview *self, FILE *file, char *processor, char *for
   zipview_Set_Print_Level( self, top_level );
   zipview_Set_Print_File( self, file );
 /*===*/
-#define pixels_per_inch	80.0
   if ( !(inch_width = DesiredWidth) )
     inch_width = BlockWidth;
   if ( !(inch_height = DesiredHeight) )

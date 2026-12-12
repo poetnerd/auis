@@ -1,0 +1,39 @@
+\begindata{text,32100}
+\textdsversion{12}
+\template{default}
+A writestamp inset in text.
+
+Before the inset.
+
+The date here: \begindata{writestamp,32110}
+Datastream version: 1
+%o %A, %Y
+andysans12
+1234567890
+\enddata{writestamp,32110}
+\view{writestampview,32110,32111,0,0} and text after it, and a time in a line: \begindata{writestamp,32120}
+Datastream version: 1
+%u:%M %P
+andy12
+1234567890
+\enddata{writestamp,32120}
+\view{writestampview,32120,32121,0,0} with more text after it.
+
+An inset in a table cell:
+
+\begindata{table,32130}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{writestamp,32131}
+Datastream version: 1
+%o %A, %Y
+andysans12
+1234567890
+\enddata{writestamp,32131}
+	| 'beside	| 
+-	-	-	
+\enddata{table,32130}
+\view{spread,32130,32132,0,0} and text after the table.
+
+The end.
+\enddata{text,32100}

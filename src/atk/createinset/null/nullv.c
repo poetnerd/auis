@@ -105,6 +105,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/crea
 
 /* include headers for the data object and THIS view */
 #include <null.ih>
+#include <printdev.ih>
+#include <print.ih>
 #include <nullv.eh>
 
 
@@ -149,6 +151,10 @@ ComputeArea(self)
 	long cnt;
 
 	if (self->sizeknown)
+		return;
+	/* A view that is not attached to an interaction manager (printing
+	   without a display) has no usable drawable: keep the preset size. */
+	if (view_GetIM((struct view *) self) == NULL)
 		return;
 
 	/* A view that is not attached to an interaction manager (printing
@@ -734,4 +740,53 @@ nullview__Print(self, file, processor, format, topLevel)
 			texttroff_EndDoc(file);
 	}
 #endif texttroff_HASPBPE	/* use this until new texttroff is everywhere */
+}
+
+/* Drawing through a printdev. */
+
+void *nullview__GetDevPrintInterface(struct nullview *self, char *type)
+{
+	if (strcmp(type, "generic") == 0)
+		return (void *) self;
+	return NULL;
+}
+
+void nullview__PrintDevRect(struct nullview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+	struct null *dobj = (struct null *) self->header.view.dataobject;
+	struct dotlist *dot;
+
+	printdev_Save(d);
+	printdev_SetRGB(d, 0.0, 0.0, 0.0);
+	printdev_SetLineWidth(d, 0.5);
+	printdev_MoveTo(d, (double) logw, 0.0);
+	printdev_LineTo(d, 0.0, (double) logh);
+	printdev_Stroke(d);
+	if (dobj != NULL) {
+		for (dot = null_GetFirstDot(dobj); dot != NULL; dot = null_GetNextDot(dobj, dot)) {
+			/* dots are kept in screen coordinates, y down */
+			printdev_Rect(d, (double) null_GetDotX(dobj, dot),
+					(double) (logh - null_GetDotY(dobj, dot) - 7), 10.0, 7.0);
+			printdev_Fill(d);
+		}
+	}
+	printdev_Restore(d);
+}
+
+void nullview__PrintDevDoc(struct nullview *self, struct printdev *d, long pagew, long pageh)
+{
+	long marginw = (pagew >= 144) ? 36 : 0;
+	long marginh = (pageh >= 144) ? 36 : 0;
+	long areaw = pagew - 2 * marginw;
+	long areah = pageh - 2 * marginh;
+	struct rectangle vis;
+
+	if (!print_NewPage(print_UsualPageNumbering))
+		return;
+	rectangle_SetRectSize(&vis, 0, areah, areaw, areah);
+	printdev_Save(d);
+	printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+	printdev_Translate(d, (double) marginw, (double) marginh);
+	nullview_PrintDevRect(self, d, areaw, areah, &vis);
+	printdev_Restore(d);
 }

@@ -98,6 +98,14 @@ class scroll : view {
     WantUpdate(struct view *requestor);
     LinkTree(struct view *parent);
     UnlinkNotification(struct view *unlinkedTree);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    GetPrintOrigin(long w, long h, long *x, long *y);
+    PrintOptions() returns struct view_printoptlist *;
+    GetPrintOption(struct atom *opt) returns long;
+    SetPrintOption(struct view_printopt *opt, long value);
 
   methods:
     /* A ``location'' is a bitmask of scroll_LEFT, etc. describing the places for the scrollbars to appear. The location returned by GetLocation is the desired location, while GetCurrentLocation returns the real condititions based on the size of the region were in. */

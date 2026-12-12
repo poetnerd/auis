@@ -1,0 +1,17 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A ps inset with no program prints a placeholder at its print size.
+
+\begindata{ps,40900}
+438 244 1 200 80 
+\title{PostScript}
+\begindata{text,40901}
+\textdsversion{12}
+\enddata{text,40901}
+\enddata{ps,40900}
+\view{psview,40900,40902,0,0}
+
+The text after the placeholder.
+
+\enddata{text,100}

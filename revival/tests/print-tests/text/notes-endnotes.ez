@@ -1,0 +1,247 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 2 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 3 of the notes fixture, with enough words to be recognised ref1\footnote{\
+\begindata{fnote,9002}
+\textdsversion{12}
+n1w1 n1w2 n1w3 n1w4 n1w5 n1w6 n1w7 n1w8 n1w9 n1w10 n1w11 n1w12\
+\enddata{fnote,9002}
+\view{fnotev,9002,9003,0,0}} and the sentence goes on.
+
+
+Paragraph 4 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 5 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 6 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 7 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 8 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 9 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 10 of the notes fixture, with enough words to be recognised ref2\footnote{\
+\begindata{fnote,9004}
+\textdsversion{12}
+n2w1 n2w2 n2w3 n2w4 n2w5 n2w6 n2w7 n2w8 n2w9 n2w10 n2w11 n2w12 n2w13 n2w14 n2w15 n2w16 n2w17 n2w18 n2w19 n2w20 n2w21 n2w22 n2w23 n2w24 n2w25 n2w26 n2w27 n2w28 n2w29 n2w30
+
+n2w31 n2w32 n2w33 n2w34 n2w35 n2w36 n2w37 n2w38 n2w39 n2w40 n2w41 n2w42\
+\enddata{fnote,9004}
+\view{fnotev,9004,9005,0,0}} and the sentence goes on.
+
+
+Paragraph 11 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 12 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 13 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 14 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 15 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 16 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 17 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 18 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 19 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 20 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 21 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 22 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 23 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 24 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 25 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 26 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 27 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 28 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 29 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 30 of the notes fixture, with enough words to be recognised ref3\footnote{\
+\begindata{fnote,9006}
+\textdsversion{12}
+n3w1 n3w2 n3w3 n3w4 n3w5 n3w6 n3w7 n3w8 n3w9 n3w10 n3w11 n3w12 n3w13 n3w14 n3w15\
+\enddata{fnote,9006}
+\view{fnotev,9006,9007,0,0}} and the sentence goes on.
+
+
+Paragraph 31 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 32 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 33 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 34 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 35 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 36 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 37 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 38 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 39 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 40 of the notes fixture, with enough words to be recognised ref4\footnote{\
+\begindata{fnote,9008}
+\textdsversion{12}
+n4w1 n4w2 n4w3 n4w4 n4w5 n4w6 n4w7 n4w8 n4w9 n4w10 n4w11 n4w12 n4w13 n4w14 n4w15 n4w16 n4w17 n4w18 n4w19 n4w20 n4w21 n4w22 n4w23 n4w24 n4w25 n4w26 n4w27 n4w28 n4w29 n4w30 n4w31 n4w32 n4w33 n4w34 n4w35 n4w36 n4w37 n4w38 n4w39 n4w40 n4w41 n4w42 n4w43 n4w44 n4w45 n4w46 n4w47 n4w48 n4w49 n4w50 n4w51 n4w52 n4w53 n4w54 n4w55 n4w56 n4w57 n4w58 n4w59 n4w60 n4w61 n4w62 n4w63 n4w64 n4w65 n4w66 n4w67 n4w68 n4w69 n4w70 n4w71 n4w72 n4w73 n4w74 n4w75 n4w76 n4w77 n4w78 n4w79 n4w80 n4w81 n4w82 n4w83 n4w84 n4w85 n4w86 n4w87 n4w88 n4w89 n4w90 n4w91 n4w92 n4w93 n4w94 n4w95 n4w96 n4w97 n4w98 n4w99 n4w100 n4w101 n4w102 n4w103 n4w104 n4w105 n4w106 n4w107 n4w108 n4w109 n4w110 n4w111 n4w112 n4w113 n4w114 n4w115 n4w116 n4w117 n4w118 n4w119 n4w120 n4w121 n4w122 n4w123 n4w124 n4w125 n4w126 n4w127 n4w128 n4w129 n4w130 n4w131 n4w132 n4w133 n4w134 n4w135 n4w136 n4w137 n4w138 n4w139 n4w140 n4w141 n4w142 n4w143 n4w144 n4w145 n4w146 n4w147 n4w148 n4w149 n4w150 n4w151 n4w152 n4w153 n4w154 n4w155 n4w156 n4w157 n4w158 n4w159 n4w160 n4w161 n4w162 n4w163 n4w164 n4w165 n4w166 n4w167 n4w168 n4w169 n4w170 n4w171 n4w172 n4w173 n4w174 n4w175 n4w176 n4w177 n4w178 n4w179 n4w180 n4w181 n4w182 n4w183 n4w184 n4w185 n4w186 n4w187 n4w188 n4w189 n4w190 n4w191 n4w192 n4w193 n4w194 n4w195 n4w196 n4w197 n4w198 n4w199 n4w200 n4w201 n4w202 n4w203 n4w204 n4w205 n4w206 n4w207 n4w208 n4w209 n4w210 n4w211 n4w212 n4w213 n4w214 n4w215 n4w216 n4w217 n4w218 n4w219 n4w220 n4w221 n4w222 n4w223 n4w224 n4w225 n4w226 n4w227 n4w228 n4w229 n4w230 n4w231 n4w232 n4w233 n4w234 n4w235 n4w236 n4w237 n4w238 n4w239 n4w240 n4w241 n4w242 n4w243 n4w244 n4w245 n4w246 n4w247 n4w248 n4w249 n4w250 n4w251 n4w252 n4w253 n4w254 n4w255 n4w256 n4w257 n4w258 n4w259 n4w260 n4w261 n4w262 n4w263 n4w264 n4w265 n4w266 n4w267 n4w268 n4w269 n4w270 n4w271 n4w272 n4w273 n4w274 n4w275 n4w276 n4w277 n4w278 n4w279 n4w280 n4w281 n4w282 n4w283 n4w284 n4w285 n4w286 n4w287 n4w288 n4w289 n4w290 n4w291 n4w292 n4w293 n4w294 n4w295 n4w296 n4w297 n4w298 n4w299 n4w300 n4w301 n4w302 n4w303 n4w304 n4w305 n4w306 n4w307 n4w308 n4w309 n4w310 n4w311 n4w312 n4w313 n4w314 n4w315 n4w316 n4w317 n4w318 n4w319 n4w320 n4w321 n4w322 n4w323 n4w324 n4w325 n4w326 n4w327 n4w328 n4w329 n4w330 n4w331 n4w332 n4w333 n4w334 n4w335 n4w336 n4w337 n4w338 n4w339 n4w340 n4w341 n4w342 n4w343 n4w344 n4w345 n4w346 n4w347 n4w348 n4w349 n4w350 n4w351 n4w352 n4w353 n4w354 n4w355 n4w356 n4w357 n4w358 n4w359 n4w360 n4w361 n4w362 n4w363 n4w364 n4w365 n4w366 n4w367 n4w368 n4w369 n4w370 n4w371 n4w372 n4w373 n4w374 n4w375 n4w376 n4w377 n4w378 n4w379 n4w380 n4w381 n4w382 n4w383 n4w384 n4w385 n4w386 n4w387 n4w388 n4w389 n4w390 n4w391 n4w392 n4w393 n4w394 n4w395 n4w396 n4w397 n4w398 n4w399 n4w400 n4w401 n4w402 n4w403 n4w404 n4w405 n4w406 n4w407 n4w408 n4w409 n4w410 n4w411 n4w412 n4w413 n4w414 n4w415 n4w416 n4w417 n4w418 n4w419 n4w420 n4w421 n4w422 n4w423 n4w424 n4w425 n4w426 n4w427 n4w428 n4w429 n4w430 n4w431 n4w432 n4w433 n4w434 n4w435 n4w436 n4w437 n4w438 n4w439 n4w440 n4w441 n4w442 n4w443 n4w444 n4w445 n4w446 n4w447 n4w448 n4w449 n4w450 n4w451 n4w452 n4w453 n4w454 n4w455 n4w456 n4w457 n4w458 n4w459 n4w460 n4w461 n4w462 n4w463 n4w464 n4w465 n4w466 n4w467 n4w468 n4w469 n4w470 n4w471 n4w472 n4w473 n4w474 n4w475 n4w476 n4w477 n4w478 n4w479 n4w480 n4w481 n4w482 n4w483 n4w484 n4w485 n4w486 n4w487 n4w488 n4w489 n4w490 n4w491 n4w492 n4w493 n4w494 n4w495 n4w496 n4w497 n4w498 n4w499 n4w500 n4w501 n4w502 n4w503 n4w504 n4w505 n4w506 n4w507 n4w508 n4w509 n4w510 n4w511 n4w512 n4w513 n4w514 n4w515 n4w516 n4w517 n4w518 n4w519 n4w520 n4w521 n4w522 n4w523 n4w524 n4w525 n4w526 n4w527 n4w528 n4w529 n4w530 n4w531 n4w532 n4w533 n4w534 n4w535 n4w536 n4w537 n4w538 n4w539 n4w540 n4w541 n4w542 n4w543 n4w544 n4w545 n4w546 n4w547 n4w548 n4w549 n4w550 n4w551 n4w552 n4w553 n4w554 n4w555 n4w556 n4w557 n4w558 n4w559 n4w560 n4w561 n4w562 n4w563 n4w564 n4w565 n4w566 n4w567 n4w568 n4w569 n4w570 n4w571 n4w572 n4w573 n4w574 n4w575 n4w576 n4w577 n4w578 n4w579 n4w580 n4w581 n4w582 n4w583 n4w584 n4w585 n4w586 n4w587 n4w588 n4w589 n4w590 n4w591 n4w592 n4w593 n4w594 n4w595 n4w596 n4w597 n4w598 n4w599 n4w600 n4w601 n4w602 n4w603 n4w604 n4w605 n4w606 n4w607 n4w608 n4w609 n4w610 n4w611 n4w612 n4w613 n4w614 n4w615 n4w616 n4w617 n4w618 n4w619 n4w620 n4w621 n4w622 n4w623 n4w624 n4w625 n4w626 n4w627 n4w628 n4w629 n4w630 n4w631 n4w632 n4w633 n4w634 n4w635 n4w636 n4w637 n4w638 n4w639 n4w640 n4w641 n4w642 n4w643 n4w644 n4w645 n4w646 n4w647 n4w648 n4w649 n4w650 n4w651 n4w652 n4w653 n4w654 n4w655 n4w656 n4w657 n4w658 n4w659 n4w660 n4w661 n4w662 n4w663 n4w664 n4w665 n4w666 n4w667 n4w668 n4w669 n4w670 n4w671 n4w672 n4w673 n4w674 n4w675 n4w676 n4w677 n4w678 n4w679 n4w680 n4w681 n4w682 n4w683 n4w684 n4w685 n4w686 n4w687 n4w688 n4w689 n4w690 n4w691 n4w692 n4w693 n4w694 n4w695 n4w696 n4w697 n4w698 n4w699 n4w700 n4w701 n4w702 n4w703 n4w704 n4w705 n4w706 n4w707 n4w708 n4w709 n4w710 n4w711 n4w712 n4w713 n4w714 n4w715 n4w716 n4w717 n4w718 n4w719 n4w720 n4w721 n4w722 n4w723 n4w724 n4w725 n4w726 n4w727 n4w728 n4w729 n4w730 n4w731 n4w732 n4w733 n4w734 n4w735 n4w736 n4w737 n4w738 n4w739 n4w740 n4w741 n4w742 n4w743 n4w744 n4w745 n4w746 n4w747 n4w748 n4w749 n4w750 n4w751 n4w752 n4w753 n4w754 n4w755 n4w756 n4w757 n4w758 n4w759 n4w760 n4w761 n4w762 n4w763 n4w764 n4w765 n4w766 n4w767 n4w768 n4w769 n4w770 n4w771 n4w772 n4w773 n4w774 n4w775 n4w776 n4w777 n4w778 n4w779 n4w780 n4w781 n4w782 n4w783 n4w784 n4w785 n4w786 n4w787 n4w788 n4w789 n4w790 n4w791 n4w792 n4w793 n4w794 n4w795 n4w796 n4w797 n4w798 n4w799 n4w800\
+\enddata{fnote,9008}
+\view{fnotev,9008,9009,0,0}} and the sentence goes on.
+
+
+Paragraph 41 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 42 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 43 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 44 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 45 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 46 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 47 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 48 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 49 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 50 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 51 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 52 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 53 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 54 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 55 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 56 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 57 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 58 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 59 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 60 of the notes fixture, with enough words to be recognised ref5\footnote{\
+\begindata{fnote,9010}
+\textdsversion{12}
+n5w1 n5w2 n5w3 n5w4 n5w5 n5w6 n5w7 n5w8 n5w9 n5w10\
+\enddata{fnote,9010}
+\view{fnotev,9010,9011,0,0}} and the sentence goes on.
+
+
+Paragraph 61 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 62 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 63 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 64 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 65 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 66 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 67 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 68 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 69 of the notes fixture, with enough words to be recognised.
+
+
+Paragraph 70 of the notes fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

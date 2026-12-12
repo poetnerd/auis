@@ -59,8 +59,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 #include <view.ih>
 
 #include <filler.ih>
+#include <cel.ih>
 
 #include <fillerv.eh>
+#include "../adew/adewprt.h"
 
 struct graphicstuff;
 static void InitializeGraphics(struct fillerview *self, struct graphicstuff *gc);
@@ -406,4 +408,84 @@ void fillerview__SetDataObjectByName(struct fillerview *self, char *dataname)
     ((struct celview *) self)->arb = NULL;
     fillerview_ObservedChanged(self, MyFiller(self), observable_OBJECTCHANGED);
     fillerview_WantInputFocus(self, self);
+}
+
+/* ---- printing through a printdev -----------------------------------
+   A filler that holds an inset prints as the cel it is (celview prints
+   the child). An empty one prints what the screen shows in its place:
+   "Select an inset" and the list of insets it offers, in the body font at
+   12 points, cut off at the edge of its box. The lines are 14 points
+   apart and the strings hang from their tops, as the printed text has
+   them for a 12 point font. The highlight of a pressed entry is not
+   printed. */
+
+#define FILLER_PRINT_SIZE 12.0
+#define FILLER_PRINT_LINE 14.0
+
+static boolean FillerEmpty(struct fillerview *self)
+{
+    struct cel *c = (struct cel *) MyFiller(self);
+
+    if (c == NULL || c->mode == cel_INVISIBLE || c->application == cel_VALUE)
+	return FALSE;
+    if (fillerview_GetTrueChild(self) != NULL)
+	return FALSE;
+    return !(c->dataObject != NULL && c->viewType != NULL && *c->viewType != '\0');
+}
+
+void fillerview__PrintDevRect(struct fillerview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct printfont *f;
+    char *fam;
+    double H = (double) logh;
+    int i;
+
+    super_PrintDevRect(self, d, logw, logh, visrect);
+    if (logw < 1 || logh < 1 || !FillerEmpty(self))
+	return;
+    fam = environ_GetProfile("bodyfontfamily");
+    if (fam == NULL || *fam == '\0')
+	fam = "andy";
+    f = printfont_Lookup(fam, printfont_PLAIN);
+    if (f == NULL)
+	f = printfont_Lookup("andy", printfont_PLAIN);
+    if (f == NULL)
+	return;
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) logw, H);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_SetFont(d, f, FILLER_PRINT_SIZE);
+    printdev_ShowText(d, (double) LEFTMARGIN, H - (TOPMARGIN + FILLER_PRINT_SIZE), "Select an inset", 15L);
+    for (i = 0; Insets[i] != NULL; i++) {
+	double top = TOPMARGIN * 2 + (i + 1) * FILLER_PRINT_LINE;
+
+	if (top >= H)
+	    break;
+	printdev_ShowText(d, (double) (LEFTMARGIN * 2), H - (top + FILLER_PRINT_SIZE), Insets[i], (long) strlen(Insets[i]));
+    }
+    printdev_Restore(d);
+}
+
+/* A document that is only an empty filler fills its window with the list;
+   the page has the list in the margin box. Otherwise it is a cel's document. */
+void fillerview__PrintDevDoc(struct fillerview *self, struct printdev *d, long pagew, long pageh)
+{
+    long mw = (pagew >= 288) ? 72 : 0, mh = (pageh >= 288) ? 72 : 0;
+    long w = pagew - 2 * mw, h = pageh - 2 * mh;
+    struct rectangle vis;
+
+    if (!FillerEmpty(self)) {
+	super_PrintDevDoc(self, d, pagew, pageh);
+	return;
+    }
+    if (w <= 0 || h <= 0 || !print_NewPage(print_UsualPageNumbering))
+	return;
+    vis.left = 0;
+    vis.top = h;
+    vis.width = w;
+    vis.height = h;
+    printdev_Save(d);
+    printdev_Translate(d, (double) mw, (double) mh);
+    fillerview_PrintDevRect(self, d, w, h, &vis);
+    printdev_Restore(d);
 }

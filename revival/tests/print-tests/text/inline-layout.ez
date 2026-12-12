@@ -1,0 +1,213 @@
+\begindata{text,40000}
+\textdsversion{12}
+\template{default}
+Inline inset layout.
+
+Caption fixed: \begindata{pushbutton,40010}
+Datastream version: 2
+Alpha
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40010}
+\view{pushbuttonview,40010,40011,0,0} after alpha.
+
+A fixed inset that cannot fit after this rather long caption text here: \begindata{pushbutton,40020}
+Datastream version: 2
+Bravo is a far too wide button label
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40020}
+\view{pushbuttonview,40020,40021,0,0} after bravo.
+
+Caption text: \begindata{text,40030}
+\textdsversion{12}
+\template{default}
+Charlie inner words one two three four five six seven eight.
+
+\enddata{text,40030}
+\view{textview,40030,40031,0,0} after charlie.
+
+Caption clock: \begindata{clock,40040}
+Datastream version: 1
+hand lengths, 60, 80, -20
+hand widths, 4, 2, 1
+ticks, 5, 12, 60
+border, 1, 2
+labels, 4, 0, Andy
+12
+3
+6
+9
+\enddata{clock,40040}
+\view{clockview,40040,40041,0,0} after clock.
+
+Caption row: \begindata{sbutton,40050}
+Datastream version: 10
+3 1 3 Rows 1
+\newprefs
+
+\style
+4
+\name
+Default
+\endprefs
+
+\label
+Delta
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Echo
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Foxtrot
+\litp
+False
+\prefs
+0
+\done
+
+\enddata{sbutton,40050}
+\view{sbttnav,40050,40051,0,0} after row.
+
+\begindata{pushbutton,40060}
+Datastream version: 2
+Golf
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40060}
+\view{pushbuttonview,40060,40061,0,0} starts this line, and this line ends with \begindata{pushbutton,40070}
+Datastream version: 2
+Hotel
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40070}
+\view{pushbuttonview,40070,40071,0,0}
+
+Side by side: \begindata{pushbutton,40080}
+Datastream version: 2
+India
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40080}
+\view{pushbuttonview,40080,40081,0,0}\begindata{pushbutton,40090}
+Datastream version: 2
+Juliet
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40090}
+\view{pushbuttonview,40090,40091,0,0} and \begindata{pushbutton,40100}
+Datastream version: 2
+Kilo
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40100}
+\view{pushbuttonview,40100,40101,0,0} \begindata{pushbutton,40110}
+Datastream version: 2
+Lima
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40110}
+\view{pushbuttonview,40110,40111,0,0} after them.
+
+plain words fill this line with text \begindata{pushbutton,40120}
+Datastream version: 2
+M1
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40120}
+\view{pushbuttonview,40120,40121,0,0} until a small button comes along and \begindata{pushbutton,40130}
+Datastream version: 2
+M2
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40130}
+\view{pushbuttonview,40130,40131,0,0} then the words go on past it \begindata{pushbutton,40140}
+Datastream version: 2
+M3
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40140}
+\view{pushbuttonview,40140,40141,0,0} so that some button lands right at \begindata{pushbutton,40150}
+Datastream version: 2
+M4
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40150}
+\view{pushbuttonview,40150,40151,0,0} the end of a line with a \begindata{pushbutton,40160}
+Datastream version: 2
+M5
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40160}
+\view{pushbuttonview,40160,40161,0,0} blank after it and the next word \begindata{pushbutton,40170}
+Datastream version: 2
+M6
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40170}
+\view{pushbuttonview,40170,40171,0,0} has to wrap down onto the line \begindata{pushbutton,40180}
+Datastream version: 2
+M7
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40180}
+\view{pushbuttonview,40180,40181,0,0} below where it must start flush at \begindata{pushbutton,40190}
+Datastream version: 2
+M8
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40190}
+\view{pushbuttonview,40190,40191,0,0} the left margin with no blank before \begindata{pushbutton,40200}
+Datastream version: 2
+M9
+2
+andysans12b
+black
+white
+\enddata{pushbutton,40200}
+\view{pushbuttonview,40200,40201,0,0} it at all
+
+The end.
+\enddata{text,40000}

@@ -1,0 +1,567 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Container fixtures: every kind of lset split.
+
+h50 side by side, half and half, bar and seam:
+\begindata{lset,105}
+\V 9
+\begindata{lset,102}
+\V 9
+\begindata{text,101}
+\textdsversion{12}
+haone hatwo hathree hafour hafive hasix haseven haeight hanine haten haeleven hatwelve
+\enddata{text,101}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 101 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,102}
+\begindata{lset,104}
+\V 9
+\begindata{text,103}
+\textdsversion{12}
+hbone hbtwo hbthree hbfour hbfive hbsix hbseven hbeight hbnine hbten hbeleven hbtwelve
+\enddata{text,103}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 103 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,104}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 102 104 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,105}
+\view{lsetview,105,106,0,0}
+
+h30 the right child gets 30 percent:
+\begindata{lset,111}
+\V 9
+\begindata{lset,108}
+\V 9
+\begindata{text,107}
+\textdsversion{12}
+hcone hctwo hcthree hcfour hcfive hcsix hcseven hceight hcnine hcten
+\enddata{text,107}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 107 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,108}
+\begindata{lset,110}
+\V 9
+\begindata{text,109}
+\textdsversion{12}
+hdone hdtwo hdthree hdfour hdfive hdsix
+\enddata{text,109}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 109 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,110}
+1 30 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 108 110 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,111}
+\view{lsetview,111,112,0,0}
+
+h80 the right child gets 80 percent:
+\begindata{lset,117}
+\V 9
+\begindata{lset,114}
+\V 9
+\begindata{text,113}
+\textdsversion{12}
+heone hetwo hethree hefour
+\enddata{text,113}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 113 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,114}
+\begindata{lset,116}
+\V 9
+\begindata{text,115}
+\textdsversion{12}
+hfone hftwo hfthree hffour hffive hfsix hfseven hfeight hfnine hften hfeleven hftwelve hfthirteen hffourteen hffifteen hfsixteen hfseventeen hfeighteen hfnineteen hftwenty hfone hftwo hfthree hffour
+\enddata{text,115}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 115 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,116}
+1 80 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 114 116 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,117}
+\view{lsetview,117,118,0,0}
+
+v50 stacked, half and half:
+\begindata{lset,123}
+\V 9
+\begindata{lset,120}
+\V 9
+\begindata{text,119}
+\textdsversion{12}
+vaone vatwo vathree vafour
+\enddata{text,119}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 119 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,120}
+\begindata{lset,122}
+\V 9
+\begindata{text,121}
+\textdsversion{12}
+vbone vbtwo vbthree vbfour
+\enddata{text,121}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 121 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,122}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 120 122 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,123}
+\view{lsetview,123,124,0,0}
+
+v25 stacked, the bottom child gets 25 percent:
+\begindata{lset,129}
+\V 9
+\begindata{lset,126}
+\V 9
+\begindata{text,125}
+\textdsversion{12}
+vcone vctwo vcthree vcfour vcfive vcsix vcseven vceight vcnine vcten vceleven vctwelve vcthirteen vcfourteen
+\enddata{text,125}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 125 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,126}
+\begindata{lset,128}
+\V 9
+\begindata{text,127}
+\textdsversion{12}
+vdone vdtwo vdthree
+\enddata{text,127}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,128}
+2 25 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 126 128 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,129}
+\view{lsetview,129,130,0,0}
+
+hfl a fixed 120 point left child:
+\begindata{lset,135}
+\V 9
+\begindata{lset,132}
+\V 9
+\begindata{text,131}
+\textdsversion{12}
+faone fatwo fathree fafour fafive fasix faseven faeight fanine
+\enddata{text,131}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 131 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,132}
+\begindata{lset,134}
+\V 9
+\begindata{text,133}
+\textdsversion{12}
+fbone fbtwo fbthree fbfour fbfive fbsix fbseven fbeight fbnine fbten fbeleven fbtwelve fbthirteen fbfourteen
+\enddata{text,133}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 133 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,134}
+11 120 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 132 134 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,135}
+\view{lsetview,135,136,0,0}
+
+hfr a fixed 120 point right child:
+\begindata{lset,141}
+\V 9
+\begindata{lset,138}
+\V 9
+\begindata{text,137}
+\textdsversion{12}
+fcone fctwo fcthree fcfour fcfive fcsix fcseven fceight fcnine fcten fceleven fctwelve fcthirteen fcfourteen
+\enddata{text,137}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 137 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,138}
+\begindata{lset,140}
+\V 9
+\begindata{text,139}
+\textdsversion{12}
+fdone fdtwo fdthree fdfour fdfive fdsix fdseven fdeight fdnine
+\enddata{text,139}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 139 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,140}
+13 120 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 138 140 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,141}
+\view{lsetview,141,142,0,0}
+
+vft a fixed 40 point top child, its long text cut off:
+\begindata{lset,147}
+\V 9
+\begindata{lset,144}
+\V 9
+\begindata{text,143}
+\textdsversion{12}
+feone fetwo fethree fefour fefive fesix feseven feeight fenine feten feeleven fetwelve fethirteen fefourteen fefifteen fesixteen feseventeen feeighteen fenineteen fetwenty feone fetwo fethree fefour fefive fesix feseven feeight fenine feten
+\enddata{text,143}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 143 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,144}
+\begindata{lset,146}
+\V 9
+\begindata{text,145}
+\textdsversion{12}
+ffone fftwo ffthree
+\enddata{text,145}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 145 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,146}
+12 40 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 144 146 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,147}
+\view{lsetview,147,148,0,0}
+
+nobar no divider bar:
+\begindata{lset,153}
+\V 9
+\begindata{lset,150}
+\V 9
+\begindata{text,149}
+\textdsversion{12}
+naone natwo nathree nafour nafive nasix naseven naeight
+\enddata{text,149}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 149 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,150}
+\begindata{lset,152}
+\V 9
+\begindata{text,151}
+\textdsversion{12}
+nbone nbtwo nbthree nbfour nbfive nbsix nbseven nbeight
+\enddata{text,151}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 151 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,152}
+1 50 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 150 152 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,153}
+\view{lsetview,153,154,0,0}
+
+noseam no gap between the children, so no bar either:
+\begindata{lset,159}
+\V 9
+\begindata{lset,156}
+\V 9
+\begindata{text,155}
+\textdsversion{12}
+saone satwo sathree safour safive sasix saseven saeight
+\enddata{text,155}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 155 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,156}
+\begindata{lset,158}
+\V 9
+\begindata{text,157}
+\textdsversion{12}
+sbone sbtwo sbthree sbfour sbfive sbsix sbseven sbeight
+\enddata{text,157}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 157 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,158}
+1 50 0 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 156 158 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,159}
+\view{lsetview,159,160,0,0}
+
+nobar and noseam:
+\begindata{lset,165}
+\V 9
+\begindata{lset,162}
+\V 9
+\begindata{text,161}
+\textdsversion{12}
+scone sctwo scthree scfour scfive scsix scseven sceight
+\enddata{text,161}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 161 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,162}
+\begindata{lset,164}
+\V 9
+\begindata{text,163}
+\textdsversion{12}
+sdone sdtwo sdthree sdfour sdfive sdsix sdseven sdeight
+\enddata{text,163}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 163 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,164}
+1 60 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 162 164 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,165}
+\view{lsetview,165,166,0,0}
+
+stacked with no bar and no seam:
+\begindata{lset,171}
+\V 9
+\begindata{lset,168}
+\V 9
+\begindata{text,167}
+\textdsversion{12}
+seone setwo sethree
+\enddata{text,167}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 167 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,168}
+\begindata{lset,170}
+\V 9
+\begindata{text,169}
+\textdsversion{12}
+sfone sftwo sfthree
+\enddata{text,169}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 169 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,170}
+2 50 1 0 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 168 170 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,171}
+\view{lsetview,171,172,0,0}
+
+vcenter the shorter child centred in the row:
+\begindata{lset,177}
+\V 9
+\begindata{lset,174}
+\V 9
+\begindata{text,173}
+\textdsversion{12}
+caone catwo cathree
+\enddata{text,173}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 30 0 173 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,174}
+\begindata{lset,176}
+\V 9
+\begindata{text,175}
+\textdsversion{12}
+cbone cbtwo cbthree
+\enddata{text,175}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 90 0 175 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,176}
+1 50 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 174 176 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,177}
+\view{lsetview,177,178,0,0}
+
+autoheight the top child as tall as it wants:
+\begindata{lset,183}
+\V 9
+\begindata{lset,180}
+\V 9
+\begindata{text,179}
+\textdsversion{12}
+aaone aatwo aathree
+\enddata{text,179}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 40 0 179 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,180}
+\begindata{lset,182}
+\V 9
+\begindata{text,181}
+\textdsversion{12}
+abone abtwo abthree
+\enddata{text,181}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 70 0 181 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,182}
+2 50 0 0 1 0 0 0 0 0 0 0 0 0 0 0 0 0 0 180 182 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,183}
+\view{lsetview,183,184,0,0}
+
+minwidth 700, wider than the column: scaled down to fit:
+\begindata{lset,189}
+\V 9
+\begindata{lset,186}
+\V 9
+\begindata{text,185}
+\textdsversion{12}
+waone watwo wathree wafour wafive wasix waseven waeight wanine waten waeleven watwelve wathirteen wafourteen wafifteen wasixteen waseventeen waeighteen wanineteen watwenty waone watwo wathree wafour
+\enddata{text,185}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 185 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,186}
+\begindata{lset,188}
+\V 9
+\begindata{text,187}
+\textdsversion{12}
+wbone wbtwo wbthree wbfour wbfive wbsix wbseven wbeight wbnine wbten wbeleven wbtwelve wbthirteen wbfourteen wbfifteen wbsixteen wbseventeen wbeighteen wbnineteen wbtwenty wbone wbtwo wbthree wbfour
+\enddata{text,187}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 187 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,188}
+1 50 0 0 0 700 0 0 0 0 0 0 0 0 0 0 0 0 0 186 188 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,189}
+\view{lsetview,189,190,0,0}
+
+minheight 120 on a split of short children:
+\begindata{lset,195}
+\V 9
+\begindata{lset,192}
+\V 9
+\begindata{text,191}
+\textdsversion{12}
+maone matwo
+\enddata{text,191}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 191 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,192}
+\begindata{lset,194}
+\V 9
+\begindata{text,193}
+\textdsversion{12}
+mbone mbtwo
+\enddata{text,193}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 193 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,194}
+1 50 0 0 0 0 0 0 120 0 0 0 0 0 0 0 0 0 0 192 194 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,195}
+\view{lsetview,195,196,0,0}
+
+The end of the splits.
+\enddata{text,100}

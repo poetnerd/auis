@@ -1,0 +1,108 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Titles and legends on every side.
+
+Top title and bottom legend, default fonts:
+
+\begindata{chart, 9720}
+TopTitle Top title here
+BottomLegend Bottom legend here
+ChartType Histogram
+Item Name(N);Type(Integer);Value(14);Position(1);
+Item Name(E);Type(Integer);Value(9);Position(2);
+Item Name(S);Type(Integer);Value(21);Position(3);
+Item Name(W);Type(Integer);Value(11);Position(4);
+\enddata{chart, 9720}
+\view{chartv,9720,9721,0,0}
+
+Left and right titles:
+
+\begindata{chart, 9730}
+LeftTitle Left
+RightTitle Right
+LeftTitleFontName AndySans12b
+RightTitleFontName AndySans12i
+ChartType Histogram
+Item Name(N);Type(Integer);Value(14);Position(1);
+Item Name(E);Type(Integer);Value(9);Position(2);
+Item Name(S);Type(Integer);Value(21);Position(3);
+Item Name(W);Type(Integer);Value(11);Position(4);
+\enddata{chart, 9730}
+\view{chartv,9730,9731,0,0}
+
+Left and right legends:
+
+\begindata{chart, 9740}
+LeftLegend Lgd
+RightLegend Rgd
+LeftLegendFontName Andy10
+RightLegendFontName Andy10b
+ChartType Histogram
+Item Name(N);Type(Integer);Value(14);Position(1);
+Item Name(E);Type(Integer);Value(9);Position(2);
+Item Name(S);Type(Integer);Value(21);Position(3);
+Item Name(W);Type(Integer);Value(11);Position(4);
+\enddata{chart, 9740}
+\view{chartv,9740,9741,0,0}
+
+Spread titles and legends:
+
+\begindata{chart, 9750}
+TopTitle Q1;Q2;Q3
+BottomLegend Left;Middle;Right
+TopTitleFontName AndySans10b
+BottomLegendFontName Andy10i
+ChartType Histogram
+Item Name(N);Type(Integer);Value(14);Position(1);
+Item Name(E);Type(Integer);Value(9);Position(2);
+Item Name(S);Type(Integer);Value(21);Position(3);
+Item Name(W);Type(Integer);Value(11);Position(4);
+\enddata{chart, 9750}
+\view{chartv,9750,9751,0,0}
+
+All eight areas:
+
+\begindata{chart, 9760}
+TopTitle Everything
+TopTitleFontName AndySans14b
+BottomTitle Bottom title
+BottomTitleFontName Andy10
+LeftTitle LT
+RightTitle RT
+TopLegend Top legend
+BottomLegend Bottom legend
+LeftLegend LL
+RightLegend RL
+TopLegendFontName AndySans8i
+BottomLegendFontName Andy8
+ChartType Histogram
+Item Name(N);Type(Integer);Value(14);Position(1);
+Item Name(E);Type(Integer);Value(9);Position(2);
+Item Name(S);Type(Integer);Value(21);Position(3);
+Item Name(W);Type(Integer);Value(11);Position(4);
+\enddata{chart, 9760}
+\view{chartv,9760,9761,0,0}
+
+A titled pie \begindata{chart, 9770}
+TopTitle Lunch
+BottomLegend Share by value
+LeftTitle Pie
+BottomTitleFontName Andy10
+ChartType Pie
+Item Name(Fish);Type(Integer);Value(40);Position(1);
+Item Name(Chips);Type(Integer);Value(60);Position(2);
+\enddata{chart, 9770}
+\view{chartv,9770,9771,0,0} and a titled line \begindata{chart, 9780}
+TopTitle Trend
+BottomLegend Three points
+ChartType Line
+Item Name(A);Type(Integer);Value(3);Position(1);
+Item Name(B);Type(Integer);Value(8);Position(2);
+Item Name(C);Type(Integer);Value(5);Position(3);
+\enddata{chart, 9780}
+\view{chartv,9780,9781,0,0} end.
+
+The end.
+
+\enddata{text,100}

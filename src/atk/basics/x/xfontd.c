@@ -825,6 +825,12 @@ static struct xgraphic * EnsureGraphic(struct xgraphic *graphic)
 
 /* ************* methods ****************** */
 
+/* A graphic that is not a window (a print drawable, see fontdesc.ch)
+   answers metrics itself; these methods must not treat it as an
+   xgraphic. */
+#define DEVGRAPHIC(g) (fontdesc_DeviceMetrics(g) != NULL)
+#define DEVM(g) fontdesc_DeviceMetrics(g)
+
 struct graphic * xfontdesc__CvtCharToGraphic(struct xfontdesc *self, struct graphic *graphic2, char SpecialChar)
     {
     struct xgraphic *graphic=(struct xgraphic *)graphic2;
@@ -839,6 +845,8 @@ struct graphic * xfontdesc__CvtCharToGraphic(struct xfontdesc *self, struct grap
     XGCValues gcattr;
     int depth;
 
+    if (DEVGRAPHIC(graphic2))
+	return NULL;
     if((graphic = EnsureGraphic(graphic)) == NULL)
 	return(NULL);
     depth = 1; /* Force depth of one for Stippling. was: DefaultDepth(xgraphic_XDisplay(graphic), xgraphic_XScreen(graphic)); */
@@ -909,6 +917,8 @@ struct font * xfontdesc__GetRealFontDesc(struct xfontdesc *self, struct graphic 
 {
 	    struct fcache *fc;
 	    struct xgraphic *graphic=(struct xgraphic *)graphic2;
+	if (DEVGRAPHIC(graphic2))
+	    return(NULL);
 	if((graphic = EnsureGraphic(graphic)) == NULL)
 	    return(NULL);
 	for (		fc = MDFD; 
@@ -926,6 +936,12 @@ long xfontdesc__TextSize(struct xfontdesc *self, struct graphic *graphic2, char 
     register long retWidth = 0;
     struct xgraphic *graphic=(struct xgraphic *)graphic2;
 
+    if (DEVGRAPHIC(graphic2)) {
+	retWidth = (*DEVM(graphic2)->TextSize)((struct fontdesc *)self, graphic2, text, TextLength);
+	if (XWidth) *XWidth = retWidth;
+	if (YWidth) *YWidth = 0;
+	return retWidth;
+    }
     if((graphic = EnsureGraphic(graphic)) == NULL)
 	return(0);
     font = GETXFONT(self,graphic);
@@ -964,6 +980,8 @@ short* xfontdesc__WidthTable(struct xfontdesc *self, struct graphic *graphic2)
 	XftFont *xftfont;
 #endif
 
+	if (DEVGRAPHIC(graphic2))
+		return (*DEVM(graphic2)->WidthTable)((struct fontdesc *)self, graphic2);
 	if (self->header.fontdesc.widthTable)
 		return self->header.fontdesc.widthTable;
 
@@ -1029,6 +1047,8 @@ short * xfontdesc__HeightTable(struct xfontdesc *self, struct graphic *graphic2)
 	int i;
 	struct xgraphic *graphic=(struct xgraphic *)graphic2;
 
+	if (DEVGRAPHIC(graphic2))
+		return (*DEVM(graphic2)->HeightTable)((struct fontdesc *)self, graphic2);
 	if (self->header.fontdesc.heightTable)
 		return self->header.fontdesc.heightTable;
 
@@ -1069,6 +1089,13 @@ long xfontdesc__StringSize(struct xfontdesc *self, struct graphic *graphic2, cha
     register long retWidth = 0;
     struct xgraphic *graphic=(struct xgraphic *)graphic2;
 
+    if (DEVGRAPHIC(graphic2)) {
+	retWidth = (string == NULL) ? 0 :
+	    (*DEVM(graphic2)->TextSize)((struct fontdesc *)self, graphic2, string, strlen(string));
+	if (XWidth) *XWidth = retWidth;
+	if (YWidth) *YWidth = 0;
+	return retWidth;
+    }
     if((graphic = EnsureGraphic(graphic)) == NULL)
 	return(0);
     font = GETXFONT(self, graphic);
@@ -1099,6 +1126,10 @@ void xfontdesc__CharSummary(struct xfontdesc *self, struct graphic *graphic2, ch
 	register XFontStruct *font;
 	struct xgraphic *graphic=(struct xgraphic *)graphic2;
     if (!RetValue) return;
+    if (DEVGRAPHIC(graphic2)) {
+	(*DEVM(graphic2)->CharSummary)((struct fontdesc *)self, graphic2, LookUpChar, RetValue);
+	return;
+    }
     if((graphic = EnsureGraphic(graphic)) == NULL)
 	return;
     font = GETXFONT(self, graphic);

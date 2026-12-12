@@ -43,6 +43,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/basi
 #include <graphic.ih>
 #include <describe.ih>
 #include <cmap.ih>
+#include <environ.ih>
 #include <view.eh>
 static void EnsureName(struct view *self);
 static void view_SetDefaultColors(struct view *self, struct view *parent);
@@ -52,12 +53,42 @@ static void view_SetDefaultColors(struct view *self, struct view *parent);
 struct atom * A_name;
 struct atom * A_atomlist;
 struct atom * A_context;
+static struct atom *A_printoption, *A_printer, *A_psfile, *A_papersize;
+static struct atom *A_tofile, *A_landscape, *A_scale;
+static struct view_printopt view_printoptels[6];
+static struct view_printoptlist view_printopts = { view_printoptels, 6, NULL };
 
 boolean view__InitializeClass(struct classheader *classID)
 {
   A_name = atom_Intern("name");
   A_context = atom_Intern("context");
   A_atomlist = atom_Intern("atomlist");
+  A_printoption = atom_Intern("printoption");
+  A_printer = atom_Intern("printer");
+  A_psfile = atom_Intern("psfile");
+  A_papersize = atom_Intern("papersize");
+  A_tofile = atom_Intern("tofile");
+  A_landscape = atom_Intern("landscape");
+  A_scale = atom_Intern("scale");
+
+  view_printoptels[0].name = A_printer;
+  view_printoptels[0].type = atom_Intern("string");
+  view_printoptels[0].label = "Name of printer";
+  view_printoptels[1].name = A_psfile;
+  view_printoptels[1].type = atom_Intern("file");
+  view_printoptels[1].label = "Name of output file";
+  view_printoptels[2].name = A_tofile;
+  view_printoptels[2].type = atom_Intern("boolean");
+  view_printoptels[2].label = "Print to file";
+  view_printoptels[3].name = A_landscape;
+  view_printoptels[3].type = atom_Intern("boolean");
+  view_printoptels[3].label = "Landscape mode";
+  view_printoptels[4].name = A_scale;
+  view_printoptels[4].type = atom_Intern("int");
+  view_printoptels[4].label = "Print scale (percent)";
+  view_printoptels[5].name = A_papersize;
+  view_printoptels[5].type = atom_Intern("string");
+  view_printoptels[5].label = "Paper size";
   return TRUE;
 }
 
@@ -251,6 +282,131 @@ enum view_DSattributes view__DesiredSize(struct view *self, long width, long hei
     *dWidth = width;
     *dHeight = (height > 2048) ? view_STARTHEIGHT :height;
     return view_HeightFlexible | view_WidthFlexible;
+}
+
+void view__PrintDevDoc(struct view *self, struct printdev *d, long pagew, long pageh)
+{
+    /* Prints nothing and never starts a page, so the print job sees
+       that this view cannot print as a top-level document. */
+}
+
+void view__PrintDevRect(struct view *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+}
+
+void *view__GetDevPrintInterface(struct view *self, char *type)
+{
+    return NULL;
+}
+
+void view__DesiredPrintSize(struct view *self, long w, long h, enum view_DSpass pass, long *dw, long *dh)
+{
+    /* Same strategy as for on-screen sizing, pixels read as points. */
+    view_DesiredSize(self, w, h, pass, dw, dh);
+}
+
+void view__GetPrintOrigin(struct view *self, long w, long h, long *x, long *y)
+{
+    *x = 0;
+    *y = 0;
+}
+
+struct view_printoptlist *view__PrintOptions(struct view *self)
+{
+    return &view_printopts;
+}
+
+/* Strings returned by this method are static and may be overwritten by
+   the next call. */
+long view__GetPrintOption(struct view *self, struct atom *popt)
+{
+    char *s;
+    long value = 0;
+    struct dataobject *dobj = view_GetDataObject(self);
+    struct atom *type = A_printoption;
+    boolean got = (dobj != NULL) && dataobject_Get(dobj, popt, &type, &value);
+
+    if (popt == A_printer) {
+	s = environ_Get("LPDEST");
+	if (s == NULL || *s == '\0')
+	    s = environ_Get("PRINTER");
+	if (s == NULL || *s == '\0')
+	    s = environ_GetProfile("printer");
+	if (s == NULL)
+	    s = "";
+	return (long) s;
+    }
+    if (popt == A_psfile) {
+	static char *stro = NULL;
+	char *name;
+
+	if (got)
+	    return value;
+	name = view_WantInformation(self, "filename");
+	if (stro != NULL)
+	    free(stro);
+	if (name != NULL) {
+	    stro = (char *) malloc(strlen(name) + 8);
+	    if (stro != NULL)
+		sprintf(stro, "%s.ps", name);
+	}
+	else {
+	    stro = (char *) malloc(16);
+	    if (stro != NULL)
+		strcpy(stro, "output.ps");
+	}
+	return (long) stro;
+    }
+    if (popt == A_tofile)
+	return got ? value : environ_GetProfileSwitch("PrintToPSFile", FALSE);
+    if (popt == A_landscape)
+	return got ? value : !environ_GetProfileSwitch("Portrait", TRUE);
+    if (popt == A_scale)
+	return got ? value : environ_GetProfileInt("PrintScale", 100);
+    if (popt == A_papersize) {
+	if (!got)
+	    value = (long) environ_GetProfile("PaperSize");
+	if (value == 0)
+	    value = (long) "letter";
+	return value;
+    }
+    return got ? value : 0;
+}
+
+/* Strings sent to this method are copied into storage. */
+void view__SetPrintOption(struct view *self, struct view_printopt *vopt, long newval)
+{
+    struct dataobject *dobj;
+
+    if (vopt->name == A_printer) {
+	char *str = (char *) newval;
+
+	if (str == NULL || *str == '\0')
+	    environ_Delete("LPDEST");
+	else
+	    environ_Put("LPDEST", str);
+	return;
+    }
+    dobj = view_GetDataObject(self);
+    if (dobj == NULL)
+	return;
+    if (strcmp(atom_Name(vopt->type), "string") == 0 || strcmp(atom_Name(vopt->type), "file") == 0) {
+	long oldval;
+	char *str, *src = (char *) newval;
+	struct atom *type = A_printoption;
+
+	if (src == NULL)
+	    src = "";
+	str = (char *) malloc(strlen(src) + 1);
+	if (str == NULL)
+	    return;
+	strcpy(str, src);
+	if (dataobject_Get(dobj, vopt->name, &type, &oldval) && oldval != 0)
+	    free((char *) oldval);
+	dataobject_Put(dobj, vopt->name, A_printoption, (long) str);
+    }
+    else
+	dataobject_Put(dobj, vopt->name, A_printoption, newval);
 }
 
 void view__GetOrigin(struct view *self, long width, long height, long *originX, long *originY)

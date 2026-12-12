@@ -220,7 +220,7 @@ void chartpie__PrintChart(struct chartpie *self)
 static int Show_Pie_Chart(struct chartpie *self, long medium)
   {
   register long			      i;
-  short				      height = 12;
+  short				      height = 12;	/* BuildFont leaves it alone with no window */
   char				      percent_string[257];
   register struct chart_item	     *item;
   register double		      degrees, current_degree = 0.0, start_degree;
@@ -228,8 +228,14 @@ static int Show_Pie_Chart(struct chartpie *self, long medium)
 
   IN(Show_Pie_Chart);
   Compute_Pie_Points( self );
-  chartpie_SetFont( self, font = chartpie_BuildFont( self, "andysans10", &height ) );
-  chartpie_SetTransferMode( self, graphic_BLACK );
+  font = chartpie_BuildFont( self, "andysans10", &height );
+  if ( medium == Screen )
+    {
+    chartpie_SetFont( self, font );
+    chartpie_SetTransferMode( self, graphic_BLACK );
+    }
+  if ( medium == Paper )	/* no window to draw in: only the print primitives */
+    chartpie_SetPrintFont( self, "andysans10" );
   if ( medium == Screen )
     chartpie_DrawOval( self, DrawingBounds );
   else if ( medium == Paper )
@@ -250,6 +256,7 @@ static int Show_Pie_Chart(struct chartpie *self, long medium)
       start_degree = current_degree;
       current_degree += degrees;
       /* whole degrees, rounded the same way at both ends so neighbours meet */
+      if ( DrawingSum > 0 )
       chartpie_PrintSlice( self, DrawingX, DrawingY, DrawingX - DrawingLeft,
 			     (long) (start_degree + 0.5), (long) (current_degree + 0.5),
 			     i, chart_ItemCount(Data), 0 );

@@ -42,6 +42,8 @@ char *figotext_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk
 #include <keystate.ih>
 #include <proctbl.ih>
 #include <print.ih>
+#include <printdev.ih>
+#include <printfont.ih>
 #include <figotext.eh>
 static void MoveHandle(struct figotext *self, long x, long y, long ptref);
 static boolean StringMatch(char *str1, char *str2);
@@ -837,6 +839,121 @@ static boolean StringMatch(char *str1, char *str2)
 	str2++;
     }
     return TRUE;
+}
+
+void figotext__PrintDevObject(struct figotext *self, struct figview *v, struct printdev *d)
+{
+    struct figattr *va = figotext_GetVAttributes(self), *iva = figotext_GetIVAttributes(self);
+    char *fam, *col, *p, *start;
+    long style, textpos;
+    double size, x, y, rcol = 0.0, gcol = 0.0, bcol = 0.0, lead;
+    int count;
+    struct printfont *font;
+    long pfstyle = 0;
+
+    if (self->text == NULL)
+	return;
+    col = figattr_GetColor(va, iva);
+    print_LookUpColor(col, &rcol, &gcol, &bcol);
+    fam = figattr_GetFontFamily(va, iva);
+    size = figview_DevW(v, figattr_GetFontSize(va, iva) * figview_FigUPerPix);
+    style = figattr_GetFontStyle(va, iva);
+    textpos = figattr_GetTextPos(va, iva);
+    if (size < 1.0)
+	size = 1.0;
+    if (style & fontdesc_Bold)
+	pfstyle |= printfont_BOLD;
+    if (style & fontdesc_Italic)
+	pfstyle |= printfont_ITALIC;
+    font = printfont_Lookup(fam != NULL ? fam : "andysans", pfstyle);
+    if (font == NULL)
+	font = printfont_Lookup("andysans", pfstyle);
+    if (font == NULL)
+	return;
+    lead = size + figotext_Leading;
+
+    x = figview_DevX(v, figotext_PosX(self));
+    y = figview_DevY(v, figotext_PosY(self));
+    printdev_Save(d);
+    printdev_Translate(d, x, y);
+    printdev_Scale(d, 1.0, -1.0);	/* y up again, as the PostScript path does */
+    printdev_SetFont(d, font, size);
+    printdev_SetRGB(d, rcol, gcol, bcol);
+    count = 0;
+    start = self->text;
+    for (p = start; ; p++) {
+	if (*p == '\0' || *p == '\n') {
+	    double w = printfont_StringWidth(font, start, (long) (p - start), size);
+	    double lx = 0.0;
+
+	    if (textpos == figattr_PosRight)
+		lx = -w;
+	    else if (textpos != figattr_PosLeft)
+		lx = -w / 2.0;
+	    if (p > start)
+		printdev_ShowText(d, lx, -count * lead, start, (long) (p - start));
+	    if (*p == '\0')
+		break;
+	    count++;
+	    start = p + 1;
+	}
+    }
+    printdev_Restore(d);
+}
+
+/* the right and bottom edges of the text as PrintDevObject draws it, in
+   device points. The bounds the figure keeps come from screen font metrics,
+   which a figure that was never displayed does not have. */
+void figotext__PrintDevExtent(struct figotext *self, struct figview *v, double *right, double *bottom)
+{
+    struct figattr *va = figotext_GetVAttributes(self), *iva = figotext_GetIVAttributes(self);
+    char *fam, *p, *start;
+    long style, textpos, pfstyle = 0;
+    double size, x, y, lead, maxw = 0.0;
+    int count = 0;
+    struct printfont *font;
+
+    *right = *bottom = 0.0;
+    if (self->text == NULL)
+	return;
+    fam = figattr_GetFontFamily(va, iva);
+    size = figview_DevW(v, figattr_GetFontSize(va, iva) * figview_FigUPerPix);
+    style = figattr_GetFontStyle(va, iva);
+    textpos = figattr_GetTextPos(va, iva);
+    if (size < 1.0)
+	size = 1.0;
+    if (style & fontdesc_Bold)
+	pfstyle |= printfont_BOLD;
+    if (style & fontdesc_Italic)
+	pfstyle |= printfont_ITALIC;
+    font = printfont_Lookup(fam != NULL ? fam : "andysans", pfstyle);
+    if (font == NULL)
+	font = printfont_Lookup("andysans", pfstyle);
+    if (font == NULL)
+	return;
+    lead = size + figotext_Leading;
+    x = figview_DevX(v, figotext_PosX(self));
+    y = figview_DevY(v, figotext_PosY(self));
+    start = self->text;
+    for (p = start; ; p++) {
+	if (*p == '\0' || *p == '\n') {
+	    double w = printfont_StringWidth(font, start, (long) (p - start), size);
+
+	    if (w > maxw)
+		maxw = w;
+	    if (*p == '\0')
+		break;
+	    count++;
+	    start = p + 1;
+	}
+    }
+    if (textpos == figattr_PosRight)
+	*right = x;
+    else if (textpos == figattr_PosLeft)
+	*right = x + maxw;
+    else
+	*right = x + maxw / 2.0;
+    *bottom = y + count * lead + size * 0.3;
 }
 
 void figotext__PrintObject(struct figotext *self, struct figview *v, FILE *file, char *prefix)

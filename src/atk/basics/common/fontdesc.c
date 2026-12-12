@@ -39,6 +39,21 @@ static char rcsid[] = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ba
 #include <ctype.h>
 static struct fontdesc * fontdesc_CreateUsingDescriptor(struct fontnamedesc *FontName, long FontStyle, long FontSize);
 
+/* set by a drawable that answers font metrics itself (see fontdesc.ch) */
+static struct fontdesc_devmetrics *devmetrics = NULL;
+
+void fontdesc_SetDeviceMetrics(struct fontdesc_devmetrics *m)
+{
+    devmetrics = m;
+}
+
+struct fontdesc_devmetrics *fontdesc_DeviceMetrics(struct graphic *gr)
+{
+    if (gr == NULL || devmetrics == NULL || !(*devmetrics->Handles)(gr))
+	return NULL;
+    return devmetrics;
+}
+
 
 char * fontdesc__GetFontFamily(struct fontdesc *self)
 {
@@ -81,7 +96,10 @@ long fontdesc__TextSize(struct fontdesc *self, struct graphic *graphic, char *te
 struct FontSummary * fontdesc__FontSummary(struct fontdesc *self, struct graphic *graphic)
 {
     register struct FontSummary *tsp;
+    struct fontdesc_devmetrics *dm = fontdesc_DeviceMetrics(graphic);
 
+    if (dm != NULL)
+	return (*dm->Summary)(self, graphic);
     tsp = &self->summary;
     if (self->DescValid)
         return tsp;

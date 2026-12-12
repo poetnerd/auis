@@ -35,6 +35,10 @@ class psview : iconview
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
     PostMenus(struct menulist *menulist);
     SetDataObject(struct dataobject * dobj);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+    PrintDevDoc(struct printdev *d, long pagew, long pageh);
  methods:
  classprocedures:
     InitializeObject(struct thisobject *self) returns boolean;

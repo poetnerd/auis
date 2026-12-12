@@ -1,0 +1,152 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before the org charts.
+
+A family chart mid-line \begindata{org,9010}
+  Grandpa
+    {
+      Mom
+        {
+          Me
+          Sister Sue
+            {
+              Nephew Andy
+            }
+        }
+      Uncle Joe
+        {
+          Cousin Ray
+        }
+    }
+
+\enddata{org,9010}
+\view{orgv,9010,9011,0,0} and text after it.
+
+A wide chart with nine departments:
+
+\begindata{org,9020}
+  Company
+    {
+      Sales
+      Marketing
+      Engineering
+      Support
+      Finance
+      Legal
+      Operations
+      Research
+      Facilities
+    }
+
+\enddata{org,9020}
+\view{orgv,9020,9021,0,0} then text.
+
+A folded chart, thirty leaves wrapped into rows as the screen's Fold does:
+
+\begindata{org,9300}
+  Folded
+    {
+      Leaf 1
+      Leaf 2
+      Leaf 3
+      Leaf 4
+      Leaf 5
+      Leaf 6
+      Leaf 7
+      Leaf 8
+      Leaf 9
+      Leaf 10
+      Leaf 11
+      Leaf 12
+      Leaf 13
+      Leaf 14
+      Leaf 15
+      Leaf 16
+      Leaf 17
+      Leaf 18
+      Leaf 19
+      Leaf 20
+      Leaf 21
+      Leaf 22
+      Leaf 23
+      Leaf 24
+      Leaf 25
+      Leaf 26
+      Leaf 27
+      Leaf 28
+      Leaf 29
+      Leaf 30
+    }
+
+\enddata{org,9300}
+\view{orgv,9300,9301,0,0} and text.
+
+A deep chart \begindata{org,9030}
+  L0
+    {
+      L1
+        {
+          L2
+            {
+              L3
+                {
+                  L4
+                    {
+                      L5
+                        {
+                          L6
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+\enddata{org,9030}
+\view{orgv,9030,9031,0,0} and a single node \begindata{org,9040}
+  Lonely
+
+\enddata{org,9040}
+\view{orgv,9040,9041,0,0} and an empty chart \begindata{org,9050}
+
+\enddata{org,9050}
+\view{orgv,9050,9051,0,0} end of line.
+
+Long names, punctuation:
+
+\begindata{org,9060}
+  The chief executive officer
+    {
+      Short
+      A very long node name indeed
+        {
+          Kid (1)
+          Kid: two
+        }
+    }
+
+\enddata{org,9060}
+\view{orgv,9060,9061,0,0} follows.
+
+An org in a table cell:
+
+\begindata{table,9070}
+\cols 80 150 80
+-	-	-	
+| ^Label	| \begindata{org,9080}
+  Boss
+    {
+      Worker1
+      Worker2
+    }
+
+\enddata{org,9080}
+	| 'beside	| 
+-	-	-	
+\enddata{table,9070}
+\view{spread,9070,9071,0,0} and text after the table.
+
+The end of the org charts.
+
+\enddata{text,100}

@@ -36,6 +36,8 @@ char *figv_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/fig
 #include <figobj.ih>
 #include <figogrp.ih>
 #include <figoins.ih>
+#include <figotext.ih>
+#include <printfont.ih>
 
 #include <figio.ih>
 
@@ -53,6 +55,8 @@ char *figv_c_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/fig
 #include <buffer.ih>
 #include <frame.ih>
 #include <txttroff.ih>
+#include <printdev.ih>
+#include <atom.ih>
 #include <complete.ih>
 #include <environ.ih>
 
@@ -2655,6 +2659,179 @@ void figview__Print(struct figview *self, FILE *file, char *processor, char *for
 	if (toplevel)
 	    texttroff_EndDoc(file);
     }
+}
+
+/* ---- printing through a printdev ---------------------------------- */
+
+struct devlump {
+    struct printdev *d;
+    struct figview *figview;
+};
+
+static void FigDevSkipped(struct figure *fig, long n)
+{
+    struct atom *A = atom_Intern("printinsetsskipped");
+    struct atom *type = NULL;
+    long cur;
+
+    if (!dataobject_Get((struct dataobject *) fig, A, &type, &cur))
+	cur = 0;
+    dataobject_Put((struct dataobject *) fig, A, atom_Intern("printoption"), cur + n);
+}
+
+struct extlump {
+    struct figview *v;
+    double right, bottom;
+};
+
+/* text is as wide as the print fonts say, whatever its stored bounds are */
+static boolean FigDevTextExtent(struct figobj *o, long ref, struct figure *fig, struct extlump *lump)
+{
+    double r, b;
+
+    if (class_IsTypeByName(class_GetTypeName(o), "figotext")) {
+	figotext_PrintDevExtent((struct figotext *) o, lump->v, &r, &b);
+	if (r > lump->right)
+	    lump->right = r;
+	if (b > lump->bottom)
+	    lump->bottom = b;
+    }
+    return FALSE;
+}
+
+static void FigDevNatural(struct figview *self, double *w, double *h)
+{
+    struct figure *fig = (struct figure *)self->header.view.dataobject;
+    struct rectangle *r;
+    struct extlump ext;
+
+    figview_FlushDataChanges(self);
+    r = figure_GetOverallBounds(fig);
+    ext.v = self;
+    ext.right = figview_DevX(self, r->left + r->width);
+    ext.bottom = figview_DevY(self, r->top + r->height);
+    figure_EnumerateObjectTree(fig, figure_NULLREF, NULL, FALSE, FigDevTextExtent, &ext);
+    *w = figure_GetPrintScaleX(fig) * ext.right + 12.0;
+    *h = figure_GetPrintScaleY(fig) * ext.bottom + 12.0;
+    if (*w < 1.0) *w = 1.0;
+    if (*h < 1.0) *h = 1.0;
+}
+
+static boolean PrintDevSplot(struct figobj *o, long ref, struct figure *fig, struct devlump *lump)
+{
+    struct figview *v = lump->figview;
+    struct printdev *d = lump->d;
+    struct view *child;
+
+    printdev_Save(d);
+    figobj_PrintDevObject(o, v, d);
+    printdev_Restore(d);
+    if (figobj_IsInset(o)) {
+	struct rectangle *bbox = figobj_GetBounds(o, v);
+	double x = figview_DevX(v, bbox->left), y = figview_DevY(v, bbox->top);
+	double w = figview_DevW(v, bbox->width), h = figview_DevW(v, bbox->height);
+
+	child = v->objs[ref].insetv;
+	if (w < 1.0 || h < 1.0)
+	    return FALSE;
+	printdev_Save(d);
+	printdev_Translate(d, x, y + h);
+	printdev_Scale(d, 1.0, -1.0);	/* the child draws y-up from its bottom-left */
+	if (child != NULL && view_GetDevPrintInterface(child, "generic") != NULL) {
+	    struct rectangle vis;
+
+	    vis.left = 0;
+	    vis.top = (long) h;
+	    vis.width = (long) w;
+	    vis.height = (long) h;
+	    printdev_ClipRect(d, 0.0, 0.0, w, h);
+	    view_PrintDevRect(child, d, (long) w, (long) h, &vis);
+	    if (view_GetDataObject(child) != NULL) {	/* a figure, table or zip drawing placeholders inside itself */
+		struct atom *type = NULL;
+		long n = 0;
+
+		if (dataobject_Get(view_GetDataObject(child), atom_Intern("printinsetsskipped"), &type, &n) && n > 0)
+		    FigDevSkipped(fig, n);
+	    }
+	}
+	else {
+	    printdev_SetDash(d, 3.0, 2.0);
+	    printdev_SetLineWidth(d, 0.75);
+	    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+	    printdev_Rect(d, 0.5, 0.5, w - 1.0, h - 1.0);
+	    printdev_Stroke(d);
+	    {
+		struct dataobject *pd = figoins_GetDataObject((struct figoins *) o);
+		struct printfont *pf = printfont_Lookup("andysans", 0);
+		char msg[120];
+
+		snprintf(msg, sizeof(msg), "A %.60s inset", pd != NULL ? class_GetTypeName(pd) : "unknown");
+		if (pf != NULL && h > 14.0) {
+		    printdev_ClipRect(d, 0.0, 0.0, w, h);
+		    printdev_SetFont(d, pf, 12.0);
+		    printdev_ShowText(d, 2.0, h - 12.0, msg, (long) strlen(msg));
+		}
+	    }
+	    FigDevSkipped(fig, 1);
+	}
+	printdev_Restore(d);
+    }
+    return FALSE;
+}
+
+void *figview__GetDevPrintInterface(struct figview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+/* natural size, scaled down (never up) to the width offered; no window needed */
+void figview__DesiredPrintSize(struct figview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    double w, h;
+
+    *dw = 0;
+    *dh = 0;
+    if (self->header.view.dataobject == NULL)
+	return;
+    FigDevNatural(self, &w, &h);
+    if (width > 0 && w > (double) width) {
+	h = h * (double) width / w;
+	w = (double) width;
+    }
+    /* round up: the size offered back must not be smaller than the figure,
+       or PrintDevRect shrinks it by the rounding */
+    *dw = (long) ceil(w - 1e-6);
+    *dh = (long) ceil(h - 1e-6);
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+void figview__PrintDevRect(struct figview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct figure *fig = (struct figure *)self->header.view.dataobject;
+    struct devlump lump;
+    double w, h, s;
+
+    if (fig == NULL || logw <= 0 || logh <= 0)
+	return;
+    dataobject_Put((struct dataobject *) fig, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), 0L);
+    FigDevNatural(self, &w, &h);
+    s = 1.0;
+    if ((double) logw < w)
+	s = (double) logw / w;
+    if ((double) logh < h * s)
+	s = (double) logh / h;
+    lump.d = d;
+    lump.figview = self;
+    printdev_Save(d);
+    printdev_Translate(d, 0.0, (double) logh);
+    printdev_Scale(d, s, -s);		/* y down, in points, origin top-left */
+    printdev_ClipRect(d, 0.0, 0.0, w, h);
+    printdev_Scale(d, figure_GetPrintScaleX(fig), figure_GetPrintScaleY(fig));
+    figure_EnumerateObjectTree(fig, figure_NULLREF, NULL, FALSE, PrintDevSplot, &lump);
+    printdev_Restore(d);
 }
 
 static void ToolsetCreateProc(struct figview *self, char *rock)

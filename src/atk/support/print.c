@@ -47,6 +47,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/supp
 #include <view.ih>
 #include <environ.ih>
 #include <hash.ih>
+#include <atom.ih>
+#include <printdev.ih>
 
 #include <print.eh>
 static int ColorHash(char *key);
@@ -247,7 +249,7 @@ static char * shove(char *dest, size_t size, char *search, char *src)
     searchlen = strlen(search);
     while(*dest){
 	if(*dest == *search && strncmp(dest,search,searchlen) == 0){
-	    /* size is the room from dest onward */
+	    /* size is that of the start of dest's buffer; recompute from dest */
 	    if (InsertStr(dest, size, dest + searchlen, src) != 0) return NULL;
 	    return(dest);
 	}
@@ -257,21 +259,27 @@ static char * shove(char *dest, size_t size, char *search, char *src)
     return NULL;
 }
 
-/* Runs "sh -c cmd".  If detach is true the command runs in a background
-   process group with stdio on /dev/null and is started through a double
-   fork, so it is never left as a zombie and no other child of this process
-   is waited for.  Otherwise the command runs with inherited stdio and this
-   call waits for that one child and returns its failure as -1. */
-static int RunShell(char *cmd, boolean detach)
+/* Runs "sh -c cmd sh arg1 arg2" (arg1/arg2 become $1/$2).  If detach is
+   true the command runs in a background process group with stdio on
+   /dev/null and is started through a double fork, so it is never left as
+   a zombie and no other child of this process is waited for.  Otherwise
+   the command runs with inherited stdio and this call waits for that one
+   child and returns its failure as -1. */
+static int RunShell(char *cmd, char *arg1, char *arg2, boolean detach)
 {
-    char *argv[4];
-    int st;
+    char *argv[8];
+    int na = 0, st;
     pid_t pid, pid2;
 
-    argv[0] = "sh";
-    argv[1] = "-c";
-    argv[2] = cmd;
-    argv[3] = NULL;
+    argv[na++] = "sh";
+    argv[na++] = "-c";
+    argv[na++] = cmd;
+    if (arg1) {
+	argv[na++] = "sh";
+	argv[na++] = arg1;
+	argv[na++] = (arg2) ? arg2 : "";
+    }
+    argv[na] = NULL;
 
     pid = fork();
     if (pid < 0) return -1;
@@ -304,6 +312,323 @@ static int RunShell(char *cmd, boolean detach)
     if (detach) return 0;
     return (WIFEXITED(st) && WEXITSTATUS(st) == 0) ? 0 : -1;
 }
+
+/* ---- Print jobs: one current job at a time, drawing through a printdev ---- */
+
+#define JOB_MAXCLEANUPS 64
+
+struct printjob {
+    struct printdev *dev;
+    long physw, physh;		/* paper size in points, landscape applied */
+    double scale;
+    boolean inpage;
+    long pages;
+    int numcleanups;
+    void (*cleanupfn[JOB_MAXCLEANUPS])(void *);
+    void *cleanuprock[JOB_MAXCLEANUPS];
+};
+
+static struct printjob *currentjob = NULL;
+
+struct papersize {
+    char *name;
+    long width, height;
+};
+
+static struct papersize papersizes[] = {
+    {"letter", 612, 792},
+    {"a4", 595, 842},
+    {"legal", 612, 1008},
+    {"a3", 842, 1190},
+    {"a5", 420, 595},
+    {"b4", 729, 1032},
+    {"b5", 516, 729},
+    {"folio", 612, 936},
+    {"statement", 396, 612},
+    {"executive", 540, 720},
+    {"tabloid", 792, 1224},
+    {"quarto", 610, 780},
+    {"ledger", 1224, 792},
+    {NULL, 612, 792}
+};
+
+/* Accepts a paper name ("a4") or "WxH" with an optional unit suffix:
+   in (the default), cm, mm or pt.  Anything else gives Letter. */
+static void ParsePaperSize(char *size, long *w, long *h)
+{
+    char buf[64], *p, *end;
+    struct papersize *ps;
+    double fw, fh, unit = 72.0;
+    size_t i;
+
+    for (i = 0; size[i] != '\0' && i < sizeof(buf) - 1; i++)
+	buf[i] = isupper((unsigned char) size[i]) ? tolower((unsigned char) size[i]) : size[i];
+    buf[i] = '\0';
+
+    if (!isdigit((unsigned char) buf[0]) && buf[0] != '.') {
+	for (ps = papersizes; ps->name != NULL; ps++)
+	    if (strcmp(ps->name, buf) == 0)
+		break;
+	if (ps->name == NULL)
+	    fprintf(stderr, "print: paper size '%s' is not known; using letter.\n", size);
+	*w = ps->width;
+	*h = ps->height;
+	return;
+    }
+    fw = strtod(buf, &end);
+    p = end;
+    while (*p != '\0' && !isdigit((unsigned char) *p) && *p != '.')
+	p++;
+    fh = strtod(p, &end);
+    if (end == p || fw <= 0.01 || fh <= 0.01) {
+	fprintf(stderr, "print: paper size '%s' is not understood; using letter.\n", size);
+	*w = 612;
+	*h = 792;
+	return;
+    }
+    if (strstr(end, "cm") != NULL)
+	unit = 72.0 / 2.54;
+    else if (strstr(end, "mm") != NULL)
+	unit = 72.0 / 25.4;
+    else if (strstr(end, "pt") != NULL)
+	unit = 1.0;
+    *w = (long) (fw * unit + 0.5);
+    *h = (long) (fh * unit + 0.5);
+}
+
+/* Reasons insets were not printed in the current or last job: one entry
+   per inset, its message strings shared by insets with the same reason. */
+struct jobnote {
+    void *who;
+    char *one, *many;
+};
+static struct jobnote *jobnotes = NULL;
+static long njobnotes = 0, maxjobnotes = 0;
+
+void print__NoteUnprinted(struct classheader *ClassID, void *who, char *one, char *many)
+{
+    long i;
+    struct jobnote *nn;
+
+    if (one == NULL || many == NULL)
+	return;
+    for (i = 0; i < njobnotes; i++)
+	if (jobnotes[i].who == who && strcmp(jobnotes[i].one, one) == 0)
+	    return;
+    if (njobnotes >= maxjobnotes) {
+	long nc = maxjobnotes ? 2 * maxjobnotes : 8;
+
+	nn = (struct jobnote *) realloc(jobnotes, nc * sizeof(struct jobnote));
+	if (nn == NULL)
+	    return;
+	jobnotes = nn;
+	maxjobnotes = nc;
+    }
+    jobnotes[njobnotes].who = who;
+    jobnotes[njobnotes].one = one;
+    jobnotes[njobnotes++].many = many;
+}
+
+char *print__JobNotes(struct classheader *ClassID)
+{
+    static char buf[1024];
+    long i, j, n;
+    size_t used = 0;
+
+    buf[0] = '\0';
+    for (i = 0; i < njobnotes; i++) {
+	for (j = 0; j < i; j++)
+	    if (strcmp(jobnotes[j].one, jobnotes[i].one) == 0)
+		break;
+	if (j < i)
+	    continue;	/* this reason is already counted */
+	for (n = 0, j = i; j < njobnotes; j++)
+	    if (strcmp(jobnotes[j].one, jobnotes[i].one) == 0)
+		n++;
+	if (used < sizeof(buf))
+	    used += snprintf(buf + used, sizeof(buf) - used, "%s%ld %s", used ? "; " : "", n,
+			     n == 1 ? jobnotes[i].one : jobnotes[i].many);
+    }
+    return buf;
+}
+
+struct printdev *print__BeginJob(struct classheader *ClassID, struct view *v, int backend, char *filename, char *title)
+{
+    struct printjob *job;
+    struct printdev *dev;
+    char *papername;
+    long pw, ph, scalepct;
+
+    if (currentjob != NULL) {
+	fprintf(stderr, "print: a print job is already in progress.\n");
+	return NULL;
+    }
+    if (v == NULL || filename == NULL)
+	return NULL;
+    papername = (char *) view_GetPrintOption(v, atom_Intern("papersize"));
+    ParsePaperSize(papername != NULL ? papername : "letter", &pw, &ph);
+    if (view_GetPrintOption(v, atom_Intern("landscape"))) {
+	long t = pw;
+	pw = ph;
+	ph = t;
+    }
+    scalepct = view_GetPrintOption(v, atom_Intern("scale"));
+
+    dev = (struct printdev *) class_NewObject(backend == print_BACKENDPS ? "psdev" : "pdfdev");
+    if (dev == NULL) {
+	fprintf(stderr, "print: cannot load the %s output class.\n", backend == print_BACKENDPS ? "psdev" : "pdfdev");
+	return NULL;
+    }
+    if (!printdev_Open(dev, filename, title != NULL ? title : "")) {
+	printdev_Destroy(dev);
+	return NULL;
+    }
+    job = (struct printjob *) calloc(1, sizeof(struct printjob));
+    if (job == NULL) {
+	printdev_Close(dev);
+	printdev_Destroy(dev);
+	return NULL;
+    }
+    job->dev = dev;
+    job->physw = pw;
+    job->physh = ph;
+    job->scale = (scalepct > 1 && scalepct != 100) ? (double) scalepct / 100.0 : 1.0;
+    currentjob = job;
+    njobnotes = 0;
+    return dev;
+}
+
+boolean print__NewPage(struct classheader *ClassID, long pagenum)
+{
+    struct printjob *job = currentjob;
+
+    if (job == NULL)
+	return FALSE;
+    if (job->inpage)
+	printdev_EndPage(job->dev);
+    printdev_BeginPage(job->dev, job->physw, job->physh);
+    if (job->scale != 1.0)
+	printdev_Scale(job->dev, job->scale, job->scale);
+    job->inpage = TRUE;
+    job->pages++;
+    return TRUE;
+}
+
+boolean print__EndJob(struct classheader *ClassID)
+{
+    struct printjob *job = currentjob;
+    boolean ok;
+    int i;
+
+    if (job == NULL)
+	return FALSE;
+    if (job->inpage)
+	printdev_EndPage(job->dev);
+    ok = printdev_Close(job->dev);
+    printdev_Destroy(job->dev);
+    currentjob = NULL;
+    for (i = job->numcleanups - 1; i >= 0; i--)
+	(*job->cleanupfn[i])(job->cleanuprock[i]);
+    free(job);
+    return ok;
+}
+
+void print__GetPageSize(struct classheader *ClassID, long *w, long *h)
+{
+    struct printjob *job = currentjob;
+
+    if (job == NULL) {
+	*w = 612;
+	*h = 792;
+	return;
+    }
+    *w = (long) ((double) job->physw / job->scale);
+    *h = (long) ((double) job->physh / job->scale);
+}
+
+long print__PageCount(struct classheader *ClassID)
+{
+    return currentjob != NULL ? currentjob->pages : 0;
+}
+
+void print__RegisterCleanup(struct classheader *ClassID, void (*func)(void *rock), void *rock)
+{
+    struct printjob *job = currentjob;
+
+    if (job == NULL || job->numcleanups >= JOB_MAXCLEANUPS) {
+	/* No job to defer to: run it now so nothing leaks. */
+	(*func)(rock);
+	return;
+    }
+    job->cleanupfn[job->numcleanups] = func;
+    job->cleanuprock[job->numcleanups] = rock;
+    job->numcleanups++;
+}
+
+/* True if an executable named "troff" is on PATH. */
+static boolean TroffOnPath(void)
+{
+    char *path = getenv("PATH"), *dir, *copy;
+    char file[1024];
+    boolean found = FALSE;
+
+    if (path == NULL)
+	return FALSE;
+    copy = strdup(path);
+    if (copy == NULL)
+	return FALSE;
+    for (dir = copy; dir != NULL && !found; ) {
+	char *colon = strchr(dir, ':');
+
+	if (colon != NULL)
+	    *colon = '\0';
+	snprintf(file, sizeof(file), "%s/troff", *dir != '\0' ? dir : ".");
+	if (access(file, X_OK) == 0)
+	    found = TRUE;
+	dir = (colon != NULL) ? colon + 1 : NULL;
+    }
+    free(copy);
+    return found;
+}
+
+/* Prints v as PDF and hands the file to the print or preview command.
+   Returns 0, -1 (failure) or print_NOPAGES. */
+static int ProcessViewPDF(struct view *v, int mode, int dofork, char *base, char *prarg)
+{
+    char tmpname[512];
+    struct printdev *dev;
+    long pagew, pageh, pages;
+    int fd, result;
+    boolean ok;
+
+    snprintf(tmpname, sizeof(tmpname), "/tmp/%s.XXXXXX.pdf", base);
+    if ((fd = mkstemps(tmpname, 4)) < 0)
+	return -1;
+    close(fd);
+    dev = print_BeginJob(v, print_BACKENDPDF, tmpname, base);
+    if (dev == NULL) {
+	unlink(tmpname);
+	return -1;
+    }
+    print_GetPageSize(&pagew, &pageh);
+    view_PrintDevDoc(v, dev, pagew, pageh);
+    pages = print_PageCount();
+    ok = print_EndJob();
+    if (!ok) {
+	fprintf(stderr, "print: could not write the PDF file.\n");
+	unlink(tmpname);
+	return -1;
+    }
+    if (pages == 0) {
+	unlink(tmpname);
+	return print_NOPAGES;
+    }
+    result = print_ProcessPDF(tmpname, mode, dofork, prarg, TRUE);
+    if (result != 0)
+	unlink(tmpname);
+    return result;
+}
+
 int print__ProcessView(struct classheader *classID, struct view *v, int print, int dofork, char *DocumentName, char *prarg)
 {
     /*  Mostly Gosling Code from PrintDoc in BE 1's BasicIO.c */
@@ -335,6 +660,25 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
     if (base[0] == '\0')
 	sprintf(base, "%ld", (long) getpid());
 
+    if (print == print_PRINTPDF || print == print_PREVIEWPDF ||
+	print == print_PRINTAUTO || print == print_PREVIEWAUTO) {
+	boolean preview = (print == print_PREVIEWPDF || print == print_PREVIEWAUTO);
+	boolean autom = (print == print_PRINTAUTO || print == print_PREVIEWAUTO);
+	char *method = autom ? environ_GetProfile("PrintMethod") : "pdf";
+	int rc = print_NOPAGES;
+
+	if (method == NULL || *method == '\0')
+	    method = "auto";
+	if (strcmp(method, "troff") != 0) {
+	    rc = ProcessViewPDF(v, preview ? print_PREVIEWPDF : print_PRINTPDF,
+				dofork, base, prarg);
+	    if (rc != print_NOPAGES || !autom || strcmp(method, "auto") != 0 || !TroffOnPath())
+		return rc;
+	}
+	/* Fall through to the troff path. */
+	print = preview ? print_PREVIEWTROFF : print_PRINTTROFF;
+    }
+
     /* Create the intermediate file securely; the unique base name derived
        from it is what the "%s" in the configured commands expands to. */
     snprintf(tmpname, sizeof(tmpname), "/tmp/%s.XXXXXX.n", base);
@@ -350,7 +694,7 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
 
     if(print == print_PRINTPOSTSCRIPT)
 	view_Print(v,outf,"PostScript","PostScript",1);
-    else
+    else 
 	view_Print(v,outf,"troff","PostScript",1);
     fclose(outf);
     PrintCommandFormat[0] = '\0';
@@ -365,14 +709,13 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
 	if (shove(PrintCommandFormat,sizeof(PrintCommandFormat),"troff ",q) == NULL && strstr(PrintCommandFormat, "troff ") != NULL)
 	    goto overflow;
     }
-
+    
     if(print == print_INDEXTROFF || (q = environ_Get("IndexOnly")) != NULL){
 	/* Set up troff so it only produces the error output,
 	 this containts the indexinformation which is them piped through
 	 an external program that processes it and pipes it through 
 	 another troff process whose output ends up back in the pipe
 	 set up by this command */
-/*	indexonly = TRUE; */
 	if(shove(PrintCommandFormat,sizeof(PrintCommandFormat),"troff ","-z ") == NULL){
 	    fprintf(stderr,"Can't process index without troff\n");
 	    fflush(stderr);
@@ -409,9 +752,10 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
 	}
     }
     /* dname holds only [A-Za-z0-9._-], so it needs no shell quoting. */
+    p = &PrintCommandFormat[strlen(PrintCommandFormat)];
     if(print == print_INDEXTROFF){
-    }
-    else switch(print){
+    }	
+    else switch(print){	
 	case print_PREVIEWTROFF:
 	    /* Preview Command */
 	    q = (char *) environ_GetProfile("previewcommand");
@@ -451,6 +795,7 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
 		goto overflow;
 	    break;
     }
+    (void) p;
     if (dofork && print != print_INDEXTROFF) {
 	/* A forked job owns the temp file whatever the command's origin
 	   (config default or profile), so it always removes it.  tmpname
@@ -463,7 +808,7 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
     if (ExpandFormat(PrintCommand, sizeof(PrintCommand), PrintCommandFormat, dname) != 0)
 	goto overflow;
     if (dofork) {
-	if (RunShell(PrintCommand, TRUE) != 0) {
+	if (RunShell(PrintCommand, NULL, NULL, TRUE) != 0) {
 	    unlink(tmpname);
 	    return(-1);
 	}
@@ -474,7 +819,6 @@ int print__ProcessView(struct classheader *classID, struct view *v, int print, i
 	signal(SIGCLD, SIG_DFL);
 #endif
 	if ((temp = popen(PrintCommand, "w")))  {
-/*	    while(( c = getc(temp))!= EOF) putc(c,stdout); */
 	    if (pclose(temp))  {
 		fprintf(stderr, "Print request using the command:\n");
 		fprintf(stderr, "\t%s\n", PrintCommand);
@@ -520,7 +864,7 @@ static void SetPrinterType(char *printertype, size_t ptsize)
     if (cp == NULL)
         cp = environ_GetProfile("print.spooldir");
     snprintf(currentprinter, sizeof(currentprinter), "%s", (cp) ? cp : print_spooldir);
-
+    
     str = environ_GetProfile("print.spoolpath");
     if (str)  {
 	snprintf(SpoolPathBuf, sizeof(SpoolPathBuf), "%s", str);
@@ -548,9 +892,9 @@ static void SetPrinterType(char *printertype, size_t ptsize)
 			*r++ = '/';
 			strcpy(r, currentprinter);
 			if (stat(TempSpoolDir, &buf) == 0) {
-
+			
 			 /* Found a spool directory */
-
+			
 			    RealSpoolDir = TempSpoolDir;
 			    break;
 			}
@@ -595,6 +939,93 @@ static void SetPrinterType(char *printertype, size_t ptsize)
     }
     environ_Put("PRINTERTYPE", print_printertype);
     snprintf(printertype, ptsize, "%s", print_printertype);
+}
+
+static char *PDFCommandTemplate(int mode)
+{
+    static char cmd[1024];
+    char *key = (mode == print_PREVIEWPDF) ? "PDFPreviewCommand" : "PDFPrintCommand";
+    char *q = environ_GetProfile(key);
+
+    if (q == NULL || *q == '\0')
+	q = environ_GetConfiguration(key);
+    if (q != NULL && *q != '\0') {
+	snprintf(cmd, sizeof(cmd), "%s", q);
+	return cmd;
+    }
+    if (mode == print_PREVIEWPDF) {
+#ifdef __APPLE__
+	snprintf(cmd, sizeof(cmd), "open");
+#else
+	snprintf(cmd, sizeof(cmd), "xdg-open");
+#endif
+	return cmd;
+    }
+    q = environ_Get("LPDEST");
+    if (q == NULL || *q == '\0')
+	q = environ_Get("PRINTER");
+    snprintf(cmd, sizeof(cmd), "lpr");
+    if (q != NULL && *q != '\0') {
+	char *c;
+	for (c = q; *c; c++)
+	    if (!(isalnum((unsigned char) *c) || *c == '.' || *c == '_' ||
+		  *c == '@' || *c == ':' || *c == '/' || *c == '-'))
+		break;
+	if (*c == '\0' && strlen(q) < 200)
+	    snprintf(cmd, sizeof(cmd), "lpr -P %s", q);
+    }
+    return cmd;
+}
+
+char * print__GetPDFCmd(struct classheader *ClassID, int mode)
+{
+    return PDFCommandTemplate(mode);
+}
+
+int print__ProcessPDF(struct classheader *ClassID, char *pdffile, int mode, int dofork, char *prarg, boolean removewhendone)
+{
+    char cmd[2048];
+    char *t, *c;
+    size_t n = 0;
+    boolean hasfile = FALSE;
+
+    if (mode != print_PRINTPDF && mode != print_PREVIEWPDF) return -1;
+    if (pdffile == NULL || *pdffile == '\0' || access(pdffile, R_OK) != 0) {
+	fprintf(stderr, "print: cannot read PDF file %s\n", pdffile ? pdffile : "(null)");
+	return -1;
+    }
+    if (prarg != NULL && (*prarg == '\0' || mode != print_PRINTPDF))
+	prarg = NULL;
+
+    /* Build the shell text.  The file is $1 and extra print options are $2,
+       so neither is ever spliced into the command text. */
+    t = PDFCommandTemplate(mode);
+    for (c = t; *c; c++) {
+	if (c[0] == '%' && c[1] == 's') {
+	    if (n + 5 >= sizeof(cmd)) return -1;
+	    memcpy(cmd + n, "\"$1\"", 4);
+	    n += 4;
+	    c++;
+	    hasfile = TRUE;
+	}
+	else if (c[0] == '%' && c[1] == '%') {
+	    if (n + 2 >= sizeof(cmd)) return -1;
+	    cmd[n++] = '%';
+	    c++;
+	}
+	else {
+	    if (n + 2 >= sizeof(cmd)) return -1;
+	    cmd[n++] = *c;
+	}
+    }
+    cmd[n] = '\0';
+    if (!hasfile) {
+	if (AppendStr(cmd, sizeof(cmd), prarg ? " $2 \"$1\"" : " \"$1\"") != 0) return -1;
+    }
+    if (removewhendone && mode == print_PRINTPDF) {
+	if (AppendStr(cmd, sizeof(cmd), "; s=$?; rm -f -- \"$1\"; exit $s") != 0) return -1;
+    }
+    return RunShell(cmd, pdffile, prarg, (boolean) (dofork != 0));
 }
 
 char * print__GetPrintCmd(struct classheader *ClassID, int print)

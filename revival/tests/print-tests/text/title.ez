@@ -1,0 +1,77 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+TITLE PAGE OF THE DOCUMENT
+
+
+By the author
+
+
+\begindata{bp,9036}
+\enddata{bp,9036}
+\view{bpv,9036,9037,0,0}
+
+\begindata{header,9039}
+where:header
+active:111
+\begindata{text,9040}
+\textdsversion{12}
+\enddata{text,9040}
+\begindata{text,9140}
+\textdsversion{12}
+Running head\
+\enddata{text,9140}
+\begindata{text,9240}
+\textdsversion{12}
+\enddata{text,9240}
+\enddata{header,9039}
+\view{headrtv,9039,9041,0,0}\begindata{header,9042}
+where:footer
+active:111
+\begindata{text,9043}
+\textdsversion{12}
+\enddata{text,9043}
+\begindata{text,9143}
+\textdsversion{12}
+Page $page\
+\enddata{text,9143}
+\begindata{text,9243}
+\textdsversion{12}
+\enddata{text,9243}
+\enddata{header,9042}
+\view{headrtv,9042,9044,0,0}
+A line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+A line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+A line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9045}
+\enddata{bp,9045}
+\view{bpv,9045,9046,0,0}
+
+B line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+B line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+B line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9048}
+\enddata{bp,9048}
+\view{bpv,9048,9049,0,0}
+
+C line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+C line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+C line 3 of the page-furniture fixture, with enough words to be recognised.
+
+\enddata{text,100}

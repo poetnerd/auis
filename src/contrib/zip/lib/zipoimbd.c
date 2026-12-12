@@ -135,6 +135,11 @@ END-SPECIFICATION  ************************************************************/
 #include <andrewos.h>
 #include <view.ih>
 #include <dataobj.ih>
+#include <atom.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <string.h>
+#include <rect.h>
 #include <zipobj.ih>
 #include <zipoimbd.eh>
 #include <stdlib.h>
@@ -525,6 +530,62 @@ long zipoimbed__Print_Object(struct zipoimbed *self, zip_type_figure figure, zip
 						   figure->zip_figure_datum.zip_figure_anchor;
 
   IN(zipoimbed__Print_Object);
+  if ( Print->dev )
+    {
+    struct printdev *d = Print->dev;
+    double x1 = print_x_point / 100.0, y1 = print_y_point / 100.0,
+	   x2 = print_x_points(0) / 100.0, y2 = print_y_points(0) / 100.0;
+    double left = x1 < x2 ? x1 : x2, top = y1 < y2 ? y1 : y2,
+	   w = x1 < x2 ? x2 - x1 : x1 - x2, h = y1 < y2 ? y2 - y1 : y1 - y2;
+    struct atom *A = atom_Intern("printinsetsskipped");
+    struct atom *type = NULL;
+    long cur = 0, n = 0;
+
+    type = NULL;
+    if ( !dataobject_Get( (struct dataobject *) Data, A, &type, &cur ) )  cur = 0;
+    if ( w < 1.0  ||  h < 1.0 )  return zip_ok;
+    printdev_Save( d );
+    printdev_Translate( d, left, top + h );
+    printdev_Scale( d, 1.0, -1.0 );	/* the child draws y-up from its bottom-left */
+    if ( imbed  &&  imbed->view_object  &&
+	 view_GetDevPrintInterface( imbed->view_object, "generic" ) != NULL )
+      {
+      struct rectangle vis;
+      struct view *child = imbed->view_object;
+      vis.left = 0;  vis.top = (long) h;  vis.width = (long) w;  vis.height = (long) h;
+      printdev_ClipRect( d, 0.0, 0.0, w, h );
+      view_PrintDevRect( child, d, (long) w, (long) h, &vis );
+      type = NULL;
+      if ( view_GetDataObject( child ) != NULL  &&
+	   dataobject_Get( view_GetDataObject( child ), A, &type, &n )  &&  n > 0 )
+	cur += n;
+      }
+    else
+      {
+      printdev_SetDash( d, 3.0, 2.0 );
+      printdev_SetLineWidth( d, 0.75 );
+      printdev_SetRGB( d, 0.0, 0.0, 0.0 );
+      printdev_Rect( d, 0.5, 0.5, w - 1.0, h - 1.0 );
+      printdev_Stroke( d );
+      {
+      struct printfont *pf = printfont_Lookup( "andysans", 0 );
+      char msg[120];
+
+      snprintf( msg, sizeof(msg), "A %.60s inset",
+		imbed  &&  imbed->data_object ? class_GetTypeName( imbed->data_object ) : "unknown" );
+      if ( pf != NULL  &&  h > 14.0 )
+	{
+	printdev_ClipRect( d, 0.0, 0.0, w, h );
+	printdev_SetFont( d, pf, 12.0 );
+	printdev_ShowText( d, 2.0, h - 12.0, msg, (long) strlen( msg ) );
+	}
+      }
+      cur += 1;
+      }
+    printdev_Restore( d );
+    dataobject_Put( (struct dataobject *) Data, A, atom_Intern("printoption"), cur );
+    return zip_ok;
+    }
   fprintf( zipprint_Printing_File( Print ), "%s %s\n%s %ld %ld %s\n",
 	   zipprint_Printing_Prefix( Print ),
 	   "gsave   % Save Zip Environment Surrounding Imbedded Object",

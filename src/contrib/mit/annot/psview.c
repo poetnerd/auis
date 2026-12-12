@@ -68,6 +68,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <txttroff.ih>
 #include <message.ih>
 #include <search.ih>
+#include <atom.ih>
+#include <dataobj.ih>
+#include <print.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <ctype.h>
+#include <stdlib.h>
+#include <string.h>
 static void Close(struct psview *v, long l);
 static void autobounds(struct psview *self, long rock);
 static void closeall(struct view *v, long l);
@@ -479,4 +487,232 @@ void psview__SetDataObject(struct psview *self, struct dataobject *dobj)
 				 self->header.iconview.bottomview);
     style_SetFontFamily(ds, "AndyType");
     style_SetFontSize(ds, style_ConstantFontSize, 10);
+}
+
+/* ---- printing through a printdev ----
+
+   The inset prints the picture its PostScript draws, at its print size
+   (pwidth by pheight points, scaled down to fit the column). The
+   program's %%BoundingBox, if it has one, is the part of its space that
+   fills that rectangle; without one the rectangle is 0 0 pwidth pheight
+   of its space, as in the troff output. The device draws it (psdev
+   copies it in, pdfdev has Ghostscript render it); if it cannot, or
+   there is no program, a placeholder is drawn and counted as an inset
+   that could not be printed. */
+
+/* the line "Scan for bounds" puts before the program to move its
+   bounding box to the origin */
+#define AUTOBOUNDS_MARK "translate % inserted by ps inset at the request of user to make image visible"
+
+static void PrintSize(struct psview *self, double *w, double *h)
+{
+    struct ps *psobj = (struct ps *) psview_GetDataObject(self);
+
+    *w = (double) ps_GetPixelWidth(psobj);
+    *h = (double) ps_GetPixelHeight(psobj);
+    if (*w < 1.0) *w = 1.0;
+    if (*h < 1.0) *h = 1.0;
+}
+
+/* The program, copied out of the child text; NULL if it is missing or
+   only white space. */
+static char *PSCode(struct psview *self, long *lenp)
+{
+    struct ps *psobj = (struct ps *) psview_GetDataObject(self);
+    struct text *t = (psobj != NULL) ? (struct text *) ps_GetChild(psobj) : NULL;
+    long len, i;
+    char *code;
+
+    if (t == NULL || (len = text_GetLength(t)) <= 0)
+	return NULL;
+    if ((code = (char *) malloc(len + 1)) == NULL)
+	return NULL;
+    text_CopySubString(t, 0, len, code, FALSE);
+    for (i = 0; i < len && isspace((unsigned char) code[i]); i++)
+	;
+    if (i == len) {
+	free(code);
+	return NULL;
+    }
+    *lenp = len;
+    return code;
+}
+
+/* The part of the program's space to print: its first complete
+   %%BoundingBox line, else 0 0 by the print size. */
+static void PSBox(struct psview *self, char *code, long len, double *bbox)
+{
+    char line[256], *p, *q, *e;
+    double v[4];
+    long n;
+    int i;
+
+    bbox[0] = bbox[1] = 0.0;
+    PrintSize(self, &bbox[2], &bbox[3]);
+    for (p = code; p != NULL && p < code + len; p = (q != NULL) ? q + 1 : NULL) {
+	q = strchr(p, '\n');
+	if (strncmp(p, "%%BoundingBox:", 14) != 0)
+	    continue;
+	n = (q != NULL ? q : code + len) - (p + 14);
+	if (n >= (long) sizeof(line))
+	    n = sizeof(line) - 1;
+	memcpy(line, p + 14, n);
+	line[n] = '\0';
+	e = line;
+	for (i = 0; i < 4; i++) {
+	    char *s = e;
+
+	    v[i] = strtod(s, &e);
+	    if (e == s)
+		break;
+	}
+	if (i < 4 || v[2] <= v[0] || v[3] <= v[1])
+	    continue;
+	if (strstr(code, AUTOBOUNDS_MARK) != NULL) {
+	    v[2] -= v[0];
+	    v[3] -= v[1];
+	    v[0] = v[1] = 0.0;
+	}
+	for (i = 0; i < 4; i++)
+	    bbox[i] = v[i];
+	return;
+    }
+}
+
+/* Placeholder labels: the plain one, and the two that say why. They go
+   on paper, so they state the fact only. */
+static char PlainLabel[] = "A ps inset could not be printed";
+static char NoGsLabel[] = "PostScript figure not printed: Ghostscript is not installed";
+static char FailedLabel[] = "PostScript figure not printed: could not render this PostScript";
+
+/* What ez's message line says, for the person printing (print_JobNotes) */
+static char NoGsOne[] = "PostScript inset not printed: install Ghostscript (brew install ghostscript) to print it";
+static char NoGsMany[] = "PostScript insets not printed: install Ghostscript (brew install ghostscript) to print them";
+static char FailedOne[] = "PostScript inset not printed: Ghostscript could not render its PostScript";
+static char FailedMany[] = "PostScript insets not printed: Ghostscript could not render their PostScript";
+
+/* the text printer's placeholder, drawn at the inset's size: a dashed
+   gray box, the label in italic at its top left */
+static void PSPlaceholder(struct printdev *d, double w, double h, char *msg)
+{
+    struct printfont *f = printfont_Lookup("andy", printfont_ITALIC);
+    double size = 12.0;
+
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, w, h);
+    printdev_SetRGB(d, 0.6, 0.6, 0.6);
+    printdev_SetLineWidth(d, 0.75);
+    printdev_SetDash(d, 3.0, 2.0);
+    printdev_Rect(d, 0.5, 0.5, w - 1.0, h - 1.0);
+    printdev_Stroke(d);
+    printdev_SetDash(d, 0.0, 0.0);
+    if (f != NULL) {
+	/* the label is wrapped at spaces to the box's width; lines that
+	   do not fit below are cut off by the clip */
+	char *p = msg, *end = msg + strlen(msg);
+	double y = (h > size + 4.0) ? h - size - 2.0 : 2.0;
+
+	printdev_SetRGB(d, 0.35, 0.35, 0.35);
+	printdev_SetFont(d, f, size);
+	while (p < end && y > -size) {
+	    char *brk = NULL, *q;
+
+	    for (q = p; q <= end; q++)
+		if (q == end || *q == ' ') {
+		    if (brk != NULL && printfont_StringWidth(f, p, q - p, size) > w - 8.0)
+			break;
+		    brk = q;
+		    if (q == end)
+			break;
+		}
+	    printdev_ShowText(d, 4.0, y, p, (long) (brk - p));
+	    p = brk;
+	    while (p < end && *p == ' ')
+		p++;
+	    y -= size * 1.2;
+	}
+    }
+    printdev_Restore(d);
+}
+
+void *psview__GetDevPrintInterface(struct psview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+/* the print size, scaled down (never up) to the width offered */
+void psview__DesiredPrintSize(struct psview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    double w, h;
+
+    PrintSize(self, &w, &h);
+    if (width > 0 && w > (double) width) {
+	h = h * (double) width / w;
+	w = (double) width;
+    }
+    *dw = (long) (w + 0.5);
+    *dh = (long) (h + 0.5);
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+/* The picture fills the box, origin bottom left. The number of
+   placeholders drawn (0 or 1) is left as "printinsetsskipped". */
+void psview__PrintDevRect(struct psview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct dataobject *dobj = psview_GetDataObject(self);
+    double bbox[4];
+    long res = printdev_EMBEDFAILED;
+    long len = 0;
+    char *code;
+
+    if (logw <= 0 || logh <= 0 || dobj == NULL)
+	return;
+    code = PSCode(self, &len);
+    if (code != NULL) {
+	PSBox(self, code, len, bbox);
+	res = printdev_EmbedPostScript(d, 0.0, 0.0, (double) logw, (double) logh, bbox, code, len);
+	free(code);
+    }
+    if (res != printdev_EMBEDDONE) {
+	if (code == NULL)
+	    PSPlaceholder(d, (double) logw, (double) logh, PlainLabel);
+	else if (res == printdev_EMBEDNOGS) {
+	    PSPlaceholder(d, (double) logw, (double) logh, NoGsLabel);
+	    print_NoteUnprinted((void *) dobj, NoGsOne, NoGsMany);
+	}
+	else {
+	    PSPlaceholder(d, (double) logw, (double) logh, FailedLabel);
+	    print_NoteUnprinted((void *) dobj, FailedOne, FailedMany);
+	}
+    }
+    dataobject_Put(dobj, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), res == printdev_EMBEDDONE ? 0L : 1L);
+}
+
+/* A document that is only a ps inset: one page, the picture at the top
+   left of the margin box, scaled down to fit it. */
+void psview__PrintDevDoc(struct psview *self, struct printdev *d, long pagew, long pageh)
+{
+    long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long w, h;
+
+    if (areaw <= 0 || areah <= 0)
+	return;
+    psview_DesiredPrintSize(self, areaw, areah, view_NoSet, &w, &h);
+    if (h > areah) {
+	w = (long) ((double) w * (double) areah / (double) h + 0.5);
+	h = areah;
+	if (w < 1) w = 1;
+    }
+    if (!print_NewPage(print_UsualPageNumbering))
+	return;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+    printdev_Translate(d, (double) marginw, (double) (marginh + areah - h));
+    psview_PrintDevRect(self, d, w, h, NULL);
+    printdev_Restore(d);
 }

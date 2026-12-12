@@ -71,6 +71,10 @@ overrides:
   Hit( enum view_MouseAction action, long x, long y, long n )	returns struct view *;
   Print( FILE *file, char *processor, char *finalFormat, boolean topLevel );
   LinkTree( struct view *parent) returns void;
+  GetDevPrintInterface( char *type )			returns void *;
+  DesiredPrintSize( long w, long h, enum view_DSpass pass, long *dw, long *dh );
+  PrintDevRect( struct printdev *d, long logw, long logh, struct rectangle *visrect );
+  PrintDevDoc( struct printdev *d, long pagew, long pageh );
 
 methods:
 

@@ -119,6 +119,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/imag
 #include <view.ih>
 #include <buffer.ih>
 #include <image.ih>
+#include <printdev.ih>
 #include <graphic.ih>
 #include <frame.ih>
 #include <im.ih>
@@ -1330,6 +1331,100 @@ static void ScaleToFit(struct imagev *self)
     im_SetProcessCursor(NULL);
     self->do_renderupdate = TRUE;
     imagev_WantUpdate(self, self);
+}
+
+
+/* ---- printing through a printdev ---------------------------------- */
+
+void *imagev__GetDevPrintInterface(struct imagev *self, char *type)
+{
+    if (strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+/* Natural size is one point per pixel (72 dpi), scaled down to fit the width offered, never up. */
+void imagev__DesiredPrintSize(struct imagev *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct image *image = self->orig;
+    double w, h;
+
+    *dw = 0;
+    *dh = 0;
+    if (image == NULL || image_Data(image) == NULL || image_Width(image) == 0 || image_Height(image) == 0)
+	return;
+    w = image_Width(image);
+    h = image_Height(image);
+    if (width > 0 && w > (double) width) {
+	h = h * (double) width / w;
+	w = (double) width;
+    }
+    *dw = (long) (w + 0.5);
+    *dh = (long) (h + 0.5);
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+/* Flatten bitmap, greyscale, mapped and true colour images to 1 or 3 components. */
+void imagev__PrintDevRect(struct imagev *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct image *image = self->orig;
+    long w, h, x, y, ncomp;
+    unsigned char *data, *out, *o;
+
+    if (image == NULL || (data = image_Data(image)) == NULL || logw <= 0 || logh <= 0)
+	return;
+    w = image_Width(image);
+    h = image_Height(image);
+    if (w <= 0 || h <= 0)
+	return;
+    ncomp = (image_Type(image) == IRGB || image_Type(image) == ITRUE) ? 3 : 1;
+    out = (unsigned char *) malloc((size_t) w * (size_t) h * (size_t) ncomp);
+    if (out == NULL)
+	return;
+    o = out;
+    for (y = 0; y < h; y++) {
+	switch (image_Type(image)) {
+	    case IBITMAP: {
+		unsigned char *row = data + (size_t) y * (size_t) ((w + 7) / 8);
+		for (x = 0; x < w; x++)	/* a set bit is black */
+		    *o++ = ((row[x >> 3] >> (7 - (x & 7))) & 1) ? 0 : 255;
+		break;
+	    }
+	    case IGREYSCALE: {
+		unsigned char *row = data + (size_t) y * (size_t) w * image_Pixlen(image);
+		for (x = 0; x < w; x++)
+		    *o++ = row[x * image_Pixlen(image)];
+		break;
+	    }
+	    case IRGB: {
+		unsigned int pl = image_Pixlen(image);
+		unsigned char *row = data + (size_t) y * (size_t) w * pl;
+		for (x = 0; x < w; x++) {
+		    unsigned long i = memToVal(row + x * pl, pl);
+		    if (i >= image_RGBUsed(image))
+			i = 0;
+		    *o++ = image_RedPixel(image, i) >> 8;
+		    *o++ = image_GreenPixel(image, i) >> 8;
+		    *o++ = image_BluePixel(image, i) >> 8;
+		}
+		break;
+	    }
+	    default: {	/* ITRUE */
+		unsigned int pl = image_Pixlen(image);
+		unsigned char *row = data + (size_t) y * (size_t) w * pl;
+		for (x = 0; x < w; x++) {
+		    unsigned long v = memToVal(row + x * pl, pl);
+		    *o++ = TRUE_RED(v);
+		    *o++ = TRUE_GREEN(v);
+		    *o++ = TRUE_BLUE(v);
+		}
+		break;
+	    }
+	}
+    }
+    printdev_Image(d, 0.0, 0.0, (double) logw, (double) logh, w, h, ncomp, out);
+    free(out);
 }
 
 /* Print the image as Postscript to the passed file descriptor */

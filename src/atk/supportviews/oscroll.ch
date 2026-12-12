@@ -86,6 +86,8 @@ struct oscrollstate {
     struct oscrollbar bar[oscroll_TYPES];
 };
 
+/* oscroll keeps its own scrollee member, so the PrintDev methods
+   inherited from scroll do not delegate to it. */
 class oscroll : scroll {
   overrides:
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);

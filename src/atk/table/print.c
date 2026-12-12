@@ -38,6 +38,13 @@ extern char * fcvt();
 #include <table.ih>
 #include <txttroff.ih>
 #include <view.ih>
+#include <math.h>
+#include <rect.h>
+#include <environ.ih>
+#include <dataobj.ih>
+#include <atom.ih>
+#include <printdev.ih>
+#include <printfont.ih>
 
 #define AUXMODULE
 #include <spread.eh>
@@ -418,3 +425,399 @@ int WriteTroff(struct spread *V, FILE *f, char *processor, char *format, int top
 
 
 
+
+
+/* ---- printing through a printdev ----------------------------------
+   Units are points, one screen pixel to a point. The table is laid out
+   top-down from a font of its own (the screen's body font at 12 pt) and
+   drawn with y negative below the top, then scaled down, never up, to fit
+   the width offered. Cells holding insets that cannot print through a
+   printdev get a placeholder box, and are counted in the table's
+   "printinsetsskipped" property and on stderr. Ghost (dotted) edges are
+   screen-only and are not printed. */
+
+#define TP_FONTSIZE 12.0
+
+struct tplayout {
+    int rows, cols;
+    double *colx, *rowy;	/* top-left of each column and row, no scale */
+    double w, h;		/* overall size, no scale */
+    struct printfont *font;
+    double asc, desc;
+};
+
+static struct printfont *TPFont(void)
+{
+    char *fam = environ_GetProfile("bodyfontfamily");
+    struct printfont *f = NULL;
+
+    if (fam != NULL && *fam != '\0')
+	f = printfont_Lookup(fam, 0);
+    if (f == NULL)
+	f = printfont_Lookup("andysans", 0);
+    return f;
+}
+
+/* extent of the cell at (r, c) when it is the head of a joined block */
+static void TPSpan(struct table *T, int r, int c, int *rend, int *cend)
+{
+    int k = c + 1, t = r + 1;
+
+    while (k < table_NumberOfColumns(T) && table_IsJoinedToLeft(T, r, k))
+	k++;
+    while (t < table_NumberOfRows(T) && table_IsJoinedAbove(T, t, c))
+	t++;
+    *rend = t;
+    *cend = k;
+}
+
+static void TPFree(struct tplayout *L)
+{
+    free(L->colx);
+    free(L->rowy);
+}
+
+static boolean TPLayout(struct spread *V, struct tplayout *L)
+{
+    struct table *T = MyTable(V);
+    int r, c, r2, c2, t;
+    double *rh;
+
+    L->rows = table_NumberOfRows(T);
+    L->cols = table_NumberOfColumns(T);
+    L->font = TPFont();
+    L->asc = L->font != NULL ? printfont_Ascent(L->font, TP_FONTSIZE) : TP_FONTSIZE * 0.75;
+    L->desc = L->font != NULL ? -printfont_Descent(L->font, TP_FONTSIZE) : TP_FONTSIZE * 0.25;
+    if (L->desc < 0)
+	L->desc = -L->desc;
+    L->colx = (double *) malloc((L->cols + 1) * sizeof(double));
+    L->rowy = (double *) malloc((L->rows + 1) * sizeof(double));
+    rh = (double *) malloc((L->rows + 1) * sizeof(double));
+    if (L->colx == NULL || L->rowy == NULL || rh == NULL) {
+	free(L->colx);
+	free(L->rowy);
+	free(rh);
+	return FALSE;
+    }
+    L->colx[0] = 0.0;
+    for (c = 0; c < L->cols; c++)
+	L->colx[c + 1] = L->colx[c] + table_ColumnWidth(T, c) + spread_SPACING;
+    for (r = 0; r < L->rows; r++)
+	rh[r] = L->asc + L->desc + 2 * spread_CELLMARGIN + spread_SPACING;
+    for (r = 0; r < L->rows; r++)
+	for (c = 0; table_RowHeight(T, r) <= 0 && c < L->cols; c++) {	/* a set row height is used as is, as on screen */
+	    struct cell *cell = table_GetCell(T, r, c);
+
+	    if (cell->celltype == table_ImbeddedObject && !table_IsJoinedToAnother(T, r, c)) {
+		struct view *child = spread_FindSubview(V, cell);
+		long dw = 0, dh = 0;
+		double need;
+
+		if (child == NULL || view_GetDevPrintInterface(child, "generic") == NULL)
+		    continue;
+		TPSpan(T, r, c, &r2, &c2);
+		view_DesiredPrintSize(child, (long) (L->colx[c2] - L->colx[c] - spread_SPACING - 2 * spread_CELLMARGIN), 0, view_WidthSet, &dw, &dh);
+		need = dh + 2 * spread_CELLMARGIN + spread_SPACING;
+		for (t = r + 1; t < r2; t++)
+		    need -= rh[t];
+		if (rh[r] < need)
+		    rh[r] = need;
+	    }
+	}
+    for (r = 0; r < L->rows; r++)
+	if (table_RowHeight(T, r) > 0)
+	    rh[r] = table_RowHeight(T, r);
+    L->rowy[0] = 0.0;
+    for (r = 0; r < L->rows; r++)
+	L->rowy[r + 1] = L->rowy[r] + rh[r];
+    free(rh);
+    /* the screen keeps spread_BORDER above and left of cell (0,0) for the labels */
+    L->w = spread_BORDER + L->colx[L->cols] + 2 * spread_LINEWIDTH;
+    L->h = spread_BORDER + L->rowy[L->rows] + 2 * spread_LINEWIDTH;
+    return TRUE;
+}
+
+void *spread__GetDevPrintInterface(struct spread *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void spread__DesiredPrintSize(struct spread *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct tplayout L;
+    double s = 1.0;
+
+    *dw = 0;
+    *dh = 0;
+    if (!TPLayout(self, &L))
+	return;
+    if (width > 0 && L.w > (double) width)
+	s = (double) width / L.w;
+    *dw = (long) ceil(L.w * s);
+    *dh = (long) ceil(L.h * s);
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+    TPFree(&L);
+}
+
+static double TPWidth(struct tplayout *L, char *s)
+{
+    return L->font != NULL ? printfont_StringWidth(L->font, s, (long) strlen(s), TP_FONTSIZE) : 0.0;
+}
+
+/* draw s in the box [x, x+w] with its baseline at y (y already negated) */
+static void TPString(struct printdev *d, struct tplayout *L, char just, char *s, double x, double w, double y)
+{
+    double sw;
+
+    if (L->font == NULL || *s == '\0')
+	return;
+    sw = TPWidth(L, s);
+    if (just == '"')
+	x = x + w - sw;
+    else if (just == '^')
+	x = x + (w - sw) / 2.0;
+    printdev_ShowText(d, x, y, s, (long) strlen(s));
+}
+
+/* a number as the screen shows it: precision shrinks until it fits */
+static void TPValue(struct printdev *d, struct tplayout *L, struct table *T, extended_double *value, char format, int precision, double x, double w, double y, double top, double h)
+{
+    char buf[1030], *p;
+    int decpt, sign, ap = precision + 1;
+    double sw, val;
+
+    if (IsBogus(value)) {
+	TPString(d, L, '^', ExtractBogus(value), x, w, y);
+	return;
+    }
+    if (strcmp(fcvt(StandardValue(value), 10, &decpt, &sign), "NAN()") == 0) {
+	TPString(d, L, '^', "ARITH!", x, w, y);
+	return;
+    }
+    val = StandardValue(value);
+    switch (format) {
+	case PERCENTFORMAT:
+	case CURRENCYFORMAT:
+	case EXPFORMAT:
+	case GENERALFORMAT:
+	case FIXEDFORMAT:
+	    do {
+		ap--;
+		p = buf;
+		if (format == CURRENCYFORMAT)
+		    *p++ = '$';
+		sprintf(p, "%.*f", ap, format == PERCENTFORMAT ? val * 100 : val);
+		while (*p)
+		    p++;
+		if (format == PERCENTFORMAT) {
+		    *p++ = '%';
+		    *p = '\0';
+		}
+		p--;
+		sw = TPWidth(L, buf);
+	    } while (ap > 0 && sw > w);
+	    if (format == GENERALFORMAT && precision > 0)
+		while (p > buf && *p == '0')
+		    *p-- = ' ';
+	    if (p > buf && *p == '.')
+		*p-- = ' ';
+	    if (sw > w) {
+		strcpy(buf, "*");
+		sw = TPWidth(L, buf);
+	    }
+	    TPString(d, L, '"', buf, x, w, y);
+	    break;
+	case HORIZONTALBARFORMAT:
+	    if (val > 1.0) val = 1.0;
+	    if (val < -1.0) val = -1.0;
+	    if (val < 0.0)
+		printdev_Rect(d, x + w + val * w, -(top + h), -val * w, h);
+	    else
+		printdev_Rect(d, x, -(top + h), val * w, h);
+	    printdev_Fill(d);
+	    break;
+	case VERTICALBARFORMAT:
+	    if (val > 1.0) val = 1.0;
+	    if (val < -1.0) val = -1.0;
+	    if (val < 0.0)
+		printdev_Rect(d, x, -(top + h * -val), w, h * -val);
+	    else
+		printdev_Rect(d, x, -(top + h), w, h * val);
+	    printdev_Fill(d);
+	    break;
+	case DDMMMYYYYFORMAT:
+	case MMMYYYYFORMAT:
+	case DDMMMFORMAT:
+	    table_FormatDate(T, val, buf, format);
+	    TPString(d, L, '^', buf, x, w, y);
+	    break;
+    }
+}
+
+static void TPSkipped(struct table *T)
+{
+    static struct atom *A_skipped = NULL;
+    struct dataobject *dobj = (struct dataobject *) T;
+    struct atom *type = NULL;
+    long n = 0;
+
+    if (A_skipped == NULL)
+	A_skipped = atom_Intern("printinsetsskipped");
+    if (!dataobject_Get(dobj, A_skipped, &type, &n))
+	n = 0;
+    dataobject_Put(dobj, A_skipped, atom_Intern("printoption"), n + 1);
+}
+
+void spread__PrintDevRect(struct spread *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct table *T = MyTable(self);
+    struct tplayout L;
+    double s = 1.0;
+    int r, c, r2, c2, r0, c0;
+
+    /* every call draws the whole table, so the count restarts each call */
+    dataobject_Put((struct dataobject *) T, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), 0L);
+    if (logw <= 0 || logh <= 0 || !TPLayout(self, &L))
+	return;
+    if (L.w > (double) logw)
+	s = (double) logw / L.w;
+    printdev_Save(d);
+    printdev_Translate(d, 0.0, (double) logh);
+    printdev_Scale(d, s, s);
+    printdev_Translate(d, (double) spread_BORDER, (double) -spread_BORDER);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_SetLineWidth(d, (double) spread_LINEWIDTH);
+
+    /* black edges: horizontal runs, then vertical runs */
+    for (r = 0; r <= L.rows; r++)
+	for (c = 0; c < L.cols; ) {
+	    if (table_ColorAbove(T, r, c) != BLACK) {
+		c++;
+		continue;
+	    }
+	    for (c0 = c; c < L.cols && table_ColorAbove(T, r, c) == BLACK; c++)
+		;
+	    printdev_MoveTo(d, L.colx[c0] + 1, -(L.rowy[r] + 1));
+	    printdev_LineTo(d, L.colx[c] + 1, -(L.rowy[r] + 1));
+	    printdev_Stroke(d);
+	}
+    for (c = 0; c <= L.cols; c++)
+	for (r = 0; r < L.rows; ) {
+	    if (table_ColorToLeft(T, r, c) != BLACK) {
+		r++;
+		continue;
+	    }
+	    for (r0 = r; r < L.rows && table_ColorToLeft(T, r, c) == BLACK; r++)
+		;
+	    printdev_MoveTo(d, L.colx[c] + 1, -(L.rowy[r0] + 1));
+	    printdev_LineTo(d, L.colx[c] + 1, -(L.rowy[r] + 1));
+	    printdev_Stroke(d);
+	}
+
+    /* cell contents */
+    if (L.font != NULL)
+	printdev_SetFont(d, L.font, TP_FONTSIZE);
+    for (r = 0; r < L.rows; r++)
+	for (c = 0; c < L.cols; c++) {
+	    struct cell *cell = table_GetCell(T, r, c);
+	    double x, w, top, h, base;
+
+	    if (table_IsJoinedToAnother(T, r, c) || cell->celltype == table_EmptyCell)
+		continue;
+	    TPSpan(T, r, c, &r2, &c2);
+	    x = L.colx[c] + spread_SPACING + spread_CELLMARGIN;
+	    w = L.colx[c2] - L.colx[c] - spread_SPACING - 2 * spread_CELLMARGIN;
+	    top = L.rowy[r] + spread_SPACING;
+	    h = L.rowy[r2] - L.rowy[r] - spread_SPACING;
+	    base = -(top + spread_CELLMARGIN + L.asc);
+	    if (w <= 0 || h <= 0)
+		continue;
+	    printdev_Save(d);
+	    printdev_ClipRect(d, x, -(top + h), w, h);
+	    switch (cell->celltype) {
+		case table_TextCell: {
+		    char *str = cell->interior.TextCell.textstring;
+		    char ch = *str;
+
+		    if (ch == '\'' || ch == '"' || ch == '^')
+			TPString(d, &L, ch, str + 1, x, w, base);
+		    else
+			TPString(d, &L, '\'', str, x, w, base);
+		    break;
+		}
+		case table_ValCell:
+		    table_ReEval(T, r, c);
+		    TPValue(d, &L, T, &cell->interior.ValCell.value, cell->format, cell->precision, x, w, base, top, h);
+		    break;
+		case table_ImbeddedObject: {
+		    struct view *child = spread_FindSubview(self, cell);
+		    long dw = 0, dh = 0;
+
+		    if (child != NULL && view_GetDevPrintInterface(child, "generic") != NULL) {
+			struct rectangle vis;
+
+			view_DesiredPrintSize(child, (long) w, 0, view_WidthSet, &dw, &dh);
+			if (dw < 1 || dh < 1)
+			    break;
+			vis.left = 0;
+			vis.top = dh;
+			vis.width = dw;
+			vis.height = dh;
+			printdev_Save(d);
+			printdev_Translate(d, x, -(top + dh));
+			if ((double) dw > w || (double) dh > h) {
+			    double fs = w / (double) dw;
+
+			    if (h / (double) dh < fs)
+				fs = h / (double) dh;
+			    printdev_Translate(d, 0.0, (double) dh * (1.0 - fs));
+			    printdev_Scale(d, fs, fs);
+			}
+			printdev_ClipRect(d, 0.0, 0.0, (double) dw, (double) dh);
+			view_PrintDevRect(child, d, dw, dh, &vis);
+			printdev_Restore(d);
+			/* the device keeps its font across Save and Restore, and a child may have set its own */
+			if (L.font != NULL)
+			    printdev_SetFont(d, L.font, TP_FONTSIZE);
+			/* placeholders the child drew inside itself (a table or figure in the cell) */
+			if (cell->interior.ImbeddedObject.data != NULL) {
+			    struct atom *ctype = NULL;
+			    long cn = 0;
+
+			    if (dataobject_Get(cell->interior.ImbeddedObject.data, atom_Intern("printinsetsskipped"), &ctype, &cn) && cn > 0) {
+				struct atom *type = NULL;
+				long n = 0;
+
+				if (!dataobject_Get((struct dataobject *) T, atom_Intern("printinsetsskipped"), &type, &n))
+				    n = 0;
+				dataobject_Put((struct dataobject *) T, atom_Intern("printinsetsskipped"), atom_Intern("printoption"), n + cn);
+			    }
+			}
+		    }
+		    else {
+			char *name = cell->interior.ImbeddedObject.data != NULL ? class_GetTypeName(cell->interior.ImbeddedObject.data) : "unknown";
+			char msg[120];
+
+			printdev_SetDash(d, 3.0, 2.0);
+			printdev_SetLineWidth(d, 0.75);
+			printdev_Rect(d, x + 0.5, -(top + h) + 0.5, w - 1.0, h - 1.0);
+			printdev_Stroke(d);
+			printdev_SetDash(d, 0.0, 0.0);
+			printdev_SetLineWidth(d, (double) spread_LINEWIDTH);
+			snprintf(msg, sizeof(msg), "A %.60s inset", name);
+			TPString(d, &L, '\'', msg, x + 2, w - 4, base);
+			TPSkipped(T);
+		    }
+		    break;
+		}
+		default:
+		    break;
+	    }
+	    printdev_Restore(d);
+	}
+    printdev_Restore(d);
+    TPFree(&L);
+}

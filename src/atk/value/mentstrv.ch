@@ -34,6 +34,8 @@ overrides:
    ObservedChanged( struct observable * observed, long status );
    GetApplicationLayer() returns struct view *;
    WantInputFocus(struct view *requestor);
+   /* the entry text is a separate view beside it: not printed by the value drawing */
+   GetDevPrintInterface(char *type) returns void *;
 classprocedures:
    InitializeObject(struct menterstrV *self) returns boolean;
    FinalizeObject(struct menterstrV *self) returns boolean;

@@ -101,6 +101,8 @@ END-SPECIFICATION  ************************************************************/
 #include <apt.ih>
 #include <aptv.eh>
 #include <ctype.h>
+#include <printdev.ih>
+#include <printfont.ih>
 static void Draw_Enclosures(struct aptv *self);
 static void Draw_String(struct aptv *self, char *string, struct fontdesc *font, struct rectangle *bounds, long x, long y, long mode);
 static void Help(struct aptv *self);
@@ -271,7 +273,15 @@ struct  aptv_print_stream
   float				      page_pel_width, page_pel_height;
   char				      portrait, landscape, preserve_aspect,
 				      fill_page;
+  /* printdev mode: when dev is set every Print* primitive draws through
+     it, in pixel units (the caller's CTM maps pixels to points), y down */
+  struct printdev		     *dev;
+  struct printfont		     *devfont;
+  double			      devfontsize, devgray, devlinewidth;
   };
+
+#define  DevMode		     (PrintStream->dev)
+#define  DevPixelsPerInch	     80.0
 
 
 boolean aptv__InitializeObject(struct classheader *classID, struct aptv *self)
@@ -858,11 +868,13 @@ void aptv__ClosePrintStream(struct aptv *self)
 
 void aptv__PreservePrintState(struct aptv *self)
   {
+  if ( DevMode )  { printdev_Save( DevMode ); return; }
   fprintf( PrintFile, "%sgsave  %% Preserve Nested Print State\n", PrintPrefix );
   }
 
 void aptv__RestorePrintState(struct aptv *self)
   {
+  if ( DevMode )  { printdev_Restore( DevMode ); return; }
   fprintf( PrintFile, "%sgrestore  %% Restore Nested Print State\n", PrintPrefix );
   }
 
@@ -875,6 +887,7 @@ void aptv__SetPrintStream(struct aptv *self, struct aptv_print_stream *print_str
 
 void aptv__SetPrintOrigin(struct aptv *self, long left, long top)
   {
+  if ( DevMode )  { printdev_Translate( DevMode, (double) left, (double) top ); return; }
   fprintf( PrintFile, "%s%g %g translate\n", PrintPrefix, PRF(left), PRF(top) );
   }
 
@@ -907,10 +920,220 @@ void aptv__SetPrintOptions(struct aptv *self, long options)
     PrintFillPage = true;
   }
 
+/* ---- printdev mode helpers: pixel units, y down ---- */
+
+static void Dev_Stroke(struct aptv *self)
+  {
+  printdev_SetRGB( DevMode, PrintStream->devgray, PrintStream->devgray, PrintStream->devgray );
+  printdev_SetLineWidth( DevMode, PrintStream->devlinewidth > 0.0 ? PrintStream->devlinewidth : 1.0 );
+  printdev_Stroke( DevMode );
+  }
+
+static void Dev_Fill(struct aptv *self, double gray)
+  {
+  printdev_SetRGB( DevMode, gray, gray, gray );
+  printdev_Fill( DevMode );
+  }
+
+/* the (rounded) rectangle path; r <= 0 is a plain rectangle */
+static void Dev_BoxPath(struct aptv *self, double l, double t, double w, double h, double r)
+  {
+  struct printdev *d = DevMode;
+  double rr = l + w, b = t + h, k = 0.5522847498 * r;
+
+  if ( r > w / 2.0 )  r = w / 2.0;
+  if ( r > h / 2.0 )  r = h / 2.0;
+  if ( r <= 0.0 )
+    {
+    printdev_Rect( d, l, t, w, h );
+    return;
+    }
+  k = 0.5522847498 * r;
+  printdev_MoveTo( d, l + r, t );
+  printdev_LineTo( d, rr - r, t );
+  printdev_CurveTo( d, rr - r + k, t, rr, t + r - k, rr, t + r );
+  printdev_LineTo( d, rr, b - r );
+  printdev_CurveTo( d, rr, b - r + k, rr - r + k, b, rr - r, b );
+  printdev_LineTo( d, l + r, b );
+  printdev_CurveTo( d, l + r - k, b, l, b - r + k, l, b - r );
+  printdev_LineTo( d, l, t + r );
+  printdev_CurveTo( d, l, t + r - k, l + r - k, t, l + r, t );
+  printdev_ClosePath( d );
+  }
+
+/* Fit the object's natural size (pixel_width x pixel_height at 80 pixels
+   per inch) into the logw x logh points offered: scaled down, never up,
+   the origin at the top left of the area.  The printer routine then draws
+   with the usual Print* primitives, in pixels.  Enclosures (border, titles,
+   legends) are printed first when the view has them laid out. */
+void aptv__PrintDevFit(struct aptv *self, struct printdev *d, long logw, long logh, long pixel_width, long pixel_height, void (*printer)())
+  {
+  double w, h, s = 1.0, u = 72.0 / DevPixelsPerInch;
+  register long	      e, a;
+
+  if ( logw <= 0  ||  logh <= 0  ||  pixel_width <= 0  ||  pixel_height <= 0  ||  PrintStream == NULL )
+    return;
+  w = pixel_width * u;
+  h = pixel_height * u;
+  if ( (double) logw < w )  s = (double) logw / w;
+  if ( (double) logh < h * s )  s = (double) logh / h;
+  DevMode = d;
+  PrintStream->devfont = NULL;
+  PrintStream->devfontsize = 12.0;
+  PrintStream->devgray = 0.0;
+  PrintStream->devlinewidth = 1.0;
+  printdev_Save( d );
+  printdev_Translate( d, 0.0, (double) logh );
+  printdev_Scale( d, s * u, -s * u );	/* y down, in pixels, origin top left */
+  printdev_ClipRect( d, 0.0, 0.0, (double) pixel_width, (double) pixel_height );
+  if ( Width(Outer) > 0 )
+    {
+    if ( !BorderSuppressed )
+      {
+      aptv_SetPrintLineWidth( self, 2 );
+      aptv_PrintFilledRoundBox( self, Left(Border), Top(Border),
+			      Width(Border), Height(Border), 0, 1 );
+      aptv_SetPrintLineWidth( self, 1 );
+      }
+    for ( e = 0; e < EnclosureCount; e++ )
+      for ( a = 0; a < 4; a++ )
+	Print_Area( self, e, a );
+    }
+  aptv_PreservePrintState( self );
+  if ( printer )
+    (*printer)( self );
+  aptv_RestorePrintState( self );
+  printdev_Restore( d );
+  DevMode = NULL;
+  }
+
+/* ---- headless enclosure layout for printdev printing ----
+   Title and legend areas are sized from printfont metrics (Size_Enclosures
+   needs a drawable), and the enclosure rectangles are placed as FullUpdate
+   places them, around a body of the size asked for, with the outer
+   rectangle at 0,0.  The view's own enclosures are saved first and put back
+   afterwards, so a live window is unaffected. */
+
+static void Dev_Size_Enclosures(struct aptv *self)
+  {
+  long		      e, i, count, pfstyle, style, size;
+  char		     *font_name, *s, family[257];
+  char		     *((*anchor)[]);
+  struct printfont   *pf;
+  double	      h, w;
+
+  if ( !Data  ||  EnclosuresSuppressed )  return;
+  for ( e = Title; e <= Legend; e++ )
+    for ( i = 0; i < 4; i++ )
+      {
+      AreaSize(e,i) = 0;
+      AreaStringAnchor(e,i) = NULL;
+      AreaStringCount(e,i) = 0;
+      if ( e == Title )
+	{
+	if ( !apt_AreaTitle( Data, i ) )  continue;
+	anchor = apt_AreaTitlesAnchor( Data, i );
+	count = apt_AreaTitlesCount( Data, i );
+	font_name = apt_AreaTitleFontName( Data, i );
+	}
+      else
+	{
+	if ( !apt_AreaLegend( Data, i ) )  continue;
+	anchor = apt_AreaLegendsAnchor( Data, i );
+	count = apt_AreaLegendsCount( Data, i );
+	font_name = apt_AreaLegendFontName( Data, i );
+	}
+      if ( !font_name )  font_name = DefaultFontName;
+      AreaFontName(e,i) = font_name;
+      AreaStringAnchor(e,i) = anchor;
+      AreaStringCount(e,i) = count;
+      fontdesc_ExplodeFontName( font_name, family, sizeof(family), &style, &size );
+      pfstyle = 0;
+      if ( style & fontdesc_Bold )    pfstyle |= printfont_BOLD;
+      if ( style & fontdesc_Italic )  pfstyle |= printfont_ITALIC;
+      if ( size <= 0 )  size = 12;
+      pf = printfont_Lookup( family, pfstyle );
+      h = pf ? printfont_Ascent( pf, (double) size ) + printfont_Descent( pf, (double) size ) : (double) size;
+      s = AreaString(e,i,0);
+      w = (pf && s) ? printfont_StringWidth( pf, s, strlen( s ), (double) size ) : 0.0;
+      AreaSize(e,i) = (short) ((i == LeftArea || i == RightArea) ? (long) (w + 0.999) : (long) (h + 0.999));
+      AreaSize(e,i) += 2;
+      }
+  }
+
+static void Dev_Layout(struct aptv *self, long bodyw, long bodyh, long *outerw, long *outerh)
+  {
+  long		      e, w, h;
+
+  Dev_Size_Enclosures( self );
+  w = bodyw + 1;  h = bodyh + 1;	/* the fudge of the Border enclosure */
+  for ( e = 1; e < Body; e++ )
+    {
+    w += AreaSize(e,LeftArea) + AreaSize(e,RightArea);
+    h += AreaSize(e,TopArea) + AreaSize(e,BottomArea);
+    if ( AreaSize(e,RightArea) )   w++;
+    if ( AreaSize(e,BottomArea) )  h++;
+    }
+  for ( e = 0; e < EnclosureCount; e++ )
+    Left(e) = Top(e) = Width(e) = Height(e) = 0;
+  Width(Outer) = w;  Height(Outer) = h;
+  for ( e = 1; e < EnclosureCount; e++ )
+    {
+    Left(e) = Left(e-1) + AreaSize(e-1,LeftArea);
+    Top(e)  = Top(e-1)  + AreaSize(e-1,TopArea);
+    AreaLeft(e,LeftArea)     = AreaLeft(e,TopArea)  = AreaLeft(e,BottomArea) = Left(e);
+    AreaTop(e,LeftArea)      = AreaTop(e,TopArea)   = AreaTop(e,RightArea)   = Top(e);
+    AreaWidth(e,LeftArea)    = AreaSize(e,LeftArea);
+    AreaWidth(e,RightArea)   = AreaSize(e,RightArea);
+    AreaHeight(e,TopArea)    = AreaSize(e,TopArea);
+    AreaHeight(e,BottomArea) = AreaSize(e,BottomArea);
+    }
+  for ( e = 1; e < EnclosureCount; e++ )
+    {
+    Width(e)  = (((Right(e-1) - AreaSize(e-1,RightArea)) - Left(e))) -
+		 (AreaSize(e-1,RightArea)  ? 1 : ((e==1) ? 1 : 0));
+    Height(e) = (((Bottom(e-1) - AreaSize(e-1,BottomArea)) - Top(e))) -
+		 (AreaSize(e-1,BottomArea) ? 1 : ((e==1) ? 1 : 0));
+    AreaWidth(e,TopArea)   = AreaWidth(e,BottomArea) = Width(e);
+    AreaHeight(e,LeftArea) = AreaHeight(e,RightArea) = Height(e);
+    AreaTop(e,BottomArea)  = Bottom(e) - AreaSize(e,BottomArea);
+    AreaLeft(e,RightArea)  = Right(e)  - AreaSize(e,RightArea);
+    }
+  *outerw = w;  *outerh = h;
+  }
+
+void aptv__PrintDevEnclosedSize(struct aptv *self, long bodyw, long bodyh, long *outerw, long *outerh)
+  {
+  struct aptv_enclosure   saved[EnclosureCount];
+
+  memcpy( saved, self->enclosures, sizeof(saved) );
+  Dev_Layout( self, bodyw, bodyh, outerw, outerh );
+  memcpy( self->enclosures, saved, sizeof(saved) );
+  }
+
+void aptv__PrintDevFitBody(struct aptv *self, struct printdev *d, long logw, long logh, long bodyw, long bodyh, void (*printer)())
+  {
+  struct aptv_enclosure   saved[EnclosureCount];
+  long			  ow, oh;
+
+  memcpy( saved, self->enclosures, sizeof(saved) );
+  Dev_Layout( self, bodyw, bodyh, &ow, &oh );
+  aptv_PrintDevFit( self, d, logw, logh, ow, oh, printer );
+  memcpy( self->enclosures, saved, sizeof(saved) );
+  }
+
 void aptv__SetPrintPath(struct aptv *self, struct aptv_path *path)
   {
   register long		      i;
 
+  if ( DevMode )
+    {
+    printdev_MoveTo( DevMode, (double) path->points[0].x, (double) path->points[0].y );
+    for ( i = 1; i < path->count; i++ )
+      printdev_LineTo( DevMode, (double) path->points[i].x, (double) path->points[i].y );
+    printdev_ClosePath( DevMode );
+    return;
+    }
   fprintf( PrintFile, "%s newpath %g %g moveto\n",
 	   PrintPrefix, PRF(path->points[0].x), PRF(path->points[0].y) );
   for ( i = 1; i < path->count; i++ )
@@ -923,6 +1146,7 @@ void aptv__PrintPath(struct aptv *self, struct aptv_path *path)
   {
   if ( path )
     aptv_SetPrintPath( self, path );
+  if ( DevMode )  { Dev_Stroke( self ); return; }
   fprintf( PrintFile, "%s stroke\n", PrintPrefix );
   }
 
@@ -930,11 +1154,18 @@ void aptv__PrintPathFilled(struct aptv *self, struct aptv_path *path)
   {
   if ( path )
     aptv_SetPrintPath( self, path );
+  if ( DevMode )  { Dev_Fill( self, PrintStream->devgray ); return; }
   fprintf( PrintFile, "%s fill\n", PrintPrefix );
   }
 
 void aptv__PrintBox(struct aptv *self, long left, long top, long width, long height, long mode)
   {
+  if ( DevMode )
+    {
+    Dev_BoxPath( self, (double) left, (double) top, (double) (width - 1), (double) (height - 1), 0.0 );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%s/left %g def /top %g def /right %g def /bottom %g def box\n",
 	   PrintPrefix, PRF(left), PRF(top),
 			PRF(left) + (PRF(width) - 1), PRF(top) + (PRF(height) - 1) );
@@ -942,6 +1173,13 @@ void aptv__PrintBox(struct aptv *self, long left, long top, long width, long hei
 
 void aptv__PrintRoundBox(struct aptv *self, long left, long top, long width, long height, long mode)
   {
+  if ( DevMode )	/* in printdev mode a positive mode is the corner radius in pixels */
+    {
+    Dev_BoxPath( self, (double) left, (double) top, (double) (width - 1), (double) (height - 1),
+		 mode > 0 ? (double) mode : 10.0 );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%s/left %g def /top %g def /right %g def /bottom %g def roundbox\n",
 	   PrintPrefix, PRF(left), PRF(top),
 			PRF(left) + (PRF(width) - 1), PRF(top) + (PRF(height) - 1) );
@@ -949,6 +1187,16 @@ void aptv__PrintRoundBox(struct aptv *self, long left, long top, long width, lon
 
 void aptv__PrintFilledRoundBox(struct aptv *self, long left, long top, long width, long height, long mode, long shade)
   {
+  if ( DevMode )
+    {
+    Dev_BoxPath( self, (double) left, (double) top, (double) (width - 1), (double) (height - 1),
+		 mode > 0 ? (double) mode : 10.0 );
+    Dev_Fill( self, shade <= 0 ? 0.0 : 1.0 );	/* the PostScript shade is a gray level; 0 black, 1 white */
+    Dev_BoxPath( self, (double) left, (double) top, (double) (width - 1), (double) (height - 1),
+		 mode > 0 ? (double) mode : 10.0 );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%s/left %g def /top %g def /right %g def /bottom\
 	    %g def /shade %ld def fillroundbox\n",
 	    PrintPrefix, PRF(left), PRF(top),
@@ -957,28 +1205,95 @@ void aptv__PrintFilledRoundBox(struct aptv *self, long left, long top, long widt
 
 void aptv__PrintLine(struct aptv *self, long x1, long y1, long x2, long y2)
   {
+  if ( DevMode )
+    {
+    printdev_MoveTo( DevMode, (double) x1, (double) y1 );
+    printdev_LineTo( DevMode, (double) x2, (double) y2 );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%s%g %g moveto %g %g lineto stroke\n",
 	   PrintPrefix, PRF(x1), PRF(y1), PRF(x2), PRF(y2) );
   }
 
 void aptv__PrintMoveTo(struct aptv *self, long x, long y)
   {
+  if ( DevMode )  { printdev_MoveTo( DevMode, (double) x, (double) y ); return; }
   fprintf( PrintFile,"%s%g %g moveto\n", PrintPrefix, PRF(x), PRF(y) );
   }
 
 void aptv__PrintLineTo(struct aptv *self, long x, long y)
   {
+  if ( DevMode )
+    {
+    printdev_LineTo( DevMode, (double) x, (double) y );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%s%g %g lineto stroke\n", PrintPrefix, PRF(x), PRF(y) );
   }
 
 void aptv__PrintCircle(struct aptv *self, long x1, long y1, long r)
   {
+  if ( DevMode )
+    {
+    printdev_Ellipse( DevMode, (double) (x1 - r), (double) (y1 - r), 2.0 * r, 2.0 * r );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%snewpath %g %g %g 0 360 arc closepath stroke\n",
 	    PrintPrefix, PRF(x1), PRF(y1), PRF(r) );
   }
 
+void aptv__PrintOval(struct aptv *self, long left, long top, long width, long height, long filled)
+  {
+  if ( DevMode )
+    {
+    printdev_Ellipse( DevMode, (double) left, (double) top, (double) width, (double) height );
+    if ( filled )  Dev_Fill( self, PrintStream->devgray );
+    else	   Dev_Stroke( self );
+    return;
+    }
+  fprintf( PrintFile,"%sgsave %g %g translate %g %g scale newpath 0.5 0.5 0.5 0 360 arc closepath %s grestore\n",
+	    PrintPrefix, PRF(left), PRF(top), PRF(width), PRF(height), filled ? "fill" : "1 setlinewidth stroke" );
+  }
+
 void aptv__PrintSlice(struct aptv *self, long x, long y, long r, long start, long end, long shade_n, long shade_d, long mode)
   {
+  if ( DevMode )	/* angles in degrees, counterclockwise on the page; the slice is a polyline */
+    {
+    long	i, n = (long) (fabs( (double) (end - start) ) / 3.0) + 2;
+    double	a, cx = (double) x, cy = (double) y, g;
+
+    for ( i = 0; i <= n; i++ )
+      {
+      a = (start + (end - start) * ((double) i / n)) * M_PI / 180.0;
+      if ( i == 0 )
+	{
+	printdev_MoveTo( DevMode, cx, cy );
+	printdev_LineTo( DevMode, cx + r * cos( a ), cy - r * sin( a ) );
+	}
+      else
+	printdev_LineTo( DevMode, cx + r * cos( a ), cy - r * sin( a ) );
+      }
+    printdev_ClosePath( DevMode );
+    g = shade_d ? 1.0 - ((shade_n * 1.0) / (shade_d * 1.0)) : 1.0;
+    Dev_Fill( self, g );
+    for ( i = 0; i <= n; i++ )
+      {
+      a = (start + (end - start) * ((double) i / n)) * M_PI / 180.0;
+      if ( i == 0 )
+	{
+	printdev_MoveTo( DevMode, cx, cy );
+	printdev_LineTo( DevMode, cx + r * cos( a ), cy - r * sin( a ) );
+	}
+      else
+	printdev_LineTo( DevMode, cx + r * cos( a ), cy - r * sin( a ) );
+      }
+    printdev_ClosePath( DevMode );
+    Dev_Stroke( self );
+    return;
+    }
   fprintf( PrintFile,"%sgsave newpath %g %g moveto %g %g %g %.3f %.3f arcn closepath 1.415 setmiterlimit\n",
 	    PrintPrefix, PRF(x), PRF(y), PRF(x), PRF(y), PRF(r), 360.0 - start, 360.0 - end );
   fprintf( PrintFile,"%sgsave %.3f setgray fill grestore stroke grestore\n",
@@ -987,11 +1302,13 @@ void aptv__PrintSlice(struct aptv *self, long x, long y, long r, long start, lon
 
 void aptv__SetPrintGrayLevel(struct aptv *self, float level)
   {
+  if ( DevMode )  { PrintStream->devgray = level; return; }
   fprintf( PrintFile, "%s %f setgray\n", PrintPrefix, level );
   }
 
 void aptv__SetPrintLineWidth(struct aptv *self, long width)
   {
+  if ( DevMode )  { PrintStream->devlinewidth = (double) width; return; }
   fprintf( PrintFile, "%s %g setlinewidth\n", PrintPrefix, PRF(width) );
   }
 
@@ -1004,6 +1321,16 @@ void aptv__SetPrintFont(struct aptv *self, char *font_name)
   if ( font_name  &&  *font_name )
     {
     fontdesc_ExplodeFontName( font_name, family, sizeof(family), &style, &size );
+    if ( DevMode )
+      {
+      long	    pfstyle = 0;
+
+      if ( style & fontdesc_Bold )    pfstyle |= printfont_BOLD;
+      if ( style & fontdesc_Italic )  pfstyle |= printfont_ITALIC;
+      PrintStream->devfont = printfont_Lookup( family, pfstyle );
+      PrintStream->devfontsize = size > 0 ? (double) size : 12.0;
+      return;
+      }
     *style_name = 0;
     if ( style & fontdesc_Bold )    strcat( style_name, "b" );
     if ( style & fontdesc_Italic )  strcat( style_name, "i" );
@@ -1027,6 +1354,32 @@ static char *places[] =
     {"aptv_LeftTop","aptv_LeftMiddle","apt_LeftBottom",
 ===*/
 place = "centerstring";
+  if ( DevMode )
+    {
+    /* printdev mode: placement 0 (all existing callers) centers the string on
+       x and the line on y; view_ATLEFT / view_ATRIGHT anchor x instead. */
+    struct printfont *f = PrintStream->devfont;
+    double size = PrintStream->devfontsize, px = (double) x, w, base;
+    long len = strlen( string );
+
+    if ( f == NULL )
+      f = PrintStream->devfont = printfont_Lookup( "andysans", 0 );
+    if ( f == NULL  ||  len == 0 )  return;
+    w = printfont_StringWidth( f, string, len, size );
+    if ( placement & view_ATRIGHT )	    px -= w;
+    else if ( !(placement & view_ATLEFT) )  px -= w / 2.0;
+    base = (double) y + (printfont_Ascent( f, size ) - printfont_Descent( f, size )) / 2.0;
+    if ( placement & view_ATTOP )	    base = (double) y + printfont_Ascent( f, size );
+    else if ( placement & view_ATBOTTOM )   base = (double) y - printfont_Descent( f, size );
+    printdev_Save( DevMode );
+    printdev_Translate( DevMode, px, base );
+    printdev_Scale( DevMode, 1.0, -1.0 );	/* the page space is y down; text is drawn y up */
+    printdev_SetFont( DevMode, f, size );
+    printdev_SetRGB( DevMode, PrintStream->devgray, PrintStream->devgray, PrintStream->devgray );
+    printdev_ShowText( DevMode, 0.0, 0.0, string, len );
+    printdev_Restore( DevMode );
+    return;
+    }
   fprintf( PrintFile, "%s%g %g moveto ( %s ) %s\n",
 			PrintPrefix, PRF(x), PRF(y), string, place );
   }

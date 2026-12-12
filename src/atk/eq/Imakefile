@@ -41,7 +41,7 @@ NormalATKRule()
 Parser(eqparse,-d)
 
 DynamicMultiObject(eq.do, eq.o symbols.o eqparse.o,$(BASEDIR)/lib/libcparser.a,)
-DynamicMultiObject(eqv.do, eqv.o draweqv.o eqvcmds.o,,)
+DynamicMultiObject(eqv.do, eqv.o draweqv.o eqvcmds.o eqprint.o,,)
 
 InstallClassFiles($(DOBJS),$(IHFILES))
 

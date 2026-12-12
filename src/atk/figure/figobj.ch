@@ -97,6 +97,7 @@ class figobj : dataobject [dataobj] {
       DrawAttachments(struct figview *v);
       ClearAttachments();
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       Select(struct figview *v);
       SetNumHandles(long num);
       Build(struct figview *v, enum view_MouseAction action, long x, long y, long clicks) returns enum figobj_Status;

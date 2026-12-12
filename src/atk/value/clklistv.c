@@ -232,6 +232,13 @@ boolean clicklistV__FinalizeObject(struct classheader *classID, struct clicklist
 }
 void clicklistV__WantInputFocus(struct clicklistV *self, struct view *requestor)
 {
-    if(self->cltextview) 
+    if(self->cltextview)
 	cltextview_WantInputFocus(self->cltextview,self->cltextview);
+}
+
+/* The list is a separate text view beside this one, which the value
+   drawing does not reach: this view prints as a placeholder. */
+void *clicklistV__GetDevPrintInterface(struct clicklistV *self, char *type)
+{
+    return NULL;
 }

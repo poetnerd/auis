@@ -67,6 +67,8 @@ END-SPECIFICATION  ************************************************************/
 #include <calc.ih>
 #include <calcv.eh>
 #include <ctype.h>
+#include <printdev.ih>
+#include <print.ih>
 static int Fill_Area(struct calcv *self, long area, long op);
 static int Printer(struct calcv *self);
 static long Which_Area(struct calcv *self, long x, long y);
@@ -295,6 +297,23 @@ void calcv__LoseInputFocus(struct calcv *self)
   OUT(calcv_LoseInputFocus);
   }
 
+/* The bounds of area i in a calculator whose logical rectangle is
+   (left,top,width,height); the screen and the printer share this. */
+static void Area_Rect(long i, long left, long top, long width, long height, struct rectangle *r)
+  {
+  long		      L = left + 2, T = top + 2, W, H;
+
+  W = ((setups[i].width * (width-4)) / 100);
+  H = ((setups[i].height * (height-4)) / 100);
+  if ( setups[i].shape == circle )
+    if ( W > H )  W = H;
+    else if ( H > W )  H = W;
+  r->width  = W - 2;
+  r->height = H - 2;
+  r->left = L + (((setups[i].x_center * (width-4))  / 100) - W/2);
+  r->top  = T + (((setups[i].y_center * (height-4)) / 100) - H/2);
+  }
+
 void calcv__FullUpdate(struct calcv *self, enum view_UpdateType type, long left, long top, long width, long height)
   {
   register long		      i, L, T, W, H;
@@ -306,18 +325,9 @@ void calcv__FullUpdate(struct calcv *self, enum view_UpdateType type, long left,
       super_FullUpdate( self, type, 0,0, Width, Height );
     if ( ! calcv_BypassUpdate(self) )
       {
-      L = Left + 2;  T = Top + 2;
       for ( i = 0; i < AreaCount; i++ )
         {
-        W = ((AreaSpecW(i) * (Width-4)) / 100);
-        H = ((AreaSpecH(i) * (Height-4)) / 100);
-        if ( AreaShape(i) == circle )
-	  if ( W > H )  W = H;
-	  else if ( H > W )  H = W;
-        AreaWidth(i)  = W - 2;
-        AreaHeight(i) = H - 2;
-        AreaLeft(i) = L + (((AreaSpecX(i) * (Width-4))  / 100) - W/2);
-        AreaTop(i)  = T + (((AreaSpecY(i) * (Height-4)) / 100) - H/2);
+	Area_Rect( i, Left, Top, Width, Height, AreaBound(i) );
 	AreaFont(i) = calcv_BuildFont( self, setups[i].font_name, NULL );
         }
       Draw_Calc( self );
@@ -451,6 +461,102 @@ void calcv__Print(struct calcv *self, FILE *file, char *processor, char *format,
   OUT(calcv_Print);
   }
 
+/* ---- printing through a printdev (no window needed) ----
+   The calculator is drawn at its natural 150 x 175 pixel size (80 pixels
+   per inch), scaled down to fit and never up.  The keys, the display and
+   the outline are drawn as on the screen; the input-focus outline and the
+   highlighted (just-pressed) key are transient and are not printed. */
+
+#define  CalcW	150
+#define  CalcH	175
+#define  DevPixelsPerInch   80.0
+
+static struct printdev	     *DevPrinting;   /* set while PrintDevRect runs */
+
+static void Dev_Printer(struct calcv *self)
+  {
+  long			      i;
+  struct rectangle	      r;
+  struct calcv_setup	     *s;
+  char			     *string;
+
+  calcv_SetPrintLineWidth( self, 1 );
+  calcv_PrintRoundBox( self, 1, 1, CalcW-2, CalcH-2, 5 );
+  for ( i = 0; setups[i].string; i++ )
+    {
+    s = &setups[i];
+    Area_Rect( i, 0, 0, CalcW, CalcH, &r );
+    switch ( s->shape )
+      {
+      case  box:	calcv_PrintBox( self, r.left, r.top, r.width, r.height, 0 );  break;
+      case  roundbox:	calcv_PrintRoundBox( self, r.left, r.top, r.width, r.height, 4 );  break;
+      }
+    string = (i == DisplayArea) ? Expression : s->string;
+    calcv_SetPrintFont( self, s->font_name );
+    calcv_PreservePrintState( self );
+    printdev_ClipRect( DevPrinting, (double) r.left, (double) r.top, (double) r.width, (double) r.height );
+    if ( s->mode == RightMiddle )
+      calcv_PrintString( self, r.left + r.width - 1 - 5, r.top + r.height / 2, string, view_ATRIGHT );
+    else
+      calcv_PrintString( self, r.left + r.width / 2, r.top + r.height / 2, string, 0 );
+    calcv_RestorePrintState( self );
+    }
+  }
+
+void *calcv__GetDevPrintInterface(struct calcv *self, char *type)
+  {
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+  }
+
+/* natural size, scaled down (never up) to the width offered; no window needed */
+void calcv__DesiredPrintSize(struct calcv *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+  {
+  double w = CalcW * 72.0 / DevPixelsPerInch, h = CalcH * 72.0 / DevPixelsPerInch;
+
+  if ( width > 0  &&  w > (double) width )
+    {
+    h = h * (double) width / w;
+    w = (double) width;
+    }
+  *dw = (long)( w + 0.5 );
+  *dh = (long)( h + 0.5 );
+  if ( *dw < 1 )  *dw = 1;
+  if ( *dh < 1 )  *dh = 1;
+  }
+
+void calcv__PrintDevRect(struct calcv *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+  {
+  DevPrinting = d;
+  calcv_PrintDevFit( self, d, logw, logh, CalcW, CalcH, (void (*)()) Dev_Printer );
+  DevPrinting = NULL;
+  }
+
+/* A document that is only a calculator: one page, the calculator at the
+   top left of the margin box, scaled down when the box is smaller. */
+void calcv__PrintDevDoc(struct calcv *self, struct printdev *d, long pagew, long pageh)
+  {
+  long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+  long marginh = (pageh >= 288) ? 72 : 0;
+  long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+  long w = (long)( CalcW * 72.0 / DevPixelsPerInch + 0.5 ), h = (long)( CalcH * 72.0 / DevPixelsPerInch + 0.5 );
+  double scale = 1.0, sy;
+
+  if ( areaw <= 0  ||  areah <= 0 )  return;
+  if ( w > areaw )  scale = (double) areaw / (double) w;
+  sy = (double) areah / (double) h;
+  if ( sy < scale )  scale = sy;
+  if ( !print_NewPage( print_UsualPageNumbering ) )  return;
+  printdev_Save( d );
+  printdev_ClipRect( d, (double) marginw, (double) marginh, (double) areaw, (double) areah );
+  printdev_Translate( d, (double) marginw, (double) marginh + (double) areah - scale * (double) h );
+  if ( scale < 1.0 )
+    printdev_Scale( d, scale, scale );
+  calcv_PrintDevRect( self, d, w, h, NULL );
+  printdev_Restore( d );
+  }
+
 static void Stroke(struct calcv *self, long area)
   {
   IN(Stroke);

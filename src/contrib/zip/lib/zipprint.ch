@@ -111,4 +111,7 @@ data:
   struct zipview		*view_object;
   struct zipprint_options	 options;
   struct zipprint_states	 states;
+  struct printdev		*dev;		/* non-NULL: draw through printdev (points, y down) */
+  struct printfont		*devfont;
+  double			 devfontsize;
   };

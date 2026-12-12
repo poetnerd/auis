@@ -33,6 +33,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/fad/
 
 #include <andrewos.h> /* sys/time.h sys/types.h */
 #include <sys/stat.h>
+#include <math.h>
 #include <class.h>
 #include <proctbl.ih>
 #include <keymap.ih>
@@ -49,6 +50,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/fad/
 #include <im.ih>
 #include <complete.ih>
 #include <event.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
 #include <fadv.eh>
 static int AddMenus(struct fadview *self, struct menulist *ml, struct proctable_Entry *menuProc);
 static int BeginTroff(FILE *file, int yneed, struct fadview *self);
@@ -1240,6 +1244,408 @@ void fadview__Print(struct fadview *self, FILE *file, char *processor, char *fin
     for(vc = self->f->v; vc != NULL ; vc = vc->v)
 	PrintVec(cp,vc);
     EndTroff(cp->desh);
+}
+
+/* ---- printing through a printdev (no window needed) ----
+   The current frame is drawn as vecdraw draws it on the screen, one point
+   to a pixel from the top left of the box, in black on white: a line or
+   box edge is a one point stroke through the pixel centres, a label is
+   its string with the left end of its baseline at the vector's first
+   point, in the label font mapped to the standard fonts, and an icon is
+   its glyph bitmap, read from the icon font's PCF file, printed as an
+   image the size the bitmap has on the screen.  The picture is scaled
+   down, never up, when it reaches outside the box. */
+
+#define PCF_METRICS 4
+#define PCF_BITMAPS 8
+#define PCF_ENCODINGS 32
+#define PCF_COMPRESSED 0x100
+#define MAXPCFFONTS 16
+
+struct pcfglyph {
+    short lsb, rsb, asc, desc;
+};
+
+struct pcffont {
+    char name[64];
+    int state;			/* 0 not tried, 1 loaded, 2 not available */
+    unsigned char *data;
+    long nglyphs;
+    struct pcfglyph *g;
+    unsigned char *bm;		/* the bitmap table */
+    long bmfmt, bmsize, bmdata;
+    unsigned char *enc;		/* the encoding table */
+    long encfmt;
+    long min2, max2, min1, max1, defch;
+};
+
+static struct pcffont pcffonts[MAXPCFFONTS];
+static int npcffonts = 0;
+
+static long PcfU32(unsigned char *p, boolean msb)
+{
+    if (msb)
+	return(((long)p[0] << 24) | ((long)p[1] << 16) | ((long)p[2] << 8) | (long)p[3]);
+    return(((long)p[3] << 24) | ((long)p[2] << 16) | ((long)p[1] << 8) | (long)p[0]);
+}
+
+static long PcfS16(unsigned char *p, boolean msb)
+{
+    long v = msb ? (((long)p[0] << 8) | (long)p[1]) : (((long)p[1] << 8) | (long)p[0]);
+
+    if (v & 0x8000) v -= 0x10000;
+    return(v);
+}
+
+static boolean PcfRead(struct pcffont *f, char *path)
+{
+    FILE *fp = fopen(path, "rb");
+    long len, ntab, i, k, n, nbm = -1;
+    unsigned char *p, *base, *q;
+
+    if (fp == NULL) return(FALSE);
+    fseek(fp, 0L, SEEK_END);
+    len = ftell(fp);
+    fseek(fp, 0L, SEEK_SET);
+    if (len < 16 || len > 4000000L) {
+	fclose(fp);
+	return(FALSE);
+    }
+    f->data = (unsigned char *) malloc(len);
+    if (f->data == NULL || (long) fread(f->data, 1, len, fp) != len) {
+	fclose(fp);
+	if (f->data != NULL) free(f->data);
+	f->data = NULL;
+	return(FALSE);
+    }
+    fclose(fp);
+    if (memcmp(f->data, "\001fcp", 4) != 0) return(FALSE);
+    ntab = PcfU32(f->data + 4, FALSE);
+    if (ntab < 1 || ntab > 64 || 8 + 16 * ntab > len) return(FALSE);
+    for (i = 0; i < ntab; i++) {
+	long type, fmt, size, off;
+	boolean msb;
+
+	p = f->data + 8 + 16 * i;
+	type = PcfU32(p, FALSE);
+	fmt = PcfU32(p + 4, FALSE);
+	size = PcfU32(p + 8, FALSE);
+	off = PcfU32(p + 12, FALSE);
+	if (off < 0 || size < 8 || off + size > len) continue;
+	base = f->data + off;
+	msb = (fmt & 4) != 0;
+	if (type == PCF_METRICS) {
+	    if (fmt & PCF_COMPRESSED) {
+		n = PcfS16(base + 4, msb);
+		if (n < 1 || 6 + 5 * n > size) continue;
+	    }
+	    else {
+		n = PcfU32(base + 4, msb);
+		if (n < 1 || 8 + 12 * n > size) continue;
+	    }
+	    f->g = (struct pcfglyph *) malloc(n * sizeof(struct pcfglyph));
+	    if (f->g == NULL) return(FALSE);
+	    for (k = 0; k < n; k++) {
+		if (fmt & PCF_COMPRESSED) {
+		    q = base + 6 + 5 * k;
+		    f->g[k].lsb = q[0] - 128;
+		    f->g[k].rsb = q[1] - 128;
+		    f->g[k].asc = q[3] - 128;
+		    f->g[k].desc = q[4] - 128;
+		}
+		else {
+		    q = base + 8 + 12 * k;
+		    f->g[k].lsb = (short) PcfS16(q, msb);
+		    f->g[k].rsb = (short) PcfS16(q + 2, msb);
+		    f->g[k].asc = (short) PcfS16(q + 6, msb);
+		    f->g[k].desc = (short) PcfS16(q + 8, msb);
+		}
+	    }
+	    f->nglyphs = n;
+	}
+	else if (type == PCF_BITMAPS) {
+	    nbm = PcfU32(base + 4, msb);
+	    if (nbm < 1 || 8 + 4 * nbm + 16 > size) {
+		nbm = -1;
+		continue;
+	    }
+	    f->bm = base;
+	    f->bmfmt = fmt;
+	    f->bmsize = size;
+	    f->bmdata = 8 + 4 * nbm + 16;
+	}
+	else if (type == PCF_ENCODINGS) {
+	    long cols, rows;
+
+	    f->min2 = PcfS16(base + 4, msb);
+	    f->max2 = PcfS16(base + 6, msb);
+	    f->min1 = PcfS16(base + 8, msb);
+	    f->max1 = PcfS16(base + 10, msb);
+	    f->defch = PcfS16(base + 12, msb);
+	    cols = f->max2 - f->min2 + 1;
+	    rows = f->max1 - f->min1 + 1;
+	    if (cols < 1 || rows < 1 || 14 + 2 * cols * rows > size) continue;
+	    f->enc = base;
+	    f->encfmt = fmt;
+	}
+    }
+    return(f->g != NULL && f->bm != NULL && f->enc != NULL && nbm >= f->nglyphs);
+}
+
+/* The icon font a fad names, from the font directory the screen uses. */
+static struct pcffont *PcfFor(char *name)
+{
+    struct pcffont *f;
+    char *dir, path[1100], family[256];
+    long style = 0, size = 0;
+    int i, n;
+
+    for (i = 0; i < npcffonts; i++)
+	if (strcmp(pcffonts[i].name, name) == 0) return(pcffonts[i].state == 1 ? &pcffonts[i] : NULL);
+    if (npcffonts >= MAXPCFFONTS || strlen(name) >= sizeof(f->name)) return(NULL);
+    f = &pcffonts[npcffonts++];
+    strcpy(f->name, name);
+    f->state = 2;
+    dir = environ_Get("ANDREWFONTDIR");
+    if (dir == NULL || *dir == '\0') dir = environ_AndrewDir("/X11fonts/");
+    if (dir == NULL) return(NULL);
+    n = strlen(dir);
+    sprintf(path, "%.900s%s%.100s.pcf", dir, (n > 0 && dir[n - 1] == '/') ? "" : "/", name);
+    if (!PcfRead(f, path) && fontdesc_ExplodeFontName(name, family, sizeof(family), &style, &size)) {
+	if (f->data != NULL) free(f->data);
+	f->data = NULL;
+	if (f->g != NULL) free(f->g);
+	f->g = NULL;
+	f->bm = NULL;
+	f->enc = NULL;
+	sprintf(path, "%.900s%s%.80s%ld.pcf", dir, (n > 0 && dir[n - 1] == '/') ? "" : "/", family, size);
+	if (!PcfRead(f, path)) return(NULL);
+    }
+    else if (f->g == NULL || f->bm == NULL || f->enc == NULL) return(NULL);
+    f->state = 1;
+    return(f);
+}
+
+/* The glyph a character code selects, or -1. */
+static long PcfGlyph(struct pcffont *f, int ch)
+{
+    boolean msb = (f->encfmt & 4) != 0;
+    long c = ch & 0xFF, gi;
+    int tries;
+
+    for (tries = 0; tries < 2; tries++) {
+	if (f->min1 <= 0 && f->max1 >= 0 && c >= f->min2 && c <= f->max2) {
+	    gi = PcfS16(f->enc + 14 + 2 * ((0 - f->min1) * (f->max2 - f->min2 + 1) + (c - f->min2)), msb);
+	    if (gi >= 0 && gi < f->nglyphs) return(gi);
+	}
+	c = f->defch & 0xFF;
+    }
+    return(-1);
+}
+
+/* The glyph as 8-bit gray, top row first, black where the bit is set;
+   NULL for a glyph with no pixels. */
+static unsigned char *PcfPixels(struct pcffont *f, long gi, long *w, long *h)
+{
+    boolean msb = (f->bmfmt & 4) != 0, msbit = (f->bmfmt & 8) != 0;
+    long pad = 1L << (f->bmfmt & 3), su = 1L << ((f->bmfmt >> 4) & 3);
+    long wd = f->g[gi].rsb - f->g[gi].lsb, ht = f->g[gi].asc + f->g[gi].desc;
+    long rb, off, r, c, idx;
+    unsigned char *src, *pix;
+
+    if (wd <= 0 || ht <= 0 || wd > 256 || ht > 256) return(NULL);
+    rb = ((wd + 8 * pad - 1) / (8 * pad)) * pad;
+    off = PcfU32(f->bm + 8 + 4 * gi, msb);
+    if (off < 0 || f->bmdata + off + rb * ht > f->bmsize) return(NULL);
+    src = f->bm + f->bmdata + off;
+    pix = (unsigned char *) malloc(wd * ht);
+    if (pix == NULL) return(NULL);
+    for (r = 0; r < ht; r++) {
+	for (c = 0; c < wd; c++) {
+	    int bit;
+
+	    idx = r * rb + c / 8;
+	    if (su > 1 && msb != msbit) {
+		long unit = idx / su;
+
+		idx = unit * su + (su - 1 - idx % su);
+	    }
+	    if (idx >= r * rb + rb) {
+		pix[r * wd + c] = 255;
+		continue;
+	    }
+	    bit = msbit ? (7 - c % 8) : (c % 8);
+	    pix[r * wd + c] = ((src[idx] >> bit) & 1) ? 0 : 255;
+	}
+    }
+    *w = wd;
+    *h = ht;
+    return(pix);
+}
+
+struct fadwalk {
+    struct printdev *d;
+    struct fad *cp;
+    struct printfont *lpf;
+    double lsize;
+    double s, H;		/* scale, and the height of the box */
+};
+
+static struct printfont *FadLabelFont(struct fad *cp, double *size)
+{
+    char family[256];
+    long style = 0, sz = 0, pfstyle = 0;
+
+    strcpy(family, "andy");
+    *size = 12.0;
+    if (cp->labelfontname[0] != '\0' && fontdesc_ExplodeFontName(cp->labelfontname, family, sizeof(family), &style, &sz)) {
+	if (sz > 0) *size = (double) sz;
+	if (style & fontdesc_Bold) pfstyle |= printfont_BOLD;
+	if (style & fontdesc_Italic) pfstyle |= printfont_ITALIC;
+    }
+    else strcpy(family, "andy");
+    return(printfont_Lookup(family, pfstyle));
+}
+
+/* One vector, in the order vecdraw tests it: label, icon, box, line. */
+static void FadDevVec(struct fadwalk *w, struct vector *v)
+{
+    struct fad *cp = w->cp;
+    struct printdev *d = w->d;
+    double s = w->s, H = w->H;
+    long x1 = v->p1->x, y1 = v->p1->y, x2 = v->p2->x, y2 = v->p2->y;
+
+    if (v->label) {
+	long len = strlen(v->label);
+
+	if (w->lpf == NULL) return;
+	printdev_ShowText(d, (double) x1 * s, H - (double) y1 * s, v->label, len);
+    }
+    else if (ISICON(x2)) {
+	long idx = -x2, gi, pw = 0, ph = 0;
+	struct pcffont *f;
+	unsigned char *pix;
+
+	if (idx < 1 || idx >= cp->topinmp) return;
+	f = PcfFor(cp->inmp[idx]);
+	if (f == NULL) {
+	    /* no font file for the icon font: a dashed box the size of its name's point size */
+	    char family[256];
+	    long style = 0, sz = 12;
+
+	    if (!fontdesc_ExplodeFontName(cp->inmp[idx], family, sizeof(family), &style, &sz) || sz <= 0) sz = 12;
+	    printdev_SetDash(d, 3.0, 2.0);
+	    printdev_Rect(d, ((double) x1 + 0.5) * s, H - ((double) y1 + 0.5) * s, (double) (sz - 1) * s, (double) (sz - 1) * s);
+	    printdev_Stroke(d);
+	    printdev_SetDash(d, 0.0, 0.0);
+	    return;
+	}
+	gi = PcfGlyph(f, (int) (y2 & 0xFF));
+	if (gi < 0) return;
+	pix = PcfPixels(f, gi, &pw, &ph);
+	if (pix == NULL) return;
+	printdev_Image(d, (double) (x1 + f->g[gi].lsb) * s, H - (double) (y1 + f->g[gi].desc) * s, (double) pw * s, (double) ph * s, pw, ph, 1, pix);
+	free(pix);
+    }
+    else if (x2 == LABELFLAG) {
+	return;			/* a label point with no label: nothing to draw */
+    }
+    else if (BOXTEST(v)) {
+	printdev_MoveTo(d, ((double) x1 + 0.5) * s, H - ((double) y1 + 0.5) * s);
+	printdev_LineTo(d, ((double) x2 + 0.5) * s, H - ((double) y1 + 0.5) * s);
+	printdev_LineTo(d, ((double) x2 + 0.5) * s, H - ((double) y2 + 0.5) * s);
+	printdev_LineTo(d, ((double) x1 + 0.5) * s, H - ((double) y2 + 0.5) * s);
+	printdev_ClosePath(d);
+	printdev_Stroke(d);
+    }
+    else {
+	if (x1 == x2 && y1 == y2) {
+	    /* a one pixel line is a point */
+	    printdev_Rect(d, (double) x1 * s, H - ((double) y1 + 1.0) * s, s, s);
+	    printdev_Fill(d);
+	}
+	else {
+	    printdev_MoveTo(d, ((double) x1 + 0.5) * s, H - ((double) y1 + 0.5) * s);
+	    printdev_LineTo(d, ((double) x2 + 0.5) * s, H - ((double) y2 + 0.5) * s);
+	    printdev_Stroke(d);
+	}
+    }
+}
+
+void *fadview__GetDevPrintInterface(struct fadview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return((void *) self);
+    return(NULL);
+}
+
+/* The size the screen asks for: the picture's own width and height,
+   cut to what is offered. */
+void fadview__DesiredPrintSize(struct fadview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct fad *cp = findpic(self);
+    long pw = 20000, ph = STARTHEIGHT;
+
+    if (cp != NULL) {
+	if (cp->desw > 0) pw = cp->desw;
+	if (cp->desh > 0) ph = cp->desh;
+    }
+    if (width > 0 && pw < MAXWIDTH && pw > width) {
+	/* a frame of its own width wider than the column: the whole frame is scaled to the column */
+	ph = (long) ceil((double) ph * (double) width / (double) pw - 1e-6);
+	pw = width;
+    }
+    *dw = (width > 0 && width < pw) ? width : (width > 0 ? pw : (pw < 468 ? pw : 468));
+    *dh = (height > 0 && height < ph) ? height : ph;
+    if (*dw < 1) *dw = 1;
+    if (*dh < 1) *dh = 1;
+}
+
+void fadview__PrintDevRect(struct fadview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct fad *cp = findpic(self);
+    struct fadwalk w;
+    struct vector *vc;
+    double s = 1.0;
+
+    if (cp == NULL || self->f == NULL || logw <= 0 || logh <= 0) return;
+    /* The frame is the picture's own size, cut to the box: it is drawn at
+       full size and clipped to the box, as on the screen, unless the box was
+       made narrower than a frame of explicit width, which is scaled whole. */
+    if (cp->desw > 0 && cp->desw < MAXWIDTH && (double) logw < (double) cp->desw)
+	s = (double) logw / (double) cp->desw;
+    w.cp = cp;
+    w.lpf = FadLabelFont(cp, &w.lsize);
+    w.H = (double) logh;
+    w.d = d;
+    w.s = s;
+    printdev_Save(d);
+    printdev_ClipRect(d, 0.0, 0.0, (double) logw, (double) logh);
+    printdev_SetRGB(d, 0.0, 0.0, 0.0);
+    printdev_SetLineWidth(d, s);
+    if (w.lpf != NULL) printdev_SetFont(d, w.lpf, w.lsize * s);
+    for (vc = self->f->v; vc != NULL; vc = vc->v)
+	FadDevVec(&w, vc);
+    printdev_Restore(d);
+}
+
+/* A document that is only this picture: one page, the picture at the top
+   left of the margin box. */
+void fadview__PrintDevDoc(struct fadview *self, struct printdev *d, long pagew, long pageh)
+{
+    long marginw = (pagew >= 288) ? 72 : 0;
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long w, h;
+
+    if (areaw <= 0 || areah <= 0) return;
+    fadview_DesiredPrintSize(self, areaw, areah, view_NoSet, &w, &h);
+    if (!print_NewPage(print_UsualPageNumbering)) return;
+    printdev_Save(d);
+    printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+    printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - (double) h);
+    fadview_PrintDevRect(self, d, w, h, NULL);
+    printdev_Restore(d);
 }
 
 static int labelfonttype(struct fadview *self)

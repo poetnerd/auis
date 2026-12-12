@@ -37,6 +37,7 @@ class figotext : figobj {
 
     overrides:
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       ToolName(struct figtoolview *v, long rock) returns char *;
       Draw(struct figview *v); 
       Sketch(struct figview *v); 
@@ -54,6 +55,7 @@ class figotext : figobj {
       GetCanonicalHandles() returns long *;
 
     methods:
+      PrintDevExtent(struct figview *v, double *right, double *bottom);
 
     macromethods:
       Text()  ((self)->text)

@@ -1,0 +1,669 @@
+\begindata{text,36100}
+\textdsversion{12}
+\template{default}
+Colors: foreground and background, every slot, hex, reverse and unknown names.
+
+blue-on-yellow-plain: \begindata{sbutton,36110}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+0
+\background
+yellow
+\foreground
+blue
+\name
+Default
+\endprefs
+
+\label
+Colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36110}
+\view{sbttnav,36110,36111,0,0} end.
+
+blue-on-yellow-boxed: \begindata{sbutton,36120}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+1
+\background
+yellow
+\foreground
+blue
+\name
+Default
+\endprefs
+
+\label
+Colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36120}
+\view{sbttnav,36120,36121,0,0} end.
+
+blue-on-yellow-threedee: \begindata{sbutton,36130}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+2
+\background
+yellow
+\foreground
+blue
+\name
+Default
+\endprefs
+
+\label
+Colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36130}
+\view{sbttnav,36130,36131,0,0} end.
+
+blue-on-yellow-plainbox: \begindata{sbutton,36140}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+3
+\background
+yellow
+\foreground
+blue
+\name
+Default
+\endprefs
+
+\label
+Colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36140}
+\view{sbttnav,36140,36141,0,0} end.
+
+blue-on-yellow-motif: \begindata{sbutton,36150}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\background
+yellow
+\foreground
+blue
+\name
+Default
+\endprefs
+
+\label
+Colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36150}
+\view{sbttnav,36150,36151,0,0} end.
+
+all-slots-plain: \begindata{sbutton,36160}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+0
+\background
+#dddddd
+\topshadow
+white
+\top
+#c0c0ff
+\bottomshadow
+#404040
+\foreground
+black
+\labelforeground
+red
+\labelbackground
+yellow
+\name
+Default
+\endprefs
+
+\label
+Every slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36160}
+\view{sbttnav,36160,36161,0,0} end.
+
+all-slots-boxed: \begindata{sbutton,36170}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+1
+\background
+#dddddd
+\topshadow
+white
+\top
+#c0c0ff
+\bottomshadow
+#404040
+\foreground
+black
+\labelforeground
+red
+\labelbackground
+yellow
+\name
+Default
+\endprefs
+
+\label
+Every slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36170}
+\view{sbttnav,36170,36171,0,0} end.
+
+all-slots-threedee: \begindata{sbutton,36180}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+2
+\background
+#dddddd
+\topshadow
+white
+\top
+#c0c0ff
+\bottomshadow
+#404040
+\foreground
+black
+\labelforeground
+red
+\labelbackground
+yellow
+\name
+Default
+\endprefs
+
+\label
+Every slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36180}
+\view{sbttnav,36180,36181,0,0} end.
+
+all-slots-plainbox: \begindata{sbutton,36190}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+3
+\background
+#dddddd
+\topshadow
+white
+\top
+#c0c0ff
+\bottomshadow
+#404040
+\foreground
+black
+\labelforeground
+red
+\labelbackground
+yellow
+\name
+Default
+\endprefs
+
+\label
+Every slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36190}
+\view{sbttnav,36190,36191,0,0} end.
+
+all-slots-motif: \begindata{sbutton,36200}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\background
+#dddddd
+\topshadow
+white
+\top
+#c0c0ff
+\bottomshadow
+#404040
+\foreground
+black
+\labelforeground
+red
+\labelbackground
+yellow
+\name
+Default
+\endprefs
+
+\label
+Every slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36200}
+\view{sbttnav,36200,36201,0,0} end.
+
+hex-motif: \begindata{sbutton,36210}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\background
+#ffcc00
+\foreground
+#336699
+\name
+Default
+\endprefs
+
+\label
+Hex colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36210}
+\view{sbttnav,36210,36211,0,0} end.
+
+hex-threedee: \begindata{sbutton,36220}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+2
+\background
+#ffcc00
+\foreground
+#336699
+\name
+Default
+\endprefs
+
+\label
+Hex colors
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36220}
+\view{sbttnav,36220,36221,0,0} end.
+
+reverse-motif: \begindata{sbutton,36230}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\background
+black
+\foreground
+white
+\name
+Default
+\endprefs
+
+\label
+Reverse
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36230}
+\view{sbttnav,36230,36231,0,0} end.
+
+reverse-plain: \begindata{sbutton,36240}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+0
+\background
+black
+\foreground
+white
+\name
+Default
+\endprefs
+
+\label
+Reverse
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36240}
+\view{sbttnav,36240,36241,0,0} end.
+
+capitalised: \begindata{sbutton,36250}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+2
+\background
+YELLOW
+\foreground
+Red
+\name
+Default
+\endprefs
+
+\label
+Capitals
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36250}
+\view{sbttnav,36250,36251,0,0} end.
+
+unknown-names-motif: \begindata{sbutton,36260}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+4
+\background
+nosuchcolor
+\foreground
+nosuchcolor
+\name
+Default
+\endprefs
+
+\label
+Unknown
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36260}
+\view{sbttnav,36260,36261,0,0} end.
+
+unknown-names-plain: \begindata{sbutton,36270}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+0
+\background
+nosuchcolor
+\foreground
+nosuchcolor
+\name
+Default
+\endprefs
+
+\label
+Unknown
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36270}
+\view{sbttnav,36270,36271,0,0} end.
+
+unknown-slot: \begindata{sbutton,36280}
+Datastream version: 10
+2 1 2 Rows 1
+\newprefs
+
+\style
+2
+\topshadow
+nosuchcolor
+\labelbackground
+nosuchcolor
+\name
+Default
+\endprefs
+
+\label
+Bad slot
+\litp
+False
+\prefs
+0
+\end
+
+\label
+Lit
+\litp
+True
+\prefs
+0
+\done
+
+\enddata{sbutton,36280}
+\view{sbttnav,36280,36281,0,0} end.
+
+The end of the sbuttons.
+\enddata{text,36100}

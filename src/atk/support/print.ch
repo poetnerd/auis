@@ -34,8 +34,19 @@
 
 #define print_PRINTPOSTSCRIPT 129 /*  send postscript directly to printer */
 #define print_PREVIEWPOSTSCRIPT  128 /* preview postscript */
+#define print_PREVIEWPDF 3	/* hand a finished PDF file to the preview command */
+#define print_PRINTPDF 2	/* hand a finished PDF file to the print command */
 #define print_PRINTTROFF 1	/* send through troff and print  (default) */
 #define print_PREVIEWTROFF 0	/* send through troff and preview */
+
+struct printdev;
+
+#define print_BACKENDPDF 0	/* BeginJob backends */
+#define print_BACKENDPS 1
+#define print_PRINTAUTO 4	/* ProcessView: PDF or troff as the PrintMethod preference says */
+#define print_PREVIEWAUTO 5
+#define print_NOPAGES (-2)	/* ProcessView result: the view printed no pages */
+#define print_UsualPageNumbering (-32767)	/* NewPage: number pages by ordinal */
 
 package print {
 classprocedures:
@@ -43,4 +54,20 @@ classprocedures:
     InitializeClass() returns boolean;
     GetPrintCmd(int print) returns char *;
     LookUpColor(char *name, double *rval, double *gval, double *bval) returns boolean;
+    GetPDFCmd(int mode) returns char *;
+    ProcessPDF(char *pdffile, int mode, int dofork, char *prarg, boolean removewhendone) returns int;
+    BeginJob(struct view *v, int backend, char *filename, char *title) returns struct printdev *;
+    NewPage(long pagenum) returns boolean;
+    EndJob() returns boolean;
+    GetPageSize(long *w, long *h);
+    PageCount() returns long;
+    RegisterCleanup(void (*func)(void *rock), void *rock);
+    /* An inset that drew a placeholder can say why, for the person
+       printing: who identifies the inset (counted once per job however
+       often it is drawn), one and many are the message after the count,
+       e.g. "PostScript inset not printed: ..." / "PostScript insets not
+       printed: ...". JobNotes gives "N message" for each kind noted
+       since the last BeginJob, joined by "; ", or "" if none. */
+    NoteUnprinted(void *who, char *one, char *many);
+    JobNotes() returns char *;
 };

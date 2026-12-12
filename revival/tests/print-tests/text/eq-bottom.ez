@@ -1,0 +1,96 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Filler paragraph 1 is here to push the equation toward the foot of the page.
+
+Filler paragraph 2 is here to push the equation toward the foot of the page.
+
+Filler paragraph 3 is here to push the equation toward the foot of the page.
+
+Filler paragraph 4 is here to push the equation toward the foot of the page.
+
+Filler paragraph 5 is here to push the equation toward the foot of the page.
+
+Filler paragraph 6 is here to push the equation toward the foot of the page.
+
+Filler paragraph 7 is here to push the equation toward the foot of the page.
+
+Filler paragraph 8 is here to push the equation toward the foot of the page.
+
+Filler paragraph 9 is here to push the equation toward the foot of the page.
+
+Filler paragraph 10 is here to push the equation toward the foot of the page.
+
+Filler paragraph 11 is here to push the equation toward the foot of the page.
+
+Filler paragraph 12 is here to push the equation toward the foot of the page.
+
+Filler paragraph 13 is here to push the equation toward the foot of the page.
+
+Filler paragraph 14 is here to push the equation toward the foot of the page.
+
+Filler paragraph 15 is here to push the equation toward the foot of the page.
+
+Filler paragraph 16 is here to push the equation toward the foot of the page.
+
+Filler paragraph 17 is here to push the equation toward the foot of the page.
+
+Filler paragraph 18 is here to push the equation toward the foot of the page.
+
+Filler paragraph 19 is here to push the equation toward the foot of the page.
+
+Filler paragraph 20 is here to push the equation toward the foot of the page.
+
+Filler paragraph 21 is here to push the equation toward the foot of the page.
+
+Filler paragraph 22 is here to push the equation toward the foot of the page.
+
+Filler paragraph 23 is here to push the equation toward the foot of the page.
+
+Filler paragraph 24 is here to push the equation toward the foot of the page.
+
+Filler paragraph 25 is here to push the equation toward the foot of the page.
+
+Filler paragraph 26 is here to push the equation toward the foot of the page.
+
+Filler paragraph 27 is here to push the equation toward the foot of the page.
+
+Filler paragraph 28 is here to push the equation toward the foot of the page.
+
+Filler paragraph 29 is here to push the equation toward the foot of the page.
+
+Filler paragraph 30 is here to push the equation toward the foot of the page.
+
+Filler paragraph 31 is here to push the equation toward the foot of the page.
+
+Filler paragraph 32 is here to push the equation toward the foot of the page.
+
+Filler paragraph 33 is here to push the equation toward the foot of the page.
+
+Filler paragraph 34 is here to push the equation toward the foot of the page.
+
+Filler paragraph 35 is here to push the equation toward the foot of the page.
+
+Filler paragraph 36 is here to push the equation toward the foot of the page.
+
+Filler paragraph 37 is here to push the equation toward the foot of the page.
+
+Filler paragraph 38 is here to push the equation toward the foot of the page.
+
+Filler paragraph 39 is here to push the equation toward the foot of the page.
+
+Filler paragraph 40 is here to push the equation toward the foot of the page.
+
+Filler paragraph 41 is here to push the equation toward the foot of the page.
+
+Filler paragraph 42 is here to push the equation toward the foot of the page.
+
+Filler paragraph 43 is here to push the equation toward the foot of the page.
+
+Tall equation \begindata{eq,9021}
+{ cpile { cpile { 1 } over { 1 + { cpile { 1 } over { x } } } } over { cpile { 2 } over { 3 } } } \enddata{eq,9021}
+\view{eqview,9021,9023,0,0} near the page bottom.
+
+Closing line.
+
+\enddata{text,100}

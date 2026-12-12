@@ -1,0 +1,40 @@
+\begindata{text,34000}
+\textdsversion{12}
+\template{default}
+A fad inset in text.
+
+Before the inset.
+
+The drawing here: \begindata{fad,34010}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,90
+$F
+$S 10,20
+Hello
+$B 10,30 120,70
+$V 130,30 200,70
+$V 230,50 -1,33
+$$
+\enddata{fad,34010}
+\view{fadview,34010,34011,0,0} and text after it.
+
+A second paragraph, then a drawing with only a line and a label:
+
+\begindata{fad,34020}
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,100
+$F
+$V 10,10 200,60
+$S 10,80
+A second drawing
+$$
+\enddata{fad,34020}
+\view{fadview,34020,34021,0,0}
+
+The end.
+\enddata{text,34000}

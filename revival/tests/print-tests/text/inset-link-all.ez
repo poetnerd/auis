@@ -1,0 +1,247 @@
+\begindata{text,33500}
+\textdsversion{12}
+\template{default}
+Every kind of link: targets, styles and fonts.
+
+target-file: \begindata{link,33510}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33510}
+Datastream version: 2
+Go to file
+2
+andysans12b
+black
+white
+\enddata{link,33510}
+\enddata{link,33510}
+\view{linkview,33510,33511,0,0} end.
+
+target-pos: \begindata{link,33520}
+Datastream version: 3
+/tmp/auis-nofile.ez
+1234
+56
+\begindata{link,33520}
+Datastream version: 2
+Go to position
+2
+andysans12b
+black
+white
+\enddata{link,33520}
+\enddata{link,33520}
+\view{linkview,33520,33521,0,0} end.
+
+target-env: \begindata{link,33530}
+Datastream version: 3
+${ANDREWDIR}/doc/atk/classes.org
+0
+0
+\begindata{link,33530}
+Datastream version: 2
+classes
+2
+andysans10b
+Black
+White
+\enddata{link,33530}
+\enddata{link,33530}
+\view{linkview,33530,33531,0,0} end.
+
+target-home: \begindata{link,33540}
+Datastream version: 3
+$HOME/notes.ez
+0
+0
+\begindata{link,33540}
+Datastream version: 2
+notes
+2
+andysans12b
+black
+white
+\enddata{link,33540}
+\enddata{link,33540}
+\view{linkview,33540,33541,0,0} end.
+
+no-target: \begindata{link,33550}
+Datastream version: 3
+
+0
+0
+\begindata{link,33550}
+Datastream version: 2
+No target
+2
+andysans12b
+black
+white
+\enddata{link,33550}
+\enddata{link,33550}
+\view{linkview,33550,33551,0,0} end.
+
+no-label: \begindata{link,33560}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33560}
+Datastream version: 2
+
+2
+andysans12b
+black
+white
+\enddata{link,33560}
+\enddata{link,33560}
+\view{linkview,33560,33561,0,0} end.
+
+andy-font: \begindata{link,33570}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33570}
+Datastream version: 2
+Times link
+2
+andy14b
+black
+white
+\enddata{link,33570}
+\enddata{link,33570}
+\view{linkview,33570,33571,0,0} end.
+
+colored: \begindata{link,33580}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33580}
+Datastream version: 2
+Colored link
+2
+andysans12b
+0x003399
+0xffff99
+\enddata{link,33580}
+\enddata{link,33580}
+\view{linkview,33580,33581,0,0} end.
+
+style-plain: \begindata{link,33590}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33590}
+Datastream version: 2
+Link plain
+0
+andysans12b
+black
+white
+\enddata{link,33590}
+\enddata{link,33590}
+\view{linkview,33590,33591,0,0} end.
+
+style-boxed: \begindata{link,33600}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33600}
+Datastream version: 2
+Link boxed
+1
+andysans12b
+black
+white
+\enddata{link,33600}
+\enddata{link,33600}
+\view{linkview,33600,33601,0,0} end.
+
+style-threedee: \begindata{link,33610}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33610}
+Datastream version: 2
+Link threedee
+2
+andysans12b
+black
+white
+\enddata{link,33610}
+\enddata{link,33610}
+\view{linkview,33610,33611,0,0} end.
+
+style-roundrect: \begindata{link,33620}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33620}
+Datastream version: 2
+Link roundrect
+3
+andysans12b
+black
+white
+\enddata{link,33620}
+\enddata{link,33620}
+\view{linkview,33620,33621,0,0} end.
+
+style-plainbox: \begindata{link,33630}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33630}
+Datastream version: 2
+Link plainbox
+4
+andysans12b
+black
+white
+\enddata{link,33630}
+\enddata{link,33630}
+\view{linkview,33630,33631,0,0} end.
+
+style-motif: \begindata{link,33640}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33640}
+Datastream version: 2
+Link motif
+5
+andysans12b
+black
+white
+\enddata{link,33640}
+\enddata{link,33640}
+\view{linkview,33640,33641,0,0} end.
+
+style-unknown-style: \begindata{link,33650}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33650}
+Datastream version: 2
+Link unknown-style
+9
+andysans12b
+black
+white
+\enddata{link,33650}
+\enddata{link,33650}
+\view{linkview,33650,33651,0,0} end.
+
+The end of the buttons.
+\enddata{text,33500}

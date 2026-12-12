@@ -13,6 +13,9 @@
 /* JPEG comes from Homebrew's libjpeg-turbo (system.mcr's JPEGLIB). */
 #undef MK_JPEG
 
+/* ezprint is needed by messages printing and the PDF printing work. */
+#define MK_EZPRINT 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

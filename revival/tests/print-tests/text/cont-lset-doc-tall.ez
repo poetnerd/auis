@@ -1,0 +1,90 @@
+\begindata{lset,605}
+\V 9
+\begindata{lset,602}
+\V 9
+\begindata{text,601}
+\textdsversion{12}
+ta0one ta0two ta0three ta0four ta0five ta0six ta0seven ta0eight ta0nine ta0ten ta0eleven ta0twelve ta0thirteen ta0fourteen
+ta1one ta1two ta1three ta1four ta1five ta1six ta1seven ta1eight ta1nine ta1ten ta1eleven ta1twelve ta1thirteen ta1fourteen
+ta2one ta2two ta2three ta2four ta2five ta2six ta2seven ta2eight ta2nine ta2ten ta2eleven ta2twelve ta2thirteen ta2fourteen
+ta3one ta3two ta3three ta3four ta3five ta3six ta3seven ta3eight ta3nine ta3ten ta3eleven ta3twelve ta3thirteen ta3fourteen
+ta4one ta4two ta4three ta4four ta4five ta4six ta4seven ta4eight ta4nine ta4ten ta4eleven ta4twelve ta4thirteen ta4fourteen
+ta5one ta5two ta5three ta5four ta5five ta5six ta5seven ta5eight ta5nine ta5ten ta5eleven ta5twelve ta5thirteen ta5fourteen
+ta6one ta6two ta6three ta6four ta6five ta6six ta6seven ta6eight ta6nine ta6ten ta6eleven ta6twelve ta6thirteen ta6fourteen
+ta7one ta7two ta7three ta7four ta7five ta7six ta7seven ta7eight ta7nine ta7ten ta7eleven ta7twelve ta7thirteen ta7fourteen
+ta8one ta8two ta8three ta8four ta8five ta8six ta8seven ta8eight ta8nine ta8ten ta8eleven ta8twelve ta8thirteen ta8fourteen
+ta9one ta9two ta9three ta9four ta9five ta9six ta9seven ta9eight ta9nine ta9ten ta9eleven ta9twelve ta9thirteen ta9fourteen
+ta10one ta10two ta10three ta10four ta10five ta10six ta10seven ta10eight ta10nine ta10ten ta10eleven ta10twelve ta10thirteen ta10fourteen
+ta11one ta11two ta11three ta11four ta11five ta11six ta11seven ta11eight ta11nine ta11ten ta11eleven ta11twelve ta11thirteen ta11fourteen
+ta12one ta12two ta12three ta12four ta12five ta12six ta12seven ta12eight ta12nine ta12ten ta12eleven ta12twelve ta12thirteen ta12fourteen
+ta13one ta13two ta13three ta13four ta13five ta13six ta13seven ta13eight ta13nine ta13ten ta13eleven ta13twelve ta13thirteen ta13fourteen
+ta14one ta14two ta14three ta14four ta14five ta14six ta14seven ta14eight ta14nine ta14ten ta14eleven ta14twelve ta14thirteen ta14fourteen
+ta15one ta15two ta15three ta15four ta15five ta15six ta15seven ta15eight ta15nine ta15ten ta15eleven ta15twelve ta15thirteen ta15fourteen
+ta16one ta16two ta16three ta16four ta16five ta16six ta16seven ta16eight ta16nine ta16ten ta16eleven ta16twelve ta16thirteen ta16fourteen
+ta17one ta17two ta17three ta17four ta17five ta17six ta17seven ta17eight ta17nine ta17ten ta17eleven ta17twelve ta17thirteen ta17fourteen
+ta18one ta18two ta18three ta18four ta18five ta18six ta18seven ta18eight ta18nine ta18ten ta18eleven ta18twelve ta18thirteen ta18fourteen
+ta19one ta19two ta19three ta19four ta19five ta19six ta19seven ta19eight ta19nine ta19ten ta19eleven ta19twelve ta19thirteen ta19fourteen
+ta20one ta20two ta20three ta20four ta20five ta20six ta20seven ta20eight ta20nine ta20ten ta20eleven ta20twelve ta20thirteen ta20fourteen
+ta21one ta21two ta21three ta21four ta21five ta21six ta21seven ta21eight ta21nine ta21ten ta21eleven ta21twelve ta21thirteen ta21fourteen
+ta22one ta22two ta22three ta22four ta22five ta22six ta22seven ta22eight ta22nine ta22ten ta22eleven ta22twelve ta22thirteen ta22fourteen
+ta23one ta23two ta23three ta23four ta23five ta23six ta23seven ta23eight ta23nine ta23ten ta23eleven ta23twelve ta23thirteen ta23fourteen
+ta24one ta24two ta24three ta24four ta24five ta24six ta24seven ta24eight ta24nine ta24ten ta24eleven ta24twelve ta24thirteen ta24fourteen
+ta25one ta25two ta25three ta25four ta25five ta25six ta25seven ta25eight ta25nine ta25ten ta25eleven ta25twelve ta25thirteen ta25fourteen
+ta26one ta26two ta26three ta26four ta26five ta26six ta26seven ta26eight ta26nine ta26ten ta26eleven ta26twelve ta26thirteen ta26fourteen
+ta27one ta27two ta27three ta27four ta27five ta27six ta27seven ta27eight ta27nine ta27ten ta27eleven ta27twelve ta27thirteen ta27fourteen
+ta28one ta28two ta28three ta28four ta28five ta28six ta28seven ta28eight ta28nine ta28ten ta28eleven ta28twelve ta28thirteen ta28fourteen
+ta29one ta29two ta29three ta29four ta29five ta29six ta29seven ta29eight ta29nine ta29ten ta29eleven ta29twelve ta29thirteen ta29fourteen
+\enddata{text,601}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 601 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,602}
+\begindata{lset,604}
+\V 9
+\begindata{text,603}
+\textdsversion{12}
+tb0one tb0two tb0three tb0four tb0five tb0six tb0seven tb0eight tb0nine tb0ten tb0eleven tb0twelve tb0thirteen tb0fourteen
+tb1one tb1two tb1three tb1four tb1five tb1six tb1seven tb1eight tb1nine tb1ten tb1eleven tb1twelve tb1thirteen tb1fourteen
+tb2one tb2two tb2three tb2four tb2five tb2six tb2seven tb2eight tb2nine tb2ten tb2eleven tb2twelve tb2thirteen tb2fourteen
+tb3one tb3two tb3three tb3four tb3five tb3six tb3seven tb3eight tb3nine tb3ten tb3eleven tb3twelve tb3thirteen tb3fourteen
+tb4one tb4two tb4three tb4four tb4five tb4six tb4seven tb4eight tb4nine tb4ten tb4eleven tb4twelve tb4thirteen tb4fourteen
+tb5one tb5two tb5three tb5four tb5five tb5six tb5seven tb5eight tb5nine tb5ten tb5eleven tb5twelve tb5thirteen tb5fourteen
+tb6one tb6two tb6three tb6four tb6five tb6six tb6seven tb6eight tb6nine tb6ten tb6eleven tb6twelve tb6thirteen tb6fourteen
+tb7one tb7two tb7three tb7four tb7five tb7six tb7seven tb7eight tb7nine tb7ten tb7eleven tb7twelve tb7thirteen tb7fourteen
+tb8one tb8two tb8three tb8four tb8five tb8six tb8seven tb8eight tb8nine tb8ten tb8eleven tb8twelve tb8thirteen tb8fourteen
+tb9one tb9two tb9three tb9four tb9five tb9six tb9seven tb9eight tb9nine tb9ten tb9eleven tb9twelve tb9thirteen tb9fourteen
+tb10one tb10two tb10three tb10four tb10five tb10six tb10seven tb10eight tb10nine tb10ten tb10eleven tb10twelve tb10thirteen tb10fourteen
+tb11one tb11two tb11three tb11four tb11five tb11six tb11seven tb11eight tb11nine tb11ten tb11eleven tb11twelve tb11thirteen tb11fourteen
+tb12one tb12two tb12three tb12four tb12five tb12six tb12seven tb12eight tb12nine tb12ten tb12eleven tb12twelve tb12thirteen tb12fourteen
+tb13one tb13two tb13three tb13four tb13five tb13six tb13seven tb13eight tb13nine tb13ten tb13eleven tb13twelve tb13thirteen tb13fourteen
+tb14one tb14two tb14three tb14four tb14five tb14six tb14seven tb14eight tb14nine tb14ten tb14eleven tb14twelve tb14thirteen tb14fourteen
+tb15one tb15two tb15three tb15four tb15five tb15six tb15seven tb15eight tb15nine tb15ten tb15eleven tb15twelve tb15thirteen tb15fourteen
+tb16one tb16two tb16three tb16four tb16five tb16six tb16seven tb16eight tb16nine tb16ten tb16eleven tb16twelve tb16thirteen tb16fourteen
+tb17one tb17two tb17three tb17four tb17five tb17six tb17seven tb17eight tb17nine tb17ten tb17eleven tb17twelve tb17thirteen tb17fourteen
+tb18one tb18two tb18three tb18four tb18five tb18six tb18seven tb18eight tb18nine tb18ten tb18eleven tb18twelve tb18thirteen tb18fourteen
+tb19one tb19two tb19three tb19four tb19five tb19six tb19seven tb19eight tb19nine tb19ten tb19eleven tb19twelve tb19thirteen tb19fourteen
+tb20one tb20two tb20three tb20four tb20five tb20six tb20seven tb20eight tb20nine tb20ten tb20eleven tb20twelve tb20thirteen tb20fourteen
+tb21one tb21two tb21three tb21four tb21five tb21six tb21seven tb21eight tb21nine tb21ten tb21eleven tb21twelve tb21thirteen tb21fourteen
+tb22one tb22two tb22three tb22four tb22five tb22six tb22seven tb22eight tb22nine tb22ten tb22eleven tb22twelve tb22thirteen tb22fourteen
+tb23one tb23two tb23three tb23four tb23five tb23six tb23seven tb23eight tb23nine tb23ten tb23eleven tb23twelve tb23thirteen tb23fourteen
+tb24one tb24two tb24three tb24four tb24five tb24six tb24seven tb24eight tb24nine tb24ten tb24eleven tb24twelve tb24thirteen tb24fourteen
+tb25one tb25two tb25three tb25four tb25five tb25six tb25seven tb25eight tb25nine tb25ten tb25eleven tb25twelve tb25thirteen tb25fourteen
+tb26one tb26two tb26three tb26four tb26five tb26six tb26seven tb26eight tb26nine tb26ten tb26eleven tb26twelve tb26thirteen tb26fourteen
+tb27one tb27two tb27three tb27four tb27five tb27six tb27seven tb27eight tb27nine tb27ten tb27eleven tb27twelve tb27thirteen tb27fourteen
+tb28one tb28two tb28three tb28four tb28five tb28six tb28seven tb28eight tb28nine tb28ten tb28eleven tb28twelve tb28thirteen tb28fourteen
+tb29one tb29two tb29three tb29four tb29five tb29six tb29seven tb29eight tb29nine tb29ten tb29eleven tb29twelve tb29thirteen tb29fourteen
+\enddata{text,603}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 603 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,604}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 602 604 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,605}

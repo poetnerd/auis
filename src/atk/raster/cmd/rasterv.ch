@@ -64,6 +64,10 @@ overrides:
 	ObservedChanged(/* struct rasterview *self, */ struct raster *dobj, long status);
 	Print(/* struct rasterview *self, */ FILE *file, 
 			char *processor, char *finalFormat, boolean topLevel);
+	PrintDevDoc(struct printdev *d, long pagew, long pageh);
+	PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+	GetDevPrintInterface(char *type) returns void *;
+	DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
 	GetApplicationLayer(/* struct rasterview *self */) returns struct view *;
 	GetInterface(/* struct rasterview *self, */ char *interface_name) 
 			returns struct scrollfns *;

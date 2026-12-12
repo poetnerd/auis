@@ -33,6 +33,7 @@ class figorect : figobj {
 
     overrides:
       PrintObject(struct figview *v, FILE *file, char *prefix);
+      PrintDevObject(struct figview *v, struct printdev *d);
       WriteBody(FILE *fp);
       ReadBody(FILE *file, boolean recompute) returns long;
       ToolName(struct figtoolview *v, long rock) returns char *;

@@ -218,6 +218,29 @@ pointer.
   Earlier reports blamed such denials on "the classifier" or a usage
   window; it was this rule.
 
+- **Shell commands (2026-12-11).** A command that changes anything
+  (build, install, edit, copy, move, fossil) is one plain command per
+  Bash call: no `;`, `&&`, loops or command substitution, so each
+  change is visible and permission prompts stay simple. A command that
+  only reads may pipe into read-only filters to trim its output:
+  `grep -n x f | head -40`, `make ... > log 2>&1` then
+  `grep -E 'error|warning' log | head`, `wc -l a b`, `sort`, `tail`.
+  This replaces "redirect to a scratchpad file and Read it", which
+  cost two or three round trips per look. Still never `rm`, never
+  `sed -i`; edit files with the file-editing tool.
+- **Read only what you need.** The print checkers are large; read the
+  section you extend (find it with `grep -n`) and the shared helpers it
+  calls, not the whole file. Read build logs through `grep`, not whole.
+- **Where the print checks live (2026-12-11).** `revival/tests/print-tests/
+  check-text.py` is only a driver; the checks are the package
+  `printcheck/`, one module per inset family (`core.py` = shared helpers
+  plus the registry, `containers.py`, `clock.py`, `notes.py`, ...). To add
+  a family: create `printcheck/<family>.py` with its layout function,
+  end it with `register(STEMS, layout=fn, ...)` (and `register_run` for
+  repeat-style runs), add it to the import in `printcheck/__init__.py`.
+  `core.py`'s docstring has the details. Read core's docstring and your
+  own family's module only.
+
 ## LP64 bug classes to keep in mind
 
 When a value reads as a huge positive number, or lldb shows

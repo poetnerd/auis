@@ -1,0 +1,37 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+\define{global
+}
+\define{footnote
+
+attr:[Flags OverBar Int Set]
+attr:[FontSize PreviousFontSize Point -2]}
+Paragraph 1 of the note fixture, with enough words to be recognised.
+
+A note with no child\begindata{note,9210}
+200 100 0 
+\title{Nochild}
+\enddata{note,9210}
+\view{noteview,9210,9214,0,0} then a note with empty text\begindata{note,9216}
+200 100 1 
+\title{Blank}
+\begindata{text,9218}
+\textdsversion{12}
+\
+\enddata{text,9218}
+\enddata{note,9216}
+\view{noteview,9216,9220,0,0} then an untitled empty note\begindata{note,9222}
+200 100 1 
+\title{}
+\begindata{text,9224}
+\textdsversion{12}
+\
+\enddata{text,9224}
+\enddata{note,9222}
+\view{noteview,9222,9226,0,0} end.
+
+Paragraph 2 of the note fixture, with enough words to be recognised.
+
+
+\enddata{text,100}

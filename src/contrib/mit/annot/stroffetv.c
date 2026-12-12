@@ -42,6 +42,7 @@ static char *stroffetview_rcsid = "$Header";
 #include "stroffet.ih"
 #include "iconview.ih"
 #include "stroffetv.eh"
+#include <txtvpse.h>
 #include "bind.ih"
 #include "menulist.ih"
 #include "keymap.ih"
@@ -143,6 +144,22 @@ boolean stroffetview__InitializeObject(struct classheader *classID, struct strof
 /****************************************************************/
 /*		instance methods				*/
 /****************************************************************/
+
+/* A stroffet holds troff requests, which mean nothing to the PDF and
+   PostScript printers: it offers the text printer an invisible anchor,
+   so it lays out as nothing, draws nothing and is not counted as an
+   inset that could not be printed. (The troff path, Print below, still
+   passes the requests through.) */
+void *stroffetview__GetDevPrintInterface(struct stroffetview *self, char *type)
+{
+    static struct textview_insetdata data;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    data.type = textview_TextTag;
+    memset(&data.u.Footnote, 0, sizeof(data.u.Footnote));
+    return (void *) &data;
+}
 
 void stroffetview__Print(struct stroffetview *self, FILE *file, char *processor, char *finalformat, boolean toplevel)
 {

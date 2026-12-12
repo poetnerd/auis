@@ -52,6 +52,7 @@ of the author */
 #include <im.ih>
 #include <dataobj.ih>
 #include <string.h>
+#include "adewprt.h"
 static boolean CheckRightSwitchee(struct pagev *self, boolean *NeedFullRedraw, struct page_switchee *cp);
 
 
@@ -537,6 +538,144 @@ void pagev__Print(struct pagev *self, FILE *file, char *processor, char *finalFo
     }
     self->NowPlaying = safe;
 }
+/* ---- printing through a printdev -----------------------------------
+   A page stack prints every page, in order, as the troff Print above
+   does. Inline the pages are stacked one below the other, each at its own
+   desired size; as a document each starts a new sheet. A page that
+   cannot print gets the labelled placeholder and is counted. A stack with
+   no page prints nothing. */
+
+/* the view of a page (the screen's, or made now like the screen makes
+   it); the screen's current view is left as it was */
+static struct view *PagePrintView(struct pagev *self, struct page_switchee *sw)
+{
+    struct page *page = (struct page *) pagev_GetDataObject(self);
+    struct pagev_switcheroo *sr;
+    struct page_switchee *cur = page->NowPlaying;
+    struct pagev_switcheroo *saved = self->NowPlaying;
+    struct view *v = NULL;
+    boolean needfull;
+
+    for (sr = self->Firstswitcheroo; sr != NULL; sr = sr->next)
+	if (sr->switchee == sw)
+	    return sr->v;
+    if (CheckRightSwitchee(self, &needfull, sw) && self->NowPlaying != NULL)
+	v = self->NowPlaying->v;
+    self->NowPlaying = saved;
+    if (saved == NULL)
+	for (sr = self->Firstswitcheroo; sr != NULL; sr = sr->next)
+	    if (sr->switchee == cur)
+		self->NowPlaying = sr;
+    return v;
+}
+
+static char *PageWhat(struct page_switchee *sw)
+{
+    return sw->d != NULL ? class_GetTypeName(sw->d) : "page";
+}
+
+/* the size page sw takes inline at this width */
+static void PageSize(struct pagev *self, struct page_switchee *sw, long width, long height, long *dw, long *dh)
+{
+    struct view *v = PagePrintView(self, sw);
+
+    *dw = *dh = 0;
+    if (v != NULL && view_GetDevPrintInterface(v, "generic") != NULL)
+	view_DesiredPrintSize(v, width, height, view_WidthSet, dw, dh);
+    else {
+	*dw = width;
+	*dh = ADEW_PH_H;
+    }
+}
+
+void *pagev__GetDevPrintInterface(struct pagev *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void pagev__DesiredPrintSize(struct pagev *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct page *page = (struct page *) pagev_GetDataObject(self);
+    struct page_switchee *sw;
+    long w, h;
+
+    *dw = 0;
+    *dh = 0;
+    if (page == NULL)
+	return;
+    /* the pages one below the other: as wide as the widest, as tall as all of them */
+    for (sw = page->FirstSwitchee; sw != NULL; sw = sw->next) {
+	PageSize(self, sw, width, height, &w, &h);
+	if (h < 1)
+	    continue;
+	if (w > *dw)
+	    *dw = w;
+	*dh += h;
+    }
+}
+
+void pagev__PrintDevRect(struct pagev *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct page *page = (struct page *) pagev_GetDataObject(self);
+    struct page_switchee *sw;
+    struct view *v;
+    long n = 0, w, h, y = 0;
+
+    AdewSetSkipped(pagev_GetDataObject(self), 0);
+    if (page == NULL || logw < 1 || logh < 1)
+	return;
+    for (sw = page->FirstSwitchee; sw != NULL; sw = sw->next) {
+	PageSize(self, sw, logw, logh, &w, &h);
+	if (h < 1)
+	    continue;
+	v = PagePrintView(self, sw);
+	n += AdewPrintChild(d, (v != NULL && view_GetDevPrintInterface(v, "generic") != NULL) ? v : NULL, PageWhat(sw), (double) logh, 0.0, (double) y, (double) logw, (double) h, 0);
+	y += h;
+    }
+    AdewSetSkipped(pagev_GetDataObject(self), n);
+}
+
+/* A document that is only a page stack: each page is a document of its
+   own, starting a new sheet (the page's own if it has one, else the page
+   at the top left of the margin box). */
+void pagev__PrintDevDoc(struct pagev *self, struct printdev *d, long pagew, long pageh)
+{
+    struct page *page = (struct page *) pagev_GetDataObject(self);
+    struct page_switchee *sw;
+    struct view *v;
+    long marginw = (pagew >= 288) ? 72 : 0;
+    long marginh = (pageh >= 288) ? 72 : 0;
+    long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+    long before, n = 0;
+
+    AdewSetSkipped(pagev_GetDataObject(self), 0);
+    if (page == NULL)
+	return;
+    for (sw = page->FirstSwitchee; sw != NULL; sw = sw->next) {
+	v = PagePrintView(self, sw);
+	if (v != NULL && view_GetDevPrintInterface(v, "generic") != NULL) {
+	    before = print_PageCount();
+	    view_PrintDevDoc(v, d, pagew, pageh);
+	    if (print_PageCount() != before) {
+		n += AdewGetSkipped(view_GetDataObject(v));
+		continue;
+	    }
+	}
+	if (areaw <= 0 || areah <= 0 || !print_NewPage(print_UsualPageNumbering))
+	    continue;
+	printdev_Save(d);
+	printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+	printdev_Translate(d, (double) marginw, (double) marginh);
+	n += AdewPrintChild(d, (v != NULL && view_GetDevPrintInterface(v, "generic") != NULL) ? v : NULL, PageWhat(sw), (double) areah, 0.0, 0.0, (double) areaw, (double) areah, 0);
+	printdev_Restore(d);
+    }
+    AdewSetSkipped(pagev_GetDataObject(self), n);
+    if (n > 0)
+	fprintf(stderr, "print: %ld inset%s could not be printed\n", n, n == 1 ? "" : "s");
+}
+
 void pagev__ObservedChanged(struct pagev *self, struct observable *changed, long value)
 {
     struct pagev_switcheroo *swtmp,*last;

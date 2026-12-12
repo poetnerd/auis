@@ -1,0 +1,63 @@
+\begindata{text,33100}
+\textdsversion{12}
+\template{default}
+A link inset in text.
+
+Before the inset.
+
+The button here: \begindata{link,33110}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33110}
+Datastream version: 2
+Go there
+2
+andysans12b
+black
+white
+\enddata{link,33110}
+\enddata{link,33110}
+\view{linkview,33110,33111,0,0} and text after it, and a plain one in a line: \begindata{link,33120}
+Datastream version: 3
+/tmp/auis-nofile.ez
+1234
+56
+\begindata{link,33120}
+Datastream version: 2
+plain link
+0
+andy12
+black
+white
+\enddata{link,33120}
+\enddata{link,33120}
+\view{linkview,33120,33121,0,0} with more text after it.
+
+An inset in a table cell:
+
+\begindata{table,33130}
+\cols 80 120 80
+-	-	-	
+| ^Label	| \begindata{link,33131}
+Datastream version: 3
+/tmp/auis-nofile.ez
+0
+0
+\begindata{link,33131}
+Datastream version: 2
+Cell link
+4
+andysans12b
+black
+white
+\enddata{link,33131}
+\enddata{link,33131}
+	| 'beside	| 
+-	-	-	
+\enddata{table,33130}
+\view{spread,33130,33132,0,0} and text after the table.
+
+The end.
+\enddata{text,33100}

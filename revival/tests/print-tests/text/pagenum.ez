@@ -1,0 +1,68 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+P1 line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+P1 line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+P1 line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9003}
+\enddata{bp,9003}
+\view{bpv,9003,9004,0,0}
+
+P2 line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+P2 line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+P2 line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9006}
+Version 2
+y 10
+\enddata{bp,9006}
+\view{bpv,9006,9007,0,0}
+
+P3 line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+P3 line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+P3 line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9009}
+Version 2
+y 1
+\enddata{bp,9009}
+\view{bpv,9009,9010,0,0}
+
+P4 line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+P4 line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+P4 line 3 of the page-furniture fixture, with enough words to be recognised.
+
+
+\begindata{bp,9012}
+\enddata{bp,9012}
+\view{bpv,9012,9013,0,0}
+
+P5 line 1 of the page-furniture fixture, with enough words to be recognised.
+
+
+P5 line 2 of the page-furniture fixture, with enough words to be recognised.
+
+
+P5 line 3 of the page-furniture fixture, with enough words to be recognised.
+
+\enddata{text,100}

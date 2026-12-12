@@ -35,6 +35,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <timeodayv.eh>
 #include <timeoday.ih>
 #include <andrewos.h>
+#include <math.h>
 #include <graphic.ih>
 #include <message.ih>
 #include <observe.ih>
@@ -42,6 +43,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <fontdesc.ih>
 #include <proctbl.ih>
 #include <util.h>
+#include <rect.h>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
 static void MenuSetFormat(struct timeodayview *self, char *format);
 static void Redraw(struct timeodayview *self);
 
@@ -203,6 +208,135 @@ void timeodayview__Print(struct timeodayview *self, FILE *file, char *processor,
 }
 
 
+/* ---- printing through a printdev (no window needed) ----
+   The string is set as the screen sets it: in the inset's own font, centred
+   in a box 1.1 times as wide as the string and as high as the font, its
+   baseline an ascent below the top.  The time is the data's print time
+   (see GetPrintTime), formatted without changing the data. */
+
+/* The font of the inset as a printfont and a size in points. */
+static struct printfont *DevFont(struct timeodayview *self, double *size)
+{
+  struct timeoday *b = (struct timeoday *) timeodayview_GetDataObject(self);
+  struct fontdesc *fd = timeoday_GetFont(b);
+  char *family = "andysans";
+  long style = 0, pfstyle = 0;
+
+  *size = 12.0;
+  if (fd != NULL) {
+    if (fontdesc_GetFontFamily(fd) != NULL) family = fontdesc_GetFontFamily(fd);
+    style = fontdesc_GetFontStyle(fd);
+    if (fontdesc_GetFontSize(fd) > 0) *size = (double) fontdesc_GetFontSize(fd);
+  }
+  if (style & fontdesc_Bold) pfstyle |= printfont_BOLD;
+  if (style & fontdesc_Italic) pfstyle |= printfont_ITALIC;
+  return(printfont_Lookup(family, pfstyle));
+}
+
+/* The string to print, in a new buffer: control characters (from %n and
+   %t) are drawn as spaces. */
+static char *DevString(struct timeodayview *self)
+{
+  struct timeoday *b = (struct timeoday *) timeodayview_GetDataObject(self);
+  char *s = timeoday_FormatAt(b, timeoday_GetPrintTime(b));
+  char *p;
+
+  if (s == NULL) return(NULL);
+  for (p = s; *p != '\0'; ++p)
+    if ((unsigned char) *p < 32) *p = ' ';
+  return(s);
+}
+
+static void DevSizes(struct timeodayview *self, long *w, long *asc, long *h)
+{
+  struct printfont *pf;
+  double size;
+  char *s;
+
+  *w = 1;
+  *asc = 0;
+  *h = 1;
+  pf = DevFont(self, &size);
+  s = DevString(self);
+  if (pf != NULL && s != NULL) {
+    *w = (long) ceil(printfont_StringWidth(pf, s, strlen(s), size) * FUDGEFACTOR);
+    *asc = (long) ceil(printfont_Ascent(pf, size));
+    *h = *asc + (long) ceil(printfont_Descent(pf, size));
+  }
+  if (s != NULL) free(s);
+  if (*w < 1) *w = 1;
+  if (*h < 1) *h = 1;
+}
+
+void *timeodayview__GetDevPrintInterface(struct timeodayview *self, char *type)
+{
+  if (type != NULL && strcmp(type, "generic") == 0)
+    return((void *) self);
+  return(NULL);
+}
+
+void timeodayview__DesiredPrintSize(struct timeodayview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+  long asc;
+
+  DevSizes(self, dw, &asc, dh);
+}
+
+/* The string sits on the text baseline. */
+void timeodayview__GetPrintOrigin(struct timeodayview *self, long w, long h, long *x, long *y)
+{
+  long dw, dh, asc;
+
+  DevSizes(self, &dw, &asc, &dh);
+  *x = 0;
+  *y = asc;
+}
+
+void timeodayview__PrintDevRect(struct timeodayview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+  struct printfont *pf;
+  double size, w;
+  long dw, asc, dh;
+  char *s;
+
+  if (logw <= 0 || logh <= 0) return;
+  pf = DevFont(self, &size);
+  s = DevString(self);
+  if (pf == NULL || s == NULL) {
+    if (s != NULL) free(s);
+    return;
+  }
+  DevSizes(self, &dw, &asc, &dh);
+  w = printfont_StringWidth(pf, s, strlen(s), size);
+  printdev_Save(d);
+  printdev_ClipRect(d, 0.0, 0.0, (double) logw, (double) logh);
+  printdev_SetRGB(d, 0.0, 0.0, 0.0);
+  printdev_SetFont(d, pf, size);
+  printdev_ShowText(d, ((double) logw - w) / 2.0, (double) (logh - asc), s, strlen(s));
+  printdev_Restore(d);
+  free(s);
+}
+
+/* A document that is only this inset: one page, the string at the top left
+   of the margin box. */
+void timeodayview__PrintDevDoc(struct timeodayview *self, struct printdev *d, long pagew, long pageh)
+{
+  long marginw = (pagew >= 288) ? 72 : 0;	/* the text layout's margins */
+  long marginh = (pageh >= 288) ? 72 : 0;
+  long areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+  long w, asc, h;
+
+  if (areaw <= 0 || areah <= 0) return;
+  DevSizes(self, &w, &asc, &h);
+  if (!print_NewPage(print_UsualPageNumbering)) return;
+  printdev_Save(d);
+  printdev_ClipRect(d, (double) marginw, (double) marginh, (double) areaw, (double) areah);
+  printdev_Translate(d, (double) marginw, (double) marginh + (double) areah - (double) h);
+  timeodayview_PrintDevRect(self, d, w, h, NULL);
+  printdev_Restore(d);
+}
+
+
 enum view_DSattributes timeodayview__DesiredSize(struct timeodayview *self, long width, long height, enum view_DSpass pass, long *desired_width, long *desired_height)
 {
 /* 

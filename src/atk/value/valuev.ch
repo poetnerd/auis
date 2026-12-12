@@ -51,6 +51,11 @@ overrides:
 		     struct atomlist * class );
   ReceiveInputFocus();
   LoseInputFocus();
+  /* printing: the view's own drawing, run against a printgraphic */
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+  PrintDevDoc(struct printdev *d, long pagew, long pageh);
 methods:
   RequestUpdateFunction( procedure fp );
   RequestFullUpdate();

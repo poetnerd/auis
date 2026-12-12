@@ -39,6 +39,7 @@ overrides:
     LinkTree(struct view *parent);
     GetOrigin(long width, long height, long *originX, long *originY);
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
     ReceiveInputFocus();
 methods:
     pushchild();

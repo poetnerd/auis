@@ -1,0 +1,71 @@
+\begindata{text,950}
+\textdsversion{12}
+\template{default}
+Container fixtures: a text in a scroll view in an lset cell.
+
+\begindata{lset,960}
+\V 9
+\begindata{lset,952}
+\V 9
+\begindata{text,951}
+\textdsversion{12}
+sc0one sc0two sc0three sc0four
+
+sc1one sc1two sc1three sc1four
+
+sc2one sc2two sc2three sc2four
+
+sc3one sc3two sc3three sc3four
+
+sc4one sc4two sc4three sc4four
+
+sc5one sc5two sc5three sc5four
+
+sc6one sc6two sc6three sc6four
+
+sc7one sc7two sc7three sc7four
+
+sc8one sc8two sc8three sc8four
+
+sc9one sc9two sc9three sc9four
+
+scaone scatwo scathree scafour
+
+scbone scbtwo scbthree scbfour
+
+sccone scctwo sccthree sccfour
+
+scdone scdtwo scdthree scdfour
+
+sceone scetwo scethree scefour
+
+scfone scftwo scfthree scffour
+\enddata{text,951}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 100 1 951 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,952}
+\begindata{lset,954}
+\V 9
+\begindata{text,953}
+\textdsversion{12}
+plone pltwo plthree
+\enddata{text,953}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 953 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF< 
+>BGC< 
+\enddata{lset,954}
+1 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 952 954 0
+>OBJ< 
+>VIEW< 
+>REF< 
+>BGC< 
+\enddata{lset,960}
+\view{lsetview,960,961,0,0}
+
+after the lset.
+\enddata{text,950}

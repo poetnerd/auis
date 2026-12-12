@@ -1,0 +1,33 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+A ps inset whose program calls showpage twice still prints one picture.
+
+\begindata{ps,40300}
+438 244 1 200 60 
+\title{PostScript}
+\begindata{text,40301}
+\textdsversion{12}
+%!PS-Adobe-3.0 EPSF-3.0
+
+%%BoundingBox: 0 0 200 60
+
+/Helvetica findfont 14 scalefont setfont
+
+10 36 moveto (Before showpage) show
+
+showpage
+
+10 12 moveto (After showpage) show
+
+0 0 1 setrgbcolor 1 setlinewidth 0.5 0.5 199 59 rectstroke
+
+showpage
+
+\enddata{text,40301}
+\enddata{ps,40300}
+\view{psview,40300,40302,0,0}
+
+The text after the picture, on the same page.
+
+\enddata{text,100}

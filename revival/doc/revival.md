@@ -1336,6 +1336,16 @@ simply left out. (The troff preamble defines "above" as the word "to",
 so that accent still prints as "y to −" on the troff path; the PDF path
 draws it properly.)
 
+**A line justified by chance (2026-12-08).** The PDF text layout,
+which came from 8.0, sometimes printed a full line of `ezscan.help`
+unjustified. When the words read so far filled the line except for the
+last one's trailing space, the line breaker asked whether the next word
+was an inset before that word had been read, and so looked at whatever
+`malloc` had left in the buffer. Leftovers that resembled an inset
+turned justification off. A golden test PDF matched in about a third of
+runs; `MallocScribble` made it repeatable. The layout now reads the word
+before testing it. 8.0 probably has the same bug.
+
 **A print routine that waited for everyone (2026-12-08).** Before
 starting a print job, `print.c` called `wait` in a loop until every one
 of `ez`'s child processes had exited, swallowing exit statuses meant for

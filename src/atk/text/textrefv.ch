@@ -33,6 +33,7 @@ class textrefv: fnotev {
 overrides:
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
+    GetDevPrintInterface(char *type) returns void *;
 classprocedures:
     InitializeClass() returns boolean;
     InitializeObject(struct textrefv * self) returns boolean;

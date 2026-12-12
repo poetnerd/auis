@@ -112,6 +112,9 @@ END-SPECIFICATION  ************************************************************/
 #include  <treev.eh>
 #include  <ctype.h>
 #include <atom.ih>
+#include <printdev.ih>
+#include <printfont.ih>
+#include <print.ih>
 
 struct node_shadow;
 static int Arrange_Exploded_Tree(struct treev *self, struct tree_node *shadow_node, long left, long top, long width, long height);
@@ -162,6 +165,9 @@ static long Compute_Horizontal_Exploded_SubTree_Heights(struct treev *self, stru
 static long Compute_Vertical_Exploded_SubTree_Widths(struct treev *self, struct tree_node *shadow_node);
 static struct node_shadow *Node_Shadow(struct treev *self, struct tree_node *node);
 static struct node_shadow *Create_Shadow(struct treev *self);
+static void Dev_Expose_Children(struct treev *real, struct tree_node *node);
+static void Dev_Hide_Children(struct treev *real, struct tree_node *node);
+static void Dev_Explode(struct treev *real, struct tree_node *node);
 static void treev_FlipColors(struct treev *self);
 static void treev_RestoreColors(struct treev *self);
 
@@ -200,6 +206,7 @@ struct treev_instance
   unsigned char			  tree_cursor_byte;
   struct cursor			 *tree_cursor;
   struct graphic		 *black_tile, *dotted_tile;
+  struct treev			 *dev_model;	/* headless exposure state, for printing */
   };
 
 #define  Tree			      (self->instance->data_object)
@@ -485,6 +492,7 @@ void treev__FinalizeObject(struct classheader *classID, struct treev *self)
     if ( NodeFontName )		free( NodeFontName );
     if ( TitleFontName )	free( TitleFontName );
     if ( TreeCursorFontName )	free( TreeCursorFontName );
+    if ( self->instance->dev_model )  treev_Destroy( self->instance->dev_model );
     free( self->instance );
     }
   OUT(treev_FinalizeObject );
@@ -493,6 +501,8 @@ void treev__FinalizeObject(struct classheader *classID, struct treev *self)
 void treev__SetDataObject(struct treev *self, struct dataobject *data_object)
   {
   IN(treev_SetDataObject);
+  if ( self->instance->dev_model )
+    { treev_Destroy( self->instance->dev_model );  self->instance->dev_model = NULL; }
   Tree = data_object;
   if ( ScrolledView )
     treev_SetDataObject( ScrolledView, data_object );
@@ -600,7 +610,7 @@ long treev__TreeAttribute(struct treev *self, long attribute)
     case  treev_nodeorder:
       value = NodeOrder;		    break;
     case  treev_nodewidth:
-      value = (long) NodeWidth;		    break;
+      value = (long) NodeWidth;	    break;
     case  treev_nodeheight:
       value = (long) NodeHeight;	    break;
     case  treev_backgroundshade:
@@ -1370,6 +1380,9 @@ void treev__HideNodeChildren(struct treev *self, struct tree_node *node)
   if ( ScrolledView )
     treev_HideNodeChildren( ScrolledView, node );
   else
+  if ( node  &&  !GraphicsInitialized )
+    Dev_Hide_Children( self, node );
+  else
   if ( node  &&  ChildNode(node)  &&
        (shadow_node = NodeShadowNode(node))  &&
 	  ShadowChildrenExposed(ShadowNodeDatum(shadow_node)) )
@@ -1406,6 +1419,9 @@ void treev__ExposeNodeChildren(struct treev *self, struct tree_node *node)
   IN(treev_ExposeNodeChildren);
   if ( ScrolledView )
     treev_ExposeNodeChildren( ScrolledView, node );
+  else
+  if ( node  &&  !GraphicsInitialized )
+    Dev_Expose_Children( self, node );
   else
   if ( node )
     {
@@ -1511,7 +1527,7 @@ void treev__ExposeNode(struct treev *self, struct tree_node *node)
     treev_ExposeNode( ScrolledView, node );
   else
     {
-    if ( node )
+    if ( node  &&  GraphicsInitialized )
       {
       ShadowHidden(NodeShadow(node)) = false;
       if ( parent = ParentNode(node) )
@@ -1556,6 +1572,8 @@ void treev__ExplodeNode(struct treev *self, struct tree_node *node)
   IN(treev_ExplodeNode);
   if ( ScrolledView )
     treev_ExplodeNode( ScrolledView, node );
+  else  if ( node  &&  !GraphicsInitialized )
+    Dev_Explode( self, node );
   else  if ( node )
     {
     treev_HideNodeChildren( self, node );
@@ -1575,6 +1593,8 @@ void treev__ImplodeNode(struct treev *self, struct tree_node *node)
   IN(treev_ImplodeNode);
   if ( ScrolledView )
     treev_ImplodeNode( ScrolledView, node );
+  else  if ( node  &&  !GraphicsInitialized )
+    Dev_Expose_Children( self, node );
   else  if ( node )
     {
     treev_ExposeNodeChildren( self, node );
@@ -1758,6 +1778,529 @@ void treev__Print(struct treev *self, FILE *file, char *processor, char *format,
   OUT(treev_Print);
   }
 
+/* ---- printing through a printdev (no window needed) ----
+   What prints is what the window shows: the nodes the exposure state has
+   open (initially the root and its children; clicking a node opens its
+   children and closes its siblings'; Explode opens a whole subtree), laid
+   out by the window's own Arrange code, folded by the window's own rule, but
+   into the space the page offers instead of the window.  The layout runs in a
+   private treev (a clone: its own shadow tree, sizes from printfont metrics,
+   all in pixels, 80 to the inch), so a live window is untouched.  A view that
+   was never displayed keeps its exposure in such a clone too (the dev_model
+   in the instance), changed by the usual ExposeNodeChildren, HideNodeChildren,
+   ExplodeNode and ImplodeNode calls; the datastream does not hold it.
+   Highlighted and footprinted nodes are selection state and are not printed. */
+
+#define  DevPixelsPerInch   80.0
+
+static long		      DevTx, DevTy, DevTW, DevTH;
+static struct treev	     *StashOwner;
+static long		      StashAW, StashAH, StashW, StashH;
+
+static struct printfont *Dev_Node_Font(struct treev *self, double *size)
+  {
+  char			      family[257];
+  long			      style, sz, pfstyle = 0;
+
+  fontdesc_ExplodeFontName( NodeFontName ? NodeFontName : "andysans10b",
+			    family, sizeof(family), &style, &sz );
+  if ( style & fontdesc_Bold )    pfstyle |= printfont_BOLD;
+  if ( style & fontdesc_Italic )  pfstyle |= printfont_ITALIC;
+  *size = (sz > 0) ? (double) sz : 12.0;
+  return  printfont_Lookup( family, pfstyle );
+  }
+
+static void Dev_Names(struct treev *self, struct tree_node *node, struct printfont *f, double size, long *maxw)
+  {
+  char			     *name;
+  long			      w;
+
+  for ( ; node; node = RightNode(node) )
+    {
+    name = NodeCaptionName(node);
+    if ( f  &&  name )
+      {
+      w = (long) (printfont_StringWidth( f, name, strlen( name ), size ) + 0.999);
+      if ( w > *maxw )  *maxw = w;
+      }
+    Dev_Names( self, ChildNode(node), f, size, maxw );
+    }
+  }
+
+/* cell sizes from font metrics instead of a drawable (Initialize_Graphics) */
+static void Dev_Setup(struct treev *self)
+  {
+  struct printfont	     *f;
+  double		      size;
+  long			      maxw = 0, mw = 0;
+
+  f = Dev_Node_Font( self, &size );
+  if ( RootNode )  Dev_Names( self, RootNode, f, size, &maxw );
+  MaxNameWidth = maxw;
+  MaxNameHeight = f ? (long) (printfont_Ascent( f, size ) + printfont_Descent( f, size ) + 0.999) : (long) size;
+  if ( f )  mw = (long) (printfont_StringWidth( f, "M", 1, size ) + 0.999);
+  mw -= mw % 2;
+  MWidth = mw;  HalfMWidth = mw / 2;
+  Set_Dimensions( self );
+  }
+
+static void Dev_Copy_Style(struct treev *self, struct treev *real)
+  {
+  struct treev_instance	     *a = self->instance, *b = real->instance;
+
+  a->node_border_style = b->node_border_style;
+  a->node_connector_style = b->node_connector_style;
+  a->fold = b->fold;
+  a->node_filigree = b->node_filigree;
+  a->arrangement = b->arrangement;
+  a->node_order = b->node_order;
+  a->node_width = b->node_width;
+  a->node_height = b->node_height;
+  a->background_shade = b->background_shade;
+  if ( a->node_font_name )  { free( a->node_font_name );  a->node_font_name = NULL; }
+  if ( b->node_font_name )  apts_CaptureString( b->node_font_name, &a->node_font_name );
+  }
+
+static struct treev *Dev_Clone(struct treev *real)
+  {
+  struct treev		     *t = treev_New();
+
+  t->instance->data_object = real->instance->data_object;
+  Dev_Copy_Style( t, real );
+  return  t;
+  }
+
+/* the exposure the window starts with: the root, and its children */
+static struct treev *Dev_Model(struct treev *real)
+  {
+  struct treev		     *self = real->instance->dev_model;
+
+  if ( self == NULL )
+    {
+    self = real->instance->dev_model = Dev_Clone( real );
+    if ( RootNode )
+      {
+      Generate_Shadows( self, RootNode );
+      if ( ShadowRootNode )
+	{
+	ShadowExposed(ShadowNodeDatum(ShadowRootNode)) = true;
+	Mark_Child_Exposure( self, ShadowRootNode, true, false );
+	}
+      }
+    }
+  return  self;
+  }
+
+static void Dev_Copy_Flags(struct treev *dst, struct treev *src)
+  {
+  struct tree_node	     *a = tree_RootNode( dst->instance->shadow_tree_object ),
+			     *b = tree_RootNode( src->instance->shadow_tree_object );
+  struct node_shadow	     *da, *db;
+
+  while ( a  &&  b )
+    {
+    da = ShadowNodeDatum(a);  db = ShadowNodeDatum(b);
+    da->exposed = db->exposed;  da->hidden = db->hidden;
+    da->children_exposed = db->children_exposed;  da->exploded = db->exploded;
+    a = tree_NextNode( dst->instance->shadow_tree_object, a );
+    b = tree_NextNode( src->instance->shadow_tree_object, b );
+    }
+  }
+
+/* the headless versions of the exposure calls */
+static void Dev_Expose_Children(struct treev *real, struct tree_node *node)
+  {
+  struct treev		     *self = Dev_Model( real );
+  struct tree_node	     *shadow_node = NodeShadowNode(node), *peer;
+
+  if ( shadow_node == NULL )  return;
+  if ( ParentNode(shadow_node) )
+    {
+    for ( peer = ChildNode(ParentNode(shadow_node)); peer; peer = RightNode(peer) )
+      if ( ShadowChildrenExposed(ShadowNodeDatum(peer)) )
+	Hide_Node_Children( self, peer );
+    }
+    else  Hide_Node_Children( self, ShadowRootNode );
+  if ( ChildNode(shadow_node) )
+    Mark_Child_Exposure( self, shadow_node, true, false );
+  }
+
+static void Dev_Hide_Children(struct treev *real, struct tree_node *node)
+  {
+  struct treev		     *self = Dev_Model( real );
+  struct tree_node	     *shadow_node = NodeShadowNode(node);
+
+  if ( shadow_node  &&  ShadowChildrenExposed(ShadowNodeDatum(shadow_node)) )
+    Hide_Node_Children( self, shadow_node );
+  }
+
+static void Dev_Explode(struct treev *real, struct tree_node *node)
+  {
+  struct treev		     *self;
+  struct tree_node	     *shadow_node;
+
+  Dev_Hide_Children( real, node );
+  self = Dev_Model( real );
+  if ( (shadow_node = NodeShadowNode(node)) )
+    {
+    Mark_Child_Exposure( self, shadow_node, true, true );
+    ShadowExploded(ShadowNodeDatum(shadow_node)) = true;
+    }
+  }
+
+/* the box round what has been laid out, as the window's drawing would reach it */
+static void Dev_Extent(struct treev *self, struct tree_node *shadow_node, long *e)
+  {
+  struct node_shadow	     *shadow;
+  struct tree_node	     *peer;
+  long			      L = 99999, T = 99999, R = 0, B = 0;
+  boolean		      folded = false;
+
+  for ( peer = shadow_node; peer; peer = RightNode(peer) )
+    {
+    shadow = ShadowNodeDatum(peer);
+    if ( ShadowExposed(shadow)  &&  !ShadowHidden(shadow) )
+      {
+      if ( SL < e[0] )  e[0] = SL;
+      if ( ST < e[1] )  e[1] = ST;
+      if ( SR + 2 > e[2] )  e[2] = SR + 2;
+      if ( SB + 2 > e[3] )  e[3] = SB + 2;
+      if ( folded = ShadowFolded(shadow) )
+	{
+	if ( SL - HalfMWidth < L )  L = SL - HalfMWidth;
+	if ( ST - HalfMWidth < T )  T = ST - HalfMWidth;
+	if ( SR + HalfMWidth > R )  R = SR + HalfMWidth;
+	if ( SB + HalfMWidth > B )  B = SB + HalfMWidth;
+	}
+      if ( ChildNode(peer)  &&  ShadowChildrenExposed(shadow) )
+	Dev_Extent( self, ChildNode(peer), e );
+      }
+    }
+  if ( folded )
+    {
+    if ( L < e[0] )  e[0] = L;
+    if ( T < e[1] )  e[1] = T;
+    if ( R > e[2] )  e[2] = R;
+    if ( B > e[3] )  e[3] = B;
+    }
+  }
+
+/* Lay out what the exposure state shows into availw x availh pixels with the
+   window's Arrange code; leaves the answer in DevTx/Ty (the shift that puts a
+   margin round it) and DevTW/TH (its size).  *temp: the returned clone is
+   the caller's to destroy (otherwise it is the view's headless model). */
+static struct treev *Dev_Layout(struct treev *real, long availw, long availh, boolean *temp)
+  {
+  struct treev		     *self;
+  long			      e[4];
+  boolean		      live = real->instance->graphics_initialized  &&
+				     real->instance->shadow_tree_object  &&
+				     tree_RootNode( real->instance->shadow_tree_object )  &&
+				     ShadowExposed(ShadowNodeDatum(tree_RootNode( real->instance->shadow_tree_object )));
+
+  if ( live )
+    {
+    self = Dev_Clone( real );
+    *temp = true;
+    if ( RootNode )
+      {
+      Generate_Shadows( self, RootNode );
+      Dev_Copy_Flags( self, real );
+      }
+    }
+    else
+    {
+    self = Dev_Model( real );
+    *temp = false;
+    Dev_Copy_Style( self, real );
+    }
+  DevTx = DevTy = 0;
+  DevTW = 80;  DevTH = 40;
+  if ( !RootNode  ||  !ShadowRootNode )  return self;
+  if ( availw < 1 )  availw = 1;
+  if ( availh < 1 )  availh = 1;
+  Dev_Setup( self );
+  Left = 0;  Top = 0;  Width = availw;  Height = availh;
+  GreatestRow = GreatestColumn = 0;
+  VerticalOffset = HorizontalOffset = 0;
+  Arrange_Tree( self, ShadowRootNode, 0, 0, availw, availh );
+  e[0] = e[1] = 99999;  e[2] = e[3] = -99999;
+  Dev_Extent( self, ShadowRootNode, e );
+  DevTx = HalfMWidth - e[0];
+  DevTy = HalfMWidth - e[1];
+  DevTW = e[2] - e[0] + MWidth;
+  DevTH = e[3] - e[1] + MWidth;
+  return  self;
+  }
+
+static struct aptv_path *Dev_Path(long count)
+  {
+  struct aptv_path	     *path = (struct aptv_path *)
+	calloc( 1, sizeof(struct aptv_path) + count * sizeof(struct aptv_point) );
+
+  path->count = count;
+  return  path;
+  }
+
+static void Dev_Point(struct aptv_path *path, long i, long x, long y)
+  {
+  path->points[i].x = x;
+  path->points[i].y = y;
+  }
+
+static void Dev_Rect_Path(struct treev *self, long l, long t, long w, long h, boolean filled)
+  {
+  struct aptv_path	     *path = Dev_Path( 5 );
+
+  Dev_Point( path, 0, l, t );	    Dev_Point( path, 1, l + w, t );
+  Dev_Point( path, 2, l + w, t + h );  Dev_Point( path, 3, l, t + h );
+  Dev_Point( path, 4, l, t );
+  if ( filled )  treev_PrintPathFilled( self, path );
+    else  treev_PrintPath( self, path );
+  free( path );
+  }
+
+static void Dev_Node_Border(struct treev *self, struct node_shadow *shadow)
+  {
+  boolean		      white = BackgroundShade != 1;	/* a tinted background shows through unless the node is cleared */
+  struct aptv_path	     *path;
+
+  treev_SetPrintGrayLevel( self, 1.0 );
+  switch ( NodeBorderStyle )
+    {
+    case  treev_Rectangle:
+      if ( white )
+	Dev_Rect_Path( self, SL, ST, DropShadow ? SW - 2 : SW - 1, DropShadow ? SH - 2 : SH - 1, true );
+      treev_SetPrintGrayLevel( self, 0.0 );
+      if ( DropShadow )
+	{
+	treev_PrintBox( self, SL, ST, SW - 1, SH - 1, 0 );
+	treev_PrintLine( self, SR - 1, ST + 2, SR - 1, SB - 1 );
+	treev_PrintLine( self, SR - 1, SB - 1, SL + 2, SB - 1 );
+	treev_PrintLine( self, SR, ST + 2, SR, SB );
+	treev_PrintLine( self, SR, SB, SL + 2, SB );
+	}
+	else
+	treev_PrintBox( self, SL, ST, SW, SH, 0 );
+      break;
+    case  treev_Circle:
+    case  treev_Oval:
+      if ( white )
+	treev_PrintOval( self, SL, ST, SW - 1, SH - 1, 1 );
+      treev_SetPrintGrayLevel( self, 0.0 );
+      treev_PrintOval( self, SL, ST, SW - 1, SH - 1, 0 );
+      break;
+    case  treev_RoundAngle:
+      treev_SetPrintGrayLevel( self, 0.0 );
+      if ( white )
+	treev_PrintFilledRoundBox( self, SL, ST, SW - 1, SH - 1, 10, 1 );
+	else
+	treev_PrintRoundBox( self, SL, ST, SW - 1, SH - 1, 10 );
+      break;
+    case  treev_Folder:
+      path = Dev_Path( 8 );
+      Dev_Point( path, 0, SL + 5, ST );
+      Dev_Point( path, 1, SL + SW / 3, ST );
+      Dev_Point( path, 2, SL + SW / 3 + 4, ST + 5 );
+      Dev_Point( path, 3, SR - 1, ST + 5 );
+      Dev_Point( path, 4, SR - 1, SB - 1 );
+      Dev_Point( path, 5, SL, SB - 1 );
+      Dev_Point( path, 6, SL, ST + 5 );
+      Dev_Point( path, 7, SL + 5, ST );
+      if ( white )  treev_PrintPathFilled( self, path );
+      treev_SetPrintGrayLevel( self, 0.0 );
+      treev_PrintPath( self, path );
+      free( path );
+      break;
+    }
+  treev_SetPrintGrayLevel( self, 0.0 );
+  }
+
+static void Dev_Node_Connector(struct treev *self, struct node_shadow *shadow, struct node_shadow *parent_shadow)
+  {
+  if ( !ShadowFolded(shadow)  &&  !ShadowFolded(parent_shadow) )
+    {
+    if ( VerticalArrangement )
+      {
+      if ( NodeConnectorStyle == treev_DogLeg )
+	{
+	treev_PrintLine( self, SC, ST, SC, ST - HalfMWidth );
+	treev_PrintLine( self, SC, ST - HalfMWidth, ShadowCenter(parent_shadow),
+			       ShadowBottom(parent_shadow) + HalfMWidth );
+	treev_PrintLine( self, ShadowCenter(parent_shadow), ShadowBottom(parent_shadow) + HalfMWidth,
+			       ShadowCenter(parent_shadow), ShadowBottom(parent_shadow) + 1 );
+	}
+	else
+	treev_PrintLine( self, SC, ST, ShadowCenter(parent_shadow), ShadowBottom(parent_shadow) + 1 );
+      }
+      else
+      {
+      if ( NodeConnectorStyle == treev_DogLeg )
+	{
+	treev_PrintLine( self, SL, SM, SL - HalfMWidth, SM );
+	treev_PrintLine( self, SL - HalfMWidth, SM, ShadowRight(parent_shadow) + HalfMWidth,
+			       ShadowMiddle(parent_shadow) );
+	treev_PrintLine( self, ShadowRight(parent_shadow) + HalfMWidth, ShadowMiddle(parent_shadow),
+			       ShadowRight(parent_shadow), ShadowMiddle(parent_shadow) );
+	}
+	else
+	treev_PrintLine( self, SL, SM, ShadowRight(parent_shadow), ShadowMiddle(parent_shadow) );
+      }
+    }
+  }
+
+/* Print_Tree, as the window's Draw_Tree draws: exposed nodes, their
+   connectors, and the double frame round a folded group */
+static void Dev_Print_Tree(struct treev *self, struct tree_node *shadow_node)
+  {
+  struct node_shadow	     *shadow = NULL, *parent_shadow = NULL;
+  struct tree_node	     *shadow_parent, *shadow_peer;
+  long			      L = 99999, T = 99999, R = 0, B = 0;
+  boolean		      folded = false;
+  char			     *caption;
+
+  if ( shadow_node == NULL )  return;
+  if ( shadow_parent = ParentNode(shadow_node) )
+    parent_shadow = ShadowNodeDatum(shadow_parent);
+  for ( shadow_peer = shadow_node; shadow_peer; shadow_peer = RightNode(shadow_peer) )
+    {
+    shadow = ShadowNodeDatum(shadow_peer);
+    folded = ShadowFolded(shadow);
+    if ( ShadowExposed(shadow)  &&  !ShadowHidden(shadow) )
+      {
+      Dev_Node_Border( self, shadow );
+      if ( NodeTitle(ShadowedNode(shadow)) )
+	treev_PrintString( self, SC, SM + 1, NodeTitle(ShadowedNode(shadow)), 0 );
+      caption = NodeCaptionName(ShadowedNode(shadow));
+      if ( caption )
+	treev_PrintString( self, SC, SM + 1, caption, 0 );
+      if ( !folded  &&  parent_shadow )
+	Dev_Node_Connector( self, shadow, parent_shadow );
+      if ( folded )
+	{
+	if ( SL < L )  L = SL - HalfMWidth;
+	if ( ST < T )  T = ST - HalfMWidth;
+	if ( SR > R )  R = SR + HalfMWidth;
+	if ( SB > B )  B = SB + HalfMWidth;
+	}
+      if ( ChildNode(shadow_peer)  &&  ShadowChildrenExposed(shadow) )
+	Dev_Print_Tree( self, ChildNode(shadow_peer) );
+      }
+    }
+  if ( folded )
+    {
+    treev_PrintBox( self, L + 1, T + 1, R - L - 2, B - T - 2, 0 );
+    treev_PrintBox( self, L + 2, T + 2, R - L - 4, B - T - 4, 0 );
+    }
+  }
+
+static void Dev_Printer(struct treev *self)
+  {
+  treev_SetPrintLineWidth( self, 1 );
+  if ( BackgroundShade > 1  &&  BackgroundShade < 100 )
+    {
+    treev_SetPrintGrayLevel( self, 1.0 - BackgroundShade / 100.0 );
+    Dev_Rect_Path( self, 0, 0, DevTW, DevTH, true );
+    treev_SetPrintGrayLevel( self, 0.0 );
+    }
+  treev_SetPrintOrigin( self, DevTx, DevTy );
+  treev_SetPrintFont( self, NodeFontName ? NodeFontName : "andysans10b" );
+  if ( RootNode  &&  ShadowRootNode )
+    Dev_Print_Tree( self, ShadowRootNode );
+  }
+
+static void Dev_Avail(long width, long height, long *aw, long *ah)
+  {
+  *aw = (width > 0) ? (long) (width * DevPixelsPerInch / 72.0) : 520;
+  *ah = (height > 0) ? (long) (height * DevPixelsPerInch / 72.0) : 720;
+  if ( *ah > 800 )  *ah = 800;	/* a page's height at most */
+  }
+
+static void Dev_Fit_Size(long width, long *dw, long *dh)
+  {
+  double		      w = DevTW * 72.0 / DevPixelsPerInch, h = DevTH * 72.0 / DevPixelsPerInch;
+
+  if ( width > 0  &&  w > (double) width )
+    {
+    h = h * (double) width / w;
+    w = (double) width;
+    }
+  *dw = (long)( w + 0.5 );
+  *dh = (long)( h + 0.5 );
+  if ( *dw < 1 )  *dw = 1;
+  if ( *dh < 1 )  *dh = 1;
+  }
+
+void * treev__GetDevPrintInterface(struct treev *self, char *type)
+  {
+  if ( type != NULL  &&  strcmp( type, "generic" ) == 0 )
+    return (void *) self;
+  return NULL;
+  }
+
+/* the size of what is open, folded to the width offered, scaled down (never up) if still wider */
+void treev__DesiredPrintSize(struct treev *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+  {
+  struct treev		     *t;
+  long			      aw, ah;
+  boolean		      temp;
+
+  if ( ScrolledView )  self = ScrolledView;
+  Dev_Avail( width, height, &aw, &ah );
+  t = Dev_Layout( self, aw, ah, &temp );
+  Dev_Fit_Size( width, dw, dh );
+  StashOwner = self;  StashAW = aw;  StashAH = ah;  StashW = *dw;  StashH = *dh;
+  if ( temp )  treev_Destroy( t );
+  }
+
+void treev__PrintDevRect(struct treev *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+  {
+  struct treev		     *t;
+  long			      aw, ah;
+  boolean		      temp;
+
+  if ( ScrolledView )  self = ScrolledView;
+  if ( StashOwner == self  &&  StashW == logw  &&  StashH == logh )
+    { aw = StashAW;  ah = StashAH; }
+    else  Dev_Avail( logw, logh, &aw, &ah );
+  t = Dev_Layout( self, aw, ah, &temp );
+  treev_PrintDevFit( t, d, logw, logh, DevTW, DevTH, (void (*)()) Dev_Printer );
+  if ( temp )  treev_Destroy( t );
+  }
+
+/* A document that is only a tree: one page, laid out into the margin box, at
+   its top left, scaled down when still too big. */
+void treev__PrintDevDoc(struct treev *self, struct printdev *d, long pagew, long pageh)
+  {
+  long			      marginw = (pagew >= 288) ? 72 : 0;
+  long			      marginh = (pageh >= 288) ? 72 : 0;
+  long			      areaw = pagew - 2 * marginw, areah = pageh - 2 * marginh;
+  struct treev		     *t;
+  long			      aw, ah, w, h;
+  boolean		      temp;
+  double		      scale = 1.0, sy;
+
+  if ( areaw <= 0  ||  areah <= 0 )  return;
+  if ( ScrolledView )  self = ScrolledView;
+  aw = (long) (areaw * DevPixelsPerInch / 72.0);
+  ah = (long) (areah * DevPixelsPerInch / 72.0);
+  t = Dev_Layout( self, aw, ah, &temp );
+  Dev_Fit_Size( 1000000L, &w, &h );
+  if ( temp )  treev_Destroy( t );
+  StashOwner = self;  StashAW = aw;  StashAH = ah;  StashW = w;  StashH = h;
+  if ( w > areaw )  scale = (double) areaw / (double) w;
+  sy = (double) areah / (double) h;
+  if ( sy < scale )  scale = sy;
+  if ( !print_NewPage( print_UsualPageNumbering ) )  return;
+  printdev_Save( d );
+  printdev_ClipRect( d, (double) marginw, (double) marginh, (double) areaw, (double) areah );
+  printdev_Translate( d, (double) marginw, (double) marginh + (double) areah - scale * (double) h );
+  if ( scale < 1.0 )
+    printdev_Scale( d, scale, scale );
+  treev_PrintDevRect( self, d, w, h, NULL );
+  printdev_Restore( d );
+  }
+
 struct view * treev__GetApplicationLayer(struct treev *self)
   {
   register struct scroll     *view;

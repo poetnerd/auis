@@ -1,0 +1,503 @@
+#!/bin/bash
+# GUI test of File > Print and File > Preview for text documents.
+# Run from Terminal.app (not an IDE terminal), with XQuartz running.
+#
+#   ez-print-text-gui-test setup             create the scratch area
+#   ez-print-text-gui-test run [doc ...]     start ez on each document in turn
+#   ez-print-text-gui-test check [doc ...]   report what arrived
+#
+# With no documents named, run uses all of them, and check uses the ones the
+# last run opened.  Name documents without ".ez", e.g.:  run eq-doc skip
+#
+# Everything happens under one scratch directory with its own HOME, so your
+# real ~/preferences and ~/.ezinit are never read or changed.  The print and
+# preview commands only copy the PDF; nothing goes to a printer and Preview.app
+# is not opened.
+
+TREE="$(cd "$(dirname "$0")/../../.." && pwd)"
+HERE="$TREE/revival/tests/print-tests"
+SCR="${PRINT_GUI_SCRATCH:-${TMPDIR:-/tmp}/auis-print-text-gui-test}"
+ALLDOCS="styles pages skip notes inset-note inset-note-many inset-note-long inset-note-split inset-note-notitle inset-note-styled inset-note-cell inset-note-nontext inset-note-empty hdrftr title pagenum inset-raster inset-text inset-calc calc-doc inset-clock clock-doc inset-clock-all clock-long inset-timeoday inset-writestamp inset-timeoday-all inset-writestamp-all timeoday-doc writestamp-doc inset-pushbutton inset-link inset-pushbutton-all inset-link-all pushbutton-doc link-doc inset-fad inset-fad-all inset-fad-frames inset-fad-cell fad-doc org-doc inset-org inset-org-more inset-org-classes chart-doc inset-chart inset-chart-types inset-chart-areas contents eq-inline eq-all eq-doc eq-wide cont-lset-split cont-lset-nested cont-lset-kinds cont-lset-leaf cont-lset-doc cont-lset-doc-tall cont-cel cont-cel-doc cont-cel-doc-image cont-page cont-page-doc cont-layout cont-layout-nested cont-layout-doc cont-box cont-box-kinds cont-box-doc cont-filler cont-filler-doc inset-sbutton inset-sbutton-styles inset-sbutton-layout inset-sbutton-colors inset-sbutton-fonts inset-sbutton-doc inset-compress inset-compress-doc inset-stroffet inset-ps inset-ps-nobbox inset-ps-showpage inset-ps-image inset-ps-wide inset-ps-two inset-ps-doc inset-ps-empty inset-ps-bad inline-layout"
+DOCS="$ALLDOCS"
+export ANDREWDIR="$TREE/build"
+# Keep the X server's authorization cookie reachable after HOME is swapped.
+export XAUTHORITY="${XAUTHORITY:-$HOME/.Xauthority}"
+
+# The page count each document's PDF should have.
+expected_pages() {
+    case "$1" in
+	styles) echo 2 ;;
+	pages|hdrftr|title) echo 4 ;;
+	notes) echo 6 ;;
+	inset-note-split) echo 2 ;;
+	inset-calc) echo 2 ;;
+	inset-clock-all) echo 6 ;;
+	inset-pushbutton-all) echo 2 ;;
+	inset-fad-all) echo 6 ;;
+	inset-chart) echo 5 ;;
+	inset-chart-types) echo 7 ;;
+	inset-chart-areas) echo 6 ;;
+	pagenum) echo 5 ;;
+	contents) echo 8 ;;
+	cont-lset-split|cont-lset-kinds|cont-lset-leaf|cont-lset-doc-tall) echo 2 ;;
+	cont-cel) echo 3 ;;
+	cont-page-doc) echo 5 ;;
+	cont-layout) echo 2 ;;
+	cont-box-kinds) echo 3 ;;
+	inset-sbutton-layout) echo 2 ;;
+	inset-ps|inset-ps-*) echo 1 ;;
+	*) echo 1 ;;
+    esac
+}
+
+# Use the documents named on the command line, if any; each must be known.
+choose_docs() {
+    [ $# -eq 0 ] && return 0
+    for d in "$@"; do
+	case " $ALLDOCS " in
+	    *" $d "*) ;;
+	    *) echo "unknown document: $d (known: $ALLDOCS)" >&2; exit 2 ;;
+	esac
+    done
+    DOCS="$*"
+}
+
+setup() {
+    mkdir -p "$SCR/home" "$SCR/out"
+    rm -f "$SCR"/out/*
+    for d in $DOCS; do
+	rm -f "$SCR/$d.ez"
+	cp "$HERE/text/$d.ez" "$SCR/$d.ez"
+    done
+    cat > "$SCR/home/preferences" <<PREFS
+PDFPrintCommand: cp %s $SCR/out/printed-\$\$.pdf
+PDFPreviewCommand: cp %s $SCR/out/previewed-\$\$.pdf
+PrintMethod: pdf
+PrintContents: yes
+PrintIndex: yes
+AutoEnumerate: yes
+PREFS
+    echo "Scratch area: $SCR"
+}
+
+# Files that arrived since the last call belong to document $1.
+collect() {
+    for kind in printed previewed; do
+	for f in "$SCR"/out/$kind-*.pdf; do
+	    [ -f "$f" ] && mv "$f" "$SCR/out/$1-$kind.pdf"
+	done
+    done
+}
+
+# The instructions for one document: what it shows, anything to do before
+# printing, and the two messages to expect.  Each entry stands alone, so a
+# run of only some documents shows only their steps.
+OK_PRINT='Print:   "Print request submitted."'
+OK_PREVIEW='Preview: "Preview window should appear soon."'
+steps() {
+    case "$1" in
+	styles) echo "styles.ez (2 pages: fonts, sizes, indents, colours, rules)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pages) echo 'pages.ez (4 pages: two page breaks; "- N -" at the bottom centre)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	skip) echo "skip.ez (one noprint inset, which can never be printed)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	notes) echo "notes.ez (6 pages: footnotes at the foot of the pages)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note) echo "inset-note.ez (1 page: a note in a paragraph prints as footnote 1 at the foot of"
+	    echo '  the page, "wdc: Alpha beta gamma delta, ...", the title in bold, a raised 1 in the body)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-many) echo "inset-note-many.ez (1 page: three notes and three footnotes; marks 1 to 6"
+	    echo '  in the body, "3,4" and "5,6" with a raised comma where two marks touch, and six notes at'
+	    echo '  the foot in the same order: "Ann:", the plain footnote, "Bob:", "Cy:", g1.., h1..)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-long) echo "inset-note-long.ez (1 page: a note of 190 words at the foot, filling the lower part of the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-split) echo "inset-note-split.ez (2 pages: a note of 900 words that starts at the foot of page 1"
+	    echo "  and goes on at the top of page 2)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-notitle) echo "inset-note-notitle.ez (1 page: two notes; the first has no title and starts"
+	    echo '  straight with its text, the second begins "Titled:" in bold)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-styled) echo "inset-note-styled.ez (1 page: one note whose text has bold, italic and bigger words,"
+	    echo "  printed in those faces at the foot)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-note-cell) echo "inset-note-cell.ez (1 page: a note in a table cell cannot be a footnote and shows"
+	    echo '  a line "A note inset ..." in the cell; a note in a text inset and a note inside a note'
+	    echo "  print nothing and take no mark; one body note is footnote 1 and the note with the"
+	    echo "  nested note is footnote 2)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-note-nontext) echo "inset-note-nontext.ez (1 page: a note whose content is a table; the footnote reads"
+	    echo '  "Table: [This note is not text and cannot be printed]", only "Table:" in bold)'
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-note-empty) echo "inset-note-empty.ez (1 page: a note with no content gets no mark; a note with a"
+	    echo '  title and no text is footnote 1 ("Blank:"); a note with neither is footnote 2, empty)'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	hdrftr) echo "hdrftr.ez (4 pages: header and footer objects; none on page 1)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	title) echo "title.ez (4 pages: a clean title page, footer from page 2)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pagenum) echo "pagenum.ez (5 pages; its breaks already carry the numbers 10 and 1)"
+	    echo "  BEFORE printing: click the grey bar of the LAST page break (below"
+	    echo '  "P4 line 3"), choose Pagebreak > Set Page Number, enter 20, and see'
+	    echo '  the bar grow and read "Next page number: 20".  The printed footers'
+	    echo '  read "- 1 -", "- 2 -", "- 10 -", "- 1 -", "- 20 -".  Quit without saving.'
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-raster) echo "inset-raster.ez (1 page: a picture in a paragraph, hanging below its line)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-text) echo "inset-text.ez (1 page: a text inset that wraps inside the paragraph)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-calc) echo "inset-calc.ez (2 pages: six calculators, each as on the screen: outline,"
+	    echo '  display, 17 keys.  Values 95, -12.5, 0, 3.141593, a 22-digit number that'
+	    echo "  clips on the left of the display, and 42 in a table cell.  Each is drawn at"
+	    echo "  its natural size, scaled down only if it must fit)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	calc-doc) echo "calc-doc.ez (only a calculator: ez opens a calculator window; 1 page,"
+	    echo "  the calculator at the top left, display 1234.5)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-clock) echo "inset-clock.ez (1 page: three clocks, each as the window shows it except that the hands show"
+	    echo "  the time you print, in black, not XOR: a square one with 2 px border, 12 and 60 ticks, labels"
+	    echo "  12 3 6 9; a round one in the middle of a line with 12 bold sans labels; a round one in a table"
+	    echo "  cell, scaled down to fit the cell)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	clock-doc) echo "clock-doc.ez (only a clock: ez opens a clock window; 1 page, the clock at the top left of"
+	    echo "  the margin box, 2.5 inches square, hands at the time you print)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-clock-all) echo "inset-clock-all.ez (6 pages: sixteen clocks, each centred in the line below its caption, one for each option the clock menus and the data have:"
+	    echo "  circle or square, border none/1/2/3/6 px, no/1/4/12 labels in Arabic, Roman or English,"
+	    echo "  tick sets none, 1/4, 4/12, 12/60, long ticks, zero tick length (no ticks and no labels), no second"
+	    echo "  hand, radial and floating-tick second hands, bold sans and italic typewriter label fonts)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	clock-long) echo "clock-long.ez (1 page: two clocks. First square with hands longer than the face (150, 130)"
+	    echo "  and a second-hand tail of -150: the hands run out to the box and are cut at it. Second round with"
+	    echo "  negative hand lengths: the hands start at the rim and point inward)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-timeoday) echo "inset-timeoday.ez (1 page: three time-of-day strings, each as the window shows it but in the"
+	    echo "  inset's own font, sitting on its text line: the date in sans, a time in Times (H:MM AM/PM) in the"
+	    echo "  middle of a line, and the date in a table cell)"
+	    echo "  $OK_PRINT  (the printed date is today's, or SOURCE_DATE_EPOCH's; the window and the page agree)"; echo "  $OK_PREVIEW" ;;
+	inset-writestamp) echo "inset-writestamp.ez (1 page: the same three places, but the time shown is the stored one,"
+	    echo "  February 13, 2009 and 11:31 PM, not today's, on screen and on paper)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-timeoday-all) echo "inset-timeoday-all.ez (1 page: 26 time strings after their captions, one for each format"
+	    echo "  directive (date and time fields, ordinal day, AM/PM, percent sign, an empty or trailing %) and font (andy,"
+	    echo "  andysans, andytype; plain, bold, italic, bold italic; 8 to 24 point). A window shows %n and %t"
+	    echo "  with whatever glyph X has for them; the page shows spaces. andy-fixed prints in Times, not a fixed font)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-writestamp-all) echo "inset-writestamp-all.ez (1 page: 13 stored times, 12:05 AM and 12:00 PM among them, in the"
+	    echo "  formats and fonts a write stamp can have; all show their stored time, not today's)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	timeoday-doc) echo "timeoday-doc.ez (only a time-of-day inset: ez opens a window showing the date; 1 page, the"
+	    echo "  date at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	writestamp-doc) echo "writestamp-doc.ez (only a write stamp: ez opens a window showing February 13, 2009; 1 page,"
+	    echo "  that date at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-pushbutton) echo "inset-pushbutton.ez (1 page: three buttons, each as the window shows it: a three-dimensional"
+	    echo "  \"Press Me\" in the middle of a line, a plain-text one in Times, and a boxed one in a table cell."
+	    echo "  Each label sits on the baseline of the text beside it)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-link) echo "inset-link.ez (1 page: three links, printed as their buttons only: a three-dimensional \"Go there\","
+	    echo "  a plain-text \"plain link\" and a simple-boxed \"Cell link\" in a table cell. The page has no clickable"
+	    echo "  area; clicking a link in the window opens its target, which nothing on the page does)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-pushbutton-all) echo "inset-pushbutton-all.ez (2 pages: 54 buttons after their captions: every style (plain, boxed, three"
+	    echo "  dimensional, rounded, simple box, Motif, and unknown style 9, which draws as plain) in two fonts; twelve"
+	    echo "  fonts; red on yellow in every style, hex colors, white on black, an unknown color name (black on white);"
+	    echo "  empty, one-letter, long, parenthesis-and-backslash labels. The window shows an empty label as \"Push Me\""
+	    echo "  and so does the page. label-overwide is wider than the page: the page clips it to the column, the window"
+	    echo "  clips it to its own width. The rounded rectangle's window drawing is known to be off; the page draws a clean one)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-link-all) echo "inset-link-all.ez (1 page: 15 links drawn as buttons: different targets and positions, no target, no label"
+	    echo "  (\"Push Me\"), a Times font, colors, and all seven styles)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	pushbutton-doc) echo "pushbutton-doc.ez (only a button: ez opens a window showing \"Press Me\"; 1 page, the button at the"
+	    echo "  top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	link-doc) echo "link-doc.ez (only a link: ez opens a window showing \"Go there\"; 1 page, the button at the top left"
+	    echo "  of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-fad) echo "inset-fad.ez (1 page: two drawings, each as the window shows its first frame: the first has the label"
+	    echo "  \"Hello\", a box, a line and a pencil icon; the second a line and a label. A drawing is 90 and 100 points"
+	    echo "  tall and as wide as the column. Do not click in the window: a click in a drawing's window adds to it)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-all) echo "inset-fad-all.ez (6 pages, 23 drawings after their captions: lines (with two one-pixel points), boxes"
+	    echo "  (one reversed, one flat, one a line), labels in six label fonts, an empty label, icons from icon12, con10"
+	    echo "  and con12 (the console and mail icons), two icon fonts in one drawing, an icon font that is not installed"
+	    echo "  (a dashed square where the icon would be: the window shows the character a fallback font gives), an animation button,"
+	    echo "  a mixed drawing, sizes (200 x 80; 120 x 60 and the default frame, where what lies outside the frame is cut off as"
+	    echo "  in the window: a label below it, far away anchor dots; a frame 600 wide, which the page scales whole to the"
+	    echo "  column), a label running past the column edge (cut off), and an empty drawing)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-frames) echo "inset-fad-frames.ez (1 page: a drawing with four frames; only frame 1 (\"Frame one\", a box and a line) is"
+	    echo "  on the page, as the window shows it when opened; the window's Next frame and Animate do not change the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-fad-cell) echo "inset-fad-cell.ez (1 page: a 130 x 60 drawing (box, \"cell\", an icon) in the middle cell of a table)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	fad-doc) echo "fad-doc.ez (only a drawing: ez opens a window showing it; 1 page, the drawing at the top left of the"
+	    echo "  margin box: a label, a box, a line and the large icon)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	org-doc) echo "org-doc.ez (only an org chart: ez opens an org window; 1 page, the chart at the top"
+	    echo "  left showing what the window shows: Grandpa and his two children, gray background,"
+	    echo "  white boxes with drop shadows.  Click Mom in the window first and File > Print again:"
+	    echo "  the page then shows Mom's children as well, as the window does)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-org) echo "inset-org.ez (1 page: eight org charts, each as the window shows it when first opened:"
+	    echo "  the root and its children.  Nine departments and thirty leaves fold into framed rows,"
+	    echo "  as the window's Fold does; one node; an empty chart (just the gray box); long names;"
+	    echo "  one in a table cell.  Click nodes or use Explode Nodes in the window, then print again:"
+	    echo "  the page follows the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-org-more) echo "inset-org-more.ez (1 page: two org charts from the Andrew examples, root and children"
+	    echo "  only; their description text is not printed)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-org-classes) echo "inset-org-classes.ez (1 page: the ATK class hierarchy, the root and its 350 children folded"
+	    echo "  into a framed grid of six columns that fits the page and reads)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	chart-doc) echo "chart-doc.ez (only a chart: ez opens a chart window; 1 page, a histogram of"
+	    echo "  twelve months, title on top, scale and labels, light gray grid lines)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-chart) echo "inset-chart.ez (5 pages: histograms: monthly sales, negative values, one item,"
+	    echo "  no items, all zeros, large values, 24 items, one in a table cell; titles, scale"
+	    echo "  and item labels.  The bars print gray with a black outline, the window fills them black)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-chart-types) echo "inset-chart-types.ez (7 pages: dot, line, pie, cartesian and stack charts; the"
+	    echo "  Map chart is not built and shows nothing in the window or on the page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-chart-areas) echo "inset-chart-areas.ez (6 pages: titles and legends on all four sides, spread over"
+	    echo "  the top and bottom, in several fonts, on histograms, a pie and a line chart)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	contents) echo "contents.ez (8 pages: title page, table of contents, body from"
+	    echo '  "- 1 -", then the index; headings numbered; the running header shows'
+	    echo "  the chapter and section; contents pages carry no page number)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-inline) echo "eq-inline.ez (1 page: an equation mid-sentence and a fraction, each"
+	    echo "  on its line's baseline)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-all) echo "eq-all.ez (1 page: one equation per construct eq has; compare each"
+	    echo "  with the screen)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	eq-doc) echo "eq-doc.ez (only an equation: ez opens an equation window; 1 page,"
+	    echo "  the equation at the top left)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	eq-wide) echo "eq-wide.ez (an equation wider than the text area: 1 page, scaled"
+	    echo "  down to fit between the margins, none of it cut off)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-split) echo "cont-lset-split.ez (2 pages, 16 lsets after their captions: two cells side by side at 50, 30 and 80"
+	    echo "  percent, stacked at 50 and 25, a fixed 120 point left or right cell, a fixed 40 point top cell, no bar, no"
+	    echo "  seam, neither, a short cell centred in the row (vcenter), a top cell as tall as it wants (autoheight), a"
+	    echo "  split 700 wide that the page scales down to the column, and a minimum height. Each cell holds words like"
+	    echo "  haone hatwo; a stacked 50/25 split gives the top cell a share of the height that can cut its last line,"
+	    echo "  as the window does. Compare the cell edges and the black dividers with the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-nested) echo "cont-lset-nested.ez (1 page: three lsets nested three and four deep, side by side inside stacked and the"
+	    echo "  other way round, with fixed and percentage splits, some without seams or bars)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-kinds) echo "cont-lset-kinds.ez (2 pages: lsets whose cells hold text, a picture, a raster, a table, a zip drawing,"
+	    echo "  a figure, a drawing (fad), cels, a page stack, an lset and a text with a table in it; and three cells"
+	    echo '  with an inset that cannot print, which show a dashed box "A noprint inset could not be printed")'
+	    echo '  Print:   "Print request submitted (3 insets could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (3 insets could not be printed)."' ;;
+	cont-lset-leaf) echo "cont-lset-leaf.ez (2 pages: cells with a yellow, a light blue, a light yellow, green and grey background,"
+	    echo "  cell padding 12, padding per side, text at the top, middle and bottom of a tall row, a 100 wide block at"
+	    echo "  the left, middle and right of a stacked cell, a fixed height, a minimum height, and an empty cell, which"
+	    echo "  leaves a blank 256 point band as the window does)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-lset-doc) echo "cont-lset-doc.ez (only an lset: ez opens a window of cells; 1 page, the cells in the margin box from the"
+	    echo "  top, text and a table)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-lset-doc-tall) echo "cont-lset-doc-tall.ez (only an lset of two stacked cells of a long text each: 2 pages, the lset cut into"
+	    echo "  page-high slices, each word on one page only)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-cel) echo "cont-cel.ez (3 pages, 12 cels after their captions: text, a picture, a raster, a table, a zip drawing, a"
+	    echo "  fad, a figure, text in a cel 200 by 60 points (its fifth line is cut off), text in a cel 150 wide, an"
+	    echo "  invisible cel, which prints nothing, a cel in a cel, and a cel with an inset that cannot print)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-cel-doc) echo "cont-cel-doc.ez (only a cel holding text: 1 page of text, its footer \"- 1 -\")"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-cel-doc-image) echo "cont-cel-doc-image.ez (only a cel holding a picture: 1 page, the 64 by 64 picture at the top left of the"
+	    echo "  margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-page) echo "cont-page.ez (1 page, six page stacks after their captions: each prints EVERY page, one below the next, not"
+	    echo "  only the one the window shows: three texts (the window shows the second), a text and a picture, a text and a"
+	    echo "  table, a text, a dashed box and a text, two dashed boxes around a text, and a cel)"
+	    echo '  Print:   "Print request submitted (3 insets could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (3 insets could not be printed)."' ;;
+	cont-page-doc) echo "cont-page-doc.ez (only a page stack of five pages, the window shows the second: 5 sheets, one per page in"
+	    echo "  order: a short text, a long text, a dashed box, a 64 by 64 picture at the top left, a text)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout) echo "cont-layout.ez (2 pages, seven layouts after their captions, each as the window shows it, with no"
+	    echo "  authoring frames: texts, a picture, a table and a dashed box \"A noprint inset could not be printed\" side"
+	    echo "  by side; a text in front of another and a black block behind them; a text wholly inside another, in front"
+	    echo "  of it; a text running to the right and bottom edges over a background text; texts at negative positions,"
+	    echo "  pulled to the top left; a layout 640 wide, shrunk to the column; and an empty layout, which prints nothing)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout-nested) echo "cont-layout-nested.ez (1 page: a layout holding a framed box, an empty filler listing \"Select an inset\""
+	    echo "  and inset names, and a filler holding text; a box around a layout with a dashed box; a box in a box; a box"
+	    echo "  in an lset cell; a layout in a box in a layout)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-layout-doc) echo "cont-layout-doc.ez (only a layout: 1 page, texts, a picture and a black block where the window shows"
+	    echo "  them, in the margin box from the top)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-box) echo "cont-box.ez (1 page, boxes after their captions, each a thin black frame around its inset: text, a picture,"
+	    echo "  a table, a dashed box \"A noprint inset could not be printed\", an empty box, which shows the filler's"
+	    echo "  \"Select an inset\" list, and a filler holding text)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-box-kinds) echo "cont-box-kinds.ez (3 pages: framed boxes around a raster, a zip drawing, a drawing (fad) and a figure)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	cont-box-doc) echo "cont-box-doc.ez (only a box: 1 page, a thin black frame around six lines of text, in the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	cont-filler) echo "cont-filler.ez (1 page, fillers after their captions: two empty fillers, which print the \"Select an"
+	    echo "  inset\" list the window shows, the first cut off at 100 points, the second 160 by 200 showing it all; fillers holding text and a"
+	    echo "  picture; and a filler with an inset that cannot print, a dashed box)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	cont-filler-doc) echo "cont-filler-doc.ez (only an empty filler: 1 page, \"Select an inset\" and the whole inset list at the"
+	    echo "  top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton) echo "inset-sbutton.ez (1 page: sbuttons as the window shows them: one gray Motif \"Press Me\" in a"
+	    echo "  sentence, a row Open/Save/Quit, a 2 by 2 three-dimensional grid with West lit (white label), and a"
+	    echo "  simple-box Yes/No row in a table cell. Each sits on the baseline of the text before it (the first row's labels)."
+	    echo "  Do not click the buttons: a click lights a button in the window, and the page would follow)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-styles) echo "inset-sbutton-styles.ez (1 page: each style as a row of three with the middle one lit, then a row of"
+	    echo "  one-letter labels A ? g: plain (lit = inverted), boxed (lit = the frame inverted, black), three-dimensional"
+	    echo "  (lit = white label), simple box (lit = inverted), Motif (lit = pressed in), unknown style 7 and no style,"
+	    echo "  which both draw as Motif. A one-letter label is centred on its capital height, so g sits a little low)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-layout) echo "inset-sbutton-layout.ez (2 pages: a row of four, a column of four, a 2 by 3 grid, 5 buttons in 2 by 3"
+	    echo "  (the short last row shares out the width), rows and columns grown for 5 buttons, a Fixed 1 by 1 grid that"
+	    echo "  shows only \"Shown\", widths shared by A / Medium label / x, three button groups with their own styles and fonts,"
+	    echo "  two rows too wide for the column (scaled down to it), and labels with ( ) and \\, an empty one (\"Push Me\") and digits)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-colors) echo "inset-sbutton-colors.ez (1 page: blue on yellow in every style, every color slot set (red labels,"
+	    echo "  yellow label shadows, a light blue face), hex colors, white on black, capitalised names, and unknown"
+	    echo "  names (an unknown background is white, anything else black). Each row has its second button lit; a lit"
+	    echo "  plain or simple-box button shows the colors the window's invert gives)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-fonts) echo "inset-sbutton-fonts.ez (1 page: Motif rows in eleven fonts: Andy (Times) 10 to 18 in each face,"
+	    echo "  AndySans (Helvetica) 8, 12 italic and 24, AndyType (Courier), and the default AndySans 12 bold. andy12f"
+	    echo "  prints in Times, not a fixed font)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-sbutton-doc) echo "inset-sbutton-doc.ez (only an sbutton: ez opens a window of six Motif buttons, Save lit; 1 page, the"
+	    echo "  2 by 3 grid at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-compress) echo "inset-compress.ez (1 page: seven compress boxes, each a thin outline around \"n compressed lines\" in"
+	    echo "  small sans: 3 lines at the very start, 1, 2 and 150 lines inside a C function, 1 in the middle of a line,"
+	    echo "  a box holding another box (it reads 6, though 10 lines are hidden: the window shows 6 too), and 4 lines"
+	    echo "  ending the text. No hidden line prints. Do not click a box: a click opens it in the window)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-compress-doc) echo "inset-compress-doc.ez (only a compress: the window shows one box reading \"0 compressed lines\","
+	    echo "  a wrong count; the print is, by choice, 1 page of the five hidden lines \"Folded line N of a document"
+	    echo "  that is only a compress\", no box)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-stroffet) echo "inset-stroffet.ez (1 page: three paragraphs of text; the troff requests, shown in the window as"
+	    echo "  small icons, print nothing at all: no icon, no troff text, no \"could not be printed\" box)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps) echo "inset-ps.ez (1 page: the window shows a PostScript icon in the second line; the print shows the"
+	    echo "  picture instead, 200 by 100 points: a blue frame, a red disc, the label \"Vector PS figure\" and a green"
+	    echo "  diagonal cut off at the frame's corners)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-nobbox) echo "inset-ps-nobbox.ez (1 page: an icon in the window; printed, an orange 150 by 80 box with a thin"
+	    echo "  black edge and \"No bounding box\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-showpage) echo "inset-ps-showpage.ez (1 page: the program calls showpage twice; one picture with both"
+	    echo "  \"Before showpage\" and \"After showpage\" in a thin blue frame, and the text after it on the same page)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-image) echo "inset-ps-image.ez (1 page: a gray gradient square, 100 points, labelled \"Image PS figure\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-wide) echo "inset-ps-wide.ez (1 page: a blue band exactly the width of the text, white bold \"Wide figure"
+	    echo "  scaled to the column\", scaled down whole, not cut off)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-two) echo "inset-ps-two.ez (1 page: two pictures one above the other: \"First picture\" in a green frame,"
+	    echo "  then a purple triangle with \"Second picture\")"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+	inset-ps-doc) echo "inset-ps-doc.ez (only a ps inset: ez opens a window with the PostScript icon; 1 page, a cream"
+	    echo "  300 by 200 picture with a circle and \"Only a PostScript inset\" at the top left of the margin box)"
+	    echo "  $OK_PRINT  (not \"cannot be printed as PDF yet\")"; echo "  $OK_PREVIEW" ;;
+	inset-ps-empty) echo "inset-ps-empty.ez (1 page: the inset holds no PostScript; a dashed gray box 200 by 80 reading"
+	    echo "  \"A ps inset could not be printed\")"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed)."'
+	    echo '  Preview: "Preview window should appear soon (1 inset could not be printed)."' ;;
+	inset-ps-bad) echo "inset-ps-bad.ez (1 page: the program has an error; a dashed gray box 180 by 70 reading"
+	    echo "  \"PostScript figure not printed: could not render this PostScript\", wrapped)"
+	    echo '  Print:   "Print request submitted (1 inset could not be printed; 1 PostScript inset not printed:'
+	    echo '            Ghostscript could not render its PostScript)."'
+	    echo '  Preview: the same, starting "Preview window should appear soon"' ;;
+	inline-layout) echo "inline-layout.ez (1 page; print and window should place each inset alike: \"Alpha\", the text"
+	    echo "  inset, the clock and the Delta/Echo/Foxtrot row beside their captions; the too-wide Bravo button"
+	    echo "  first on the next line; Golf starting a line and Hotel ending it; India, Juliet, Kilo, Lima in a"
+	    echo "  row; in the long paragraph no line starts with a space, including the one after the M5 button)"
+	    echo "  $OK_PRINT"; echo "  $OK_PREVIEW" ;;
+    esac
+}
+
+run() {
+    choose_docs "$@"
+    setup
+    echo "$DOCS" > "$SCR/docs"
+    echo
+    echo "These documents open in turn.  In each: File > Print, wait for the"
+    echo "message line, then File > Preview, wait for its message line, then"
+    echo "File > Quit.  (ez is started with -d so it stays in the foreground.)"
+    echo
+    n=0
+    for d in $DOCS; do
+	n=$((n + 1))
+	printf '%3d. ' "$n"; steps "$d" | sed '2,$s/^/     /'
+    done
+    echo
+    echo "Then run:  $0 check"
+    echo
+    for d in $DOCS; do
+	echo "--- opening $d.ez"
+	( export HOME="$SCR/home"; DISPLAY=:0; cd "$SCR" && "$TREE/build/bin/ez" -d "$SCR/$d.ez" )
+	collect "$d"
+    done
+}
+
+check() {
+    if [ $# -gt 0 ]; then
+	choose_docs "$@"
+    elif [ -f "$SCR/docs" ]; then
+	DOCS="$(cat "$SCR/docs")"
+    fi
+    echo "Files in $SCR/out:"
+    ls -l "$SCR/out"
+    for d in $DOCS; do
+	for kind in printed previewed; do
+	    f="$SCR/out/$d-$kind.pdf"
+	    if [ ! -f "$f" ]; then echo "$d-$kind.pdf: MISSING"; continue; fi
+	    pages=$(grep -a -c "/Type /Page " "$f")
+	    err=$(gs -dNOPAUSE -dBATCH -dQUIET -sDEVICE=nullpage "$f" 2>&1 >/dev/null)
+	    echo "$d-$kind.pdf: pages=$pages gs-stderr='${err}'"
+	done
+    done
+    n=0; counts=""
+    for d in $DOCS; do
+	n=$((n + 2)); counts="$counts $d=$(expected_pages "$d")"
+    done
+    echo "Expected: $n PDFs; page counts$counts; empty gs stderr."
+    echo "Text of each printed PDF (look for the page numbers and, in skip, the placeholder):"
+    for d in $DOCS; do
+	echo "== $d"
+	gs -q -dNOPAUSE -dBATCH -sDEVICE=txtwrite -sOutputFile=- "$SCR/out/$d-printed.pdf" 2>/dev/null | grep -E -- "- [0-9]+ -|could not be printed|Header|Page [0-9]|Running head|Notes|Contents|Index|^ *[0-9.]+ +[A-Z][a-z]+$" 
+    done
+    echo "Leftover temporary PDFs (print mode removes its own; preview mode leaves its file):"
+    ls -l /tmp/*.pdf /tmp/*/*.pdf "${TMPDIR:-/tmp}"/*.pdf 2>/dev/null | grep -E "styles|pages|skip|notes|hdrftr|title|pagenum|inset-|contents|eq-" || echo "  none"
+}
+
+case "${1:-}" in
+    setup) setup ;;
+    run) shift; run "$@" ;;
+    check) shift; check "$@" ;;
+    *) sed -n 2,12p "$0"; exit 2 ;;
+esac

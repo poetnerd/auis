@@ -144,3 +144,10 @@ struct view * enterstrV__Hit(struct enterstrV *self, enum view_MouseAction type,
 
     return etextview_Hit(self->etextview, type, etextview_EnclosedXToLocalX(self->etextview, x), etextview_EnclosedYToLocalY(self->etextview, y), numberOfClicks);
 }
+
+/* The typed text is drawn by a child text view, which the value
+   drawing does not reach: this view prints as a placeholder. */
+void *enterstrV__GetDevPrintInterface(struct enterstrV *self, char *type)
+{
+    return NULL;
+}

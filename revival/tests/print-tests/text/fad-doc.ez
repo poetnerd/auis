@@ -1,0 +1,14 @@
+\begindata{fad,34900}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,20000,256
+$F
+$S 20,30
+A document that is only a fad
+$B 20,40 200,100
+$V 20,110 200,140
+$V 240,80 -1,76
+$$
+\enddata{fad,34900}

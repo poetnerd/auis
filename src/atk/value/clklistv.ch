@@ -33,6 +33,8 @@ overrides:
    ObservedChanged( struct observable * observed, long status );
    GetApplicationLayer() returns struct view *;
    WantInputFocus(struct view *requestor);
+   /* the list is a separate text view beside it: not printed by the value drawing */
+   GetDevPrintInterface(char *type) returns void *;
 classprocedures:
    InitializeObject(struct clicklistV *self) returns boolean;
    FinalizeObject(struct clicklistV *self) returns boolean;

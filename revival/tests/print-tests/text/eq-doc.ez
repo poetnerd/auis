@@ -1,0 +1,2 @@
+\begindata{eq,1}
+{ lpile d_eqstyle { sum sub { i = 1 } sup { n } a sub { i } = { cpile { n ( { n + 1 } ) } over { 2 } } } { root { x sup { 2 } + y sup { 2 } } < r sup { 2 } } } \enddata{eq,1}

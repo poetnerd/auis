@@ -43,6 +43,11 @@ class timeodayview[timeodayv]: view {
   DesiredSize(long width, long height, enum view_DSpass pass, long * desired_width, long * desired_height) returns enum view_DSattributes;
   GetOrigin(long width, long height, long * originX, long * originY);
   PostMenus(struct menulist *ml);
+  GetDevPrintInterface(char *type) returns void *;
+  DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+  GetPrintOrigin(long w, long h, long *x, long *y);
+  PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+  PrintDevDoc(struct printdev *d, long pagew, long pageh);
  macromethods:
   GetMenuList() (self->ml)
   SetMenuList(ml) (self->ml = (ml))

@@ -1,0 +1,30 @@
+\begindata{text,34600}
+\textdsversion{12}
+\template{default}
+A fad in a table cell.
+
+Before the table.
+
+\begindata{table,34610}
+\cols 80 150 80
+-	-	-	
+| ^Label	| \begindata{fad,34611}
+$N icon12
+$C 10
+$T 30
+$L andy12
+$P 0,0,130,60
+$F
+$B 5,5 70,40
+$S 10,25
+cell
+$V 90,40 -1,33
+$$
+\enddata{fad,34611}
+	| 'beside	| 
+-	-	-	
+\enddata{table,34610}
+\view{spread,34610,34612,0,0} and text after the table.
+
+The end.
+\enddata{text,34600}

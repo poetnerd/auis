@@ -126,6 +126,13 @@ boolean menterstrV__FinalizeObject(struct classheader *classID, struct menterstr
 }
 void menterstrV__WantInputFocus(struct menterstrV *self, struct view *requestor)
 {
-    if(self->etextview) 
+    if(self->etextview)
 	metextview_WantInputFocus(self->etextview,self->etextview);
+}
+
+/* The entry text is a separate text view beside this one, which the
+   value drawing does not reach: this view prints as a placeholder. */
+void *menterstrV__GetDevPrintInterface(struct menterstrV *self, char *type)
+{
+    return NULL;
 }

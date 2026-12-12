@@ -1,0 +1,86 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Every construct, one equation each.
+
+script: \begindata{eq,9100}
+{ x sub { i } sup { 2 } + y sup { n } sub { j } } \enddata{eq,9100}
+\view{eqview,9100,9102,0,0} end of script.
+
+fraction: \begindata{eq,9110}
+{ cpile { a + b } over { c } } \enddata{eq,9110}
+\view{eqview,9110,9112,0,0} end of fraction.
+
+nested: \begindata{eq,9120}
+{ cpile { 1 } over { 1 + { cpile { 1 } over { x } } } } \enddata{eq,9120}
+\view{eqview,9120,9122,0,0} end of nested.
+
+root: \begindata{eq,9130}
+{ root { x sup { 2 } + y sup { 2 } } } \enddata{eq,9130}
+\view{eqview,9130,9132,0,0} end of root.
+
+parens: \begindata{eq,9140}
+{ ( { cpile { a } over { b } } ) sup { 2 } } \enddata{eq,9140}
+\view{eqview,9140,9142,0,0} end of parens.
+
+brackets: \begindata{eq,9150}
+{ [ { a + b } ] lbrace { c } rbrace langle { d } rangle ( { e } ) } \enddata{eq,9150}
+\view{eqview,9150,9152,0,0} end of brackets.
+
+slash: \begindata{eq,9160}
+{ a slash b } \enddata{eq,9160}
+\view{eqview,9160,9162,0,0} end of slash.
+
+sum: \begindata{eq,9170}
+{ sum sub { i = 1 } sup { n } a sub { i } } \enddata{eq,9170}
+\view{eqview,9170,9172,0,0} end of sum.
+
+integral: \begindata{eq,9180}
+{ int sub { 0 } sup { 1 } f ( { x } ) thin d x } \enddata{eq,9180}
+\view{eqview,9180,9182,0,0} end of integral.
+
+product: \begindata{eq,9190}
+{ product sub { k } x sub { k } + union_op sub { i } A sub { i } + inter_op B + or_op C + and_op D } \enddata{eq,9190}
+\view{eqview,9190,9192,0,0} end of product.
+
+limit: \begindata{eq,9200}
+{ lim below { x -> 0 } f ( { x } ) } \enddata{eq,9200}
+\view{eqview,9200,9202,0,0} end of limit.
+
+overbar: \begindata{eq,9210}
+{ y above { - } + x above bar } \enddata{eq,9210}
+\view{eqview,9210,9212,0,0} end of overbar.
+
+lpile: \begindata{eq,9220}
+{ lpile d_eqstyle { a } { b + c } } \enddata{eq,9220}
+\view{eqview,9220,9222,0,0} end of lpile.
+
+cpile: \begindata{eq,9230}
+{ cpile d_eqstyle { a } { b + c } } \enddata{eq,9230}
+\view{eqview,9230,9232,0,0} end of cpile.
+
+rpile: \begindata{eq,9240}
+{ rpile d_eqstyle { a } { b + c } } \enddata{eq,9240}
+\view{eqview,9240,9242,0,0} end of rpile.
+
+greek: \begindata{eq,9230}
+{ alpha beta gamma delta epsilon theta vartheta pi sigma varsigma phi varphi omega varomega Gamma Delta Sigma Omega } \enddata{eq,9230}
+\view{eqview,9230,9232,0,0} end of greek.
+
+relations: \begindata{eq,9240}
+{ a <= b >= c <> d approx e +- f -+ g * h -> up down <- inf } \enddata{eq,9240}
+\view{eqview,9240,9242,0,0} end of relations.
+
+spaces: \begindata{eq,9250}
+{ a thin b med c thick d } \enddata{eq,9250}
+\view{eqview,9250,9252,0,0} end of spaces.
+
+accents: \begindata{eq,9260}
+{ x sup { dot } + f ' ( { x } ) } \enddata{eq,9260}
+\view{eqview,9260,9262,0,0} end of accents.
+
+misc: \begindata{eq,9270}
+{ bold-a + b cint f thin d s all x exists y st x and y or z log x + sin y } \enddata{eq,9270}
+\view{eqview,9270,9272,0,0} end of misc.
+
+\enddata{text,100}

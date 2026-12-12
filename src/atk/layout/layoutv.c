@@ -66,6 +66,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/layo
 
 #include <layout.ih>
 #include <layoutv.eh>
+#include "../adew/adewprt.h"
 static void DestroySubviews(struct layoutview *self);
 static void DrawRubberBox(struct layoutview *self);
 static struct component * FindContainingComponent(struct layoutview *self, long x, long y, long thresh);
@@ -1303,4 +1304,143 @@ void layoutview__Print(struct layoutview *self, FILE *f, char *processor, char *
 
     layoutview_WantUpdate(self, &getView(self));		/* redraw to fix up visual regions */
     self->lastUpdate = -1;
+}
+
+/* ---- printing through a printdev -----------------------------------
+   A layout prints what the screen shows in execution mode (the authoring
+   frames and the rubber band are not printed): every component in its
+   recorded rectangle, a left or top at or below zero meaning the layout's
+   edge and a width or height at or below zero meaning out to the layout's
+   far edge, as vLeft..vBottom have it. The screen draws the front
+   component first and keeps the later ones out of its rectangle; printing
+   draws from the back to the front and blanks a component's rectangle
+   wherever a component behind it would show through. A component with no
+   data object is the black rectangle the screen fills; a child that
+   cannot print gets the labelled placeholder and is counted. Each child
+   view is the screen's (FindSubview), made now if the screen has not made
+   it yet. The layout's own size is the screen's DesiredSize; a layout
+   wider than it may be is scaled down whole, never up. */
+
+/* the size the screen asks for: the components' right and bottom edges, at least layoutview_MINIMUMSIZE */
+static void LayoutNatural(struct layoutview *self, long *w, long *h)
+{
+    struct component *c;
+
+    *w = *h = layoutview_MINIMUMSIZE;
+    forallcomponents(getLayout(self), c) {
+	if (cWidth(c) > 0 && *w < cRight(c))
+	    *w = cRight(c);
+	if (cHeight(c) > 0 && *h < cBottom(c))
+	    *h = cBottom(c);
+    }
+}
+
+/* a component's rectangle in a layout W by H, as vLeft..vBottom give it on the screen */
+static void LayoutRect(struct component *c, long W, long H, long *l, long *t, long *r, long *b)
+{
+    *l = cLeft(c) <= 0 ? 0 : cLeft(c);
+    *t = cTop(c) <= 0 ? 0 : cTop(c);
+    *r = cWidth(c) <= 0 ? W : cRight(c);
+    *b = cHeight(c) <= 0 ? H : cBottom(c);
+}
+
+void *layoutview__GetDevPrintInterface(struct layoutview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0)
+	return (void *) self;
+    return NULL;
+}
+
+void layoutview__DesiredPrintSize(struct layoutview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    long natw, nath, W;
+
+    *dw = *dh = 0;
+    if (getLayout(self) == NULL || width <= 0)
+	return;
+    LayoutNatural(self, &natw, &nath);
+    W = (pass == view_WidthSet && width > natw) ? width : natw;
+    if (W > width) {
+	*dw = width;
+	*dh = AdewCeil((double) nath * (double) width / (double) W);
+    }
+    else {
+	*dw = W;
+	*dh = nath;
+    }
+    if (pass == view_HeightSet && height > 0)
+	*dh = height;
+    if (*dh < 1)
+	*dh = 1;
+}
+
+void layoutview__PrintDevRect(struct layoutview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct layout *L = getLayout(self);
+    struct component *c, **order;
+    struct view *child;
+    long natw, nath, W = logw, H = logh, n = 0, count = 0, k, j;
+    long l, t, r, b, el, et, er, eb;
+    double s = 1.0;
+
+    if (L == NULL)
+	return;
+    AdewSetSkipped((struct dataobject *) L, 0);
+    if (logw < 1 || logh < 1)
+	return;
+    LayoutNatural(self, &natw, &nath);
+    forallcomponents(L, c)
+	count++;
+    if (count == 0)
+	return;
+    order = (struct component **) malloc(count * sizeof(struct component *));
+    if (order == NULL)
+	return;
+    k = 0;
+    forallcomponents(L, c)
+	order[k++] = c;
+    printdev_Save(d);
+    if (natw > logw) {
+	s = (double) logw / (double) natw;
+	W = natw;
+	H = AdewCeil((double) logh / s);
+	printdev_Translate(d, 0.0, (double) logh - (double) H * s);
+	printdev_Scale(d, s, s);
+    }
+    printdev_ClipRect(d, 0.0, 0.0, (double) W, (double) H);
+    /* the list runs front to back */
+    for (k = count - 1; k >= 0; k--) {
+	c = order[k];
+	LayoutRect(c, W, H, &l, &t, &r, &b);
+	if (r <= l || b <= t)
+	    continue;
+	for (j = k + 1; j < count; j++) {
+	    LayoutRect(order[j], W, H, &el, &et, &er, &eb);
+	    if (el < r && l < er && et < b && t < eb && er > el && eb > et)
+		break;
+	}
+	if (j < count || cData(c) == NULL) {
+	    printdev_Save(d);
+	    if (cData(c) == NULL)
+		printdev_SetRGB(d, 0.0, 0.0, 0.0);
+	    else
+		printdev_SetRGB(d, 1.0, 1.0, 1.0);
+	    printdev_Rect(d, (double) l, (double) (H - b), (double) (r - l), (double) (b - t));
+	    printdev_Fill(d);
+	    printdev_Restore(d);
+	}
+	if (cData(c) == NULL)
+	    continue;
+	child = layoutview_FindSubview(self, c);
+	n += AdewPrintChildIn(d, child, class_GetTypeName(cData(c)), (double) H, (double) l, (double) t, (double) (r - l), (double) (b - t));
+    }
+    printdev_Restore(d);
+    free(order);
+    AdewSetSkipped((struct dataobject *) L, n);
+}
+
+/* A document that is only a layout: the layout at the top of the margin box. */
+void layoutview__PrintDevDoc(struct layoutview *self, struct printdev *d, long pagew, long pageh)
+{
+    AdewPrintDoc((struct view *) self, d, pagew, pageh);
 }

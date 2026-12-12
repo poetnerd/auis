@@ -1,0 +1,58 @@
+/* printdev: drawing devices (PDF and PostScript) and the font
+   metrics they share, plus the standard-14 AFM files. All dynamically
+   loaded. */
+
+DOBJS = printfont.do printdev.do pdfdev.do psdev.do noprint.do noprintv.do
+IHFILES = printfont.ih printdev.ih pdfdev.ih psdev.ih noprint.ih noprintv.ih
+
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
+NormalObjectRule()
+NormalATKRule()
+
+DynamicObject(printfont,,)
+DynamicObject(printdev,,)
+/* -L/usr/lib ahead of -lz, as for png.do: a stray libz.a in
+   /usr/local/lib otherwise shadows the system zlib. pdfimp.o runs
+   Ghostscript for EmbedPostScript (pdfdev reads back its PDF, psdev
+   only checks that the program runs). */
+DynamicMultiObject(pdfdev.do, pdfdev.o pdfimp.o,,-L/usr/lib -lz $(MATHLIB))
+DynamicMultiObject(psdev.do, psdev.o pdfimp.o,,$(MATHLIB))
+/* noprint/noprintv: a test inset that must NEVER implement printing, so
+   the print tests always get the placeholder box. */
+DynamicObject(noprint,,)
+DynamicObject(noprintv,,)
+
+/* printdevtest.test -- standalone driver that draws every printdev
+   primitive and writes a PDF and a PostScript file; built via the
+   .test suffix rule like htmlatktest.test. It loads the installed .do
+   files, so run 'make install' here first. */
+TESTLIBS =	$(BASEDIR)/lib/atk/libbasics.a $(BASEDIR)/lib/liberrors.a \
+		$(BASEDIR)/lib/libutil.a $(BASEDIR)/lib/libafs.a $(BASEDIR)/lib/libclass.a
+TESTSYSLIBS =
+printdevtest.test: printdevtest.c
+TestingOnlyTestingRule($(TESTLIBS),$(TESTSYSLIBS))
+
+/* printjobtest.test -- standalone driver for print jobs: prints null and
+   raster insets through the print package.  Needs the installed .ih files
+   of print, null, raster, scroll and matte, and their .do files at run
+   time; see revival/tests/print-tests/run-printjobtest. */
+printjobtest.test: printjobtest.c
+
+/* printtexttest.test -- standalone driver that prints ATK text files
+   through textview's PrintDevDoc; see
+   revival/tests/print-tests/run-printtexttest. */
+printtexttest.test: printtexttest.c
+
+DependTarget()
+
+InstallClassFiles($(DOBJS),$(IHFILES))
+MkdirTarget($(DESTDIR)/lib/afm)
+/* The AFM directory is installed by path so the files land in
+   $(DESTDIR)/lib/afm; MustRead.html (the licence) always travels with them. */
+AFMFILES = afm/Courier.afm afm/Courier-Bold.afm afm/Courier-BoldOblique.afm \
+	afm/Courier-Oblique.afm afm/Helvetica.afm afm/Helvetica-Bold.afm \
+	afm/Helvetica-BoldOblique.afm afm/Helvetica-Oblique.afm afm/Symbol.afm \
+	afm/Times-Bold.afm afm/Times-BoldItalic.afm afm/Times-Italic.afm \
+	afm/Times-Roman.afm afm/ZapfDingbats.afm afm/MustRead.html
+InstallFiles($(AFMFILES), ${INSTINCFLAGS}, ${DESTDIR}/lib)

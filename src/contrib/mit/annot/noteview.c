@@ -44,6 +44,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include "menulist.ih"
 #include "keymap.ih"
 #include "text.ih"
+#include <txtvpse.h>
 #include "proctbl.ih"
 static void Close(struct noteview *v, long l);
 static void closeall(struct view *v, long l);
@@ -161,3 +162,34 @@ void noteview__Print(struct noteview *self, FILE *file, char *processor, char *f
 	fputs(".FE\n",file);
 }
 
+
+/* The text printer's interface: the note is a footnote (or an endnote),
+   titled with the note's title. A note whose child is not text gets a
+   one-line stand-in for its text; a note with no child is an anchor that
+   prints nothing and takes no mark, as in the troff path. The data
+   returned is copied by the printer at once, but the strings it points
+   to must outlive it, so they come from the note itself or are
+   literals. */
+void *noteview__GetDevPrintInterface(struct noteview *self, char *type)
+{
+    static struct textview_insetdata data;
+    struct note *nt;
+    struct dataobject *child;
+
+    if (type == NULL || strcmp(type, "text") != 0)
+	return NULL;
+    memset(&data, 0, sizeof(data));
+    nt = (struct note *) noteview_GetDataObject(self);
+    child = (nt == NULL) ? NULL : note_GetChild(nt);
+    if (child == NULL) {
+	data.type = textview_TextTag;
+	return (void *) &data;
+    }
+    data.type = textview_Footnote;
+    data.u.Footnote.title = note_GetTitle(nt);
+    if (class_IsTypeByName(class_GetTypeName(child), "text"))
+	data.u.Footnote.text = child;
+    else
+	data.u.Footnote.body = "[This note is not text and cannot be printed]";
+    return (void *) &data;
+}

@@ -96,6 +96,9 @@ overrides:
 	Print(/* struct nullview *self, */ FILE *file, 
 			char *processor, char *finalFormat, boolean topLevel);
 	GetApplicationLayer(/* struct nullview *self */) returns struct nullview *;
+	PrintDevDoc(struct printdev *d, long pagew, long pageh);
+	PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
+	GetDevPrintInterface(char *type) returns void *;
 	
 
 methods:
