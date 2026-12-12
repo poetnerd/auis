@@ -256,9 +256,26 @@ being front-loaded here.
   the placeholder for an unprintable inset still takes a full-width line
   where the screen shows the inset inline. See
   `claude-history/print-inline-layout-REPORT.md`.
-- **Next step:** phase 4's target insets all print (2026-12-11), and
-  the inline layout is done. Next is the value family; then phase 5
-  (mail).
+- **Done:** phase 4, value family (2026-12-11): one common routine.
+  `printgraphic` (`src/atk/support/printgr.c`) is a `graphic` that
+  draws into a printdev; `valueview` installs it and runs the view's
+  own `DrawFromScratch`; `fontdesc` metric calls from a print drawable
+  are answered from the AFM print fonts (hook in `fontdesc.ch`,
+  `xfontd.c`). 14 views print; entrstrV, mentstrV and clicklistV opt
+  out (text drawn by child text views). piano_isolated 15 → 0 not
+  printed, xmas 2 → 1 (ness). Could later cover label, strtbl, lookz,
+  suite. Old bugs seen, not fixed: pianoV never bolds stored notes or
+  draws label 0; GetRecV writes a heap pointer into its value on first
+  draw; lset value leaves ignore their parameter text. See
+  `claude-history/print-phase4-value-REPORT.md`.
+- **Open bug (2026-12-11):** `revival/piano_isolated.ez` prints only
+  its keyboard: the control panel below it (Read/Rest/Undo/Save,
+  record/play, Speed, Replay/Clear/Go, the note list, note lengths) is
+  laid out above the page and lost. The golden had the same layout
+  before the value work, so it is an old lset/arbiter print layout
+  fault (stacked lset height or origin in `lsetv.c`), shown up now that
+  those controls print. Small separate session.
+- **Next step:** fix the piano panel bug; then phase 5 (mail).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
