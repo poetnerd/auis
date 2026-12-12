@@ -382,6 +382,32 @@ a new bug type — it is likely an LP64 missing-prototype truncation, the
 most common crash class in this codebase. See `porting-assessment.md`
 for all known LP64 bug patterns.
 
+## Print tests
+
+`ez` prints to PDF (File > Print, File > Preview) and PostScript. The
+print test suite prints the test documents headlessly and compares
+each PDF with a golden copy:
+
+```bash
+cd <checkout>
+(cd src/atk/printdev && make printtexttest.test)
+revival/tests/print-tests/run-printtexttest --compare /tmp/printout
+```
+
+It ends with `ALL PASSED` and `every PDF matches its golden copy`. It
+needs Ghostscript (see Prerequisites), and the `null` example inset,
+which the normal build does not make. After a fresh build, make and
+install it once:
+
+```bash
+cd <checkout>/src/atk/createinset/null
+imake -Timake.tmpl -I. -I../../../config -s Makefile -DTOPDIR=../../../.
+make install
+```
+
+Never test printing by hand with your normal HOME: File > Print sends
+the job to your real printer. Use File > Preview, or a scratch HOME.
+
 ## Test documents
 
 Good `ez` test files, in order of increasing complexity. The last

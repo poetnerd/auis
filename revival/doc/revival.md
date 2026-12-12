@@ -1728,6 +1728,17 @@ several rounds of live-testing fixes against a genuinely nested,
 multi-table message to get right; the individual defects found along
 the way are tracked in `roadmap.md`, item 1.
 
+Printing works again, and no longer through troff. The 1994 code
+printed by writing troff, which nothing on a modern Mac can run. `ez`
+now lays out pages itself, on Andrew 8.0's text layout ported back to
+C, and writes PDF or PostScript directly. Each inset prints what the
+screen draws, through one small drawing interface with a PDF and a
+PostScript device behind it; the value insets and panels go further
+and run their own screen drawing code against a print drawable. Print
+shows the document's state, not the window's: a value prints as set,
+a scrolled panel prints from its start. Mail printing comes next; the
+details are in `roadmap.md` and `pdf-printing-design.md`.
+
 One deliberate scope decision from early in the project: the Console
 (terminal-emulator) subsystem is not part of this build.
 Console's interprocess-communication layer would need a rewrite of its own,

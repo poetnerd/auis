@@ -2916,3 +2916,16 @@ separately.
   as EOF and ended the read as premature (on an unsigned-char platform,
   EOF would never match and the loop would not end). Now `int`. Found
   by the `postscript` branch's psview print work.
+
+### 2026-12-11 — PDF and PostScript printing merged from `postscript`
+
+- Merge `c69a306418`: phases 0-4 of `pdf-printing-design.md`. New
+  `atk/printdev/` (`printdev`, `pdfdev`, `psdev`, `printfont`,
+  `printgraphic`, `pdfimp`; AFM metrics), the `view` print protocol
+  (`GetDevPrintInterface`, `DesiredPrintSize`, `PrintDevRect`,
+  `PrintDevDoc`) in `view.ch` and overrides across the inset classes,
+  `txtvps.c` (8.0's text layout, ported to C), `print.c` PDF/PS jobs
+  and Preview, `MK_EZPRINT` on darwin. The troff path is kept, frozen.
+  Each phase's bugs and decisions are in `claude-history/print-*-REPORT.md`.
+- Checked with a clean `make Clean; make World` on trunk and the print
+  suite (155 goldens, all matching).

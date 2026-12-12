@@ -69,6 +69,15 @@ being front-loaded here.
 - **Description:** Replace troff-based printing with direct PDF output
   (PostScript as a second backend), reusing Andrew 8.0's text layout
   engine. Branch `postscript`, checkout `~/src/AUIS/postscript/`.
+- **Status (2026-12-11):** printing in `ez` (phases 0-4) is merged into
+  trunk (`c69a306418`). The branch stays open for phase 5 (mail; survey
+  in `claude-history/print-phase5-mail-SURVEY.md`, decisions pending)
+  and for the screen-side inline inset placement (design to come, with
+  a preference keeping today's placement; screen and print to share
+  one rule).
+- **Print tests on a fresh build:** the suite uses the `null` example
+  inset, which the tree does not build; see `quickstart.md`, "Print
+  tests".
 - **Design doc:** `pdf-printing-design.md`; baselines in
   `troff-printing-model.md` (6.3.1) and `postscript-printing-model.md`
   (8.0).
@@ -1541,6 +1550,13 @@ Smaller items that don't fit the tables above.
 
 ## Major milestones
 
+- **2026-12-11** — Printing in `ez` works again, now straight to PDF
+  and PostScript with no troff. Every built document inset prints as
+  the screen draws it: text with notes, contents and index, equations,
+  tables, drawings, charts, clocks, buttons, panels and value insets,
+  and PostScript figures through Ghostscript. 155 golden PDFs test it.
+  Merged from the `postscript` branch (`c69a306418`); the branch stays
+  open for mail printing (phase 5).
 - **2026-08-16** — HTML mail rendering's ATK-styled renderer (Stage 3)
   wired into `messages`/`cui`, retiring the old plain-text-only shim —
   real-world mail now gets clickable links, inline images, and styled
