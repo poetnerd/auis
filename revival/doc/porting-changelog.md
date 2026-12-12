@@ -2916,3 +2916,28 @@ separately.
   as EOF and ended the read as premature (on an unsigned-char platform,
   EOF would never match and the loop would not end). Now `int`. Found
   by the `postscript` branch's psview print work.
+
+### 2026-12-11 — PDF and PostScript printing merged from `postscript`
+
+- Merge `c69a306418`: phases 0-4 of `pdf-printing-design.md`. New
+  `atk/printdev/` (`printdev`, `pdfdev`, `psdev`, `printfont`,
+  `printgraphic`, `pdfimp`; AFM metrics), the `view` print protocol
+  (`GetDevPrintInterface`, `DesiredPrintSize`, `PrintDevRect`,
+  `PrintDevDoc`) in `view.ch` and overrides across the inset classes,
+  `txtvps.c` (8.0's text layout, ported to C), `print.c` PDF/PS jobs
+  and Preview, `MK_EZPRINT` on darwin. The troff path is kept, frozen.
+  Each phase's bugs and decisions are in `claude-history/print-*-REPORT.md`.
+- Checked with a clean `make Clean; make World` on trunk and the print
+  suite (155 goldens, all matching).
+
+### 2026-12-11 — createinset built; null inset installed
+
+- `config/darwin/system.h`: `MK_CREATEINSET`; `atk/createinset/Imakefile`:
+  `SUBDIRS = cmd null`, so the build installs the `null` example inset
+  (`null.do`, `nullv.do`, `nulla.do`) that the PDF print tests use.
+- `atk/createinset/cmd/createinset.c`: ANSI prototypes and return
+  types, `<sys/stat.h>` for `mkdir`, `getcwd` for `getwd`; user name
+  copied with `strdup` (was `malloc(strlen)`, one byte short); inset
+  name written with `fputs` (was the `fprintf` format); `%ld` for the
+  uid; `tm_year + 1900` in the log line; `MAXPATHLEN` path buffers with
+  `snprintf` (were 50 and 100 bytes). Tested by creating an inset.

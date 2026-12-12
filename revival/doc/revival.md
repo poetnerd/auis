@@ -1456,6 +1456,18 @@ last button off the bottom; and an unknown background colour name was
 drawn black, hiding black label text, where pushbutton already falls
 back to white.
 
+**A tool that copied one byte too many (2026-12-11).** `createinset`,
+which starts a new inset by copying the `null` template and renaming
+it, had not been built in this tree, so the ANSI conversion never saw
+it. Building it, to get the `null` inset the print tests use, turned
+up three old faults. It copied the user's name into a buffer
+allocated one byte short. It wrote the new inset's name with the name
+itself as the `fprintf` format, so a name containing `%` would print
+garbage. And it dated the template's log line with the raw
+`tm_year`, which reads "126" this year. Its path buffers were also a
+fixed 50 and 100 bytes, which an ordinary checkout path or a long
+inset name could overrun.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
@@ -1727,6 +1739,17 @@ Both the new table rendering and the underlying scrollbar math needed
 several rounds of live-testing fixes against a genuinely nested,
 multi-table message to get right; the individual defects found along
 the way are tracked in `roadmap.md`, item 1.
+
+Printing works again, and no longer through troff. The 1994 code
+printed by writing troff, which nothing on a modern Mac can run. `ez`
+now lays out pages itself, on Andrew 8.0's text layout ported back to
+C, and writes PDF or PostScript directly. Each inset prints what the
+screen draws, through one small drawing interface with a PDF and a
+PostScript device behind it; the value insets and panels go further
+and run their own screen drawing code against a print drawable. Print
+shows the document's state, not the window's: a value prints as set,
+a scrolled panel prints from its start. Mail printing comes next; the
+details are in `roadmap.md` and `pdf-printing-design.md`.
 
 One deliberate scope decision from early in the project: the Console
 (terminal-emulator) subsystem is not part of this build.

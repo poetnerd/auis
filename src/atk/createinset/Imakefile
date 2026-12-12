@@ -4,7 +4,9 @@
 \* ********************************************************************** */
 #define IHaveSubdirs
 
-SUBDIRS = cmd
+/* null is built and installed too: the PDF print tests use nullview
+   (revival/tests/print-tests). */
+SUBDIRS = cmd null
 
 MkdirTarget($(DESTDIR)/lib/null)
 

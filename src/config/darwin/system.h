@@ -16,6 +16,9 @@
 /* ezprint is needed by messages printing and the PDF printing work. */
 #define MK_EZPRINT 1
 
+/* createinset and its null inset template; the print tests use nullview. */
+#define MK_CREATEINSET 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 
