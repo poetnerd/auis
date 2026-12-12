@@ -395,15 +395,8 @@ revival/tests/print-tests/run-printtexttest --compare /tmp/printout
 ```
 
 It ends with `ALL PASSED` and `every PDF matches its golden copy`. It
-needs Ghostscript (see Prerequisites), and the `null` example inset,
-which the normal build does not make. After a fresh build, make and
-install it once:
-
-```bash
-cd <checkout>/src/atk/createinset/null
-imake -Timake.tmpl -I. -I../../../config -s Makefile -DTOPDIR=../../../.
-make install
-```
+needs Ghostscript (see Prerequisites) and the `null` example inset,
+which the build makes (`MK_CREATEINSET`, on in the darwin config).
 
 Never test printing by hand with your normal HOME: File > Print sends
 the job to your real printer. Use File > Preview, or a scratch HOME.

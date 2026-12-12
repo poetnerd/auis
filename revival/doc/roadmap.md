@@ -75,9 +75,8 @@ being front-loaded here.
   and for the screen-side inline inset placement (design to come, with
   a preference keeping today's placement; screen and print to share
   one rule).
-- **Print tests on a fresh build:** the suite uses the `null` example
-  inset, which the tree does not build; see `quickstart.md`, "Print
-  tests".
+- **Print tests:** see `quickstart.md`, "Print tests". The suite uses
+  the `null` example inset, built since 2026-12-11 (`MK_CREATEINSET`).
 - **Design doc:** `pdf-printing-design.md`; baselines in
   `troff-printing-model.md` (6.3.1) and `postscript-printing-model.md`
   (8.0).

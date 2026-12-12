@@ -1456,6 +1456,18 @@ last button off the bottom; and an unknown background colour name was
 drawn black, hiding black label text, where pushbutton already falls
 back to white.
 
+**A tool that copied one byte too many (2026-12-11).** `createinset`,
+which starts a new inset by copying the `null` template and renaming
+it, had not been built in this tree, so the ANSI conversion never saw
+it. Building it, to get the `null` inset the print tests use, turned
+up three old faults. It copied the user's name into a buffer
+allocated one byte short. It wrote the new inset's name with the name
+itself as the `fprintf` format, so a name containing `%` would print
+garbage. And it dated the template's log line with the raw
+`tm_year`, which reads "126" this year. Its path buffers were also a
+fixed 50 and 100 bytes, which an ordinary checkout path or a long
+inset name could overrun.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

@@ -126,6 +126,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/crea
 #include <sys/param.h>
 #endif /* #ifndef MAXPATHLEN */
 #include <pwd.h>
+#include <sys/stat.h>	/* mkdir */
 
 #include <class.h>		/* for boolean */
 /* REVISE THE FOLLOWING 
@@ -153,28 +154,28 @@ char *insetname;		/* name chosen for new inset */
 char *username;		/* the user's name (for logs) */
 
 boolean debug;
+
+extern char *AndrewDir(char *str);
+static void convert(FILE *inf, FILE *outf);
+static void ProcessLog(FILE *inf, FILE *outf);
 #define DEBUG(operands)  {if (debug)(printf operands, fflush(stdout));}
 
 /* check the result of a system call 
 	if b is TRUE, is okay
 	otherwise print msg and errno and exit  */
-checkerrno(msg, b)
-	char *msg;
-	boolean b;
+static void checkerrno(char *msg, boolean b)
 {
 	if (b) return;
 	perror(msg);
 	exit(2);
 }
 
-usage() {
-	printf("usage:  createinset <newdirectoryname>");
+static void usage(void) {
+	printf("usage:  createinset <newdirectoryname>\n");
 	exit(2);
 }
 
-main( argc, argv )
-	register int	  argc;
-	register char  **argv;
+int main(int argc, char **argv)
 {
 	FILE *inf, *outf;
 	char **filename;
@@ -190,12 +191,10 @@ main( argc, argv )
 	if (passwd == 0) {
 		/* no passwd entry.  punt.  use uid.  */
 		static char x[20];
-		sprintf(x, "user id %d", uid);
+		sprintf(x, "user id %ld", uid);
 		username = x;
 	}
-	else username = (char *)strcpy(
-			(char *)malloc(strlen(passwd->pw_name)), 
-			passwd->pw_name );
+	else username = strdup(passwd->pw_name);	/* was malloc(strlen), one byte short */
 
 	insetname = NULL;
 	for (i = 1; i < argc; i++) {
@@ -217,7 +216,7 @@ main( argc, argv )
 	if (strlen(insetname) > 9) 
 		printf(" ######## Warning.  Inset name should be 9 or fewer letters.  ########");
 
-	checkerrno("getwd", getwd(cwd) != 0);
+	checkerrno("getcwd", getcwd(cwd, sizeof(cwd)) != 0);
 	printf("Create directory %s/%s [n] ? ", cwd, insetname);
 	checkerrno("fgets", fgets(reply, 39, stdin) != 0);
 	if (*reply != 'y') {
@@ -235,10 +234,10 @@ main( argc, argv )
 	for (filename=filelist, i=1; *filename; filename++, i++) {
 		/* copy filename and convert it */
 		int tf;
-		char inname[100];
-		char outname[50];
-		sprintf(inname, *filename, dirname, sourcename);
-		sprintf(outname, *filename, insetname, insetname);
+		char inname[MAXPATHLEN];
+		char outname[MAXPATHLEN];
+		snprintf(inname, sizeof(inname), *filename, dirname, sourcename);
+		snprintf(outname, sizeof(outname), *filename, insetname, insetname);
 		printf("%d ", i);   fflush(stdout);
 		DEBUG(("Converting %s to %s\n", inname, outname));
 		checkerrno(inname, (inf=fopen(inname, "r")) != NULL);
@@ -253,8 +252,9 @@ main( argc, argv )
 	}
 
 	printf("\nFiles are:\n");   fflush(stdout);
-	sprintf(cmd, "ls -1a %s/%s\n", cwd, insetname);
+	snprintf(cmd, sizeof(cmd), "ls -1a %s/%s\n", cwd, insetname);
 	checkerrno("system(ls)", system(cmd) != 127);
+	return 0;
 }
 
 /* copy inf to outf, converting all instances of "null" to insetname 
@@ -262,12 +262,11 @@ main( argc, argv )
 	do not contain the substring "nullinull" 
 		where the latter portion of the word should be changed
 */
-convert(inf, outf)
-	register FILE *inf, *outf;
+static void convert(FILE *inf, FILE *outf)
 {
-	register char firstletter = *sourcename;
+	int firstletter = *sourcename;
 	while (TRUE) {
-		register c = getc(inf);
+		int c = getc(inf);
 		if (c == EOF) return;
 		if (c == firstletter) {
 			/* found first letter, check for rest of source name */
@@ -286,7 +285,7 @@ convert(inf, outf)
 			}
 			else  
 				/* found sourcename,  output replacement */
-				fprintf(outf, insetname);
+				fputs(insetname, outf);
 		}
 		else if (c == '$') {
 			/* found a "$" check for continuation with "Log:" */
@@ -312,8 +311,7 @@ convert(inf, outf)
 	}
 }
 
-ProcessLog(inf, outf)
-	FILE *inf, *outf;
+static void ProcessLog(FILE *inf, FILE *outf)
 {
 	time_t TM;
 	struct tm *now;
@@ -328,7 +326,7 @@ ProcessLog(inf, outf)
 	/* output new log entry */
 	fprintf(outf, "Log:$ \n");
 	fprintf(outf, " * Revision 1.0  %02d/%02d/%02d  %02d:%02d:%02d  %s\n",
-		now->tm_year, now->tm_mon+1, now->tm_mday, 
+		now->tm_year + 1900, now->tm_mon+1, now->tm_mday, 
 		now->tm_hour, now->tm_min, now->tm_sec, username);
 	fprintf(outf, " * Copied from /usr/andrew/lib/null\n");
 	fprintf(outf, " */\n");
