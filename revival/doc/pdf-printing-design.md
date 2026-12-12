@@ -432,6 +432,21 @@ dependency. Skip it unless a phase-3 layout question needs an oracle.
    for this one setting isn't worth it. A4 users set the preference.
 5. **Preview command.** *Decided 2026-12-01:* `open` on macOS,
    `xdg-open` elsewhere, both behind the `PDFPreviewCommand` preference.
+6. **Document state, not window state.** *Decided 2026-12-11.* Print
+   shows what the document holds, never where a window happens to be.
+   - What is saved in the file prints: a value view's current value,
+     a button's state.
+   - What belongs to one window does not: scroll positions print at
+     the start. The same document prints the same from File > Print and
+     from the command line, and the goldens can test it.
+   - A scroll view inside a panel (a cel or lset cell) prints its bar
+     as the screen draws it, with the elevator at the top; the
+     document's own scroll view prints no bar.
+   - Troff printing agrees on the point that matters: it ignored the
+     window too, pouring a panel's text out whole and printing nothing
+     for value views.
+   - If a log-like inset (the piano's score) should show its latest
+     lines, that is a per-inset choice for later, still reproducible.
 
 ---
 

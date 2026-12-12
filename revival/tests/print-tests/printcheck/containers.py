@@ -1142,6 +1142,122 @@ def cont2_layout_hook(stem, base, pages):
     psts, alltext = cont_pages(base + ".pdf")
     cont2_layout(stem, base, os.path.join(here, "text", stem + ".ez"), psts, alltext, fixture_log(base), check, gs, pdf_string)
 
+# A stacked lset in a parent box shorter than the lset's own print height
+# (a cel of fixed height): it lays itself out in that box, as on the screen.
+# Drawn at its own height instead, only its top showed and the parts below
+# were clipped away (the piano's control panel under its keyboard).
+STACK_WORDS = {
+    "cont-lset-stack-cel": ["stkaone", "stkatwo", "stkbone", "stkbtwo"],
+    # the piano's control panel: its value views' labels
+    "piano_isolated": ["Read", "Rest", "Undo", "Save", "record", "play", "Speed", "Replay", "Clear", "Go", "whole", "half", "eighth"],
+}
+
+def stack_check(stem, path):
+    psts, alltext = cont_pages(path)
+    check(len(psts) == 1, "%s: one page (%d)" % (stem, len(psts)))
+    page = (0.0, 0.0, 612.0, 792.0)
+    blocks = [b for b in cont_walk(psts[0], pdf_string)
+              if any(e[0] == "clip" for e in b) and not re.fullmatch(r"- \d+ -", " ".join(e[1] for e in b if e[0] == "text"))]
+    words = STACK_WORDS[stem]
+    blk = [b for b in blocks if any(e[0] == "text" and e[1] == words[0] for e in b)]
+    check(len(blk) == 1, "%s: one block holds the inset (%d)" % (stem, len(blk)))
+    if len(blk) != 1:
+        return
+    blk = blk[0]
+    root = [e for e in blk if e[0] == "clip"][0][1]
+    check(_inside((0, root), page), "%s: the inset's box %s is on the page" % (stem, tuple(round(v, 1) for v in root)))
+    # every mark that shows (what of it lies inside the clip in force) is inside the box
+    out = 0
+    for e in blk:
+        if e[0] in ("fill", "stroke", "image"):
+            bb, clip = (e[2], e[4]) if e[0] != "image" else (e[1], e[2])
+            v = _inter(clip, bb)
+            if v[2] > v[0] and v[3] > v[1] and not _inside((0, v), root):
+                out += 1
+        elif e[0] == "text" and c_visible(e) and not (root[0] - CT <= e[2] <= root[2] + CT and root[1] - CT <= e[3] <= root[3] + CT):
+            out += 1
+    check(out == 0, "%s: every mark that shows lies inside the inset's box (%d outside)" % (stem, out))
+    shown = [e for e in blk if e[0] == "text" and c_visible(e)]
+    missing = [w for w in words if not any(e[1].strip() == w for e in shown)]
+    check(not missing, "%s: the %d labels of every part show, the bottom ones too (missing %s)" % (stem, len(words), missing))
+    if stem == "cont-lset-stack-cel":
+        ys = [max(e[3] for e in shown if e[1] == w) for w in words if w not in missing]
+        check(len(ys) == len(words) and ys[0] > ys[2] and abs(root[3] - root[1] - 100) <= CT,
+              "%s: the box is the cel's 100 points and the bottom part is below the top one" % stem)
+
+def stack_layout_hook(stem, base, pages):
+    stack_check(stem, base + ".pdf")
+
+# A scroll view inside a container prints its bar as the screen draws it and
+# gives its child the rest of the cell; the document's own scroll view does not.
+SCROLL_BAR = 20.0	# scroll.c's COLORBARWIDTH
+
+def _shows(e):
+    """the part of a fill, stroke or image that lies inside its clip, or None"""
+    bb, clip = (e[2], e[4]) if e[0] != "image" else (e[1], e[2])
+    v = _inter(clip, bb)
+    return v if v[2] > v[0] and v[3] > v[1] else None
+
+def scroll_bar_check(label, blk, cell, texts, exact=True):
+    """texts: the child's visible text events; the bar is the ink left of them in the cell;
+    exact: cell is the cell's box (not an estimate), so no bar ink may leave it"""
+    tx = min(e[2] for e in texts)
+    check(cell[0] + SCROLL_BAR <= tx < cell[2] and all(cell[1] - CT <= e[3] <= cell[3] + CT for e in texts),
+          "%s: the child's text is placed right of the bar, inside the cell (x %.1f, cell %.1f-%.1f)" % (label, tx, cell[0], cell[2]))
+    bar = [v for v in (_shows(e) for e in blk if e[0] in ("fill", "stroke")) if v is not None
+           and v[2] <= tx + CT and v[0] >= cell[0] - CT and cell[1] - CT <= v[1] and v[3] <= cell[3] + CT]
+    grey = [e for e in blk if e[0] == "fill" and _shows(e) is not None and _shows(e)[2] <= tx and 0.3 < e[1][0] < 0.95]
+    check(len(bar) >= 3 and len(grey) >= 1, "%s: the bar is drawn in grey left of the text, inside the cell (%d marks, %d grey)" % (label, len(bar), len(grey)))
+    # the bar's own box: a bar wide, most of the cell tall, just left of the text
+    box = [v for v in (_shows(e) for e in grey) if v[0] >= tx - SCROLL_BAR - 6 and v[2] <= tx - 3]
+    bw = (max(v[2] for v in box) - min(v[0] for v in box)) if box else 0
+    bh = (max(v[3] for v in box) - min(v[1] for v in box)) if box else 0
+    check(SCROLL_BAR - 6 <= bw <= SCROLL_BAR + 4 and bh >= 0.6 * (cell[3] - cell[1] - 8),
+          "%s: a bar %d points wide runs down the cell just left of the text (%.0f x %.0f)" % (label, SCROLL_BAR, bw, bh))
+    if not exact:
+        return
+    out = [v for v in (_shows(e) for e in blk if e[0] in ("fill", "stroke")) if v is not None
+           and v[0] < cell[0] + SCROLL_BAR and v[1] >= cell[1] - CT and v[3] <= cell[3] + CT and not _inside((0, v), cell)]
+    check(not out, "%s: no bar ink outside the cell (%d)" % (label, len(out)))
+
+def scroll_check(stem, path):
+    psts, alltext = cont_pages(path)
+    blocks = [b for b in cont_walk(psts[0], pdf_string) if any(e[0] == "clip" for e in b)]
+    if stem == "piano_isolated":
+        blk = [b for b in blocks if any(e[0] == "text" and e[1].startswith("1,16,") for e in b)]
+        check(len(blk) == 1, "%s: one block holds the note list (%d)" % (stem, len(blk)))
+        if len(blk) != 1:
+            return
+        notes = [e for e in blk[0] if e[0] == "text" and e[1].startswith("1,16,") and c_visible(e)]
+        # the note list's cell: the innermost clip in force on its text
+        cell = notes[0][5]
+        scroll_bar_check("%s note list" % stem, blk[0], (cell[0] - SCROLL_BAR - 8, cell[1] - 4, cell[2] + 4, cell[3] + 4), notes, exact=False)
+        return
+    blk = blocks[0] if blocks else []
+    root = [e for e in blk if e[0] == "clip"][0][1]
+    # the left cell of the 50% split: lpair gives the right one pct of the width less its seam
+    w = int(root[2] - root[0] + 0.5)
+    cell = (root[0], root[3] - 100, root[0] + (w - 1) - (50 * (w - 1)) // 100, root[3])
+    sc = [e for e in blk if e[0] == "text" and e[1].startswith("sc") and c_visible(e)]
+    want = ["sc%d%s" % (i, x) for i in range(6) for x in ("one", "two", "three", "four")]
+    check([e[1] for e in sorted(sc, key=lambda e: (-round(e[3], 1), e[2]))] == want,
+          "%s: the child shows its first six lines, from its top, and nothing below (%d words)" % (stem, len(sc)))
+    if sc:
+        scroll_bar_check(stem, blk, cell, sc)
+    pl = [e for e in blk if e[0] == "text" and e[1] == "plone" and c_visible(e)]
+    check(len(pl) == 1 and pl[0][2] > cell[2], "%s: the plain cell beside it has no bar (its text at %.1f)" % (stem, pl[0][2] if pl else -1))
+
+def scroll_layout_hook(stem, base, pages):
+    scroll_check(stem, base + ".pdf")
+
 register(CONTSTEMS, layout=cont_layout_hook, noracle=True)
 register(CONT2STEMS, layout=cont2_layout_hook, noracle=True)
+register({"cont-lset-stack-cel"}, layout=stack_layout_hook, noracle=True)
 register_run("cont-repeat", cont_repeat)
+register({"cont-lset-scroll"}, layout=scroll_layout_hook, noracle=True)
+
+def piano_panel(outdir):
+    stack_check("piano_isolated", os.path.join(outdir, "piano_isolated.pdf"))
+    scroll_check("piano_isolated", os.path.join(outdir, "piano_isolated.pdf"))
+
+register_run("piano-panel", piano_panel)

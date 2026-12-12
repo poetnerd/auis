@@ -238,7 +238,10 @@ static int CelPrintState(struct celview *self, struct view **childp)
 	celview_makeview(self, c);
     if (self->truechild == NULL)
 	return (c->viewType != NULL && *c->viewType != '\0' && c->dataObject != NULL) ? CEL_NOPRINT : CEL_EMPTY;
-    *childp = self->truechild;
+    /* the view the screen puts in the cel: the child's application layer
+       (its scroll view) when the cel shows one */
+    *childp = (self->child != NULL && self->child != self->truechild
+	       && class_IsTypeByName(class_GetTypeName(self->child), "scroll")) ? self->child : self->truechild;
     return view_GetDevPrintInterface(self->truechild, "generic") != NULL ? CEL_CHILD : CEL_NOPRINT;
 }
 

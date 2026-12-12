@@ -1,0 +1,64 @@
+\begindata{text,900}
+\textdsversion{12}
+\template{default}
+Container fixtures: a stacked lset in a cel 100 points tall.
+
+\begindata{cel,912}
+\V 2
+\begindata{lset,911}
+\V 9
+\begindata{lset,902}
+\V 9
+\begindata{text,901}
+\textdsversion{12}
+stkaone stkatwo
+\enddata{text,901}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 901 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF<
+>BGC<
+\enddata{lset,902}
+\begindata{lset,910}
+\V 9
+\begindata{lset,904}
+\V 9
+\begindata{text,903}
+\textdsversion{12}
+stkbone stkbtwo
+\enddata{text,903}
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 903 0 0 0
+>OBJ< text
+>VIEW< textview
+>REF<
+>BGC<
+\enddata{lset,904}
+\begindata{lset,905}
+\V 9
+0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+>OBJ<
+>VIEW<
+>REF<
+>BGC<
+\enddata{lset,905}
+2 18 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 904 905 0
+>OBJ<
+>VIEW<
+>REF<
+>BGC<
+\enddata{lset,910}
+2 50 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 902 910 0
+>OBJ<
+>VIEW<
+>REF<
+>BGC<
+\enddata{lset,911}
+1 911 0 0 100 0
+>OBJ< lset
+>VIEW< lsetview
+>REF<
+\enddata{cel,912}
+\view{celview,912,913,0,0}
+
+after the cel.
+\enddata{text,900}

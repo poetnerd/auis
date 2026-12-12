@@ -1350,23 +1350,38 @@ static struct lsetview *PrintSub(struct lsetview *self, int i)
     return (struct lsetview *) v;
 }
 
+static boolean IsScroll(struct view *v)
+{
+    return class_IsTypeByName(class_GetTypeName(v), "scroll");
+}
+
 /* A leaf's child view: the screen's, or one made now. NULL for an empty cell. */
 static struct view *PrintLeaf(struct lsetview *self)
 {
     struct lset *ls = Data(self);
-    struct view *v;
+    struct view *v, *a;
 
     if (self->child != NULL)
-	return self->child;
+	return (self->app != NULL && IsScroll(self->app)) ? self->app : self->child;
     if (ls == NULL || ls->viewname[0] == '\0')
 	return NULL;
     v = AdewMakeView(ls->viewname, ls->dobj);
     if (v == NULL)
 	return NULL;
-    view_LinkTree(v, (struct view *) self);
     self->child = v;
-    self->app = v;
-    return v;
+    self->app = NULL;
+    /* a cell that shows its child in a scroll view (its application
+       layer, as makeview does) prints the scroll view */
+    if (ls->application == TRUE && (a = view_GetApplicationLayer(v)) != NULL) {
+	if (a != v && IsScroll(a))
+	    self->app = a;
+	else if (a != v)
+	    view_DeleteApplicationLayer(v, a);
+    }
+    if (self->app == NULL)
+	self->app = v;
+    view_LinkTree(self->app, (struct view *) self);
+    return self->app;
 }
 
 /* a leaf's padding on each side: cellpadding, the CSS padding and the border */

@@ -100,6 +100,8 @@ static void AdewPlaceholder(struct printdev *d, double x, double y, double w, do
    clipped, as on the screen. A child that is missing a print interface
    gets the placeholder, named by what (its data object's class), and
    counts as one. Returns the number of insets the child could not print. */
+static int AdewFillsBox(struct view *child);
+
 static long AdewPrintChild(struct printdev *d, struct view *child, char *what, double H, double left, double top, double width, double height, int valign)
 {
     long dw = 0, dh = 0, skipped;
@@ -129,6 +131,16 @@ static long AdewPrintChild(struct printdev *d, struct view *child, char *what, d
        the screen's text view does; it is laid out in the box's height. */
     if ((double) dh > height && class_IsTypeByName(class_GetTypeName(child), "textview"))
 	dh = (long) height;
+    /* A container (AdewFillsBox) gets the whole box, as on the screen, and
+       divides it among its parts; one aligned to the middle or bottom keeps
+       its own height unless that is more than the box. Drawn at its own
+       height, an lset in a cel of fixed height showed only its top (the
+       piano's keyboard over its panel), and a cel in an lset cell left the
+       rest of the cell empty. */
+    if (AdewFillsBox(child) && ((double) dh > height || valign == 0))
+	dh = (long) height;
+    if (AdewFillsBox(child) && valign == 0)
+	dw = (long) width;
     vis.left = 0;
     vis.top = dh;
     vis.width = dw;
@@ -143,7 +155,8 @@ static long AdewPrintChild(struct printdev *d, struct view *child, char *what, d
     return skipped > 0 ? skipped : 0;
 }
 
-/* A container view (a box, layout, cel or lset) draws itself to the edges of
+/* A container view (a box, layout, cel or lset, or the scroll view a cel or
+   lset cell shows its child in) draws itself to the edges of
    whatever box it is given on the screen, its frame or its own children
    with it, where other views draw at their own size. */
 static int AdewFillsBox(struct view *child)
@@ -154,7 +167,8 @@ static int AdewFillsBox(struct view *child)
 	return 0;
     n = class_GetTypeName(child);
     return class_IsTypeByName(n, "boxview") || class_IsTypeByName(n, "layoutview")
-	|| class_IsTypeByName(n, "celview") || class_IsTypeByName(n, "lsetview");
+	|| class_IsTypeByName(n, "celview") || class_IsTypeByName(n, "lsetview")
+	|| class_IsTypeByName(n, "scroll");
 }
 
 /* As AdewPrintChild, for a parent that gives the child a box of its own
