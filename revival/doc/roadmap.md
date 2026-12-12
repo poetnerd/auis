@@ -268,14 +268,18 @@ being front-loaded here.
   draws label 0; GetRecV writes a heap pointer into its value on first
   draw; lset value leaves ignore their parameter text. See
   `claude-history/print-phase4-value-REPORT.md`.
-- **Open bug (2026-12-11):** `revival/piano_isolated.ez` prints only
-  its keyboard: the control panel below it (Read/Rest/Undo/Save,
-  record/play, Speed, Replay/Clear/Go, the note list, note lengths) is
-  laid out above the page and lost. The golden had the same layout
-  before the value work, so it is an old lset/arbiter print layout
-  fault (stacked lset height or origin in `lsetv.c`), shown up now that
-  those controls print. Small separate session.
-- **Next step:** fix the piano panel bug; then phase 5 (mail).
+- **Done 2026-12-11 (2ae0c42a59): the piano panel.**
+  `revival/piano_isolated.ez` printed only its keyboard: its lset asked
+  for 3409 pt inside a cel fixed at 150, and was clipped. Containers
+  (box, layout, cel, lset, scroll) now fill the box they are placed
+  in, as on the screen (`adewprt.h`). A scroll view in a cel or lset
+  cell prints its bar through the screen's own drawing code
+  (`scroll.c`, static in runapp); the document's own scroll view prints
+  no bar. Scroll positions print at the start (design doc, decision
+  6). Small leftover: text in a panel scroll view prints flush against
+  the bar, where the screen leaves a margin. See
+  `claude-history/print-piano-panel-REPORT.md`.
+- **Next step:** phase 5 (mail).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
