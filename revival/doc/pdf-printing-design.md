@@ -410,7 +410,9 @@ dependency. Skip it unless a phase-3 layout question needs an oracle.
 ## 10. Decisions
 
 1. **Keep or remove the troff path.** *Decided 2026-12-01: keep it,
-   frozen, during phases 0-5.* Removal is reconsidered after phase 5.
+   frozen, during phases 0-5.* *Decided 2026-12-13 (wdc): keep it for
+   good; phase 6 is out of scope.* Every other AUIS line kept troff
+   too. The notes below on removal stay as a record, not a plan.
    - Today it works for no one on this platform: troff, eqn, `lpr -n`
      and ezprint are all missing (T§6). So keeping it costs nothing at
      runtime.
@@ -462,6 +464,14 @@ dependency. Skip it unless a phase-3 layout question needs an oracle.
      for value views.
    - If a log-like inset (the piano's score) should show its latest
      lines, that is a per-inset choice for later, still reproducible.
+7. **Accepted as they are.** *Decided 2026-12-13 (wdc).* These known
+   differences stay; they are not open work:
+   - a mail message's header footnote prints at body size;
+   - an empty `CC:` prints as a bare header;
+   - a table much wider than the column is scaled whole, so its text
+     can be small (no landscape or overflow pages);
+   - a tall lset can cut a row at a page break;
+   - bordered HTML labels print a heavier shadow edge than the screen.
 
 ---
 

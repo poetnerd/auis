@@ -328,14 +328,12 @@ being front-loaded here.
   lsetscrollview answer `GetPrintOrigin`; a newline after an inset
   that fills its line no longer starts a blank line (40 goldens moved,
   checked against screen captures).
-- **Phase 5 done.** Left, small: the header footnote prints at body
-  size; an empty `CC:` prints as a bare header; a very wide table
-  prints with small text (landscape or overflow pages would be new
-  work); tall lsets cut rows at page breaks; bordered labels print a
-  heavier shadow edge than the screen.
+- **Phase 5 done.** Its small known differences are accepted as they
+  are, not open work (design doc, decision 7). Phase 6 (retire troff)
+  is out of scope: troff stays (decision 1, 2026-12-13).
 - **Next step:** wdc's design for screen-side inline inset placement
   (with a preference keeping today's placement; screen and print share
-  one rule); then phase 6 (retire troff).
+  one rule).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
