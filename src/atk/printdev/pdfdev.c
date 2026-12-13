@@ -492,6 +492,11 @@ void pdfdev__ClipRect(struct pdfdev *self, double x, double y, double w, double 
     cnums(self->st, 4, v, "re W n");
 }
 
+void pdfdev__Clip(struct pdfdev *self)
+{
+    cop(self->st, "W n");
+}
+
 void pdfdev__SetRGB(struct pdfdev *self, double r, double g, double b)
 {
     double v[3];

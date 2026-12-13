@@ -37,6 +37,7 @@ overrides:
     Passthrough(char *kind, char *data, long len) returns boolean;
     EmbedPostScript(double x, double y, double w, double h, double *bbox,
 		    char *code, long len) returns long;
+    Clip();
 classprocedures:
     InitializeObject(struct psdev *self) returns boolean;
     FinalizeObject(struct psdev *self);

@@ -1499,6 +1499,124 @@ static long DrawSub(struct printdev *d, struct lsetview *sub, long H, long x, lo
     return n;
 }
 
+/* A leaf's child, in the box (0, 0) to (W, H) less the padding, aligned */
+static long PrintLeafChild(struct lsetview *self, struct printdev *d, struct view *v, long W, long H)
+{
+    struct lset *ls = Data(self);
+    long pl, pr, pt, pb;
+    double left, top, w, h;
+    char *what;
+
+    LeafPad(ls, &pl, &pr, &pt, &pb);
+    left = 0.0; top = 0.0; w = (double) W; h = (double) H;
+    if (W > pl + pr) { left = (double) pl; w = (double) (W - pl - pr); }
+    if (H > pt + pb) { top = (double) pt; h = (double) (H - pt - pb); }
+    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && (double) ls->contentwidth < w) {
+	if (ls->halign == lset_HALIGN_CENTER)
+	    left += (long) ((w - ls->contentwidth) / 2);
+	else if (ls->halign == lset_HALIGN_RIGHT)
+	    left += w - ls->contentwidth;
+	w = (double) ls->contentwidth;
+    }
+    what = ls->dobj != NULL ? class_GetTypeName(ls->dobj) : ls->viewname;
+    return AdewPrintChild(d, v, what, (double) H, left, top, w, h,
+			  ls->valign == lset_VALIGN_MIDDLE ? 1 : (ls->valign == lset_VALIGN_BOTTOM ? 2 : 0));
+}
+
+/* A rectangle with corners of radius rad as a closed path, each corner
+   a Bezier quarter circle; counterclockwise, or clockwise when reverse
+   is set, so that one inside the other in opposite directions fills as
+   a ring under the nonzero rule. A radius of 0 gives square corners. */
+#define RR_KAPPA 0.5523
+static void RoundRectPath(struct printdev *d, double x, double y, double w, double h, double rad, boolean reverse)
+{
+    double k = RR_KAPPA * rad, x1 = x + w, y1 = y + h;
+
+    if (rad <= 0.0) {
+	printdev_MoveTo(d, x, y);
+	if (reverse) {
+	    printdev_LineTo(d, x, y1);
+	    printdev_LineTo(d, x1, y1);
+	    printdev_LineTo(d, x1, y);
+	}
+	else {
+	    printdev_LineTo(d, x1, y);
+	    printdev_LineTo(d, x1, y1);
+	    printdev_LineTo(d, x, y1);
+	}
+	printdev_ClosePath(d);
+	return;
+    }
+    printdev_MoveTo(d, x + rad, y);
+    if (reverse) {
+	printdev_CurveTo(d, x + rad - k, y, x, y + rad - k, x, y + rad);
+	printdev_LineTo(d, x, y1 - rad);
+	printdev_CurveTo(d, x, y1 - rad + k, x + rad - k, y1, x + rad, y1);
+	printdev_LineTo(d, x1 - rad, y1);
+	printdev_CurveTo(d, x1 - rad + k, y1, x1, y1 - rad + k, x1, y1 - rad);
+	printdev_LineTo(d, x1, y + rad);
+	printdev_CurveTo(d, x1, y + rad - k, x1 - rad + k, y, x1 - rad, y);
+    }
+    else {
+	printdev_LineTo(d, x1 - rad, y);
+	printdev_CurveTo(d, x1 - rad + k, y, x1, y + rad - k, x1, y + rad);
+	printdev_LineTo(d, x1, y1 - rad);
+	printdev_CurveTo(d, x1, y1 - rad + k, x1 - rad + k, y1, x1 - rad, y1);
+	printdev_LineTo(d, x + rad, y1);
+	printdev_CurveTo(d, x + rad - k, y1, x, y1 - rad + k, x, y1 - rad);
+	printdev_LineTo(d, x, y + rad);
+	printdev_CurveTo(d, x, y + rad - k, x + rad - k, y, x + rad, y);
+    }
+    printdev_ClosePath(d);
+}
+
+/* A leaf with rounded corners or a border (lset.ch's radius,
+   borderwidth, bordercolor), placed as DrawRoundedBox places them on
+   the screen: the radius is clamped the same way, the leaf's
+   background fills the rounded shape, the child is clipped to it (the
+   screen paints over whatever falls outside the curve), and the border
+   is a ring inside the leaf's edge, borderwidth wide, whose inner edge
+   has radius less borderwidth (square when that is not positive),
+   drawn over the child. */
+static long DrawRoundLeaf(struct lsetview *self, struct printdev *d, struct view *v, long W, long H)
+{
+    struct lset *ls = Data(self);
+    long rad = ls->radius, bw = 0, n;
+    double r, g, b;
+
+    if (ls->borderwidth > 0 && ls->bordercolor[0])
+	bw = ls->borderwidth;
+    if (rad > W / 2) rad = W / 2;
+    if (rad > H / 2) rad = H / 2;
+    if (rad > RR_MAXRADIUS) rad = RR_MAXRADIUS;
+    if (rad < 0) rad = 0;
+    if (ls->bgcolor[0] != '\0' && print_LookUpColor(ls->bgcolor, &r, &g, &b)) {
+	printdev_Save(d);
+	printdev_SetRGB(d, r, g, b);
+	RoundRectPath(d, 0.0, 0.0, (double) W, (double) H, (double) rad, FALSE);
+	printdev_Fill(d);
+	printdev_Restore(d);
+    }
+    printdev_Save(d);
+    if (rad > 0) {
+	RoundRectPath(d, 0.0, 0.0, (double) W, (double) H, (double) rad, FALSE);
+	printdev_Clip(d);
+    }
+    n = PrintLeafChild(self, d, v, W, H);
+    printdev_Restore(d);
+    if (bw > 0 && print_LookUpColor(ls->bordercolor, &r, &g, &b)) {
+	printdev_Save(d);
+	printdev_SetRGB(d, r, g, b);
+	RoundRectPath(d, 0.0, 0.0, (double) W, (double) H, (double) rad, FALSE);
+	if (W > 2 * bw && H > 2 * bw)
+	    RoundRectPath(d, (double) bw, (double) bw, (double) (W - 2 * bw), (double) (H - 2 * bw),
+			  (double) (rad > bw ? rad - bw : 0), TRUE);
+	printdev_Fill(d);
+	printdev_Restore(d);
+    }
+    return n;
+}
+
 /* Draws the node in its own box (0, 0) to (W, H); returns the number of
    insets that could not be printed. */
 static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H)
@@ -1506,9 +1624,7 @@ static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H)
     struct lset *ls = Data(self);
     struct view *v;
     long n = 0, seam, c0, c1;
-    long pl, pr, pt, pb;
-    double left, top, w, h, r, g, b;
-    char *what;
+    double r, g, b;
 
     if (ls == NULL || W < 1 || H < 1)
 	return 0;
@@ -1560,6 +1676,9 @@ static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H)
     }
 
     /* a leaf: its background over the whole box, then the child inside the padding */
+    v = PrintLeaf(self);
+    if (v != NULL && (ls->radius > 0 || ls->borderwidth > 0))
+	return DrawRoundLeaf(self, d, v, W, H);
     if (ls->bgcolor[0] != '\0' && print_LookUpColor(ls->bgcolor, &r, &g, &b)) {
 	printdev_Save(d);
 	printdev_SetRGB(d, r, g, b);
@@ -1567,23 +1686,9 @@ static long DrawNode(struct lsetview *self, struct printdev *d, long W, long H)
 	printdev_Fill(d);
 	printdev_Restore(d);
     }
-    v = PrintLeaf(self);
     if (v == NULL)
 	return 0;
-    LeafPad(ls, &pl, &pr, &pt, &pb);
-    left = 0.0; top = 0.0; w = (double) W; h = (double) H;
-    if (W > pl + pr) { left = (double) pl; w = (double) (W - pl - pr); }
-    if (H > pt + pb) { top = (double) pt; h = (double) (H - pt - pb); }
-    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && (double) ls->contentwidth < w) {
-	if (ls->halign == lset_HALIGN_CENTER)
-	    left += (long) ((w - ls->contentwidth) / 2);
-	else if (ls->halign == lset_HALIGN_RIGHT)
-	    left += w - ls->contentwidth;
-	w = (double) ls->contentwidth;
-    }
-    what = ls->dobj != NULL ? class_GetTypeName(ls->dobj) : ls->viewname;
-    return AdewPrintChild(d, v, what, (double) H, left, top, w, h,
-			  ls->valign == lset_VALIGN_MIDDLE ? 1 : (ls->valign == lset_VALIGN_BOTTOM ? 2 : 0));
+    return PrintLeafChild(self, d, v, W, H);
 }
 
 void *lsetview__GetDevPrintInterface(struct lsetview *self, char *type)

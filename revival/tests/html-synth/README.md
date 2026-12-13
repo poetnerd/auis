@@ -58,6 +58,7 @@ rule of `htmlatk.c` each:
 | `r07-inline-block-columns.html` | Inline-block percentage columns side by side |
 | `r08-background-colors.html` | `background` shorthand, one-color gradients, real-gradient fallback |
 | `r09-blockquote-bars.html` | Nested `<blockquote>` levels, one quote bar each (roadmap item 13) |
+| `r10-rounded-borders.html` | `border-radius` and uniform borders on cells and a table: several radii, widths and colours, a rounded background, a square border, a nested rounded cell (printed by `run-printtexttest`) |
 
 The `cid:` fixtures are bare HTML bodies with no MIME envelope, as the
 originals were, so their images are unresolved by design: they test

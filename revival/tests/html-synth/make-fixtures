@@ -410,6 +410,47 @@ def r09():
         '<p>Text after the quotes.</p>\n')
 
 
+@fixture("r10-rounded-borders.html")
+def r10():
+    # CSS border-radius and a uniform border on table cells and a table
+    # (lset.ch's radius, borderwidth, bordercolor, set in memory only):
+    # several radii, border widths and colours, a rounded cell with a
+    # background, a border with no radius (square strips), a radius with
+    # no border, a rounded table, and a rounded cell nested in another.
+    # Each box has its own colour so print checks can find it.
+    def cell(style, text):
+        return '<td style="%s">%s</td>' % (style, text)
+    return page(
+        table([
+            cell('border-radius:8px;border:2px solid #CC0000;background-color:#FFEECC;padding:6px',
+                 'Rounded red border on cream'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:16px;border:4px solid #0000CC;padding:10px',
+                 'Large radius blue border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:6px;background-color:#CCFFCC;padding:6px',
+                 'Rounded green no border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border:3px solid #008000;padding:6px', 'Square green border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:3px;border:1px solid #555555;padding:6px',
+                 'Thin grey border small radius'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:12px;border:2px solid #800080;padding:8px',
+                 'Outer rounded cell'
+                 '<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>'
+                 + cell('border-radius:6px;border:1px solid #FF8000;background-color:#FFFF99;padding:6px',
+                        'Inner rounded cell')
+                 + '</tr></table>'),
+        ])
+        + '<p>Between the tables.</p>\n'
+        + '<table width="100%" border="0" cellpadding="0" cellspacing="0" '
+          'style="border-radius:10px;border:2px solid #008080">\n'
+          '<tr><td style="padding:6px">Rounded table, first row</td></tr>\n'
+          '<tr><td style="padding:6px">Rounded table, second row</td></tr>\n'
+          '</table>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

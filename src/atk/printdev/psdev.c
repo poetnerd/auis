@@ -359,6 +359,11 @@ void psdev__ClipRect(struct psdev *self, double x, double y, double w, double h)
     cnums(self->st, 4, v, "rectclip");
 }
 
+void psdev__Clip(struct psdev *self)
+{
+    cop(self->st, "clip newpath");
+}
+
 void psdev__SetRGB(struct psdev *self, double r, double g, double b)
 {
     double v[3];

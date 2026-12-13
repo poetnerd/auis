@@ -96,6 +96,10 @@
 #include <observe.ih>
 #include <proctbl.ih>
 #include <filetype.ih>
+#include <view.ih>
+#include <atom.ih>
+#include <print.ih>
+#include <printdev.ih>
 
 #include <htmlpart.h>
 #include <mimepart.h>
@@ -766,8 +770,89 @@ static int do_linkat(const char *fixture, long pos)
     return 0;
 }
 
+/* "print <outdir> <fixture>...": renders each fixture through
+   htmlatk_Render() into a text in memory, on the "default" template
+   as htmlprv does, and prints it through textview's PrintDevDoc to
+   <outdir>/html-<stem>.pdf and .ps, with an empty <stem>.expected
+   beside them. No datastream is written or read, so the lset options
+   htmlatk.c sets in memory only (radius, borderwidth, toporigin, ...)
+   reach the print code. Prints PASS/FAIL lines like printtexttest. */
+static int printfailures = 0;
+
+static void PrintCheck(int ok, const char *what)
+{
+    printf("%s  %s\n", ok ? "PASS" : "FAIL", what);
+    if (!ok) ++printfailures;
+}
+
+static void do_print_one(const char *outdir, const char *fixture)
+{
+    static char *ext[2] = { "pdf", "ps" };
+    char stem[256], name[1400];
+    const char *base = strrchr(fixture, '/');
+    char *dot;
+    long len, pages[2] = { 0, 0 };
+    unsigned char *data;
+    struct htmlnode *root;
+    struct text *t;
+    struct view *v;
+    FILE *ef;
+    int backend;
+
+    snprintf(stem, sizeof(stem), "html-%s", base ? base + 1 : fixture);
+    if ((dot = strrchr(stem, '.')) != NULL) *dot = '\0';
+    data = readfile(fixture, &len);
+    PrintCheck(data != NULL, fixture);
+    if (data == NULL) return;
+    root = htmlpart_Parse(data, len);
+    free(data);
+    t = (struct text *) class_NewObject("text");
+    PrintCheck(t != NULL, "text created");
+    if (t == NULL) { htmlpart_Free(root); return; }
+    text_ReadTemplate(t, "default", TRUE);
+    PrintCheck(htmlatk_Render(t, 0, root, NULL, NULL, NULL), "rendered");
+    htmlpart_Free(root);
+    v = (struct view *) class_NewObject("textview");
+    PrintCheck(v != NULL, "view created");
+    if (v == NULL) return;
+    view_SetDataObject(v, (struct dataobject *) t);
+    snprintf(name, sizeof(name), "%s/%s.expected", outdir, stem);
+    if ((ef = fopen(name, "w")) != NULL) fclose(ef);
+    for (backend = 0; backend < 2; ++backend) {
+        struct printdev *d;
+        long w, h;
+
+        snprintf(name, sizeof(name), "%s/%s.%s", outdir, stem, ext[backend]);
+        d = print_BeginJob(v, backend, name, stem);
+        PrintCheck(d != NULL, "job begun");
+        if (d == NULL) return;
+        print_GetPageSize(&w, &h);
+        view_PrintDevDoc(v, d, w, h);
+        pages[backend] = print_PageCount();
+        PrintCheck(print_EndJob(), "job ended without a write error");
+        printf("INFO  %s.%s: %ld page(s), %ld inset(s) not printed\n", stem, ext[backend], pages[backend],
+               view_GetPrintOption(v, atom_Intern("printinsetsskipped")));
+    }
+    PrintCheck(pages[0] > 0, "at least one page");
+    PrintCheck(pages[0] == pages[1], "PDF and PostScript page counts agree");
+}
+
+static int do_print(const char *outdir, int nfiles, char **files)
+{
+    int i;
+
+    InitATK();
+    for (i = 0; i < nfiles; ++i)
+        do_print_one(outdir, files[i]);
+    printf("%s: %d failure%s\n", printfailures ? "FAILED" : "ALL PASSED", printfailures, printfailures == 1 ? "" : "s");
+    return printfailures ? 1 : 0;
+}
+
 int main(int argc, char **argv)
 {
+    if (argc >= 4 && strcmp(argv[1], "print") == 0) {
+        return do_print(argv[2], argc - 3, argv + 3);
+    }
     if (argc == 3 && strcmp(argv[1], "dump") == 0) {
         return do_dump(argv[2], NULL);
     }
@@ -794,5 +879,6 @@ int main(int argc, char **argv)
     fprintf(stderr, "       htmlatktest.test writeds <fixturefile> <outfile>\n");
     fprintf(stderr, "       htmlatktest.test writedsr <fixturefile> <cidmap> <outfile>\n");
     fprintf(stderr, "       htmlatktest.test roundtrip <dsfile>\n");
+    fprintf(stderr, "       htmlatktest.test print <outdir> <fixturefile>...\n");
     return 2;
 }
