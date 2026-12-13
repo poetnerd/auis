@@ -15,9 +15,10 @@
 #            middle: both are reported, the unreadable one is renamed
 #            PrintErr.1, the others print in one PDF and are deleted
 #   preview  sendmessage's Preview command (ezprint -p -z draft) on a draft
-#            written as WriteOneFile writes it, with raw formatting and
-#            unformatted: a PDF reaches the preview command, only the draft
-#            is deleted
+#            written as WriteOneFile writes it: formatted ("Show as it will
+#            look", the draft wrapped in text822 as DoPreview wraps it), with
+#            raw formatting, and unformatted: a PDF reaches the preview
+#            command, only the draft is deleted
 # The checks are the ezprint-* runs in printcheck/mail.py.  Nothing reaches
 # a printer: PDFPrintCommand and PDFPreviewCommand copy the PDF into the
 # run directory, the troff commands only log, and stub lpr and open come
@@ -81,11 +82,17 @@ cp "$here/text/mail-headers.ez" "$EZP_OUT/q/.MS.ToPrint.4243.4"
 "$ezprint" -o Messages_You_Wanted_To_Print -z "$EZP_OUT/q/.MS.ToPrint.4243.1" -z "$EZP_OUT/q/.MS.ToPrint.4243.2" -z "$EZP_OUT/q/.MS.ToPrint.4243.3" -z "$EZP_OUT/q/.MS.ToPrint.4243.4" > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
 
 # preview: the command vector DoPreview builds, on each kind of draft
-for kind in raw unscribed; do
+for kind in formatted raw unscribed; do
     EZP_OUT=$out/preview-$kind
     export EZP_OUT
     mkdir -p "$EZP_OUT"
-    cp "$here/text/draft-$kind" "$EZP_OUT/MSdraft$kind"
+    echo keep > "$EZP_OUT/keep"
+    if [ $kind = formatted ]; then
+        # "Show as it will look": DoPreview's WrapAsText822 wraps the draft
+        { printf '\\begindata{text822, 1700000300}\n'; cat "$here/text/draft-$kind"; printf '\\enddata{text822, 1700000300}\n'; } > "$EZP_OUT/MSdraft$kind"
+    else
+        cp "$here/text/draft-$kind" "$EZP_OUT/MSdraft$kind"
+    fi
     "$ezprint" -p -z "$EZP_OUT/MSdraft$kind" > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
 done
 

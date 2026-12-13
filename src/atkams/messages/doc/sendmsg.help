@@ -580,8 +580,9 @@ removing the file.  This command also does file name completion, so you may
 hit the space bar to complete a file name.
 
 
-\bold{Preview Non-Andrew:}  Prompts you to view the message either 
-unformatted or raw.  Either option calls preview, which brings up a new 
+\bold{Preview:}  Prompts you to view the message as it will look
+(headers and formatted body, as a received message prints), unformatted,
+or raw.  Each option calls preview, which brings up a new
 preview window.  The preview window is not connected to the Messages or 
 SendMessage window; you may quit it without quitting Messages.
 

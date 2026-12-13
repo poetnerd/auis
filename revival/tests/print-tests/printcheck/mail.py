@@ -154,22 +154,58 @@ def ezprint_errors(outdir):
         check_job("errors", pdf, ["mail-plain", "mail-headers"])
 
 
+def font_spans(pdf):
+    """(y, font, size, text) of every word gs finds, in page order"""
+    rc, out, err = gs(["-sDEVICE=txtwrite", "-dTextFormat=0", "-sOutputFile=-", pdf])
+    return [(float(m.group(1)), m.group(2), float(m.group(3)), html.unescape("".join(re.findall(r'c="(.*?)"', m.group(4)))))
+            for m in re.finditer(r'<span bbox="[\d.]+ [\d.]+ [\d.]+ ([\d.]+)" font="([^"]*)" size="([\d.]+)">(.*?)</span>',
+                                 out.decode("latin-1"), re.S)]
+
+
+def preview_formatted(name, pdf):
+    lines = mail_lines(spans(pdf))
+    text = "".join(l[3] for l in lines)
+    to, subj = starting(lines, "To"), starting(lines, "Subject")
+    body = [i for i, l in enumerate(lines) if l[3].startswith("Robin,")]
+    check(to and subj and body and lines[to[0]][3] == squeeze("To: Robin Sample <robin@example.com>") and
+          lines[subj[0]][3] == squeeze("Subject: Garden bed sizes") and to[0] < subj[0] < body[0],
+          "%s: To and Subject print as headers, before the body" % name)
+    check("\\" not in text and "begindata" not in text and "eqview" not in text,
+          "%s: the body is rendered, no datastream markup prints" % name)
+    check(squeeze("The round bed by the gate needs a radius that fits") in text and
+          squeeze("and the path must stay clear.") in text and "Pat" in text, "%s: the body text prints" % name)
+    words = font_spans(pdf)
+    font = {t: f for y, f, s, t in words}
+    check(font.get("round", "").endswith("-Bold") and font.get("bed") == "Times-Roman",
+          "%s: \\bold{round} prints in a bold font (%s)" % (name, font.get("round")))
+    check(font.get("clear", "").endswith("-Italic"), "%s: \\italic{clear} prints in an italic font (%s)" % (name, font.get("clear")))
+    fits = [y for y, f, s, t in words if t == "fits"]
+    eq = [(f, s, t) for y, f, s, t in words if fits and abs(y - fits[0]) < 8 and t in ("x", "y", "r", "2", "+", "=")]
+    check([t for f, s, t in eq] == ["x", "2", "+", "y", "2", "=", "r", "2"] and
+          all(s < 12 for f, s, t in eq if t == "2") and any(f == "Symbol" for f, s, t in eq),
+          "%s: the eq inset is drawn in the line: x, y, r with smaller superscript 2s, Symbol + and = (%s)" % (name, eq))
+
+
 def ezprint_preview(outdir):
-    for kind in ("raw", "unscribed"):
+    for kind in ("formatted", "raw", "unscribed"):
         name = "preview-" + kind
         d = os.path.join(outdir, name)
         pdf = one_file(d, "preview-")
         cmds = log_lines(d, "cmd.log")
         check(len(cmds) == 1 and cmds[0].startswith("preview /tmp/MSdraft" + kind + "."),
               "%s: the preview command ran once (%s)" % (name, cmds))
-        check(not os.path.exists(os.path.join(d, "MSdraft" + kind)), "%s: -z deleted the draft" % name)
+        check(not os.path.exists(os.path.join(d, "MSdraft" + kind)) and os.path.exists(os.path.join(d, "keep")),
+              "%s: -z deleted the draft and nothing else" % name)
         if len(cmds) == 1:
             check(os.path.exists(cmds[0].split(" ", 1)[1]), "%s: the PDF the viewer was given is still there" % name)
         if not pdf:
             continue
         rc, out, err = gs(["-sDEVICE=nullpage", pdf])
         check(rc == 0 and not err.strip(), "%s: gs accepts the preview PDF with no warnings" % name)
-        text = "".join(l[3] for l in mail_lines(spans(pdf)))
+        if kind == "formatted":
+            preview_formatted(name, pdf)
+            continue
+        text ="".join(l[3] for l in mail_lines(spans(pdf)))
         check(squeeze("Subject: Garden plan draft") in text and squeeze("Here is the") in text and
               squeeze("of the garden plan.") in text, "%s: the draft's headers and body print" % name)
         if kind == "raw":
