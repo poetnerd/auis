@@ -2941,3 +2941,13 @@ separately.
   name written with `fputs` (was the `fprintf` format); `%ld` for the
   uid; `tm_year + 1900` in the log line; `MAXPATHLEN` path buffers with
   `snprintf` (were 50 and 100 bytes). Tested by creating an inset.
+
+### 2026-12-12 — gethome() kept a cut, unterminated HOME
+
+- `overhead/util/lib/gethome.c`: the cached `$HOME` was `char home[100]`
+  filled by `strncpy` with no terminator; a HOME of 100+ characters
+  came back truncated and unterminated on every call after the first,
+  and preferences read through it were lost (a print test job reached
+  `lpr`). Now `MAXPATHLEN + 1`, copied only when it fits; otherwise
+  read from the environment each call. Tested with a 151-character
+  HOME. Found by the `postscript` branch's phase 5 (mail printing).

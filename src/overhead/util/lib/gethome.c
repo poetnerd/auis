@@ -37,6 +37,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/overhead
 #include <pwd.h>
 #include <stdio.h>
 #include <errno.h>
+#include <string.h>
+#include <sys/param.h>	/* MAXPATHLEN */
 #include <util.h>
 
 #ifndef NULL
@@ -47,7 +49,11 @@ extern char *getenv();
 
 extern int errno;
 
-static char home[100]="";
+/* The cached $HOME. It was 100 bytes and filled by strncpy with no
+   terminator, so a longer HOME came back cut and unterminated on every
+   later call, and the preferences read through it were lost. A HOME too
+   long to save is read from the environment on each call. */
+static char home[MAXPATHLEN + 1]="";
 
 char * gethome(char *name)
 {
@@ -66,7 +72,7 @@ char * gethome(char *name)
 	    pw = getpwuid(getuid());
 	    if (pw != NULL) h = pw->pw_dir;
 	}
-	if (h != NULL) strncpy(home, h, sizeof(home));
+	if (h != NULL && strlen(h) < sizeof(home)) strcpy(home, h);
     } else {
 	errno = 0;
 	pw=getpwnam(name);

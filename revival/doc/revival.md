@@ -1468,6 +1468,16 @@ garbage. And it dated the template's log line with the raw
 fixed 50 and 100 bytes, which an ordinary checkout path or a long
 inset name could overrun.
 
+**A home directory cut at 100 characters (2026-12-12).** `gethome()`
+keeps a copy of `$HOME` for later calls, in 100 bytes filled by
+`strncpy` with no terminator. Any HOME of 100 characters or more came
+back cut short and unterminated from the second call on. The message
+server re-reads the preferences file through it, so every preference
+was lost. Testing mail printing under a long scratch HOME, a job that
+the test preferences sent to a copy command went to `lpr` instead;
+only a stand-in `lpr` stopped it. The copy is now path-sized, and a
+HOME too long for it is read from the environment on each call.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
