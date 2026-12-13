@@ -304,9 +304,19 @@ being front-loaded here.
   cut a HOME of 100+ characters, losing all preferences (a test job
   reached `lpr`); fixed on trunk. See
   `claude-history/print-phase5-ezprint-REPORT.md`.
-- **Next step:** phase 5, the survey's sessions 3-7 (header trimming,
-  messages Print/Print All as one job, sendmessage Preview, lset
-  rounded corners and borders, shrinkwidth and toporigin).
+- **Done 2026-12-12 (3161cad305): phase 5 session B.** One ezprint run
+  prints all its files as one PDF job, each from a new page, numbering
+  its own pages; failures renamed `PrintErr.N`, the rest still print.
+  msprint.c sorts the print queue (readdir order on APFS is scrambled).
+  `run-ezprinttest` covers ezprint headlessly. Header trimming (survey
+  session 3) needed nothing: headers already print as decided.
+- **Done 2026-12-13 (da3996dee1): phase 5 session C.** sendmessage
+  Preview gains "Show as it will look": the draft wrapped as text822
+  and previewed as a received message prints (no Printed-* lines).
+  Menu item "Preview Non-Andrew" renamed "Preview". Left: an empty
+  `CC:` shows as a bare header.
+- **Next step:** phase 5, lset rounded corners and borders, then
+  shrinkwidth and toporigin (HTML mail).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
