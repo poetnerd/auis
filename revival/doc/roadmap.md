@@ -328,6 +328,16 @@ being front-loaded here.
   lsetscrollview answer `GetPrintOrigin`; a newline after an inset
   that fills its line no longer starts a blank line (40 goldens moved,
   checked against screen captures).
+- **Done 2026-12-13, phase 5 sessions G-J.** messages gains Preview and
+  Preview All (99aa933a84) and This Message > Show All Headers, which
+  printing follows (2708f3bf45); mail shows and prints key headers only
+  by default, with "Hide minor headers", "Print minor headers" and
+  "Print minor headers as a footnote" on the options screen
+  (fccfec6b45, 2708f3bf45); an inset taller than a page starts where it
+  is instead of on the next page; a fitting pixel-width HTML table
+  keeps the scroller's reserved 32 px, as on screen, which gives
+  bookrack's gray bands (8c84f8f3cd). Known: tree-wide `.ih`
+  dependencies are not tracked (trunk roadmap, Open issues).
 - **Phase 5 done.** Its small known differences are accepted as they
   are, not open work (design doc, decision 7). Phase 6 (retire troff)
   is out of scope: troff stays (decision 1, 2026-12-13).
