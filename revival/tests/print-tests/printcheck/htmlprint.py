@@ -13,7 +13,10 @@ skipped, their text present and all ink inside the column; r11's 900px
 table is scaled to the column and its 300px table is not.  r12's
 shrink-to-fit buttons and labels hug their labels at their alignment,
 and its stacked rows touch.  r13/r14's gray newsletter frame shows on all
-four sides of its white content, r14's sliced across two pages.
+four sides of its white content, r14's sliced across two pages.  r15 and
+bookrack.html (a scrubbed newsletter) show the gray of their side-column
+frame above and below the content as thick as the screen paints it, and
+their side columns, on the first and last page.
 html-repeat checks that a second run gives the same bytes."""
 import glob, os, re
 
@@ -386,16 +389,71 @@ def frame_layout(stem, base, pages):
                   "%s: page %d: a gray band below the white content (%.1f pt)" % (stem, n + 1, bot))
 
 
+# The side-column frame (r15, and bookrack.html, the scrubbed newsletter
+# it comes from): a fixed-width row of thin colored columns around the
+# content, with no spacer rows.  The screen's tableau keeps room for a
+# scrollbar and a border (32px) that a fitting table never shows, and the
+# row's cells stretch into it, the content cell centered: 16px of gray
+# above and below it.  (The screen's text view adds 2px more above and
+# below its lines in every cell, which paper leaves out everywhere.)
+# Each is stem: (gray, content, inner side column, side column widths in
+# px, row width in px, the texts that must print).
+SIDEFRAMES = {
+    "html-r15-side-column-frame": ((204, 204, 204), (255, 248, 224), (102, 102, 102), (2, 12), 468,
+                                   ["Item 1.", "Item 4."]),
+    "html-bookrack": ((201, 203, 203), (248, 251, 245), (120, 125, 125), (4, 10), 670,
+                      ["What to read next", "visit our archive page"]),
+}
+SIDEBAND_PX = 16
+
+
+def side_frame_layout(stem, base, pages):
+    gray, content, inner, (innerw, grayw), roww, texts = SIDEFRAMES[stem]
+    none_skipped(stem, base)
+    text = squeeze("".join(l[3] for p in pages for l in lines_of(p))).lower()
+    for t in texts:
+        check(squeeze(t).lower() in text, "%s: %r prints" % (stem, t))
+    scale = min(1.0, 468.0 / roww)
+    band = SIDEBAND_PX * scale
+    imgs = page_rasters(base + ".pdf", len(pages))
+    for n in sorted({0, len(imgs) - 1}):
+        img = imgs[n]
+        bb = bbox_of(img, content)
+        check(bb is not None, "%s: page %d has the content" % (stem, n + 1))
+        if bb is None:
+            continue
+        x0, y0, x1, y1 = bb
+        ym = (y0 + y1) // 2
+        for side, x, dx in (("left", x0 - 1, -1), ("right", x1 + 1, 1)):
+            c = run_of(img, x, ym, dx, 0, inner)
+            g = run_of(img, x + dx * int(round(c * PX)), ym, dx, 0, gray)
+            check(c >= innerw * scale - 1.5 and g >= grayw * scale - 1.5,
+                  "%s: page %d: the side columns at the %s of the content (%.1f pt, then %.1f pt of gray)"
+                  % (stem, n + 1, side, c, g))
+        ends = []
+        if n == 0:
+            ends.append(("above", y0 - 1, -1))
+        if n == len(imgs) - 1:
+            ends.append(("below", y1 + 1, 1))
+        for where, y, dy in ends:
+            runs = [run_of(img, x, y, 0, dy, gray) for x in range(x0, x1 + 1, 4)]
+            check(min(runs) >= band - 1.0 and max(runs) <= band + 1.0,
+                  "%s: page %d: gray %s the content across its width, %.1f pt as on the screen (%.1f-%.1f pt)"
+                  % (stem, n + 1, where, band, min(runs), max(runs)))
+
+
 def html_repeat(outdir):
-    for stem in HTML_STEMS:
+    for stem in HTML_STEMS + ["html-bookrack"]:
         for ext in ("pdf", "ps"):
             a = open(os.path.join(outdir, stem + "." + ext), "rb").read()
             b = open(os.path.join(outdir, "repeat", stem + "." + ext), "rb").read()
             check(a == b, "html-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
 
 
-register([s for s in HTML_STEMS if s not in (ROUND, WIDE, SHRINK) and s not in SCROLLED and s not in FRAMES], sweep=True)
+register([s for s in HTML_STEMS if s not in (ROUND, WIDE, SHRINK) and s not in SCROLLED and s not in FRAMES
+          and s not in SIDEFRAMES], sweep=True)
 register(FRAMES, layout=frame_layout, noracle=True)
+register(list(SIDEFRAMES), layout=side_frame_layout, noracle=True)
 register([ROUND], layout=round_layout, noracle=True)
 register([WIDE], layout=wide_layout, noracle=True)
 register([SHRINK], layout=shrink_layout, noracle=True)

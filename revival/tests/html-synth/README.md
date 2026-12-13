@@ -63,6 +63,7 @@ rule of `htmlatk.c` each:
 | `r12-shrink-buttons.html` | Shrink-to-fit boxes measured from their labels (`shrinkwidth`): button-styled links with short, medium and long labels, and bordered one-cell label tables at the left, centre and right; then two coloured rows that touch, each at the top of its line (`toporigin`) (printed by `run-printtexttest`) |
 | `r13-gray-frame.html` | The newsletter frame: an outer table with a gray cell, side padding and empty spacer rows above and below, around a white inner table; the gray shows on all four sides (printed by `run-printtexttest`) |
 | `r14-gray-frame-tall.html` | The same frame tall enough to print across two pages: the top band on the first, the bottom band on the last (printed by `run-printtexttest`) |
+| `r15-side-column-frame.html` | The other newsletter frame (`bookrack.html`'s): no spacer rows, a centred fixed-width row of thin colored side columns around a cream pixel-width table. The row is a tableau whose cells stretch into the room the screen keeps for a scrollbar it does not show, so gray shows above and below the cream too (printed by `run-printtexttest`) |
 
 The `cid:` fixtures are bare HTML bodies with no MIME envelope, as the
 originals were, so their images are unresolved by design: they test

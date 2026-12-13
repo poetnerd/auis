@@ -545,6 +545,32 @@ def r14():
     return gray_frame(40)
 
 
+@fixture("r15-side-column-frame.html")
+def r15():
+    # The other newsletter frame: no spacer rows at all. A gray page
+    # table holds a centred fixed-width row of thin side columns around
+    # a cream pixel-width content table. The row is a tableau (it has a
+    # pixel width); on the screen its cells stretch into the room kept
+    # for a scrollbar it does not need, so gray shows above and below
+    # the cream as well as at the sides.
+    rows = "".join('<tr><td style="padding:6px 12px">Item %d. %s</td></tr>\n'
+                   % (i + 1, SENTENCES[i % len(SENTENCES)]) for i in range(4))
+    side = '<td width="%d" bgcolor="%s" style="font-size:0;line-height:0"></td>\n'
+    return page(
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#CCCCCC">\n'
+        '<tr><td width="1" valign="top">\n'
+        '<table align="center" border="0" cellpadding="0" cellspacing="0"><tr>\n'
+        + side % (12, "#CCCCCC") + side % (2, "#666666") +
+        '<td width="1">\n'
+        '<table width="440" border="0" cellpadding="0" cellspacing="0" bgcolor="#FFF8E0">\n'
+        + rows +
+        '</table>\n'
+        '</td>\n'
+        + side % (2, "#666666") + side % (12, "#CCCCCC") +
+        '</tr></table>\n'
+        '</td></tr></table>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

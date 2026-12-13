@@ -296,6 +296,24 @@ static long PrintNaturalWidth(struct lsetscrollview *self, long width)
     return nat;
 }
 
+/* The height DesiredSize adds on the screen for the border and the
+   scrollbar, which a table that fits never shows: the scroll view then
+   gives its whole box to the table, whose cells stretch into it (a
+   middle-aligned cell is centered in it). Bookrack's gray frame above
+   and below its content is this. Paper adds the same, so the table is
+   as tall and painted the same; a row that widens with the window and
+   fits asks for none, as on the screen. */
+static long PrintReserve(struct lsetscrollview *self, long width)
+{
+    struct lset *ls = (struct lset *) lsetscrollview_GetDataObject(self);
+
+    if (ls == NULL || ls->minwidth <= 0)
+	return 0;
+    if (lsetscrollcontent_FillsWidth(ls) && width >= ls->minwidth)
+	return 0;
+    return LSETSCROLLVIEW_BORDER_PAD + LSETSCROLLVIEW_BAR_HEIGHT;
+}
+
 void *lsetscrollview__GetDevPrintInterface(struct lsetscrollview *self, char *type)
 {
     if (type != NULL && strcmp(type, "generic") == 0 && PrintInner(self) != NULL)
@@ -314,6 +332,7 @@ void lsetscrollview__DesiredPrintSize(struct lsetscrollview *self, long width, l
 	return;
     nat = PrintNaturalWidth(self, width);
     view_DesiredPrintSize(inner, nat, height, view_WidthSet, &w, &h);
+    h += PrintReserve(self, width);
     if (nat > width) {
 	double sh = (double) h * (double) width / (double) nat;
 

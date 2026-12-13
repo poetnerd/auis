@@ -101,6 +101,9 @@ for f in "$root"/revival/tests/html-synth/*.html; do
     htmlfiles="$htmlfiles $f"
     htmlstems="$htmlstems html-$(basename "$f" .html)"
 done
+# and the scrubbed newsletter whose gray frame r15 reproduces
+htmlfiles="$htmlfiles $root/revival/tests/bookrack.html"
+htmlstems="$htmlstems html-bookrack"
 "$root/src/atkams/messages/lib/htmlatktest.test" print "$out" $htmlfiles 2>>"$out/driver.stderr" | tee -a "$out/driver.log"
 "$root/src/atkams/messages/lib/htmlatktest.test" print "$out/repeat" $htmlfiles >/dev/null 2>&1
 echo "--- driver stderr:"; cat "$out/driver.stderr"
