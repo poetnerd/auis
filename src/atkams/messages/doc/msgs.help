@@ -380,9 +380,11 @@ documented in the  \italic{\helptopic{ams-subsorder}}  help file.
 headers, most of them routing noise.  By default Messages shows and prints
 only the key headers, and neither shows nor prints the rest (the "minor"
 headers, including the Printed-For, Printed-From and Printed-Date lines
-added when you print).  Four preferences change this.  The first two are
-also on the Messages options screen, as "Hide minor headers" and "Print
-minor headers"; the others go in your preferences file.
+added when you print).  Four preferences change this.  The last three are
+also on the Messages options screen, as "Hide minor headers", "Print minor
+headers" and "Print minor headers as a footnote"; KeyHeaders goes in your
+preferences file.  To see every header of one message without changing
+any of them, use \bold{This Message > Show All Headers}.
 
 
 \leftindent{\bold{messages.KeyHeaders}  Default:
@@ -392,8 +394,8 @@ key headers, separated by colons.  Example:
 
 
 \bold{ams.HideMinorHeaders}  Default: yes.  Leave the minor headers out of
-the message display; the \bold{Show All Headers} command still shows
-everything.  Set it to "no" for the classic display: the minor headers sit
+the message display; \bold{This Message > Show All Headers} still shows
+everything for the message on display.  Set it to "no" for the classic display: the minor headers sit
 above the key ones, and the message opens scrolled past them, so you can
 scroll back to see them.  Does not affect printing.  Example:
 \typewriter{ams.HideMinorHeaders: no}
@@ -405,10 +407,12 @@ footnote on the printed page (see UseFootnote).  Does not affect the screen.
 \typewriter{ams.PrintMinorHeaders: yes}
 
 
-\bold{UseFootnote}  Default: yes.  When the minor headers are printed, put
-them in a footnote; with "no" they print in small type above the body.  Only
-matters when PrintMinorHeaders is on.  Example:
-\typewriter{*.UseFootnote: no}}
+\bold{ams.UseFootnote}  Default: yes.  When the minor headers are printed,
+put them in a footnote; with "no" they print in small type above the body.
+Only matters when PrintMinorHeaders is on.  The older bare form
+\typewriter{*.UseFootnote} is still read when ams.UseFootnote is not set.
+Example:
+\typewriter{ams.UseFootnote: no}}
 
 
 The other type of preferences are referred to as "options."  Options are 
@@ -714,6 +718,13 @@ fixed width font.  This is useful when the sender assumed you would be
 seeing the message in fixed-width font and has set things up in columns. 
  If you then print the message, it will be printed as it appears in the 
 Messages window.
+
+
+\bold{Show All Headers:}  Redisplays the message on display with every
+header, the minor headers included, even when \bold{ams.HideMinorHeaders}
+leaves them out.  Printing or previewing that message prints all headers
+too.  It lasts for this display only: the next message you open shows the
+usual headers. \
 
 
 \bold{Print:}  Prints the currently selected message. \

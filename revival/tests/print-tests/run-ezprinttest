@@ -25,6 +25,9 @@
 #            apart from a preview, and a failing preview command, which must
 #            not print; each previews one PDF, deletes its queue files, and
 #            never reaches the print command or a stub
+#   msg-allheaders*, msg-keyheaders  Preview of a message showing all its
+#            headers: all print (footnote; small type with UseFootnote off);
+#            without the mode only the key headers print
 # The checks are the ezprint-* runs in printcheck/mail.py.  Nothing reaches
 # a printer: PDFPrintCommand and PDFPreviewCommand copy the PDF into the
 # run directory, the troff commands only log, and stub lpr and open come
@@ -138,4 +141,25 @@ for run in msg-preview-one msg-preview-marked msg-mixed msg-preview-fail; do
     esac
 done
 
-python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview
+# Preview of a message showing all its headers (X-Andrew-Text822Mode with
+# AMS_PRINT_ALLHEADERS): every header prints, as a footnote and, with
+# ams.UseFootnote off, in small type; the same message without it prints
+# the key headers only
+for run in msg-allheaders msg-allheaders-small msg-keyheaders; do
+    EZP_OUT=$out/$run
+    export EZP_OUT
+    mkdir -p "$EZP_OUT/q"
+    mode=preview-all
+    case $run in
+    msg-allheaders-small)
+        HOME=$out/hs
+        mkdir -p "$HOME"
+        { cat "$out/h/preferences"; echo 'ams.UseFootnote: no'; } > "$HOME/preferences" ;;
+    msg-keyheaders)
+        mode=preview ;;
+    esac
+    "$drv" "$EZP_OUT/q" "$out/m" $mode mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+    HOME=$out/h
+done
+
+python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview ezprint-allheaders

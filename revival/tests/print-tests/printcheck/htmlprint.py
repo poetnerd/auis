@@ -12,7 +12,8 @@ The tables with a pixel width (r11, s02, s10, s12) print with no inset
 skipped, their text present and all ink inside the column; r11's 900px
 table is scaled to the column and its 300px table is not.  r12's
 shrink-to-fit buttons and labels hug their labels at their alignment,
-and its stacked rows touch.
+and its stacked rows touch.  r13/r14's gray newsletter frame shows on all
+four sides of its white content, r14's sliced across two pages.
 html-repeat checks that a second run gives the same bytes."""
 import glob, os, re
 
@@ -328,6 +329,63 @@ def shrink_layout(stem, base, pages):
                   "%s: %r is inside its row" % (stem, text))
 
 
+# The gray newsletter frame (r13 one page, r14 sliced across pages): gray
+# ink on all four sides of the white content, the top band on the first
+# page and the bottom band on the last.
+FRAMES = ["html-r13-gray-frame", "html-r14-gray-frame-tall"]
+GRAY, WHITE = (204, 204, 204), (255, 255, 255)
+BAND = 18.0	# points; the fixture's bands are 24px
+
+
+def page_rasters(pdf, npages):
+    out = pdf[:-4] + "-frame-%d.ppm"
+    gs(["-sDEVICE=ppmraw", "-r%d" % DPI, "-sOutputFile=" + out, pdf])
+    res = []
+    for i in range(1, npages + 1):
+        data = open(out % i, "rb").read()
+        m = re.match(rb"P6\s+(?:#[^\n]*\n\s*)*(\d+)\s+(\d+)\s+255\s", data)
+        res.append((int(m.group(1)), int(m.group(2)), data[m.end():]))
+    return res
+
+
+def run_of(img, x, y, dx, dy, rgb):
+    """points of colour rgb from (x, y) on in direction (dx, dy)"""
+    w, h, px = img
+    n = 0
+    while 0 <= x < w and 0 <= y < h and pixel(img, x, y) == rgb:
+        n += 1
+        x += dx
+        y += dy
+    return n / PX
+
+
+def frame_layout(stem, base, pages):
+    none_skipped(stem, base)
+    text = squeeze("".join(l[3] for p in pages for l in lines_of(p)))
+    check(squeeze("Item 1.") in text and squeeze("Item %d." % (6 if stem == FRAMES[0] else 40)) in text,
+          "%s: the first and last items print" % stem)
+    check(len(pages) == (1 if stem == FRAMES[0] else 2), "%s: %d page(s)" % (stem, len(pages)))
+    imgs = page_rasters(base + ".pdf", len(pages))
+    for n, img in enumerate(imgs):
+        bb = bbox_of(img, GRAY)
+        check(bb is not None, "%s: page %d has the gray frame" % (stem, n + 1))
+        if bb is None:
+            continue
+        gx0, gy0, gx1, gy1 = bb
+        xm, ym = (gx0 + gx1) // 2, (gy0 + gy1) // 2
+        left, right = run_of(img, gx0, ym, 1, 0, GRAY), run_of(img, gx1, ym, -1, 0, GRAY)
+        check(left >= BAND and right >= BAND and pixel(img, gx0 + int(left * PX) + 2, ym) == WHITE,
+              "%s: page %d: gray at the left and right of the white content (%.1f, %.1f pt)" % (stem, n + 1, left, right))
+        if n == 0:
+            top = run_of(img, xm, gy0, 0, 1, GRAY)
+            check(top >= BAND and pixel(img, xm, gy0 + int(top * PX) + 2) == WHITE,
+                  "%s: page 1: a gray band above the white content (%.1f pt)" % (stem, top))
+        if n == len(imgs) - 1:
+            bot = run_of(img, xm, gy1, 0, -1, GRAY)
+            check(bot >= BAND and pixel(img, xm, gy1 - int(bot * PX) - 2) == WHITE,
+                  "%s: page %d: a gray band below the white content (%.1f pt)" % (stem, n + 1, bot))
+
+
 def html_repeat(outdir):
     for stem in HTML_STEMS:
         for ext in ("pdf", "ps"):
@@ -336,7 +394,8 @@ def html_repeat(outdir):
             check(a == b, "html-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
 
 
-register([s for s in HTML_STEMS if s not in (ROUND, WIDE, SHRINK) and s not in SCROLLED], sweep=True)
+register([s for s in HTML_STEMS if s not in (ROUND, WIDE, SHRINK) and s not in SCROLLED and s not in FRAMES], sweep=True)
+register(FRAMES, layout=frame_layout, noracle=True)
 register([ROUND], layout=round_layout, noracle=True)
 register([WIDE], layout=wide_layout, noracle=True)
 register([SHRINK], layout=shrink_layout, noracle=True)

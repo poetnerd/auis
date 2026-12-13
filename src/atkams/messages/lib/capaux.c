@@ -188,6 +188,9 @@ static void PrintOrPreviewVisible(struct captions *self, boolean preview)
     if (self->CurrentFormatting & MODE822_FIXEDWIDTH) {
 	flags |= AMS_PRINT_FIXED;
     }
+    if (self->CurrentFormatting & MODE822_ALLHEADERS) {
+	flags |= AMS_PRINT_ALLHEADERS;
+    }
     message_DisplayString(NULL, 10, preview ? "Previewing message; please wait..." : "Printing message; please wait...");
     im_ForceUpdate();
     if (ams_CUI_PrintBodyFromCUIDWithFlags(ams_GetAMS(), self->VisibleCUID, flags, NULL) == 0) {

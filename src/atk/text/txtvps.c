@@ -2629,7 +2629,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     long sliceremain = 0, sliceshown = 0;	/* a tall inset still being shown, a column at a time */
     int sliceend = 0;
     struct textps_word slicewd;
-    boolean isslice;
+    boolean isslice, slicestart;
 
     ly = Layout_New();
     History_NextColumn(history);	/* the first column */
@@ -2699,6 +2699,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	newwordat = wordat;
 	newlastline = lastlineinpara;
 	clipline = (-1);
+	slicestart = FALSE;
 	isslice = (sliceremain > 0);
 	if (isslice) {
 	    ln = SliceLine(&slicewd, sliceshown, sliceremain, colheight, sliceend, &breakable);
@@ -2782,8 +2783,37 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		usethisline = TRUE;
 	    }
 	    else if (overend) {
-		breakable = 3;
-		usethisline = FALSE;
+		/* An inset taller than a whole column would only be sliced at
+		   the top of the next one, leaving the rest of this column
+		   empty: start it here instead, showing what fits above the
+		   notes (at least an inch of it), and go on a column at a
+		   time. A line that would fit in a fresh column moves there. */
+		long avail = colheight - colypos - (footsthispage ? footheight : 0);
+		int wx = ln->numwords;
+
+		if (!isslice && ln->lineheight > colheight && avail >= 72 * RESOLUTION)
+		    for (wx = 0; wx < ln->numwords; wx++)
+			if (ln->words[wx].start == wordflag_View && ln->words[wx].vheight > 0
+			    && ln->words[wx].vheight - (avail - ln->baseline + ln->words[wx].voff) > 0
+			    && avail - ln->baseline + ln->words[wx].voff >= 72 * RESOLUTION)
+			    break;
+		if (wx < ln->numwords) {
+		    long shown = avail - ln->baseline + ln->words[wx].voff;
+
+		    ln->words[wx].visheight = shown;
+		    slicewd = ln->words[wx];
+		    sliceshown = shown;
+		    sliceremain = ln->words[wx].vheight - shown;
+		    sliceend = (breakable == 5) ? 5 : 0;
+		    breakable = 3;
+		    clipline = avail;
+		    slicestart = TRUE;
+		    usethisline = TRUE;
+		}
+		else {
+		    breakable = 3;
+		    usethisline = FALSE;
+		}
 	    }
 	    else {
 		getnextpart = numnewpart - partnum;
@@ -2791,8 +2821,9 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    }
 	}
 
-	/* the notes would collide with this line */
-	if (footsthispage && usethisline && footlines
+	/* the notes would collide with this line (a slice started mid-column
+	   already stops above them) */
+	if (footsthispage && usethisline && footlines && !slicestart
 	    && colypos + ln->lineheight >= colheight - footheight) {
 	    if ((partnum == 0 && colypos == 0)
 		|| (footlimnum < 0

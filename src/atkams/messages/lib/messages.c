@@ -95,6 +95,7 @@ extern		void BSM_DeletePlease(struct messages *self);
 extern		void BSM_DifferentContentType(struct messages *self, char *ctype);
 extern		void BSM_ShowRaw(struct messages *self, char *ctype);
 extern		void BSM_ShowHtmlPlainText(struct messages *self);
+extern		void BSM_ShowAllHeaders(struct messages *self);
 extern		void BSM_LoadRemoteImages(struct messages *self);
 extern		void BSM_AllowImagesFromSender(struct messages *self);
 extern		void BSM_DummyQuit(struct messages *self);
@@ -354,6 +355,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-modifiable-body", NULL, NULL, NULL, NULL, 0, BSM_ModifiableBody, "Make the body of the message not be read-only"},
     {"messages-different-content-type", NULL, NULL, NULL, NULL, 0, BSM_DifferentContentType, "Display the body of a message using a different content-type header"},
     {"messages-show-as-plain-text", NULL, NULL, "This Message~30,Show Raw Body~33", NULL, MENUMASK_MSGSHOWING, BSM_ShowRaw, "Display the body of a message as if it were plain text"},
+    {"messages-show-all-headers", NULL, NULL, "This Message~30,Show All Headers~37", NULL, MENUMASK_MSGSHOWING, BSM_ShowAllHeaders, "Redisplay the message on display with all its headers, minor ones included"},
     {"messages-show-html-plain-text", NULL, NULL, "This Message~30,Show as Plain Text~34", NULL, MENUMASK_MSGSHOWING, BSM_ShowHtmlPlainText, "Redisplay an HTML message's text with tags stripped, bypassing the styled HTML renderer"},
     {"messages-load-remote-images", NULL, NULL, "This Message~30,Load Remote Images~35", NULL, MENUMASK_MSGSHOWING, BSM_LoadRemoteImages, "Redisplay an HTML message, fetching and showing any remote images it references, just for this one viewing"},
     {"messages-allow-images-from-sender", NULL, NULL, "This Message~30,Add Sender To Image Allow-list~36", NULL, MENUMASK_MSGSHOWING, BSM_AllowImagesFromSender, "Trust this message's sender: load their images automatically from now on, without asking again"},
@@ -1225,6 +1227,22 @@ void BSM_ModifiableBody(struct messages *self)
     struct text *text = (struct text *) t822view_GetDataObject(GetBodies(self));
     text_SetReadOnly(text, FALSE);
     text_NotifyObservers(text, 0);	/* Update menus and post key state */
+}
+
+/* Redisplays the message on display with every header, minor ones
+   included, and scrolls to the top so they show. Like BSM_ShowRaw it
+   sets its bit rather than toggling it; the next message displayed
+   starts again from MODE822_NORMAL (captions__DisplayNewBody), so this
+   lasts for this one display only. */
+void BSM_ShowAllHeaders(struct messages *self)
+{
+    struct captions *c = GetCaptions(self);
+    struct t822view *tv = GetBodies(self);
+
+    captions_Redisplay(c, c->CurrentFormatting | MODE822_ALLHEADERS, NULL);
+    t822view_SetTopPosition(tv, 0);
+    t822view_SetDotPosition(tv, 0);
+    t822view_SetDotLength(tv, 0);
 }
 
 void BSM_SelectBody(struct messages *self)

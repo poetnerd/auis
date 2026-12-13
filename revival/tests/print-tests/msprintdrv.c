@@ -9,6 +9,8 @@
      msprintdrv queuedir msgdir preview id...  preview each id on its own
      msprintdrv queuedir msgdir marked id...   preview as Preview All does:
                                                hold all but the last
+     msprintdrv queuedir msgdir preview-all id...  preview each id with
+                                               every header (Show All Headers)
      msprintdrv queuedir run                   PrintPendingRequests(TRUE)
    Prints one line per call: "<id> rc=<rc> ezprint-runs=<n>". */
 
@@ -24,8 +26,8 @@
 
 /* AMS_PRINT_PREVIEW and AMS_PRINT_HOLD come from ams.h, passed with -D by
    run-ezprinttest (ams.h itself clashes with the stubs below). */
-#if !defined(AMS_PRINT_PREVIEW) || !defined(AMS_PRINT_HOLD)
-#error compile with -DAMS_PRINT_PREVIEW=n -DAMS_PRINT_HOLD=n from ams.h
+#if !defined(AMS_PRINT_PREVIEW) || !defined(AMS_PRINT_HOLD) || !defined(AMS_PRINT_ALLHEADERS)
+#error compile with -DAMS_PRINT_PREVIEW=n -DAMS_PRINT_HOLD=n -DAMS_PRINT_ALLHEADERS=n from ams.h
 #endif
 
 extern int MS_PrintMessage(char *DirName, char *id, int flags, char *printer);
@@ -97,7 +99,7 @@ int main(int argc, char **argv)
     int i, rc, flags;
 
     if (argc < 3) {
-	fprintf(stderr, "usage: msprintdrv queuedir msgdir print|preview|marked id... | queuedir run\n");
+	fprintf(stderr, "usage: msprintdrv queuedir msgdir print|preview|marked|preview-all id... | queuedir run\n");
 	return 2;
     }
     snprintf(home, sizeof(home), "%s", argv[1]);
@@ -117,6 +119,8 @@ int main(int argc, char **argv)
 	    flags = AMS_PRINT_PREVIEW;
 	else if (strcmp(argv[3], "marked") == 0)
 	    flags = AMS_PRINT_PREVIEW | (i + 1 < argc ? AMS_PRINT_HOLD : 0);
+	else if (strcmp(argv[3], "preview-all") == 0)
+	    flags = AMS_PRINT_PREVIEW | AMS_PRINT_ALLHEADERS;
 	else {
 	    fprintf(stderr, "msprintdrv: unknown mode %s\n", argv[3]);
 	    return 2;

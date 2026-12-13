@@ -511,6 +511,40 @@ def r12():
         + '<p>After the rows.</p>\n')
 
 
+def gray_frame(items):
+    # The newsletter frame: an outer table whose one cell is gray, with
+    # padding at the sides, an empty spacer row above and below (gray
+    # through the cell's own colour), and a white inner table holding
+    # the content. The gray shows on all four sides of the white.
+    rows = "".join('<tr><td style="padding:6px 12px">Item %d. %s</td></tr>\n'
+                   % (i + 1, SENTENCES[i % len(SENTENCES)]) for i in range(items))
+    return page(
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#CCCCCC">\n'
+        '<tr><td style="padding:0 24px">\n'
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0">\n'
+        '<tr><td height="24" style="font-size:0;line-height:0">&nbsp;</td></tr>\n'
+        '<tr><td bgcolor="#FFFFFF">\n'
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0">\n'
+        + rows +
+        '</table>\n'
+        '</td></tr>\n'
+        '<tr><td height="24" style="font-size:0;line-height:0">&nbsp;</td></tr>\n'
+        '</table>\n'
+        '</td></tr></table>\n')
+
+
+@fixture("r13-gray-frame.html")
+def r13():
+    # Short enough for one page.
+    return gray_frame(6)
+
+
+@fixture("r14-gray-frame-tall.html")
+def r14():
+    # The same frame, tall enough to be sliced across pages.
+    return gray_frame(40)
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

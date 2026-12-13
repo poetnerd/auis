@@ -1,4 +1,6 @@
-"""The generic inset layout: raster, image, fig, calculator, zip, table, wide, text, move, tall, mixed."""
+"""The generic inset layout: raster, image, fig, calculator, zip, table, wide, text, move, tall, mixed.
+inset-move's image, shorter than a page, moves to the next page; inset-tall's, taller than a page,
+starts under the text on page 1 and is sliced onto page 2."""
 import os, re
 from .core import (baseline_of, check, images, lines_of, near, page_streams, pdf_images, register, spans, squeeze,
     streams)
@@ -141,19 +143,24 @@ def inset_layout(stem, base, pages):
         t2 = " ".join(l[3] for l in lines_of(pages[1]))
         check("paragraph 18" in t1 and "post" in t2, "inset-move: the text before stays on page 1, the text after follows the image")
     elif stem == "inset-tall":
+        # taller than a page: it starts on page 1 under the text and is sliced on
         counts = [len(x) for x in imgs]
-        check(len(pages) == 3 and counts == [0, 1, 1], "inset-tall: page 1 has the text, the image runs over pages 2 and 3 (%s)" % counts)
-        v2, v3 = imgs[1][0], imgs[2][0]
+        check(len(pages) == 2 and counts == [1, 1], "inset-tall: the image starts on page 1 under the text and runs onto page 2 (%s)" % counts)
+        if counts != [1, 1]:
+            return
+        v1, v2 = imgs[0][0], imgs[1][0]
+        h1 = v1["vis"][3] - v1["vis"][1]
         h2 = v2["vis"][3] - v2["vis"][1]
-        h3 = v3["vis"][3] - v3["vis"][1]
-        check(abs(h2 + h3 - 1033) < 2, "inset-tall: the slices add up to the whole image (%.0f + %.0f)" % (h2, h3))
+        check(abs(h1 + h2 - 1033) < 2, "inset-tall: the slices add up to the whole image (%.0f + %.0f)" % (h1, h2))
         px = pdf_images(base + ".pdf")
         rows = sum(p[1] for p in px)
         check(len(px) == 2 and 449 <= rows <= 452, "inset-tall: the two slices carry all 449 raster rows (%s)" % px)
-        check(abs(v3["vis"][3] - 720) < 1, "inset-tall: the second slice starts at the top of page 3")
-        check(abs(v2["vis"][1] - 72) < 1 and abs(v2["vis"][3] - 708) < 1.5, "inset-tall: the first slice fills the column down to the bottom margin")
-        t3 = " ".join(l[3] for l in lines_of(pages[2]))
-        check("after the tall" in t3.replace("rear", "text") or "tall" in t3, "inset-tall: the text after it follows on page 3")
+        text1 = [l for l in lines_of(pages[0]) if "before the tall" in l[3]]
+        check(text1 and abs(v1["vis"][1] - 72) < 1 and 680 < v1["vis"][3] < 700,
+              "inset-tall: the first slice starts just under the text and fills the column down to the bottom margin (%.1f)" % v1["vis"][3])
+        check(abs(v2["vis"][3] - 720) < 1, "inset-tall: the second slice starts at the top of page 2")
+        t2 = " ".join(l[3] for l in lines_of(pages[1]))
+        check("after the tall" in t2, "inset-tall: the text after it follows on page 2")
     elif stem == "inset-mixed":
         check(len(flat) == 2, "inset-mixed: two rasters drawn (body and note) (%d)" % len(flat))
         txt = squeeze(" ".join(l[3] for p in pages for l in lines_of(p)))

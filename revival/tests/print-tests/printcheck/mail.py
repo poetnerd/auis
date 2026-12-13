@@ -1,4 +1,7 @@
 """Printed mail messages: the text822 wrapper MS_PrintMessage writes, printed as ezprint prints it.
+mail-tallhtml's HTML body, one inset taller than a page, starts on page 1 under the headers.
+mail-minors and mail-smalltype print the messages again with the minor headers on, as a footnote
+and (UseFootnote off) in small type above the key headers.
 The ezprint-* runs check run-ezprinttest's output: Print All as one job, and sendmessage Preview."""
 import html, os, re
 from .core import check, gs, lines_of, register, register_run, spans, squeeze
@@ -80,6 +83,94 @@ def mail_minors(outdir):
         check(os.path.exists(pdf), "mail-minors: %s.pdf was written" % stem)
         if os.path.exists(pdf):
             mail_layout(stem, None, spans(pdf), minors=True)
+    pdf = os.path.join(d, TALL + ".pdf")
+    check(os.path.exists(pdf), "mail-minors: %s.pdf was written" % TALL)
+    if os.path.exists(pdf):
+        tall_layout(TALL + " (minors)", None, spans(pdf), minors=True)
+
+
+def mail_smalltype(outdir):
+    """PrintMinorHeaders on and UseFootnote off: the minor headers print in small type above the key ones"""
+    d = os.path.join(outdir, "smalltype")
+    for stem in STEMS + [TALL]:
+        pdf = os.path.join(d, stem + ".pdf")
+        check(os.path.exists(pdf), "mail-smalltype: %s.pdf was written" % stem)
+        if not os.path.exists(pdf):
+            continue
+        lines = smalltype_layout("mail-smalltype: " + stem, stem, spans(pdf))
+        if stem == TALL:
+            tall_starts(stem + " (smalltype)", lines)
+
+
+def smalltype_layout(name, stem, pages):
+    """minor headers once each, in small type above the key headers, no footnote"""
+    lines = mail_lines(pages)
+    keys = [starting(lines, k) for k in KEY[stem]]
+    check(all(len(k) == 1 for k in keys), "%s: each key header prints once" % name)
+    first_key = min(k[0] for k in keys) if all(keys) else 0
+    for minor in MINOR[stem]:
+        at = starting(lines, minor)
+        check(len(at) == 1 and at[0] < first_key and lines[at[0]][2] < 10,
+              "%s: the minor header %s prints once, in small type, above the key headers" % (name, minor))
+    check(all(lines[k[0]][2] >= 11 for k in keys if k), "%s: the key headers print at full size" % name)
+    check(not [l for l in lines if l[3] == "1" and l[2] < 10], "%s: no footnote mark and no footnote" % name)
+    return lines
+
+
+def ezprint_allheaders(outdir):
+    """Preview of mail-headers through MS_PrintMessage with and without AMS_PRINT_ALLHEADERS"""
+    for run, form in (("msg-allheaders", "footnote"), ("msg-allheaders-small", "small"), ("msg-keyheaders", "keys")):
+        d = os.path.join(outdir, run)
+        check(log_lines(d, "drv.log") == ["mail-headers rc=0 ezprint-runs=1"],
+              "%s: ezprint ran once (%s)" % (run, log_lines(d, "drv.log")))
+        pdf = one_file(d, "preview-")
+        if not pdf:
+            continue
+        pages = spans(pdf)
+        text = "".join(l[3] for l in mail_lines(pages))
+        if form == "footnote":
+            mail_layout("mail-headers", None, pages, minors=True)
+            check("X-Andrew-Text822Mode" not in text, "%s: the mode line itself does not print" % run)
+        elif form == "small":
+            smalltype_layout(run, "mail-headers", pages)
+            check("X-Andrew-Text822Mode" not in text, "%s: the mode line itself does not print" % run)
+        else:
+            mail_layout("mail-headers", None, pages)
+
+
+# A text/html body that renders as one inset taller than a page (an outer
+# table row with a gray side cell holding a long inner table): it starts on
+# page 1 under the headers and continues onto page 2.
+TALL = "mail-tallhtml"
+KEY[TALL] = ["Date", "From", "To", "Subject"]
+MINOR[TALL] = ["Printed-For", "Printed-From", "Printed-Date", "Received", "Message-ID", "MIME-Version",
+               "Content-Type", "Content-Transfer-Encoding"]
+
+
+def tall_starts(name, lines):
+    subj = starting(lines, "Subject")
+    first = [i for i, l in enumerate(lines) if l[3].startswith(squeeze("Item 1."))]
+    last = [i for i, l in enumerate(lines) if l[3].startswith(squeeze("Item 30."))]
+    check(subj and first and lines[first[0]][0] == 0 and first[0] > subj[0],
+          "%s: the body's first line prints on page 1, below the headers (%s)"
+          % (name, "page %d" % (lines[first[0]][0] + 1) if first else "missing"))
+    check(last and lines[last[-1]][0] >= 1, "%s: the body goes on to page 2 and its last line prints" % name)
+
+
+def tall_layout(stem, base, pages, minors=False):
+    lines = mail_lines(pages)
+    for name in KEY[TALL]:
+        check(len(starting(lines, name)) == 1, "%s: the %s header prints once" % (stem, name))
+    tall_starts(stem, lines)
+    if not minors:
+        check("Printed-" not in "".join(l[3] for l in lines), "%s: no minor header prints" % stem)
+        return
+    marks = [i for i, l in enumerate(lines) if l[3] == "1" and l[2] < 10]
+    rcv = starting(lines, "Received")
+    first = [i for i, l in enumerate(lines) if l[3].startswith(squeeze("Item 1."))]
+    check(len(marks) == 2 and rcv and first and lines[marks[1]][0] == 0 and lines[rcv[0]][0] == 0
+          and first[0] < marks[1],
+          "%s: the footnote with the minor headers is at the foot of page 1, below the start of the body" % stem)
 
 
 def mail_repeat(outdir):
@@ -287,9 +378,13 @@ def ezprint_msgpreview(outdir):
 
 # lenient: the footnote mark and the footnote itself sit among the document text
 register(STEMS, layout=mail_layout, lenient=True)
+# the body is drawn by the HTML inset, so it is not in the .expected text
+register([TALL], layout=tall_layout, noracle=True)
 register_run("mail-repeat", mail_repeat)
 register_run("mail-minors", mail_minors)
+register_run("mail-smalltype", mail_smalltype)
 register_run("ezprint-job", ezprint_job)
 register_run("ezprint-errors", ezprint_errors)
 register_run("ezprint-preview", ezprint_preview)
 register_run("ezprint-msgpreview", ezprint_msgpreview)
+register_run("ezprint-allheaders", ezprint_allheaders)

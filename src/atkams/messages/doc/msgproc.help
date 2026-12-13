@@ -169,6 +169,8 @@ messages-append-to-file             Append to file
 
 messages-select-body                Select the body of the message
 
+messages-show-all-headers           Redisplay the message with all its headers
+
 messages-mark-current               Mark current message
 
 messages-find-range                 Mark all messages in a given date range.

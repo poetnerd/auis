@@ -236,7 +236,6 @@ boolean text822__InitializeObject(struct classheader *c, struct text822 *self)
 
 boolean text822__InitializeClass(struct classheader *c)
 {
-    UsingFootNote = environ_GetProfileSwitch("usefootnote", TRUE);
     /* Minor headers (all but messages.keyheaders): left out of printed
        and previewed messages, and of the message display, unless asked
        for. The ams.* keys are the ones messages' settings screen writes
@@ -246,6 +245,8 @@ boolean text822__InitializeClass(struct classheader *c)
        out of view. */
     PrintMinorHeaders = environ_GetProfileSwitch("ams.printminorheaders",
 			    environ_GetProfileSwitch("printminorheaders", FALSE));
+    UsingFootNote = environ_GetProfileSwitch("ams.usefootnote",
+			    environ_GetProfileSwitch("usefootnote", TRUE));
     ShowMinorHeaders = !environ_GetProfileSwitch("ams.hideminorheaders",
 			    environ_GetProfileSwitch("hideminorheaders", TRUE));
     myfontname = amsutil_GetDefaultFontName();
@@ -391,6 +392,36 @@ static char * translate(char *t)
     return(t);
 }
 
+/* Whether the header block starting at fp's position has an
+   X-Andrew-Text822Mode line with AMS_PRINT_ALLHEADERS (MS_PrintMessage
+   writes it when the message was showing all its headers). Leaves fp
+   where it was. */
+static boolean PeekAllHeaders(FILE *fp)
+{
+    char buf[1024];
+    long pos = ftell(fp);
+    boolean atstart = TRUE, found = FALSE;
+
+    if (pos < 0)
+	return FALSE;
+    while (fgets(buf, sizeof(buf), fp) != NULL) {
+	int n = strlen(buf);
+
+	if (atstart) {
+	    if (buf[0] == '\n' || (buf[0] == '\r' && buf[1] == '\n'))
+		break;
+	    if (strncasecmp(buf, "x-andrew-text822mode:", 21) == 0
+		&& (atoi(buf + 21) & AMS_PRINT_ALLHEADERS)) {
+		found = TRUE;
+		break;
+	    }
+	}
+	atstart = (n > 0 && buf[n - 1] == '\n');
+    }
+    fseek(fp, pos, 0);
+    return found;
+}
+
 static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentTypeOverride, int *len, boolean IsReallyTextObject, int *BodyStart, int *IgnorePosition, struct text *AuxHeadText, int InsideRecursion, int AlternativeNumber, int JunkAtEnd, int DisplayAllHeaders)
 {
     struct environment *et;
@@ -405,7 +436,7 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
 	"x-andrew-scribeformat", "x-andrew-message-size",
 	"x-andrew-text822mode", NULL
     };
-    boolean showheads, usefn, printminors;
+    boolean showheads, usefn, printminors, hidethis = FALSE;
     boolean showallbutkeys = amsutil_GetOptBit(EXP_SHOWALLBUTKEYS);
     struct fnote *fn;
 
@@ -430,7 +461,7 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
     if (IsReallyTextObject || InsideRecursion) {
 	/* On screen the minor headers are shown only when asked for. */
 	usefn = FALSE;
-	printminors = ShowMinorHeaders;
+	printminors = ShowMinorHeaders || (Mode & MODE822_ALLHEADERS);
     } else {
 	printminors = PrintMinorHeaders;
 	usefn = PrintMinorHeaders ? UsingFootNote : FALSE;
@@ -438,6 +469,13 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
     if (AuxHeadText) 
 	usefn = FALSE;
 restart:
+    if (!IsReallyTextObject && !InsideRecursion && !AuxHeadText) {
+	/* A printed message whose X-Andrew-Text822Mode asks for all
+	   headers prints the minor ones too, the Printed-* lines that
+	   come before that header included, so look ahead for it. */
+	printminors = PrintMinorHeaders || PeekAllHeaders(fp);
+	usefn = printminors ? UsingFootNote : FALSE;
+    }
     didbig = 0;
     didsmall = 0;
     *IgnorePosition = text822_GetLength(d);
@@ -494,6 +532,9 @@ restart:
 	    } else {
 		ColonOffset = 0;
 	    }
+	    /* MS_PrintMessage's own mode line is not part of the message */
+	    hidethis = !IsReallyTextObject && !InsideRecursion
+		&& !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf));
 	    if (!amsutil_lc2strncmp("content-type", LineBuf, sizeof(LineBuf))) {
 		if (!ColonLocation)
 		    strcpy(ContentType, "");
@@ -522,12 +563,13 @@ restart:
 	    } else if (!amsutil_lc2strncmp("x-andrew-scribeformat", LineBuf, sizeof(LineBuf))) {
 
 		strncpy(ScribeFormatVersion, ColonLocation ? ColonLocation+1 : "", sizeof(ScribeFormatVersion));
-	    } else if ((Mode == MODE822_NORMAL) && !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf))) {
+	    } else if (((Mode & ~MODE822_ALLHEADERS) == MODE822_NORMAL) && !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf))) {
 		int newmode;
 		newmode = ColonLocation ? (atoi(ColonLocation+1)) : MODE822_NORMAL;
-		Mode = 0;
+		Mode &= MODE822_ALLHEADERS;
 		if (newmode & AMS_PRINT_FIXED) Mode |= MODE822_FIXEDWIDTH;
 		if (newmode & AMS_PRINT_ROT13) Mode |= MODE822_ROT13;
+		if (newmode & AMS_PRINT_ALLHEADERS) Mode |= MODE822_ALLHEADERS;
 	    }
 	    if (showheads && MyHeadsArray) {
 		int i;
@@ -554,7 +596,7 @@ restart:
 		text_AlwaysInsertCharacters(AuxHeadText, hlen, LineBuf, linelen);
 		hlen += linelen;
 	    }
-	} else if (!InsideRecursion || DisplayAllHeaders) {
+	} else if ((!InsideRecursion || DisplayAllHeaders) && !hidethis) {
 	    /* Normal case -- put important ones in front, others in back */
 	    /* Shown with RFC 2047 encoded-words decoded.  Only the
 	       display copy: AuxHeadText above is sendmessage's editable
