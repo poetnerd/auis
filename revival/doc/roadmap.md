@@ -287,7 +287,26 @@ being front-loaded here.
   6). Small leftover: text in a panel scroll view prints flush against
   the bar, where the screen leaves a margin. See
   `claude-history/print-piano-panel-REPORT.md`.
-- **Next step:** phase 5 (mail).
+- **Done 2026-12-12 (e0f242a688): horizontal polish.** An unprintable
+  inset's placeholder is an inline box at the screen's size; text in a
+  panel scroll view keeps the screen's 20 pt margin; contents leader
+  dots sit on a common grid. Left: the screen's 5 pt top border in a
+  scroll view, and the 2 pt border of texts with no scroll view. See
+  `claude-history/print-polish-horizontal-REPORT.md`.
+- **Phase 5 decisions (2026-12-12):** design doc, section 8, "Phase 5".
+- **Done 2026-12-12 (bc0f11e82f): phase 5 session A.** `ezprint` prints
+  and previews as PDF, following `PrintMethod`; `-t` stays troff.
+  text822 names its temp files itself instead of starting the message
+  server. Mail fixtures `mail-plain`, `mail-mime`, `mail-headers`
+  (synthetic). Headers already print as decided: key headers in the
+  body, minor ones in a footnote (at body size). The HTML part of a
+  mixed message prints only as an attachment line. Found: `gethome()`
+  cut a HOME of 100+ characters, losing all preferences (a test job
+  reached `lpr`); fixed on trunk. See
+  `claude-history/print-phase5-ezprint-REPORT.md`.
+- **Next step:** phase 5, the survey's sessions 3-7 (header trimming,
+  messages Print/Print All as one job, sendmessage Preview, lset
+  rounded corners and borders, shrinkwidth and toporigin).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
@@ -295,7 +314,6 @@ being front-loaded here.
   in `piano_isolated` (15) and `xmas` (1). A full inventory of view
   classes without print support is in
   `claude-history/print-inventory-REPORT.md`.
-- **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
   and clear old ones at the next preview.
