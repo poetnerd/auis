@@ -384,19 +384,27 @@ for all known LP64 bug patterns.
 
 ## Print tests
 
-`ez` prints to PDF (File > Print, File > Preview) and PostScript. The
-print test suite prints the test documents headlessly and compares
-each PDF with a golden copy:
+`ez` prints to PDF (File > Print, File > Preview) and PostScript, and
+`messages` prints and previews mail the same way. The print test suite
+prints the test documents and HTML mail fixtures headlessly and
+compares each PDF with a golden copy; a second suite runs `ezprint`
+the way `messages` and `sendmessage` do, with the print and preview
+commands replaced by copies, so nothing reaches a printer. The two test
+drivers are not part of `make World`:
 
 ```bash
 cd <checkout>
 (cd src/atk/printdev && make printtexttest.test)
+(cd src/atkams/messages/lib && make htmlatktest.test)
 revival/tests/print-tests/run-printtexttest --compare /tmp/printout
+revival/tests/print-tests/run-ezprinttest /tmp/ezprintout
 ```
 
-It ends with `ALL PASSED` and `every PDF matches its golden copy`. It
-needs Ghostscript (see Prerequisites) and the `null` example inset,
-which the build makes (`MK_CREATEINSET`, on in the darwin config).
+Each ends with `ALL PASSED`; the first also with `every PDF matches its
+golden copy`. Give `run-ezprinttest` a short output directory: its
+scratch HOME must stay under 100 characters. They need Ghostscript (see
+Prerequisites) and the `null` example inset, which the build makes
+(`MK_CREATEINSET`, on in the darwin config).
 
 Never test printing by hand with your normal HOME: File > Print sends
 the job to your real printer. Use File > Preview, or a scratch HOME.

@@ -69,12 +69,12 @@ being front-loaded here.
 - **Description:** Replace troff-based printing with direct PDF output
   (PostScript as a second backend), reusing Andrew 8.0's text layout
   engine. Branch `postscript`, checkout `~/src/AUIS/postscript/`.
-- **Status (2026-12-11):** printing in `ez` (phases 0-4) is merged into
-  trunk (`c69a306418`). The branch stays open for phase 5 (mail; survey
-  in `claude-history/print-phase5-mail-SURVEY.md`, decisions pending)
-  and for the screen-side inline inset placement (design to come, with
-  a preference keeping today's placement; screen and print to share
-  one rule).
+- **Status (2026-12-13):** printing in `ez` (phases 0-4, `c69a306418`)
+  and mail printing (phase 5, `2e2e65dc14`) are merged into trunk.
+  Phase 6 (retiring troff) is out of scope. The branch stays open for
+  the screen-side inline inset placement (design to come, with a
+  preference keeping today's placement; screen and print to share one
+  rule).
 - **Print tests:** see `quickstart.md`, "Print tests". The suite uses
   the `null` example inset, built since 2026-12-11 (`MK_CREATEINSET`).
 - **Design doc:** `pdf-printing-design.md`; baselines in
@@ -1605,6 +1605,14 @@ Smaller items that don't fit the tables above.
 
 ## Major milestones
 
+- **2026-12-13** — Mail prints again, as PDF. `messages` Print and
+  Print All make one job in order; new Preview and Preview All open it
+  on screen instead; sendmessage previews a draft "as it will look".
+  HTML mail prints with its colors, rounded boxes, borders and wide
+  tables scaled to fit. Mail now shows and prints only the key headers
+  by default, with Show All Headers and options to bring the rest back.
+  Merged from the `postscript` branch (`2e2e65dc14`); troff printing is
+  kept as it is (retiring it is out of scope).
 - **2026-12-11** — Printing in `ez` works again, now straight to PDF
   and PostScript with no troff. Every built document inset prints as
   the screen draws it: text with notes, contents and index, equations,
