@@ -370,9 +370,16 @@ Decided 2026-12-12 (wdc; survey in
 `claude-history/print-phase5-mail-SURVEY.md`):
 1. messages Print goes where ez's File > Print goes (the `PrintMethod`
    preference: PDF to the print command, troff fallback).
-2. Key headers in the body, minor headers in a footnote, the
-   `printminorheaders` preference still able to drop them; the
-   Printed-For/From/Date lines stay.
+2. Key headers in the body. *Changed 2026-12-13 (wdc):* mail carries
+   dozens of headers, so by default only the key headers
+   (`messages.keyheaders`) show and print. `printminorheaders` now
+   defaults to no (no minor headers, no footnote), a new
+   `hideminorheaders` (default yes) does the same for the screen (off
+   gives the classic scrolled-out-of-view headers), both on the
+   messages options screen as `ams.*` keys, and
+   `ams.PrintMinorHeaders: yes` brings back the footnote form. The
+   Printed-For/From/Date lines are minor headers and go with them.
+   Documented in messages' help (msgs.help).
 3. Printing marked messages is one job, each message from a new page.
 4. sendmessage Preview opens a PDF of the formatted message; the
    unformatted choice stays. `ezprint -z` deletes only the source file,

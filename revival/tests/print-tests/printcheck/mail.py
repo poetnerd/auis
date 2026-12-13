@@ -15,7 +15,7 @@ BODY = {"mail-plain": ["Are we still on for lunch on Thursday?", "I will bring t
         "mail-mime": ["Here are the notes from today's meeting.", "[attachment: unnamed (text/html, 235 bytes)]"],
         "mail-headers": ["Count me in for Thursday as well.", "Casey"]}
 
-# minor headers: in the footnote today, after the body
+# minor headers: off by default; with PrintMinorHeaders they are in the footnote, after the body
 MINOR = {"mail-plain": ["Printed-For", "Printed-From", "Printed-Date", "Received", "Message-ID", "MIME-Version",
                         "Content-Type"],
          "mail-mime": ["Printed-For", "Printed-From", "Printed-Date", "Received", "Message-ID", "MIME-Version",
@@ -42,7 +42,8 @@ def starting(lines, name):
     return [i for i, l in enumerate(lines) if l[3].startswith(name + ":")]
 
 
-def mail_layout(stem, base, pages):
+def mail_layout(stem, base, pages, minors=False):
+    """minors False: the defaults (key headers only); True: PrintMinorHeaders is on"""
     lines = mail_lines(pages)
     text = "".join(l[3] for l in lines)
     for name in KEY[stem]:
@@ -55,6 +56,13 @@ def mail_layout(stem, base, pages):
     body = [i for i, l in enumerate(lines) if any(l[3].startswith(squeeze(p)) for p in BODY[stem])]
     last_body = max(body) if body else len(lines)
     first_key = keys[0][0] if keys[0] else 0
+    if not minors:
+        for name in MINOR[stem]:
+            check(not starting(lines, name), "%s: the minor header %s does not print" % (stem, name))
+        check(not [i for i, l in enumerate(lines) if l[3] == "1" and l[2] < 10],
+              "%s: no footnote mark and no footnote" % stem)
+        check("Printed-" not in text, "%s: no Printed-For, Printed-From or Printed-Date line prints" % stem)
+        return
     for name in MINOR[stem]:
         at = starting(lines, name)
         check(len(at) >= 1 and all(i > last_body for i in at),
@@ -62,6 +70,16 @@ def mail_layout(stem, base, pages):
     marks = [i for i, l in enumerate(lines) if l[3] == "1" and l[2] < 10]
     check(len(marks) == 2 and first_key < marks[0] < last_body < marks[1] < starting(lines, MINOR[stem][0])[0],
           "%s: one footnote mark in the headers, and the footnote holding the minor headers starts with it" % stem)
+
+
+def mail_minors(outdir):
+    """the same messages with *.PrintMinorHeaders: yes in the preferences"""
+    d = os.path.join(outdir, "minors")
+    for stem in STEMS:
+        pdf = os.path.join(d, stem + ".pdf")
+        check(os.path.exists(pdf), "mail-minors: %s.pdf was written" % stem)
+        if os.path.exists(pdf):
+            mail_layout(stem, None, spans(pdf), minors=True)
 
 
 def mail_repeat(outdir):
@@ -170,6 +188,8 @@ def preview_formatted(name, pdf):
     check(to and subj and body and lines[to[0]][3] == squeeze("To: Robin Sample <robin@example.com>") and
           lines[subj[0]][3] == squeeze("Subject: Garden bed sizes") and to[0] < subj[0] < body[0],
           "%s: To and Subject print as headers, before the body" % name)
+    check("Printed-" not in text and not starting(lines, "Received") and not starting(lines, "Message-ID"),
+          "%s: no minor header and no Printed-* line prints" % name)
     check("\\" not in text and "begindata" not in text and "eqview" not in text,
           "%s: the body is rendered, no datastream markup prints" % name)
     check(squeeze("The round bed by the gate needs a radius that fits") in text and
@@ -216,9 +236,60 @@ def ezprint_preview(outdir):
                   "preview-unscribed: plain text, no formatting codes")
 
 
+def ezprint_msgpreview(outdir):
+    """messages' Preview / Preview All through MS_PrintMessage's queue (msprintdrv)"""
+    want_drv = {"msg-preview-one": ["mail-plain rc=0 ezprint-runs=1"],
+                "msg-preview-marked": ["mail-plain rc=0 ezprint-runs=0", "mail-mime rc=0 ezprint-runs=0",
+                                       "mail-headers rc=0 ezprint-runs=1"],
+                "msg-mixed": ["mail-headers rc=0 ezprint-runs=0", "mail-plain rc=0 ezprint-runs=1",
+                              "run rc=0 ezprint-runs=1"],
+                "msg-preview-fail": ["mail-plain rc=0 ezprint-runs=0", "mail-headers rc=0 ezprint-runs=1"]}
+    viewer = "/tmp/Messages_You_Wanted_To_Preview."
+    for name, drv in want_drv.items():
+        d = os.path.join(outdir, name)
+        cmds = log_lines(d, "cmd.log")
+        q = sorted(os.listdir(os.path.join(d, "q")))
+        check(log_lines(d, "drv.log") == drv,
+              "%s: ezprint ran only when the queue code should run it (%s)" % (name, log_lines(d, "drv.log")))
+        check(not [c for c in cmds if c.startswith("print") or "STUB" in c or "troff" in c] or name == "msg-mixed",
+              "%s: nothing reached the print command, troff or a stub (%s)" % (name, cmds))
+        printed = [f for f in os.listdir(d) if f.startswith("printed-")]
+        if name == "msg-preview-fail":
+            check(len(cmds) == 1 and cmds[0].startswith("preview-failed " + viewer),
+                  "%s: the failing preview command ran once (%s)" % (name, cmds))
+            check(not printed and not [f for f in os.listdir(d) if f.startswith("preview-")],
+                  "%s: no PDF was printed or previewed" % name)
+            check(q == ["PrintErr.1", "PrintErr.2"], "%s: both queue files were renamed PrintErr.N, as a failed print's are (%s)"
+                  % (name, q))
+            log = "\n".join(log_lines(d, "ezprint.log"))
+            check("apparently failed" in log, "%s: ezprint reported the failure" % name)
+            continue
+        pdf = one_file(d, "preview-")
+        check(q == [], "%s: the queue files were deleted (%s)" % (name, q))
+        if name == "msg-mixed":
+            waiting = log_lines(d, "q-after-preview")
+            check(len(waiting) == 1 and waiting[0].startswith(".MS.ToPrint."),
+                  "msg-mixed: the queued print waited through the preview (%s)" % waiting)
+            check(len(cmds) == 2 and cmds[0].startswith("preview " + viewer) and cmds[1] == "print PRINTER=testq LPDEST=testq",
+                  "msg-mixed: the preview command ran once, then the print command once for printer testq (%s)" % cmds)
+            check(len(printed) == 1, "msg-mixed: the print command got one PDF (%s)" % printed)
+            if printed:
+                check_job("msg-mixed print", os.path.join(d, printed[0]), ["mail-headers"])
+            stems = ["mail-plain"]
+        else:
+            check(len(cmds) == 1 and cmds[0].startswith("preview " + viewer),
+                  "%s: the preview command ran once (%s)" % (name, cmds))
+            check(not printed, "%s: the print command got no PDF" % name)
+            stems = STEMS if name == "msg-preview-marked" else ["mail-plain"]
+        if pdf:
+            check_job(name, pdf, stems)
+
+
 # lenient: the footnote mark and the footnote itself sit among the document text
 register(STEMS, layout=mail_layout, lenient=True)
 register_run("mail-repeat", mail_repeat)
+register_run("mail-minors", mail_minors)
 register_run("ezprint-job", ezprint_job)
 register_run("ezprint-errors", ezprint_errors)
 register_run("ezprint-preview", ezprint_preview)
+register_run("ezprint-msgpreview", ezprint_msgpreview)

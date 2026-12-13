@@ -19,6 +19,12 @@
 #            look", the draft wrapped in text822 as DoPreview wraps it), with
 #            raw formatting, and unformatted: a PDF reaches the preview
 #            command, only the draft is deleted
+#   msg-*    messages' Preview and Preview All through the real queue code
+#            (MS_PrintMessage, PrintPendingRequests; msprintdrv.c): one
+#            message, three marked ones as one job, a waiting print kept
+#            apart from a preview, and a failing preview command, which must
+#            not print; each previews one PDF, deletes its queue files, and
+#            never reaches the print command or a stub
 # The checks are the ezprint-* runs in printcheck/mail.py.  Nothing reaches
 # a printer: PDFPrintCommand and PDFPreviewCommand copy the PDF into the
 # run directory, the troff commands only log, and stub lpr and open come
@@ -96,4 +102,40 @@ for kind in formatted raw unscribed; do
     "$ezprint" -p -z "$EZP_OUT/MSdraft$kind" > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
 done
 
-python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview
+# messages' Preview and Preview All: the queue code itself (msprint.o from
+# the installed libmssrv.a, driven by msprintdrv.c) queues raw messages and
+# runs ezprint; see msprintdrv.c for its modes
+sed -n 's/^#define \(AMS_PRINT_[A-Z]*\) \([0-9]*\).*/-D\1=\2/p' "$root/build/include/ams/ams.h" > "$out/bin/amsflags"
+(cd "$out/bin" && ar x "$root/build/lib/libmssrv.a" msprint.o)
+cc -std=c89 $(cat "$out/bin/amsflags") -o "$out/bin/msprintdrv" "$here/msprintdrv.c" "$out/bin/msprint.o"
+drv=$out/bin/msprintdrv
+mkdir -p "$out/m"
+for m in mail-plain mail-mime mail-headers; do
+    sed '1,4d;$d' "$here/text/$m.ez" > "$out/m/$m"     # the raw message, without MS_PrintMessage's wrapper
+done
+for run in msg-preview-one msg-preview-marked msg-mixed msg-preview-fail; do
+    EZP_OUT=$out/$run
+    export EZP_OUT
+    mkdir -p "$EZP_OUT/q"
+    case $run in
+    msg-preview-one)
+        "$drv" "$EZP_OUT/q" "$out/m" preview mail-plain > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log" ;;
+    msg-preview-marked)
+        "$drv" "$EZP_OUT/q" "$out/m" marked mail-plain mail-mime mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log" ;;
+    msg-mixed)
+        # a print queued and waiting, then a preview, then the print queue runs
+        "$drv" "$EZP_OUT/q" "$out/m" print mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+        "$drv" "$EZP_OUT/q" "$out/m" preview mail-plain >> "$EZP_OUT/drv.log" 2>> "$EZP_OUT/ezprint.log"
+        ls -A "$EZP_OUT/q" > "$EZP_OUT/q-after-preview"
+        "$drv" "$EZP_OUT/q" run >> "$EZP_OUT/drv.log" 2>> "$EZP_OUT/ezprint.log" ;;
+    msg-preview-fail)
+        # the preview command fails: nothing may print instead
+        HOME=$out/hf
+        mkdir -p "$HOME"
+        sed 's/^\*\.PDFPreviewCommand:.*/*.PDFPreviewCommand: echo "preview-failed $1" >> "$EZP_OUT\/cmd.log"; false %s/' "$out/h/preferences" > "$HOME/preferences"
+        "$drv" "$EZP_OUT/q" "$out/m" marked mail-plain mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+        HOME=$out/h ;;
+    esac
+done
+
+python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview

@@ -85,7 +85,7 @@ static void GenTmpFileName(char *buf, size_t size);
 static char *EmptyMsgString = "<empty message>";
 static struct style *FixedStyle, *BoldStyle, *FormatStyle, *TinyStyle, *GlobalStyle;
 static char *myfontname = NULL;
-static int myfontsize, UsingFootNote, PrintMinorHeaders;
+static int myfontsize, UsingFootNote, PrintMinorHeaders, ShowMinorHeaders;
 static char *fgetsdecoding(char *buf, int size, FILE *fp, int code), *UnquoteString(char *s);
 
 /* The From: address of the top-level message most recently read by
@@ -237,7 +237,17 @@ boolean text822__InitializeObject(struct classheader *c, struct text822 *self)
 boolean text822__InitializeClass(struct classheader *c)
 {
     UsingFootNote = environ_GetProfileSwitch("usefootnote", TRUE);
-    PrintMinorHeaders = environ_GetProfileSwitch("printminorheaders", TRUE);
+    /* Minor headers (all but messages.keyheaders): left out of printed
+       and previewed messages, and of the message display, unless asked
+       for. The ams.* keys are the ones messages' settings screen writes
+       (and ezprint, a different program, can read them); the bare keys
+       are the older preferences-file form. HideMinorHeaders off gives
+       the classic display: minor headers above the key ones, scrolled
+       out of view. */
+    PrintMinorHeaders = environ_GetProfileSwitch("ams.printminorheaders",
+			    environ_GetProfileSwitch("printminorheaders", FALSE));
+    ShowMinorHeaders = !environ_GetProfileSwitch("ams.hideminorheaders",
+			    environ_GetProfileSwitch("hideminorheaders", TRUE));
     myfontname = amsutil_GetDefaultFontName();
     myfontsize = environ_GetProfileInt("fontsize", 12);
     FixedStyle = style_New();
@@ -418,8 +428,9 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
 	showheads = !amsutil_GetOptBit(EXP_SHOWNOHEADS);
     }
     if (IsReallyTextObject || InsideRecursion) {
+	/* On screen the minor headers are shown only when asked for. */
 	usefn = FALSE;
-	printminors = TRUE;
+	printminors = ShowMinorHeaders;
     } else {
 	printminors = PrintMinorHeaders;
 	usefn = PrintMinorHeaders ? UsingFootNote : FALSE;

@@ -89,6 +89,8 @@ extern int saveprofilestring(char *prog, char *pref, char *val, int warn), Count
 #define OT_PROFSWITCH_PREFERPLAINTEXT 0
 #define OT_PROFSWITCH_LOADREMOTEIMAGES 1
 #define OT_PROFSWITCH_BLOCKBEACONS 2
+#define OT_PROFSWITCH_HIDEMINORHEADERS 3
+#define OT_PROFSWITCH_PRINTMINORHEADERS 4
 
 #define OT_INTEGER_MAXCLASSMENU 0
 #define OT_INTEGER_FONTSIZE 1
@@ -146,6 +148,8 @@ static struct OptionChoice Options[] = {
 	{"Trusted senders (always load their images)", OT_SPECIAL, OT_SPECIAL_IMAGEALLOWLIST, 0, "A comma-separated list of senders (address or domain) whose images load automatically even when 'Load remote images' above is off. Add entries here, or via 'Add current sender to allow images' on a message's 'This Message' menu. Tracking-pixel blocking above still applies to them."},
 	{"Whole-message image fetch time limit", OT_INTEGER, OT_INTEGER_IMAGEFETCHBUDGET, 0, "The most total time, in seconds, one message's remote images may spend fetching before the rest are left as placeholders."},
 	{"Per-image fetch time limit", OT_INTEGER, OT_INTEGER_IMAGEFETCHTIMEOUT, 0, "The most time, in seconds, any single remote image may take before it's given up on and left as a placeholder."},
+	{"Hide minor headers", OT_PROFSWITCH, OT_PROFSWITCH_HIDEMINORHEADERS, 1, "Most mail carries many headers besides the few highlighted ones (From, Date, Subject, To, CC; see 'Special headers to highlight' below). With this option on, Messages leaves them out of the message display entirely; use Show All Headers to see them. Turn it off to get the classic behavior: the other headers sit above the highlighted ones, and the message opens scrolled past them, so you can scroll back to see them. On by default. Takes effect the next time Messages starts."},
+	{"Print minor headers", OT_PROFSWITCH, OT_PROFSWITCH_PRINTMINORHEADERS, 1, "When on, printed and previewed messages include every header, as a footnote (or as small type above the body, if the UseFootnote preference is off). Off by default: only the highlighted headers print. Takes effect the next time Messages starts."},
 	{"Special headers to highlight", OT_SPECIAL, OT_SPECIAL_KEYHEADS, 0, "This option alters the list of headers that are highlighted (not hidden) when you display a message.  Your entry should be a list of words separated by colons, with no spaces.  The default list is \"From:Date:Subject:To:CC:ReSent-From:ReSent-To\".  The option after this one can be used to alter the meaning of THIS option, so that it is a list of those headers NOT to highlight, and all non-specified headers WILL be highlighted."},
 	{"Highlight non-listed headers", OT_EXPLEVEL, EXP_SHOWALLBUTKEYS, 0, "By default, most of a message's headers are hidden from you, and you have to scroll backwards to see them.  You can alter the list of those few headers that ARE highlighted, using the previous option.  Using THIS option, you can change it so that the list of headers below is a list of those headers that do NOT get highlighted by default."},
 	{"Highlight NO headers", OT_EXPLEVEL, EXP_SHOWNOHEADS, 0, "This option turns off all header highlighting, leaving all of the bodies area for the message bodies themselves"},
@@ -214,6 +218,12 @@ static void ProfSwitchKey(int parm, char **app, char **pref)
 	case OT_PROFSWITCH_BLOCKBEACONS:
 	    *app = "ams"; *pref = "blockbeaconimages";
 	    break;
+	case OT_PROFSWITCH_HIDEMINORHEADERS:
+	    *app = "ams"; *pref = "hideminorheaders";
+	    break;
+	case OT_PROFSWITCH_PRINTMINORHEADERS:
+	    *app = "ams"; *pref = "printminorheaders";
+	    break;
 	case OT_PROFSWITCH_PREFERPLAINTEXT:
 	default:
 	    *app = "ams"; *pref = "preferplaintext";
@@ -233,7 +243,9 @@ static boolean ProfSwitchDefault(int parm)
 {
     switch (parm) {
 	case OT_PROFSWITCH_BLOCKBEACONS:
+	case OT_PROFSWITCH_HIDEMINORHEADERS:	/* text822.c reads the same defaults */
 	    return TRUE;
+	case OT_PROFSWITCH_PRINTMINORHEADERS:
 	case OT_PROFSWITCH_LOADREMOTEIMAGES:
 	case OT_PROFSWITCH_PREFERPLAINTEXT:
 	default:
