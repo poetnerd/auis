@@ -69,12 +69,12 @@ being front-loaded here.
 - **Description:** Replace troff-based printing with direct PDF output
   (PostScript as a second backend), reusing Andrew 8.0's text layout
   engine. Branch `postscript`, checkout `~/src/AUIS/postscript/`.
-- **Status (2026-12-11):** printing in `ez` (phases 0-4) is merged into
-  trunk (`c69a306418`). The branch stays open for phase 5 (mail; survey
-  in `claude-history/print-phase5-mail-SURVEY.md`, decisions pending)
-  and for the screen-side inline inset placement (design to come, with
-  a preference keeping today's placement; screen and print to share
-  one rule).
+- **Status (2026-12-13):** printing in `ez` (phases 0-4, `c69a306418`)
+  and mail printing (phase 5, `2e2e65dc14`) are merged into trunk.
+  Phase 6 (retiring troff) is out of scope. The branch stays open for
+  the screen-side inline inset placement (design to come, with a
+  preference keeping today's placement; screen and print to share one
+  rule).
 - **Print tests:** see `quickstart.md`, "Print tests". The suite uses
   the `null` example inset, built since 2026-12-11 (`MK_CREATEINSET`).
 - **Design doc:** `pdf-printing-design.md`; baselines in
@@ -1531,6 +1531,7 @@ Smaller items that don't fit the tables above.
 - A tree/org node label such as "Node Connector" overflows its box (seen 2026-12-08, before and after the Xft width fix); not investigated
 - ~~`make Clean` transiently deletes `src/atk/adew/Arb`~~ **RESOLVED 2026-08-12**: this undersold it — a build had actually clobbered the tracked `.ez` arbiter document with the generated `arb` launcher (same directory entry on case-insensitive filesystems) back in June, and the corruption had been committed, not transient. Restored from the original import on both branches; `Imakefile` now builds the launcher under a collision-proof name and renames it only at install time. See `revival.md` → "Old bugs never found till now."
 - `messages`: intermittent, non-fatal `X_OpenFont BadValue` X errors during normal folder browsing — not root-caused
+- **Header dependencies are not tracked (found 2026-12-13, later task).** Every Imakefile calls `DependTarget()`, but almost no generated Makefile records its `.ih`/`.eh` dependencies: the dependency section and `.depends` are empty (`adew`, `text`, `value`, `atkams/messages/lib`; only `supportviews` has them, from an old manual `make depend`), and `messages/lib`'s `depend::` has no commands. So a struct or method change in a `.ch` (which changes `<class>_VERSION`) does not rebuild the other files that include the class's `.ih`; the stale modules fail at run time with "Could not find the class methods for <class> version 0x…" and a segfault (hit with `captions` on the `postscript` branch). Workaround until fixed: `grep -rl "<class>.ih" --include=*.c src`, `touch` those sources, `make install`, and check every installed `.do` is newer than the `.ih`. Task: find why `DependTarget()` produces nothing here (imake config, Makefile regeneration dropping the output, or `makedepend` failing on these headers), make a regenerated Makefile list its `.ih` dependencies, and confirm a `.ch` change rebuilds its users.
 - `filetype.c DeleteEntry`: a bogus-free risk and an apparently-inverted condition, flagged by the compiler, never observed to actually fire
 - `runapp -d` with no app-class argument segfaults instead of printing usage — pre-existing since the 1988 source, not a regression
 - **RESOLVED 2026-08-12 (docs):** a fresh checkout has two separate hardcoded-path spots, not one — `site.h`'s `DEFAULT_ANDREWDIR_ENV` was documented, but `config/Makefile`'s `BASEDIR` (baked in from `site.h` by imake at Step 2, and not reliably self-regenerated afterward — see the fossil-mtime caveat elsewhere in this file) wasn't, and silently stays stale if `site.h` gets fixed after Step 2 has already run once. Reported independently by an outside builder hitting exactly this. `quickstart.md`'s "Site configuration" section now covers both.
@@ -1604,6 +1605,14 @@ Smaller items that don't fit the tables above.
 
 ## Major milestones
 
+- **2026-12-13** — Mail prints again, as PDF. `messages` Print and
+  Print All make one job in order; new Preview and Preview All open it
+  on screen instead; sendmessage previews a draft "as it will look".
+  HTML mail prints with its colors, rounded boxes, borders and wide
+  tables scaled to fit. Mail now shows and prints only the key headers
+  by default, with Show All Headers and options to bring the rest back.
+  Merged from the `postscript` branch (`2e2e65dc14`); troff printing is
+  kept as it is (retiring it is out of scope).
 - **2026-12-11** — Printing in `ez` works again, now straight to PDF
   and PostScript with no troff. Every built document inset prints as
   the screen draws it: text with notes, contents and index, equations,

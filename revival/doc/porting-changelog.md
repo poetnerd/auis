@@ -2951,3 +2951,22 @@ separately.
   `lpr`). Now `MAXPATHLEN + 1`, copied only when it fits; otherwise
   read from the environment each call. Tested with a 151-character
   HOME. Found by the `postscript` branch's phase 5 (mail printing).
+
+### 2026-12-13 — Mail printing merged from `postscript` (phase 5)
+
+- Merge `2e2e65dc14`. `ezprint` prints and previews PDF (follows
+  `PrintMethod`) and prints all its files as one job; `msprint.c` sorts
+  its queue and has a separate preview queue (`AMS_PRINT_PREVIEW`,
+  `AMS_PRINT_HOLD`, `AMS_PRINT_ALLHEADERS` in `ams.h`); `messages`
+  gains Preview, Preview All and Show All Headers; sendmessage Preview
+  gains "Show as it will look"; text822 names its temp files without
+  starting the message server and shows/prints key headers only by
+  default (`ams.HideMinorHeaders`, `ams.PrintMinorHeaders`,
+  `ams.UseFootnote`, on the options screen). HTML mail print: lset
+  rounded corners and borders (`printdev_Clip`), `lsetscrollview`,
+  shrink-to-fit cells, print origin. Text layout: no blank line after a
+  full-width inset; an inset taller than a page starts where it is.
+  Decisions and reports: `pdf-printing-design.md` section 8 and
+  `claude-history/print-phase5-*`.
+- Checked with a clean `make Clean; make World` on trunk, the print
+  suite (192 goldens, all matching) and `run-ezprinttest`.

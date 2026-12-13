@@ -1758,8 +1758,12 @@ screen draws, through one small drawing interface with a PDF and a
 PostScript device behind it; the value insets and panels go further
 and run their own screen drawing code against a print drawable. Print
 shows the document's state, not the window's: a value prints as set,
-a scrolled panel prints from its start. Mail printing comes next; the
-details are in `roadmap.md` and `pdf-printing-design.md`.
+a scrolled panel prints from its start. Mail prints the same way:
+`messages` makes one PDF job of the messages you print, can preview it
+on screen instead, and prints HTML mail as it displays it. Mail now
+shows and prints only its few key headers by default, where it once
+showed dozens. The details are in `roadmap.md` and
+`pdf-printing-design.md`.
 
 One deliberate scope decision from early in the project: the Console
 (terminal-emulator) subsystem is not part of this build.
