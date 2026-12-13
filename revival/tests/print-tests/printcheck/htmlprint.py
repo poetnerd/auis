@@ -8,10 +8,13 @@ fixture is checked for real: border ink in each box's border colour
 along all four edges, corner curves (path c operators) where the radius
 is above 0 and none where it is 0, the background inside the rounded
 shape and none in the corner cut-outs, and each box's text inside it.
+The tables with a pixel width (r11, s02, s10, s12) print with no inset
+skipped, their text present and all ink inside the column; r11's 900px
+table is scaled to the column and its 300px table is not.
 html-repeat checks that a second run gives the same bytes."""
 import glob, os, re
 
-from .core import HERE, check, gs, lines_of, page_streams, register, register_run
+from .core import HERE, check, gs, lines_of, margin_ink, page_streams, register, register_run, squeeze
 
 SYNTH = os.path.join(os.path.dirname(HERE), "html-synth")
 HTML_STEMS = sorted("html-" + os.path.basename(p)[:-5] for p in glob.glob(os.path.join(SYNTH, "*.html")))
@@ -163,6 +166,101 @@ def round_layout(stem, base, pages):
         check(o[0] < i[0] and o[1] < i[1] and i[2] < o[2] and i[3] < o[3], "%s: the inner rounded box is inside the outer one" % stem)
 
 
+# Tables with a pixel width, which the renderer wraps in a horizontally
+# scrollable inset (lsetscrollview).  On paper they print with no border
+# or bar, scaled down whole to the column when wider than it.
+COLUMN = (72.0, 540.0)	# the text column of a letter page, in points
+WIDE = "html-r11-wide-pixel-tables"
+WIDE_CELLS = {
+    "pink":   ((255, 204, 204), "Wide table, first column"),
+    "green":  ((204, 255, 204), "Wide table, second column"),
+    "blue":   ((204, 204, 255), "Wide table, third column"),
+    "yellow": ((255, 255, 204), "Narrow table, one column"),
+}
+# stem: texts of its scrolled tables that must print
+SCROLLED = {
+    "html-s02-large-heavy-tables-font": ["This Week in Galleries", "Gallery 1", "10 Example Street, Springfield",
+                                         "Gallery 370", "379 Example Street, Springfield"],
+    "html-s10-no-doctype-border0-alt": ["Dear reader,", "Thank you for contacting us about audio playback",
+                                        "Reader Support"],
+    "html-s12-colspan-tracking-pixels": ["New post: Plain words", "The committee met on Tuesday",
+                                         "Tickets for the autumn series"],
+}
+
+
+def none_skipped(stem, base):
+    log = open(os.path.join(os.path.dirname(base), "driver.log"), encoding="latin-1").read()
+    for ext in ("pdf", "ps"):
+        m = re.search(re.escape(stem + "." + ext) + r": (\d+) page\(s\), (\d+) inset\(s\) not printed", log)
+        check(m is not None and m.group(2) == "0", "%s.%s: every inset printed (0 skipped)" % (stem, ext))
+
+
+def ink_in_column(stem, base, pages):
+    bad = margin_ink(base, len(pages))
+    check(not any(bad), "%s: no ink outside the text column on any page (%s)" % (stem, bad))
+    x1 = max((s[1] for p in pages for s in p), default=0)
+    check(x1 <= COLUMN[1] + 0.5, "%s: all text ends inside the column (right edge %.1f)" % (stem, x1))
+
+
+def scrolled_layout(stem, base, pages):
+    none_skipped(stem, base)
+    alltext = squeeze("".join(l[3] for p in pages for l in lines_of(p)))
+    for t in SCROLLED[stem]:
+        check(squeeze(t) in alltext, "%s: table text %r is printed" % (stem, t))
+    ink_in_column(stem, base, pages)
+
+
+def line_with(pages, text):
+    """the line holding text and the sizes of its spans"""
+    for p in pages:
+        for l in lines_of(p):
+            if squeeze(text) in squeeze(l[3]):
+                return l, [s[3] for s in p if round(s[2], 1) == l[0]]
+    return None, []
+
+
+def wide_layout(stem, base, pages):
+    check(len(pages) == 1, "%s: one page" % stem)
+    none_skipped(stem, base)
+    ink_in_column(stem, base, pages)
+    img = raster(base + ".pdf")
+    box = {}
+    for name, (rgb, text) in WIDE_CELLS.items():
+        bb = bbox_of(img, rgb)
+        check(bb is not None, "%s: %s cell is on the page" % (stem, name))
+        if bb is not None:
+            box[name] = tuple(v / PX for v in bb)	# points
+    s = (COLUMN[1] - COLUMN[0]) / 900.0
+    if all(n in box for n in ("pink", "green", "blue")):
+        left, right = box["pink"][0], box["blue"][2]
+        check(abs(left - COLUMN[0]) <= 1 and abs(right - COLUMN[1]) <= 1,
+              "%s: the 900px table is scaled to the column (%.1f to %.1f)" % (stem, left, right))
+        for n in ("pink", "green", "blue"):
+            w = box[n][2] - box[n][0]
+            # the renderer splits columns by whole percents: 1% of 900px
+            check(abs(w - 300 * s) <= 9 * s + 1, "%s: %s cell is 300px scaled (%.1f, want %.1f)" % (stem, n, w, 300 * s))
+    if "yellow" in box:
+        x0, x1 = box["yellow"][0], box["yellow"][2]
+        check(abs(x0 - COLUMN[0]) <= 1 and abs(x1 - x0 - 300) <= 1.5,
+              "%s: the 300px table prints at its own width, unscaled (%.1f wide)" % (stem, x1 - x0))
+    for name, (rgb, text) in WIDE_CELLS.items():
+        if name not in box:
+            continue
+        x0, y0, x1, y1 = box[name]
+        mine = [sp for sp in pages[0] if y0 < sp[2] < y1 and x0 <= sp[0] and sp[1] <= x1 + 0.5]
+        check(squeeze("".join(sp[4] for sp in mine)) == squeeze(text),
+              "%s: %r is printed inside its cell" % (stem, text))
+        want = 12.0 * (s if name != "yellow" else 1.0)
+        sizes = [sp[3] for sp in mine]
+        check(sizes and all(abs(z - want) < 0.05 for z in sizes),
+              "%s: %r is %.2fpt (%s)" % (stem, text, want, sorted(set(sizes))))
+    for t in ("Before the wide table.", "Between the tables.", "After the narrow table."):
+        l, sizes = line_with(pages, t)
+        check(l is not None and sizes and all(abs(z - 12.0) < 0.05 for z in sizes),
+              "%s: paragraph %r prints at 12pt" % (stem, t))
+
+
+
 def html_repeat(outdir):
     for stem in HTML_STEMS:
         for ext in ("pdf", "ps"):
@@ -171,6 +269,8 @@ def html_repeat(outdir):
             check(a == b, "html-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
 
 
-register([s for s in HTML_STEMS if s != ROUND], sweep=True)
+register([s for s in HTML_STEMS if s not in (ROUND, WIDE) and s not in SCROLLED], sweep=True)
 register([ROUND], layout=round_layout, noracle=True)
+register([WIDE], layout=wide_layout, noracle=True)
+register(list(SCROLLED), layout=scrolled_layout, noracle=True)
 register_run("html-repeat", html_repeat)

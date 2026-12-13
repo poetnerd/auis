@@ -451,6 +451,31 @@ def r10():
           '</table>\n')
 
 
+@fixture("r11-wide-pixel-tables.html")
+def r11():
+    # Two tables with a pixel width, which the renderer wraps in a
+    # horizontally scrollable inset: one 900px wide, wider than a window
+    # or a printed column, and one 300px wide that fits. On paper the
+    # wide one is scaled down whole to the column and the narrow one
+    # prints at its own width. Each cell has its own colour so print
+    # checks can find it.
+    def cell(color, text):
+        return ('<td width="300" bgcolor="%s" style="padding:6px">%s</td>'
+                % (color, text))
+    return page(
+        '<p>Before the wide table.</p>\n'
+        '<table width="900" border="0" cellpadding="0" cellspacing="0"><tr>'
+        + cell('#FFCCCC', 'Wide table, first column')
+        + cell('#CCFFCC', 'Wide table, second column')
+        + cell('#CCCCFF', 'Wide table, third column')
+        + '</tr></table>\n'
+        '<p>Between the tables.</p>\n'
+        '<table width="300" border="0" cellpadding="0" cellspacing="0"><tr>'
+        + cell('#FFFFCC', 'Narrow table, one column')
+        + '</tr></table>\n'
+        '<p>After the narrow table.</p>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

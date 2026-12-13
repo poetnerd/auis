@@ -47,4 +47,7 @@ overrides:
     DesiredSize(long width, long height, enum view_DSpass pass, long *dWidth, long *dHeight) returns enum view_DSattributes;
     GetOrigin(long width, long height, long *originX, long *originY);
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long height);
+    GetDevPrintInterface(char *type) returns void *;
+    DesiredPrintSize(long w, long h, enum view_DSpass pass, long *dw, long *dh);
+    PrintDevRect(struct printdev *d, long logw, long logh, struct rectangle *visrect);
 };
