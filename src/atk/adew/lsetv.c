@@ -1384,6 +1384,63 @@ static struct view *PrintLeaf(struct lsetview *self)
     return self->app;
 }
 
+/* NaturalWidth on paper: a node's natural one-line width, or -1 when it
+   can't be told. The same sums as the screen's, over the print views;
+   a text gives its widest line when offered a natural-width probe
+   (txtvps.c's NATURAL_PRINT_PROBE), not DesiredSize. */
+#define NATURAL_PRINT_PROBE 100000
+static long PrintNaturalWidth(struct view *v)
+{
+    long a, b, bw, dw = -1, dh = 0;
+
+    if (v == NULL)
+	return -1;
+    if (class_IsTypeByName(class_GetTypeName(v), "lsetview")) {
+	struct lsetview *lv = (struct lsetview *) v;
+	struct lset *ls = Data(lv);
+
+	if (ls == NULL)
+	    return -1;
+	if (IsSplitNode(ls)) {
+	    a = PrintNaturalWidth((struct view *) PrintSub(lv, 0));
+	    b = PrintNaturalWidth((struct view *) PrintSub(lv, 1));
+	    switch (ls->type) {
+		case lsetview_MakeHorzFixed: return (b < 0) ? -1 : ls->pct + b;
+		case lsetview_MakeHorzFixedRight: return (a < 0) ? -1 : a + ls->pct;
+		case lsetview_MakeHorz: return (a < 0 || b < 0) ? -1 : a + b;
+		default: return (a < 0 || b < 0) ? -1 : (a > b ? a : b);
+	    }
+	}
+	(void) PrintLeaf(lv);
+	if (lv->child == NULL || (a = PrintNaturalWidth(lv->child)) < 0)
+	    return -1;
+	bw = (ls->borderwidth > 0 && ls->bordercolor[0]) ? ls->borderwidth : 0;
+	return a + 2 * ls->padding + ls->padleft + ls->padright + 2 * bw;
+    }
+    if (class_IsTypeByName(class_GetTypeName(v), "textview")) {
+	view_DesiredPrintSize(v, NATURAL_PRINT_PROBE, NATURAL_PRINT_PROBE, view_WidthSet, &dw, &dh);
+	return (dw >= 0 && dw < NATURAL_PRINT_PROBE) ? dw : -1;
+    }
+    return -1;
+}
+
+/* ContentWidth on paper: a shrink-to-fit leaf's child's natural width,
+   else contentwidth. */
+static long PrintContentWidth(struct lsetview *self)
+{
+    struct lset *ls = Data(self);
+
+    if (ls->shrinkwidth) {
+	long nw;
+
+	(void) PrintLeaf(self);
+	nw = PrintNaturalWidth(self->child);
+	if (nw > 0)
+	    return nw;
+    }
+    return ls->contentwidth;
+}
+
 /* a leaf's padding on each side: cellpadding, the CSS padding and the border */
 static void LeafPad(struct lset *ls, long *pl, long *pr, long *pt, long *pb)
 {
@@ -1400,15 +1457,16 @@ static long LeafHeight(struct lsetview *self, long width, long height)
 {
     struct lset *ls = Data(self);
     struct view *v = PrintLeaf(self);
-    long pl, pr, pt, pb, w = width, h = height, dw = 0, dh = 0;
+    long pl, pr, pt, pb, w = width, h = height, dw = 0, dh = 0, cw;
 
     if (v == NULL)
 	return ls->fixedheight > 0 ? ls->fixedheight : LS_EMPTY_H;
     LeafPad(ls, &pl, &pr, &pt, &pb);
     if (pl + pr > 0 && w > pl + pr)
 	w -= pl + pr;
-    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && ls->contentwidth < w)
-	w = ls->contentwidth;
+    cw = (ls->halign != lset_HALIGN_NONE) ? PrintContentWidth(self) : 0;
+    if (cw > 0 && cw < w)
+	w = cw;
     if (pt + pb > 0 && h > pt + pb)
 	h -= pt + pb;
     if (view_GetDevPrintInterface(v, "generic") == NULL)
@@ -1503,7 +1561,7 @@ static long DrawSub(struct printdev *d, struct lsetview *sub, long H, long x, lo
 static long PrintLeafChild(struct lsetview *self, struct printdev *d, struct view *v, long W, long H)
 {
     struct lset *ls = Data(self);
-    long pl, pr, pt, pb;
+    long pl, pr, pt, pb, cw;
     double left, top, w, h;
     char *what;
 
@@ -1511,12 +1569,13 @@ static long PrintLeafChild(struct lsetview *self, struct printdev *d, struct vie
     left = 0.0; top = 0.0; w = (double) W; h = (double) H;
     if (W > pl + pr) { left = (double) pl; w = (double) (W - pl - pr); }
     if (H > pt + pb) { top = (double) pt; h = (double) (H - pt - pb); }
-    if (ls->halign != lset_HALIGN_NONE && ls->contentwidth > 0 && (double) ls->contentwidth < w) {
+    cw = (ls->halign != lset_HALIGN_NONE) ? PrintContentWidth(self) : 0;
+    if (cw > 0 && (double) cw < w) {
 	if (ls->halign == lset_HALIGN_CENTER)
-	    left += (long) ((w - ls->contentwidth) / 2);
+	    left += (long) ((w - cw) / 2);
 	else if (ls->halign == lset_HALIGN_RIGHT)
-	    left += w - ls->contentwidth;
-	w = (double) ls->contentwidth;
+	    left += w - cw;
+	w = (double) cw;
     }
     what = ls->dobj != NULL ? class_GetTypeName(ls->dobj) : ls->viewname;
     return AdewPrintChild(d, v, what, (double) H, left, top, w, h,
@@ -1733,6 +1792,14 @@ void lsetview__PrintDevRect(struct lsetview *self, struct printdev *d, long logw
     n = DrawNode(self, d, W, H);
     printdev_Restore(d);
     AdewSetSkipped((struct dataobject *) Data(self), n);
+}
+
+/* The printed line places an inset by its print origin (txtvps.c), so
+   an HTML row's top meets the top of its line on paper as GetOrigin
+   has it on the screen. */
+void lsetview__GetPrintOrigin(struct lsetview *self, long width, long height, long *originX, long *originY)
+{
+    lsetview_GetOrigin(self, width, height, originX, originY);
 }
 
 void lsetview__PrintDevDoc(struct lsetview *self, struct printdev *d, long pagew, long pageh)

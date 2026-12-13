@@ -1571,7 +1571,11 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
     while (TRUE) {
 	breakable = 0;
 	unbrokenlength = 0;
-	while (breakable == 0 && widthsofar + unbrokenlength < linewidth) {
+	/* a line an inset fills exactly still reads on, for a line end
+	   that takes no room (the newline after it) */
+	while (breakable == 0 && (widthsofar + unbrokenlength < linewidth
+				  || (unbrokenlength == 0 && widthsofar == linewidth && wordat > firstwordat
+				      && slurp->tmpwords[wordat - 1].start == wordflag_View))) {
 	    while (wordat >= slurp->numwords)
 		SlurpWord(slurp);
 	    thiswd = &(slurp->tmpwords[wordat]);
@@ -1637,12 +1641,14 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    wordat++;
 	}
 
-	/* an inset that takes exactly the rest of the line fits on it */
+	/* an inset that takes exactly the rest of the line fits on it, and
+	   so does a line end of no width after it, as on the screen */
 	if (widthsofar + unbrokenlength > linewidth
 	    || (widthsofar + unbrokenlength == linewidth
 		&& !(breakable != 0 && wordat > firstwordat
 		     && (slurp->tmpwords[wordat - 1].start == wordflag_View
-			 || slurp->tmpwords[wordat - 1].placeholder)))) {
+			 || slurp->tmpwords[wordat - 1].placeholder))
+		&& !(breakable >= 2 && unbrokenlength == 0 && wordat > firstwordat))) {
 	    if (eattoword <= blankend) {
 		/* the first unbreakable string does not fit: break it here */
 		if (slurp->tmpwords[wordat - 1].start == wordflag_Tab) {
@@ -3971,27 +3977,57 @@ void *textview__GetDevPrintInterface(struct textview *self, char *type)
     return NULL;
 }
 
-/* The size the text needs when laid out at the given width. */
+/* An offer at least this wide (points) asks for the text's natural
+   width, as the screen's textview_LineRedraw at its UNLIMITED width
+   does (lsetv.c's shrink-to-fit leaves use both). */
+#define NATURAL_PRINT_PROBE 100000
+
+/* The size the text needs when laid out at the given width. Offered a
+   natural-width probe, the width is that of its widest line, words
+   only, plus the side borders. */
 void textview__DesiredPrintSize(struct textview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
 {
     struct textps_layout *ly;
     struct textps_layout_plan *layoutplan;
     struct textps_layout_history *history;
-    long total = 0;
-    int lx;
+    long total = 0, bx, widest = 0;
+    int lx, wx;
 
     *dw = width;
     *dh = 0;
     if (view_GetDataObject((struct view *) self) == NULL || width <= 0)
 	return;
-    width -= 2 * SideBorder(self, width);
+    bx = SideBorder(self, width);
+    width -= 2 * bx;
     layoutplan = CreateColumnPlan(0, 100000, width, 100000, 0);
     history = History_New(width, 100000);
     History_PushNewPlan(history, layoutplan);
     ly = LayoutText(self, history, NULL, FALSE);
-    for (lx = 0; lx < ly->numlines; lx++)
-	total += ly->lines[lx]->lineheight;
+    for (lx = 0; lx < ly->numlines; lx++) {
+	struct textps_line *ln = ly->lines[lx];
+	long x0 = 0, x1 = 0;
+	int any = 0;
+
+	total += ln->lineheight;
+	for (wx = 0; wx < ln->numwords; wx++) {
+	    struct textps_word *wd = &(ln->words[wx]);
+
+	    if (wd->width <= 0)
+		continue;
+	    if (!any || wd->xpos < x0)
+		x0 = wd->xpos;
+	    if (!any || wd->xpos + wd->width > x1)
+		x1 = wd->xpos + wd->width;
+	    any = 1;
+	}
+	if (any && x1 - x0 > widest)
+	    widest = x1 - x0;
+    }
     *dh = (total + RESOLUTION - 1) / RESOLUTION;
+    /* the least whole width wider than the line: a line of text that
+       exactly fills its width does not fit (LayoutOneLine) */
+    if (width + 2 * bx >= NATURAL_PRINT_PROBE)
+	*dw = widest / RESOLUTION + 1 + 2 * bx;
     Layout_Free(ly);
     History_Free(history);
     Plan_Free(layoutplan);

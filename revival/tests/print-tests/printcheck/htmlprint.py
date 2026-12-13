@@ -10,7 +10,9 @@ is above 0 and none where it is 0, the background inside the rounded
 shape and none in the corner cut-outs, and each box's text inside it.
 The tables with a pixel width (r11, s02, s10, s12) print with no inset
 skipped, their text present and all ink inside the column; r11's 900px
-table is scaled to the column and its 300px table is not.
+table is scaled to the column and its 300px table is not.  r12's
+shrink-to-fit buttons and labels hug their labels at their alignment,
+and its stacked rows touch.
 html-repeat checks that a second run gives the same bytes."""
 import glob, os, re
 
@@ -261,6 +263,71 @@ def wide_layout(stem, base, pages):
 
 
 
+# Shrink-to-fit boxes (lset.ch's shrinkwidth): each background hugs its
+# label, label width plus 12pt of padding a side, and sits where its
+# alignment puts it in the column.  The two stacked rows (toporigin) touch.
+SHRINK = "html-r12-shrink-buttons"
+# name: (background, label, side); the labels' backgrounds lie inside a 1pt border
+SHRINK_BOXES = {
+    "go":      ((255, 204, 204), "Go", "left"),
+    "track":   ((204, 255, 204), "Track your package", "left"),
+    "read":    ((204, 204, 255), "Read the whole newsletter in your browser", "left"),
+    "leftlab": ((255, 255, 153), "Left label", "left1"),
+    "centre":  ((153, 255, 255), "Centred label, a little longer", "center"),
+    "right":   ((255, 153, 255), "Right", "right1"),
+}
+SHRINK_ROWS = [((255, 204, 153), "First row"), ((153, 204, 255), "Second row")]
+
+
+def box_pt(img, rgb):
+    """the bounding box of a colour, in points (right and bottom edges exclusive)"""
+    bb = bbox_of(img, rgb)
+    return None if bb is None else (bb[0] / PX, bb[1] / PX, (bb[2] + 1) / PX, (bb[3] + 1) / PX)
+
+
+def shrink_layout(stem, base, pages):
+    check(len(pages) == 1, "%s: one page" % stem)
+    none_skipped(stem, base)
+    img = raster(base + ".pdf")
+    lines = lines_of(pages[0])
+    for name, (rgb, text, side) in SHRINK_BOXES.items():
+        b = box_pt(img, rgb)
+        hit = [l for l in lines if l[3] == text]
+        check(b is not None, "%s: %s box is on the page" % (stem, name))
+        check(len(hit) == 1, "%s: label %r printed once, on one line" % (stem, text))
+        if b is None or len(hit) != 1:
+            continue
+        y, tx0, tx1, _ = hit[0]
+        x0, y0, x1, y1 = b
+        want = tx1 - tx0 + 24
+        check(abs((x1 - x0) - want) <= 2,
+              "%s: %s background hugs its label (%.1f wide, label %.1f + 24)" % (stem, name, x1 - x0, tx1 - tx0))
+        edge = 1.0 if side.endswith("1") else 0.0
+        if side.startswith("left"):
+            ok, where = abs(x0 - (COLUMN[0] + edge)) <= 1, x0
+        elif side.startswith("right"):
+            ok, where = abs(x1 - (COLUMN[1] - edge)) <= 1, x1
+        else:
+            where = (x0 + x1) / 2
+            ok = abs(where - (COLUMN[0] + COLUMN[1]) / 2) <= 1
+        check(ok, "%s: %s box sits at the %s (%.1f)" % (stem, name, side.rstrip("1"), where))
+        check(x0 < tx0 and tx1 < x1 and y0 < y - 9 and y + 2 < y1,
+              "%s: label %r is inside its box" % (stem, text))
+    rows = [box_pt(img, rgb) for rgb, text in SHRINK_ROWS]
+    check(all(r is not None for r in rows), "%s: both stacked rows are on the page" % stem)
+    if all(r is not None for r in rows):
+        top, bot = rows
+        # a row's line puts min(height/2, 8) of it above the baseline, as
+        # GetOrigin does on the screen, so the line's 1pt text adds no
+        # strip above it and the newline after it takes no line of its own
+        check(abs(top[3] - bot[1]) <= 0.5,
+              "%s: the stacked rows touch, no strip between them (%.1f, %.1f)" % (stem, top[3], bot[1]))
+        for (rgb, text), r in zip(SHRINK_ROWS, rows):
+            hit = [l for l in lines if l[3] == text]
+            check(len(hit) == 1 and r[1] < hit[0][0] - 9 and hit[0][0] + 2 < r[3],
+                  "%s: %r is inside its row" % (stem, text))
+
+
 def html_repeat(outdir):
     for stem in HTML_STEMS:
         for ext in ("pdf", "ps"):
@@ -269,8 +336,9 @@ def html_repeat(outdir):
             check(a == b, "html-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
 
 
-register([s for s in HTML_STEMS if s not in (ROUND, WIDE) and s not in SCROLLED], sweep=True)
+register([s for s in HTML_STEMS if s not in (ROUND, WIDE, SHRINK) and s not in SCROLLED], sweep=True)
 register([ROUND], layout=round_layout, noracle=True)
 register([WIDE], layout=wide_layout, noracle=True)
+register([SHRINK], layout=shrink_layout, noracle=True)
 register(list(SCROLLED), layout=scrolled_layout, noracle=True)
 register_run("html-repeat", html_repeat)

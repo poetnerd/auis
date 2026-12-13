@@ -93,6 +93,13 @@ void lsetscrollview__GetOrigin(struct lsetscrollview *self, long width, long hei
         *originY = (height / 2 < lset_TOPORIGIN) ? height / 2 : lset_TOPORIGIN;
 }
 
+/* The same on paper, where the printed line places an inset by its
+   print origin (txtvps.c). */
+void lsetscrollview__GetPrintOrigin(struct lsetscrollview *self, long width, long height, long *originX, long *originY)
+{
+    lsetscrollview_GetOrigin(self, width, height, originX, originY);
+}
+
 /* Forwards lsetscrollcontent's genuine content height (lsetscrlc.c's
    own DesiredSize override), plus bar height and border padding,
    UNCONDITIONALLY -- see this function's own 2026-09-23 correction

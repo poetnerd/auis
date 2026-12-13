@@ -476,6 +476,41 @@ def r11():
         '<p>After the narrow table.</p>\n')
 
 
+@fixture("r12-shrink-buttons.html")
+def r12():
+    # Shrink-to-fit boxes, whose width the renderer can only estimate
+    # from the label's length (lset.ch's shrinkwidth, in memory only)
+    # and which are measured once the label can be: button-styled links
+    # and one-cell label tables with no width, short, medium and long
+    # labels, at the left, centre and right. Then two coloured rows one
+    # under the other: every table row sits at the top of its own text
+    # line (lset.ch's toporigin), so the two touch. Each box has its own
+    # colour so print checks can find it.
+    def button(color, text):
+        return ('<p><a href="https://example.com/%s" style="background-color:%s;'
+                'padding:6px 12px">%s</a></p>\n' % (text.split()[0].lower(), color, text))
+
+    def label(align, color, text):
+        return ('<table width="100%%" border="0" cellpadding="0" cellspacing="0"><tr>'
+                '<td align="%s"><table border="0" cellpadding="0" cellspacing="0"><tr>'
+                '<td bgcolor="%s" style="border:1px solid #333333;padding:6px 12px">%s</td>'
+                '</tr></table></td></tr></table>\n' % (align, color, text))
+    return page(
+        '<p>Buttons before the labels.</p>\n'
+        + button('#FFCCCC', 'Go')
+        + button('#CCFFCC', 'Track your package')
+        + button('#CCCCFF', 'Read the whole newsletter in your browser')
+        + label('left', '#FFFF99', 'Left label')
+        + label('center', '#99FFFF', 'Centred label, a little longer')
+        + label('right', '#FF99FF', 'Right')
+        + '<p>Two rows, one under the other.</p>\n'
+        + '<table width="100%" border="0" cellpadding="0" cellspacing="0">'
+          '<tr><td bgcolor="#FFCC99" style="padding:4px">First row</td></tr>\n'
+          '<tr><td bgcolor="#99CCFF" style="padding:4px">Second row</td></tr>\n'
+          '</table>\n'
+        + '<p>After the rows.</p>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:
