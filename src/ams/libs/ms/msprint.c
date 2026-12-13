@@ -187,11 +187,37 @@ int PrintSpecialStuff(FILE *fp, int prcode, char *FormatVersion)
     more-or-less inhibited by the PRINTCOLLISIONTIME hack */
 #define PRINTCOLLISIONTIME 30
 #define PRINTVECMAX 100
+
+/* Orders queue file names PRINTPREFIX.<pid>.<count>[_printer] by pid and
+   then count, so the messages print in the order they were asked for
+   (readdir order is arbitrary). */
+static int CompareQueued(const void *a, const void *b)
+{
+    char *x = *(char **) a + sizeof(PRINTPREFIX), *y = *(char **) b + sizeof(PRINTPREFIX);
+    long xpid, ypid, xct, yct;
+
+    xpid = strtol(x, &x, 10);
+    ypid = strtol(y, &y, 10);
+    xct = (*x == '.') ? strtol(x + 1, NULL, 10) : 0;
+    yct = (*y == '.') ? strtol(y + 1, NULL, 10) : 0;
+    if (xpid != ypid) return (xpid < ypid) ? -1 : 1;
+    if (xct != yct) return (xct < yct) ? -1 : 1;
+    return strcmp(*(char **) a, *(char **) b);
+}
+
+static void FreeQueued(char **queued, int nqueued)
+{
+    while (nqueued > 0) free(queued[--nqueued]);
+    free(queued);
+}
+
 int PrintPendingRequests(Boolean MustPrint)
 {
     DIR *dirp;
     DIRENT_TYPE *dirent;
     char *PrintVector[PRINTVECMAX+4], *s, PrintProg[1+MAXPATHLEN], *thisprinter = NULL;
+    char **queued = NULL, *d_name;
+    int nqueued = 0, maxqueued = 0, qx;
     int VecIndex = 3, homelen, prefixsize;
     static int lastgoodprint = 0;
     extern char *DefaultPrinter;
@@ -209,9 +235,33 @@ int PrintPendingRequests(Boolean MustPrint)
     PrintVector[1] = "-o";
     PrintVector[2] = "Messages_You_Wanted_To_Print";
     while ((dirent = readdir(dirp)) != NULL) {
-	if (!strncmp(dirent->d_name, PRINTPREFIX, prefixsize)) {
+	if (!strncmp(dirent->d_name, PRINTPREFIX, prefixsize) && dirent->d_name[prefixsize] == '.') {
+	    if (nqueued >= maxqueued) {
+		char **nq = (char **) realloc(queued, (maxqueued + 64) * sizeof(char *));
+
+		if (!nq) {
+		    FreeQueued(queued, nqueued);
+		    closedir(dirp);
+		    AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
+		}
+		queued = nq;
+		maxqueued += 64;
+	    }
+	    if (!(queued[nqueued] = strdup(dirent->d_name))) {
+		FreeQueued(queued, nqueued);
+		closedir(dirp);
+		AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
+	    }
+	    nqueued++;
+	}
+    }
+    closedir(dirp);
+    if (nqueued > 1) qsort(queued, nqueued, sizeof(char *), CompareQueued);
+    for (qx = 0; qx < nqueued; qx++) {
+	d_name = queued[qx];
+	{
 	    char bashable_name[MAXPATHLEN];
-	    strcpy(bashable_name,dirent->d_name);
+	    strcpy(bashable_name,d_name);
 	    /* Found one! */
 	    PrintVector[VecIndex++] = "-z";
 	    thisprinter = strchr(bashable_name, '_');
@@ -233,31 +283,31 @@ int PrintPendingRequests(Boolean MustPrint)
 		debug(1, ("Using default printer: %s\n", DefaultPrinter));
 		thisprinter = DefaultPrinter;
 	    }
-	    debug(1, ("Printing %s on printer %s\n",dirent->d_name, thisprinter ? thisprinter : "<default>"));
+	    debug(1, ("Printing %s on printer %s\n",d_name, thisprinter ? thisprinter : "<default>"));
 	    if (thisprinter) {
 		PrintVector[VecIndex] = malloc(3+strlen(thisprinter));
 		if (!PrintVector[VecIndex]) {
 		    FreePrintVec(PrintVector, --VecIndex);
-		    closedir(dirp);
+		    FreeQueued(queued, nqueued);
 		    AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
 		}
 		sprintf(PrintVector[VecIndex++], "-S%s", thisprinter);
 	    }
-	    PrintVector[VecIndex] = malloc(homelen+strlen(dirent->d_name));
+	    PrintVector[VecIndex] = malloc(homelen+strlen(d_name));
 	    if (!PrintVector[VecIndex]) {
 		FreePrintVec(PrintVector, --VecIndex);
-		closedir(dirp);
+		FreeQueued(queued, nqueued);
 		AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
 	    }
-	    sprintf(PrintVector[VecIndex++], "%s/%s", home,dirent->d_name);
+	    sprintf(PrintVector[VecIndex++], "%s/%s", home,d_name);
 	}
 	if (VecIndex >= PRINTVECMAX) {
 	    NonfatalBizarreError("Too many prints to do all at once; saving some for later.");
 	    break;
 	}
     }
-    closedir(dirp);
-    PrintVector[VecIndex] = NULL;    
+    FreeQueued(queued, nqueued);
+    PrintVector[VecIndex] = NULL;
     if (VecIndex > 3) {
 	int fd;
 	char ErrTxt[500+MAXPATHLEN];

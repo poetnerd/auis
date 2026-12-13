@@ -1,6 +1,7 @@
-"""Printed mail messages: the text822 wrapper MS_PrintMessage writes, printed as ezprint prints it."""
-import html, os
-from .core import check, lines_of, register, register_run, squeeze
+"""Printed mail messages: the text822 wrapper MS_PrintMessage writes, printed as ezprint prints it.
+The ezprint-* runs check run-ezprinttest's output: Print All as one job, and sendmessage Preview."""
+import html, os, re
+from .core import check, gs, lines_of, register, register_run, spans, squeeze
 
 STEMS = ["mail-plain", "mail-mime", "mail-headers"]
 
@@ -71,6 +72,117 @@ def mail_repeat(outdir):
             check(a == b, "mail-repeat: %s.%s is byte for byte the same on a second run" % (stem, ext))
 
 
+# --- ezprint runs (run-ezprinttest): Print All as one job, and sendmessage Preview
+
+SUBJECT = {"mail-plain": "Lunch on Thursday", "mail-mime": "Meeting notes and agenda",
+           "mail-headers": "Re: Lunch on Thursday"}
+
+
+def one_file(d, prefix):
+    found = sorted(f for f in os.listdir(d) if f.startswith(prefix) and f.endswith(".pdf"))
+    check(len(found) == 1, "%s: the command got one PDF (%s)" % (os.path.basename(d), " ".join(found) or "none"))
+    return os.path.join(d, found[0]) if found else None
+
+
+def log_lines(d, name):
+    p = os.path.join(d, name)
+    return open(p, encoding="latin-1").read().splitlines() if os.path.exists(p) else []
+
+
+def sections(pages):
+    """split a job's pages where the page-number footer restarts at 1"""
+    nums = []
+    for page in pages:
+        foot = [t for y, x0, x1, t in lines_of(page) if re.fullmatch(r"-\d+-", squeeze(t))]
+        nums.append(int(squeeze(foot[0])[1:-1]) if foot else None)
+    starts = [i for i, n in enumerate(nums) if n == 1]
+    bounds = starts + [len(pages)]
+    return nums, [pages[bounds[k]:bounds[k + 1]] for k in range(len(starts))], starts
+
+
+def check_job(name, pdf, stems):
+    rc, out, err = gs(["-sDEVICE=nullpage", pdf])
+    check(rc == 0 and not err.strip(), "%s: gs accepts the job's PDF with no warnings" % name)
+    pages = spans(pdf)
+    nums, secs, starts = sections(pages)
+    check(None not in nums, "%s: every page has a page-number footer (%s)" % (name, nums))
+    check(len(secs) == len(stems) and starts[:1] == [0],
+          "%s: %d messages, each numbering its pages from 1 (%d pages: %s)" % (name, len(stems), len(pages), nums))
+    check(all(nums[s:s + len(sec)] == list(range(1, len(sec) + 1)) for s, sec in zip(starts, secs)),
+          "%s: each message numbers its pages 1, 2, ... in order" % name)
+    for k, (stem, sec) in enumerate(zip(stems, secs)):
+        first = mail_lines([sec[0]])
+        check(first and first[0][3].startswith("Date:"),
+              "%s: message %d (%s) starts at the top of a new page with its Date header" % (name, k + 1, stem))
+        check(any(l[3].startswith(squeeze("Subject: " + SUBJECT[stem])) for l in first),
+              "%s: message %d's Subject %r is on the first page of its section" % (name, k + 1, SUBJECT[stem]))
+        if k > 0:
+            prev = "".join(l[3] for l in first)
+            check(squeeze(BODY[stems[k - 1]][0]) not in prev and squeeze(SUBJECT[stems[k - 1]]) + "1" not in prev,
+                  "%s: no text of message %d is on message %d's first page" % (name, k, k + 1))
+        mail_layout(stem, None, sec)
+
+
+def ezprint_job(outdir):
+    d = os.path.join(outdir, "job")
+    pdf = one_file(d, "printed-")
+    check(log_lines(d, "cmd.log") == ["print PRINTER=testq LPDEST=testq"],
+          "job: the print command ran once, for printer testq, and no stub was called (%s)" % log_lines(d, "cmd.log"))
+    check(os.listdir(os.path.join(d, "q")) == [], "job: -z deleted all three queue files")
+    check(set(log_lines(d, "tmp-after")) <= set(log_lines(d, "tmp-before")), "job: no job PDF is left in /tmp")
+    if pdf:
+        check_job("job", pdf, STEMS)
+
+
+def ezprint_errors(outdir):
+    d = os.path.join(outdir, "errors")
+    q = os.path.join(d, "q")
+    log = "\n".join(log_lines(d, "ezprint.log"))
+    pdf = one_file(d, "printed-")
+    check(len([l for l in log_lines(d, "cmd.log") if l.startswith("print ")]) == 1 and
+          not [l for l in log_lines(d, "cmd.log") if "STUB" in l], "errors: the print command ran once, no stub called")
+    check("Can't open " + os.path.join(q, ".MS.ToPrint.4243.2") in log, "errors: the missing file is reported")
+    check(".MS.ToPrint.4243.3 is not a readable document" in log and
+          "Print request for " + os.path.join(q, ".MS.ToPrint.4243.3") + " apparently failed." in log,
+          "errors: the unreadable file is reported as not printed")
+    check(sorted(os.listdir(q)) == ["PrintErr.1"], "errors: the unreadable file was renamed PrintErr.1, the others deleted (%s)"
+          % sorted(os.listdir(q)))
+    if os.path.exists(os.path.join(q, "PrintErr.1")):
+        check(open(os.path.join(q, "PrintErr.1"), encoding="latin-1").read().startswith("\\begindata{raster"),
+              "errors: PrintErr.1 holds the unreadable file")
+    if pdf:
+        check_job("errors", pdf, ["mail-plain", "mail-headers"])
+
+
+def ezprint_preview(outdir):
+    for kind in ("raw", "unscribed"):
+        name = "preview-" + kind
+        d = os.path.join(outdir, name)
+        pdf = one_file(d, "preview-")
+        cmds = log_lines(d, "cmd.log")
+        check(len(cmds) == 1 and cmds[0].startswith("preview /tmp/MSdraft" + kind + "."),
+              "%s: the preview command ran once (%s)" % (name, cmds))
+        check(not os.path.exists(os.path.join(d, "MSdraft" + kind)), "%s: -z deleted the draft" % name)
+        if len(cmds) == 1:
+            check(os.path.exists(cmds[0].split(" ", 1)[1]), "%s: the PDF the viewer was given is still there" % name)
+        if not pdf:
+            continue
+        rc, out, err = gs(["-sDEVICE=nullpage", pdf])
+        check(rc == 0 and not err.strip(), "%s: gs accepts the preview PDF with no warnings" % name)
+        text = "".join(l[3] for l in mail_lines(spans(pdf)))
+        check(squeeze("Subject: Garden plan draft") in text and squeeze("Here is the") in text and
+              squeeze("of the garden plan.") in text, "%s: the draft's headers and body print" % name)
+        if kind == "raw":
+            check(squeeze("\\bold{draft}") in text and squeeze("\\begindata{text,1700000100}") in text,
+                  "preview-raw: the formatting prints as raw datastream, as the menu choice says")
+        else:
+            check("\\" not in text and squeeze("Here is the draft of") in text,
+                  "preview-unscribed: plain text, no formatting codes")
+
+
 # lenient: the footnote mark and the footnote itself sit among the document text
 register(STEMS, layout=mail_layout, lenient=True)
 register_run("mail-repeat", mail_repeat)
+register_run("ezprint-job", ezprint_job)
+register_run("ezprint-errors", ezprint_errors)
+register_run("ezprint-preview", ezprint_preview)

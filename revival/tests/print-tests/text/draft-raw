@@ -1,0 +1,21 @@
+X-Andrew-Message-Size: 182+0
+Content-Type: X-BE2; 12
+If-Type-Unsupported: send
+To: Robin Sample <robin@example.com>
+Subject: Garden plan draft
+CC:
+
+\begindata{text,1700000100}
+\textdsversion{12}
+\template{messages}
+Robin,
+
+
+Here is the \bold{draft} of the garden plan.  The beds along the
+south fence get the tomatoes; the herbs go by the back door.
+
+
+\italic{Pat}
+
+\enddata{text,1700000100}
+
