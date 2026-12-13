@@ -1,0 +1,15 @@
+\begindata{text,100}
+\textdsversion{12}
+\template{default}
+Before \begindata{noprint,9101}
+\enddata{noprint,9101}
+\view{noprintview,9101,9103,0,0} after: the box sits between two words on one line.
+
+This paragraph runs on long enough that its first line fills the column with words, and then the box \begindata{noprint,9201}
+\enddata{noprint,9201}
+\view{noprintview,9201,9203,0,0} comes in the middle of the paragraph with more words after it on the same line and the next.
+
+Text after.
+
+
+\enddata{text,100}

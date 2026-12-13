@@ -1,6 +1,6 @@
 """Table of contents fixtures."""
 import os, re
-from .core import HERE, check, lines_of, register, spans, squeeze
+from .core import HERE, check, inflate, lines_of, register, spans, squeeze
 
 
 CONTENTS = {"contents", "contents-numbered", "contents-titlehdr"}
@@ -50,7 +50,21 @@ def contents_layout(stem, base, pages):
     cpages = [i for i, k in enumerate(kind) if k == "contents"]
     check(all(footno[i] is None for i in cpages) and all(not [l for l in allp[i] if l[0] < 50 or l[0] > 740] for i in cpages),
           "%s: the contents pages have no header, footer or page number" % stem)
-    check(footno[ii] == len(counted) + 1, "%s: the index page continues the numbering (%s)" % (stem, footno[ii]))
+    # the leader dots sit on one grid, so the dots of different entries line up
+    data = open(base + ".pdf", "rb").read()
+    pst = [inflate(m.group(1)).decode("latin-1") for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S)]
+    dots = [((i, round(float(y), 1)), float(x)) for i, t in enumerate(pst)
+            for x, y in re.findall(r"([\d.]+) ([\d.]+) Td\n\(\. \) Tj", t)]
+    rows = {}
+    for y, x in dots:
+        rows.setdefault(y, []).append(x)
+    steps = sorted({round(b - a, 2) for xs in rows.values() for a, b in zip(sorted(xs), sorted(xs)[1:])})
+    pitch = steps[0] if steps else 0
+    x0 = min(x for _, x in dots) if dots else 0
+    off = [((x - x0) / pitch) % 1 for _, x in dots] if pitch else []
+    check(len(rows) >= 3 and pitch > 0 and len(steps) == 1 and all(o < 0.02 or o > 0.98 for o in off),
+          "%s: the leader dots of %d entries share x positions (pitch %.2f, %d dots)" % (stem, len(rows), pitch, len(dots)))
+    check(footno[ii] == len(counted) + 1,"%s: the index page continues the numbering (%s)" % (stem, footno[ii]))
     # the body text: every token once, in order, none on the contents or index pages
     ntok = len(re.findall(r"\btk\d{4}\b", src))
     def tokens(idx):
