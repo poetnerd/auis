@@ -157,6 +157,8 @@ messages-append-by-name             Append this onto some named folder.
 
 messages-print-marked               Print all marked messages.
 
+messages-preview-marked             Preview all marked messages as one PDF.
+
 messages-reply-to-readers           Reply to readers
 
 messages-restore-marks              Restore the most recent set of marks.
@@ -172,6 +174,8 @@ messages-mark-current               Mark current message
 messages-find-range                 Mark all messages in a given date range.
 
 messages-print-current              Print current message
+
+messages-preview-current            Preview current message as PDF
 
 messages-append-this                Append current message to a folder
 

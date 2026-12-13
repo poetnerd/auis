@@ -309,6 +309,8 @@ extern int AMS_ViceIsRunning;  /* Must be initialized by calling CheckAMSConfigu
 #define AMS_PRINT_OBSOLETE 1 /* Leftover from old GoFast Boolean parameter */
 #define AMS_PRINT_FIXED 2
 #define AMS_PRINT_ROT13 4
+#define AMS_PRINT_PREVIEW 8 /* Show in the PDF preview command; never print */
+#define AMS_PRINT_HOLD 16 /* With AMS_PRINT_PREVIEW: more follow, preview them all with the last */
 
 
 /* The root of message directory trees (formerly in ms.h) */

@@ -181,6 +181,8 @@ extern          int PrepareAppendFileName(struct captions *self, char *Buf);
 extern		void PrevMarked(struct messages *self);
 extern		void PrintMarked(struct messages *self);
 extern		void PrintVisibleMessage(struct messages *self);
+extern		void PreviewMarked(struct messages *self);
+extern		void PreviewVisibleMessage(struct messages *self);
 extern		void PuntCurrent(struct messages *self, int GoToNext);
 extern		void PurgeAllDeletions(struct messages *self);
 static		void QuitMessages(struct messages *self);
@@ -269,6 +271,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-check-new-messages", "\030\001", NULL, "Other~60,Check New Messages~20", 0, NULL, BSM_CheckNewPlease, "Check for new messages"},
     {"messages-set-printer", NULL, NULL, "Other~60,Set Printer~45", 0, 0, (void (*)()) BSM_SetPrinter, "Set printer to use"},
     {"messages-print-current", "\033\020", NULL, "This Message~30,Print~41", NULL, MENUMASK_MSGSHOWING, (void (*)()) PrintVisibleMessage, "Print current message"},
+    {"messages-preview-current", NULL, NULL, "This Message~30,Preview~42", NULL, MENUMASK_MSGSHOWING, (void (*)()) PreviewVisibleMessage, "Preview current message as PDF"},
     {"messages-show-help", "?", NULL, NULL, NULL, 0, BSM_ShowHelp, "Show basic help text"},
     {"messages-captions-search", NULL, NULL,  "Search/Spell~1,Captions Forward~31", 0, NULL, CSearchFPlease, "Search forward in captions"},
     {"messages-captions-rsearch", NULL, NULL, "Search/Spell~1,Captions Backward~32", 0, NULL, CSearchRPlease, "Search backward in captions"},
@@ -292,6 +295,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-delete-marked", NULL, NULL, "Marked Messages~25,Delete All~10", NULL, MENUMASK_HASMARKS, DeleteMarked, "Delete all marked messages."},
     {"messages-undelete-marked", NULL, NULL, "Marked Messages~25,Undelete All~11", NULL, MENUMASK_HASMARKS, UndeleteMarked, "Undelete all marked messages."},
     {"messages-print-marked", NULL, NULL, "Marked Messages~25,Print All~20", NULL, MENUMASK_HASMARKS, PrintMarked, "Print all marked messages."},
+    {"messages-preview-marked", NULL, NULL, "Marked Messages~25,Preview All~21", NULL, MENUMASK_HASMARKS, PreviewMarked, "Preview all marked messages as one PDF."},
     {"messages-clear-marks", NULL, NULL, "Marked Messages~25,Clear Marks~70", NULL, MENUMASK_HASMARKS, ClearMarks, "Clear out all marks on messages."},
     {"messages-count-marks", NULL, NULL, "Marked Messages~25,Count Marks~80", NULL, MENUMASK_HASMARKS, CountMarks, "Count marked messages."},
 
@@ -673,6 +677,11 @@ void PrintMarked(struct messages *self)
     captions_ActOnMarkedMessages(GetCaptions(self), MARKACTION_PRINT, NULL);
 }
 
+void PreviewMarked(struct messages *self)
+{
+    captions_ActOnMarkedMessages(GetCaptions(self), MARKACTION_PREVIEW, NULL);
+}
+
 void ClassifyMarked(struct messages *self, char *name)
 {
     char FName[10+MAXPATHLEN];
@@ -851,6 +860,11 @@ void BSM_MarkCurrent(struct messages *self)
 void PrintVisibleMessage(struct messages *self)
 {
     captions_PrintVisibleMessage(GetCaptions(self));
+}
+
+void PreviewVisibleMessage(struct messages *self)
+{
+    captions_PreviewVisibleMessage(GetCaptions(self));
 }
 
 void BSM_ReplyToReaders(struct messages *self)
