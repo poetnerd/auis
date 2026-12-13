@@ -366,6 +366,21 @@ then the small ones.
 - sendmessage preview;
 - the text822 header trimming.
 
+Decided 2026-12-12 (wdc; survey in
+`claude-history/print-phase5-mail-SURVEY.md`):
+1. messages Print goes where ez's File > Print goes (the `PrintMethod`
+   preference: PDF to the print command, troff fallback).
+2. Key headers in the body, minor headers in a footnote, the
+   `printminorheaders` preference still able to drop them; the
+   Printed-For/From/Date lines stay.
+3. Printing marked messages is one job, each message from a new page.
+4. sendmessage Preview opens a PDF of the formatted message; the
+   unformatted choice stays. `ezprint -z` deletes only the source file,
+   after the PDF is written, so there is no race with the viewer; the
+   PDF's own cleanup is the open preview temp-file item.
+5. HTML mail's rounded corners and border lines print for real
+   (`printdev` gains what they need).
+
 **Phase 6: retire troff.** See section 10.
 
 ---

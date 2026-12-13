@@ -1,0 +1,33 @@
+\begindata{text822, 1700000200}
+Printed-For: Pat Example
+Printed-From: /home/pat/.MESSAGES/mail/+0Example0003
+Printed-Date: Tue, 14 Nov 2023 22:20:00 +0000 (UTC)
+Return-Path: <casey@example.com>
+Received: from relay.example.com (relay.example.com [192.0.2.10])
+	by mx.example.com with ESMTPS id 0003; Tue, 14 Nov 2023 22:05:12 +0000
+Received: from desk.example.com (desk.example.com [192.0.2.20])
+	by relay.example.com with ESMTP id 0003a; Tue, 14 Nov 2023 22:05:10 +0000
+DKIM-Signature: v=1; a=rsa-sha256; d=example.com; s=sel1; h=from:to:subject:date;
+	bh=AAAAexampleBodyHashAAAA=; b=BBBBexampleSignatureBBBB=
+Message-ID: <headers.0003@example.com>
+In-Reply-To: <plain.0001@example.com>
+References: <plain.0001@example.com>
+Date: Tue, 14 Nov 2023 22:05:00 +0000
+From: Casey Demo <casey@example.com>
+Reply-To: Casey Demo <casey.replies@example.com>
+To: Pat Example <pat@example.com>
+Cc: Robin Sample <robin@example.com>, Lee Tester <lee@example.com>
+Subject: Re: Lunch on Thursday
+X-Mailer: Example Mail 1.0
+X-Priority: 3
+List-Id: Garden Club <garden.example.com>
+List-Unsubscribe: <mailto:garden-leave@example.com>
+Organization: Example Garden Club
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+Content-Transfer-Encoding: 7bit
+
+Count me in for Thursday as well. I can bring the seed catalogue.
+
+Casey
+\enddata{text822, 1700000200}

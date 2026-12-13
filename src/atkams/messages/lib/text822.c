@@ -80,6 +80,7 @@ static char * translate(char *t);
 static int ungetc64(int c, FILE *fp);
 static int ungetcdecoding(int c, FILE *fp, int code);
 static int ungetcqp(int c, FILE *fp);
+static void GenTmpFileName(char *buf, size_t size);
 
 static char *EmptyMsgString = "<empty message>";
 static struct style *FixedStyle, *BoldStyle, *FormatStyle, *TinyStyle, *GlobalStyle;
@@ -677,7 +678,7 @@ restart:
 	FILE *tmpfp;
 
 	int EncodingCode = ParseEncoding(ContentEncoding);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	tmpfp = (FILE *) fopen (TmpFileName, "w");
 	if (!tmpfp) return(FALSE);
 	fputs("Content-type: application/andrew-inset\n\n\\begindata{text, 42}\n\\template{messages}\n", tmpfp);
@@ -779,7 +780,7 @@ restart:
 	FILE *tmpfp;
 
 	int EncodingCode = ParseEncoding(ContentEncoding);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	tmpfp = (FILE *) fopen (TmpFileName, "w");
 	if (!tmpfp) return(FALSE);
 	fputs("Content-type: application/andrew-inset\n\n\\begindata{text, 42}\n\\template{messages}\n", tmpfp);
@@ -909,7 +910,7 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    text822_AlwaysInsertCharacters(d, ShowPos++, "\n", 1);
 	}
 	FindParam(ContentTypeOverride, "boundary", boundary);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	/* Get to first boundary */
 	while (fgets(Buf, sizeof(Buf), fp)
 	       && ((Buf[0] != '-')
@@ -1028,7 +1029,7 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 		struct environment *env;
 		char Label[200];
 		if (mo) {
-		    ams_CUI_GenLocalTmpFileName(ams_GetAMS(), AltTmpName);
+		    GenTmpFileName(AltTmpName, sizeof(AltTmpName));
 		    btmpfp = (FILE *) fopen(AltTmpName, "w");
 		    if (btmpfp) {
 			fwrite(winner->body, sizeof(char), winner->bodylen, btmpfp);
@@ -1461,6 +1462,30 @@ static int InsertProperObject(struct text822 *d, FILE *fp, int *ShowPos, char *c
 	return(0);
     }
     return(-1);
+}
+
+/* A name for a scratch file that only this process writes and reads
+   back while decoding a body part.  Made here rather than through the
+   message server, which a program that only reads or prints a message
+   (ezprint, a headless test) has no reason to start.  The file is
+   created empty; callers reopen it with "w". */
+static void GenTmpFileName(char *buf, size_t size)
+{
+    char *dir = environ_GetProfile("AMStempfilelocation");
+    int fd;
+
+    if (dir == NULL || *dir == '\0')
+	dir = "/tmp";
+    snprintf(buf, size, "%s/text822.XXXXXX", dir);
+    fd = mkstemp(buf);
+    if (fd < 0) {
+	snprintf(buf, size, "/tmp/text822.XXXXXX");
+	fd = mkstemp(buf);
+    }
+    if (fd >= 0)
+	close(fd);
+    else
+	buf[0] = '\0';
 }
 
 static int ParseEncoding(char *enc)

@@ -66,10 +66,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ezpr
 #ifdef hpux
 #include <unistd.h>
 #endif /* hpux */
-/* output options */
-#define PREVIEW 0
-#define PRINT 1
-#define TROFF 2
+/* output options: print and preview follow the PrintMethod preference,
+   as ez's File > Print does; TROFF writes troff to the output file */
+#define PREVIEW print_PREVIEWAUTO
+#define PRINT print_PRINTAUTO
+#define TROFF (-1)
 
 extern int errno;
 static boolean quiet;
