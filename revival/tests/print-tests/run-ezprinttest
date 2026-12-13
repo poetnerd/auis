@@ -1,0 +1,165 @@
+#!/bin/sh
+# Runs ezprint the way messages and sendmessage run it, with the print and
+# preview commands replaced by copies into outdir, then checks the PDFs.
+# Usage: run-ezprinttest outdir
+#   outdir must be new or empty, and outdir/h (the scratch HOME) at most 99
+#   characters long: gethome() truncates a longer HOME, and a later profile
+#   re-read would then lose the preferences that keep this off the printer.
+# Runs (one directory each under outdir):
+#   job      the three mail fixtures queued as MS_PrintMessage queues them and
+#            printed by one ezprint call, as PrintPendingRequests makes it:
+#            one PDF holding all three, each message from a new page and
+#            numbering its own pages, the print command run once, every
+#            source deleted (-z)
+#   errors   the same with a missing file and an unreadable one in the
+#            middle: both are reported, the unreadable one is renamed
+#            PrintErr.1, the others print in one PDF and are deleted
+#   preview  sendmessage's Preview command (ezprint -p -z draft) on a draft
+#            written as WriteOneFile writes it: formatted ("Show as it will
+#            look", the draft wrapped in text822 as DoPreview wraps it), with
+#            raw formatting, and unformatted: a PDF reaches the preview
+#            command, only the draft is deleted
+#   msg-*    messages' Preview and Preview All through the real queue code
+#            (MS_PrintMessage, PrintPendingRequests; msprintdrv.c): one
+#            message, three marked ones as one job, a waiting print kept
+#            apart from a preview, and a failing preview command, which must
+#            not print; each previews one PDF, deletes its queue files, and
+#            never reaches the print command or a stub
+#   msg-allheaders*, msg-keyheaders  Preview of a message showing all its
+#            headers: all print (footnote; small type with UseFootnote off);
+#            without the mode only the key headers print
+# The checks are the ezprint-* runs in printcheck/mail.py.  Nothing reaches
+# a printer: PDFPrintCommand and PDFPreviewCommand copy the PDF into the
+# run directory, the troff commands only log, and stub lpr and open come
+# first on PATH and log if anything calls them.
+set -e
+here=$(cd "$(dirname "$0")" && pwd)
+root=$(cd "$here/../../.." && pwd)
+out=${1:?usage: run-ezprinttest outdir}
+mkdir -p "$out"
+out=$(cd "$out" && pwd)
+if [ -n "$(ls -A "$out")" ]; then echo "run-ezprinttest: $out is not empty" >&2; exit 2; fi
+if [ ${#out} -gt 97 ]; then echo "run-ezprinttest: $out/h would be longer than 99 characters" >&2; exit 2; fi
+ANDREWDIR=$root/build
+export ANDREWDIR
+SOURCE_DATE_EPOCH=1700000000
+export SOURCE_DATE_EPOCH
+TZ=UTC
+export TZ
+HOME=$out/h
+export HOME
+mkdir -p "$HOME" "$out/bin"
+for stub in lpr open; do
+    printf '#!/bin/sh\necho "STUB %s $*" >> "$EZP_OUT/cmd.log"\n' $stub > "$out/bin/$stub"
+    chmod 755 "$out/bin/$stub"
+done
+PATH=$out/bin:$PATH
+export PATH
+cat > "$HOME/preferences" <<'EOF'
+*.PrintMethod: pdf
+*.PDFPrintCommand: cp %s "$EZP_OUT/printed-$$.pdf"; echo "print PRINTER=$PRINTER LPDEST=$LPDEST" >> "$EZP_OUT/cmd.log"
+*.PDFPreviewCommand: cp %s "$EZP_OUT/preview-$$.pdf"; echo "preview $1" >> "$EZP_OUT/cmd.log"
+*.printcommand: cat > /dev/null; echo troff-print >> "$EZP_OUT/cmd.log"
+*.previewcommand: echo troff-preview >> "$EZP_OUT/cmd.log"
+EOF
+echo "--- print and preview commands (HOME=$HOME):"
+cat "$HOME/preferences"
+ezprint=$root/build/bin/ezprint
+
+# job: queue files named as MS_PrintMessage names them (printer testq)
+EZP_OUT=$out/job
+export EZP_OUT
+mkdir -p "$EZP_OUT/q"
+n=0
+args=
+for m in mail-plain mail-mime mail-headers; do
+    n=$((n + 1))
+    cp "$here/text/$m.ez" "$EZP_OUT/q/.MS.ToPrint.4242.${n}_testq"
+    args="$args -z -Stestq $EZP_OUT/q/.MS.ToPrint.4242.${n}_testq"
+done
+ls /tmp | grep '^Messages_You_Wanted_To_Print\.' > "$EZP_OUT/tmp-before" || true
+"$ezprint" -o Messages_You_Wanted_To_Print $args > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
+ls /tmp | grep '^Messages_You_Wanted_To_Print\.' > "$EZP_OUT/tmp-after" || true
+
+# errors: plain, missing, unreadable, headers
+EZP_OUT=$out/errors
+export EZP_OUT
+mkdir -p "$EZP_OUT/q"
+cp "$here/text/mail-plain.ez" "$EZP_OUT/q/.MS.ToPrint.4243.1"
+printf '\\begindata{raster, 1700000000}\nnot raster data\n' > "$EZP_OUT/q/.MS.ToPrint.4243.3"
+cp "$here/text/mail-headers.ez" "$EZP_OUT/q/.MS.ToPrint.4243.4"
+"$ezprint" -o Messages_You_Wanted_To_Print -z "$EZP_OUT/q/.MS.ToPrint.4243.1" -z "$EZP_OUT/q/.MS.ToPrint.4243.2" -z "$EZP_OUT/q/.MS.ToPrint.4243.3" -z "$EZP_OUT/q/.MS.ToPrint.4243.4" > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
+
+# preview: the command vector DoPreview builds, on each kind of draft
+for kind in formatted raw unscribed; do
+    EZP_OUT=$out/preview-$kind
+    export EZP_OUT
+    mkdir -p "$EZP_OUT"
+    echo keep > "$EZP_OUT/keep"
+    if [ $kind = formatted ]; then
+        # "Show as it will look": DoPreview's WrapAsText822 wraps the draft
+        { printf '\\begindata{text822, 1700000300}\n'; cat "$here/text/draft-$kind"; printf '\\enddata{text822, 1700000300}\n'; } > "$EZP_OUT/MSdraft$kind"
+    else
+        cp "$here/text/draft-$kind" "$EZP_OUT/MSdraft$kind"
+    fi
+    "$ezprint" -p -z "$EZP_OUT/MSdraft$kind" > "$EZP_OUT/ezprint.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ezprint.log"
+done
+
+# messages' Preview and Preview All: the queue code itself (msprint.o from
+# the installed libmssrv.a, driven by msprintdrv.c) queues raw messages and
+# runs ezprint; see msprintdrv.c for its modes
+sed -n 's/^#define \(AMS_PRINT_[A-Z]*\) \([0-9]*\).*/-D\1=\2/p' "$root/build/include/ams/ams.h" > "$out/bin/amsflags"
+(cd "$out/bin" && ar x "$root/build/lib/libmssrv.a" msprint.o)
+cc -std=c89 $(cat "$out/bin/amsflags") -o "$out/bin/msprintdrv" "$here/msprintdrv.c" "$out/bin/msprint.o"
+drv=$out/bin/msprintdrv
+mkdir -p "$out/m"
+for m in mail-plain mail-mime mail-headers; do
+    sed '1,4d;$d' "$here/text/$m.ez" > "$out/m/$m"     # the raw message, without MS_PrintMessage's wrapper
+done
+for run in msg-preview-one msg-preview-marked msg-mixed msg-preview-fail; do
+    EZP_OUT=$out/$run
+    export EZP_OUT
+    mkdir -p "$EZP_OUT/q"
+    case $run in
+    msg-preview-one)
+        "$drv" "$EZP_OUT/q" "$out/m" preview mail-plain > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log" ;;
+    msg-preview-marked)
+        "$drv" "$EZP_OUT/q" "$out/m" marked mail-plain mail-mime mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log" ;;
+    msg-mixed)
+        # a print queued and waiting, then a preview, then the print queue runs
+        "$drv" "$EZP_OUT/q" "$out/m" print mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+        "$drv" "$EZP_OUT/q" "$out/m" preview mail-plain >> "$EZP_OUT/drv.log" 2>> "$EZP_OUT/ezprint.log"
+        ls -A "$EZP_OUT/q" > "$EZP_OUT/q-after-preview"
+        "$drv" "$EZP_OUT/q" run >> "$EZP_OUT/drv.log" 2>> "$EZP_OUT/ezprint.log" ;;
+    msg-preview-fail)
+        # the preview command fails: nothing may print instead
+        HOME=$out/hf
+        mkdir -p "$HOME"
+        sed 's/^\*\.PDFPreviewCommand:.*/*.PDFPreviewCommand: echo "preview-failed $1" >> "$EZP_OUT\/cmd.log"; false %s/' "$out/h/preferences" > "$HOME/preferences"
+        "$drv" "$EZP_OUT/q" "$out/m" marked mail-plain mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+        HOME=$out/h ;;
+    esac
+done
+
+# Preview of a message showing all its headers (X-Andrew-Text822Mode with
+# AMS_PRINT_ALLHEADERS): every header prints, as a footnote and, with
+# ams.UseFootnote off, in small type; the same message without it prints
+# the key headers only
+for run in msg-allheaders msg-allheaders-small msg-keyheaders; do
+    EZP_OUT=$out/$run
+    export EZP_OUT
+    mkdir -p "$EZP_OUT/q"
+    mode=preview-all
+    case $run in
+    msg-allheaders-small)
+        HOME=$out/hs
+        mkdir -p "$HOME"
+        { cat "$out/h/preferences"; echo 'ams.UseFootnote: no'; } > "$HOME/preferences" ;;
+    msg-keyheaders)
+        mode=preview ;;
+    esac
+    "$drv" "$EZP_OUT/q" "$out/m" $mode mail-headers > "$EZP_OUT/drv.log" 2> "$EZP_OUT/ezprint.log"
+    HOME=$out/h
+done
+
+python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview ezprint-allheaders

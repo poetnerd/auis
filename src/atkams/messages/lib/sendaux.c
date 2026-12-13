@@ -452,6 +452,7 @@ void SimulateResetButton(struct sendmessage *self)
 #define PREVIEW_ASK 0
 #define PREVIEW_UNSCRIBE 1
 #define PREVIEW_RAW 2
+#define PREVIEW_FORMATTED 3
 
 static char    *PreviewCmdVector[] = {NULL, "-p", "-z", NULL, NULL};
 static char     PreviewProg[1 + MAXPATHLEN] = "";
@@ -464,31 +465,73 @@ void BSSM_Preview(struct sendmessage *sm)
 static char    *PrevQVec[] = {
     "Which kind of preview do you want?",
     "Cancel",
+    "Show as it will look",
     "Show with formatting removed",
     "Show with raw formatting information",
     NULL
 };
 
+/* Wrap a draft written with its datastream body in a text822 object, as a
+   received message is wrapped for printing, so that ezprint shows its key
+   headers and formatted body. */
+static int WrapAsText822(char *FileName)
+{
+    char            TmpName[1 + MAXPATHLEN], Buf[4096];
+    FILE           *rfp, *wfp;
+    long            id = (long) time(0);
+    size_t          n;
+    int             bad = 0;
+
+    ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpName);
+    if ((rfp = fopen(FileName, "r")) == NULL)
+        return (-1);
+    if ((wfp = fopen(TmpName, "w")) == NULL) {
+        fclose(rfp);
+        return (-1);
+    }
+    fprintf(wfp, "\\begindata{text822, %ld}\n", id);
+    while ((n = fread(Buf, 1, sizeof(Buf), rfp)) > 0) {
+        if (fwrite(Buf, 1, n, wfp) != n) {
+            bad = 1;
+            break;
+        }
+    }
+    if (ferror(rfp))
+        bad = 1;
+    fprintf(wfp, "\\enddata{text822, %ld}\n", id);
+    fclose(rfp);
+    if (ferror(wfp))
+        bad = 1;
+    if (fclose(wfp))
+        bad = 1;
+    if (bad || rename(TmpName, FileName)) {
+        unlink(TmpName);
+        return (-1);
+    }
+    return (0);
+}
+
 int DoPreview(struct sendmessage *sm, int code)
 {
     char            FileName[1 + MAXPATHLEN];
-    int             ans, rcode;
+    int             kind, rcode;
 
     if (code == PREVIEW_ASK) {
-        ans = ams_ChooseFromList(ams_GetAMS(), PrevQVec, 1);
-        if (ans != 2 && ans != 3)
-            return;
+        switch (ams_ChooseFromList(ams_GetAMS(), PrevQVec, 1)) {
+            case 2: kind = PREVIEW_FORMATTED; break;
+            case 3: kind = PREVIEW_UNSCRIBE; break;
+            case 4: kind = PREVIEW_RAW; break;
+            default: return;
+        }
+    }
+    else if (code == PREVIEW_UNSCRIBE || code == PREVIEW_FORMATTED) {
+        kind = code;
     }
     else {
-        if (code == PREVIEW_UNSCRIBE) {
-            ans = 2;
-        }
-        else {
-            ans = 3;
-        }
+        kind = PREVIEW_RAW;
     }
     ams_CUI_GenLocalTmpFileName(ams_GetAMS(), FileName);
-    if (WriteOneFile(sm, FileName, FALSE, TRUE, (ans == 2) ? 0 : 12, (code == PREVIEW_UNSCRIBE) ? 1 : 0, FALSE, NULL)) {
+    if (WriteOneFile(sm, FileName, FALSE, TRUE, (kind == PREVIEW_UNSCRIBE) ? 0 : 12, (code == PREVIEW_UNSCRIBE) ? 1 : 0, FALSE, NULL)) {
         return;                        /* error was reported */
     }
     if (!PreviewProg[0]) {
@@ -496,7 +539,12 @@ int DoPreview(struct sendmessage *sm, int code)
         PreviewCmdVector[0] = PreviewProg;
     }
     PreviewCmdVector[3] = FileName;
-    if (ans == 2) {
+    if (kind == PREVIEW_FORMATTED && WrapAsText822(FileName)) {
+        message_DisplayString(sm, 10, "Cannot prepare the formatted preview.");
+        unlink(FileName);
+        return;
+    }
+    if (kind == PREVIEW_UNSCRIBE) {
         rcode = ProduceUnscribedVersion(FileName, NULL);
         if (rcode) {
             char            ErrorText[256];
@@ -603,7 +651,7 @@ static struct bind_Description smbindings[] = {
     {"sendmessage-focus-on-headers", NULL, NULL, NULL, NULL, 0, BSSM_HeadersFocus, "Input focus on headers"},
     {"sendmessage-focus-on-body", NULL, NULL, NULL, NULL, 0, BSSM_BodyFocus, "Input focus on body of outgoing message"},
     {"sendmessage-send-bug-report", NULL, 0, "Other~42,Compose Bug Report~99", NULL, NULL, (void (*) ()) ComposeBugReport, "Begin composing a messages/sendmessage bug report"},
-    {"sendmessage-preview", NULL, 0, "Other~42,Preview Non-Andrew~77", NULL, NULL, BSSM_Preview, "Preview how a message will look to non-Andrew users"},
+    {"sendmessage-preview", NULL, 0, "Other~42,Preview~77", NULL, NULL, BSSM_Preview, "Preview how a message will look, formatted or as non-Andrew users see it"},
     {"sendmessage-special-headers", NULL, 0, "Other~42,Add Special Headers~98", NULL, NULL, (void (*) ()) AddSpecialHeaders, "Add special headers to the message"},
     {"sendmessage-clear-message", NULL, NULL, "Clear~60", 0, NULL, (void (*) ()) sendmessage__Reset, "Clear the message composition area"},
     {"sendmessage-send-message", "\030s", NULL, "Send/Post~70", NULL, NULL, (void (*) ()) sendmessage_DoDelivery, "Send/Post the current message"},

@@ -116,3 +116,7 @@ long printdev__EmbedPostScript(struct printdev *self, double x, double y, double
 {
     return printdev_EMBEDFAILED;
 }
+
+void printdev__Clip(struct printdev *self)
+{
+}

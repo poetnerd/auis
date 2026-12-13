@@ -1191,12 +1191,18 @@ def stack_layout_hook(stem, base, pages):
 # A scroll view inside a container prints its bar as the screen draws it and
 # gives its child the rest of the cell; the document's own scroll view does not.
 SCROLL_BAR = 20.0	# scroll.c's COLORBARWIDTH
+TEXT_BX = 20.0		# textv.c's BX: a text in a scroll view starts this far into it
 
 def _shows(e):
     """the part of a fill, stroke or image that lies inside its clip, or None"""
     bb, clip = (e[2], e[4]) if e[0] != "image" else (e[1], e[2])
     v = _inter(clip, bb)
     return v if v[2] > v[0] and v[3] > v[1] else None
+
+def _bars_left_of(blk, tx, cell):
+    """the shown parts of the grey fills left of x tx in the cell's height"""
+    return [v for v in (_shows(e) for e in blk if e[0] == "fill" and 0.3 < e[1][0] < 0.95) if v is not None
+            and v[2] <= tx + CT and cell[1] - CT <= v[1] and v[3] <= cell[3] + CT]
 
 def scroll_bar_check(label, blk, cell, texts, exact=True):
     """texts: the child's visible text events; the bar is the ink left of them in the cell;
@@ -1208,12 +1214,15 @@ def scroll_bar_check(label, blk, cell, texts, exact=True):
            and v[2] <= tx + CT and v[0] >= cell[0] - CT and cell[1] - CT <= v[1] and v[3] <= cell[3] + CT]
     grey = [e for e in blk if e[0] == "fill" and _shows(e) is not None and _shows(e)[2] <= tx and 0.3 < e[1][0] < 0.95]
     check(len(bar) >= 3 and len(grey) >= 1, "%s: the bar is drawn in grey left of the text, inside the cell (%d marks, %d grey)" % (label, len(bar), len(grey)))
-    # the bar's own box: a bar wide, most of the cell tall, just left of the text
-    box = [v for v in (_shows(e) for e in grey) if v[0] >= tx - SCROLL_BAR - 6 and v[2] <= tx - 3]
+    # the bar's own box: a bar wide, most of the cell tall, left of the text by the screen's margin
+    box = [v for v in (_shows(e) for e in grey) if v[0] >= tx - TEXT_BX - SCROLL_BAR - 6 and v[2] <= tx - TEXT_BX - 3]
     bw = (max(v[2] for v in box) - min(v[0] for v in box)) if box else 0
     bh = (max(v[3] for v in box) - min(v[1] for v in box)) if box else 0
     check(SCROLL_BAR - 6 <= bw <= SCROLL_BAR + 4 and bh >= 0.6 * (cell[3] - cell[1] - 8),
-          "%s: a bar %d points wide runs down the cell just left of the text (%.0f x %.0f)" % (label, SCROLL_BAR, bw, bh))
+          "%s: a bar %d points wide runs down the cell left of the text (%.0f x %.0f)" % (label, SCROLL_BAR, bw, bh))
+    gap = tx - max((v[2] for v in _bars_left_of(blk, tx, cell)), default=tx)
+    check(TEXT_BX - CT <= gap <= TEXT_BX + 6,
+          "%s: the text starts the screen's %d point margin right of the bar's grey (%.1f)" % (label, TEXT_BX, gap))
     if not exact:
         return
     out = [v for v in (_shows(e) for e in blk if e[0] in ("fill", "stroke")) if v is not None

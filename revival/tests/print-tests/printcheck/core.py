@@ -109,12 +109,17 @@ def lines_of(page):
         res.append((y, items[0][0], max(i[1] for i in items), " ".join(i[2] for i in items)))
     return res
 
+def inflate(data):
+    """a stream's data, decompressed; tolerant of a last byte lost to the
+    \r?\n before endstream (a compressed stream may end in a CR)"""
+    return zlib.decompressobj().decompress(data)
+
 def streams(path):
     data = open(path, "rb").read()
     out = b""
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
         try:
-            out += zlib.decompress(m.group(1)) + b"\n"
+            out += inflate(m.group(1)) + b"\n"
         except zlib.error:
             pass
     return out.decode("latin-1")
@@ -126,7 +131,7 @@ def page_streams(path, limit=200000):
     res = []
     for m in re.finditer(rb"stream\r?\n(.*?)\r?\nendstream", data, re.S):
         try:
-            t = zlib.decompress(m.group(1)).decode("latin-1")
+            t = inflate(m.group(1)).decode("latin-1")
         except zlib.error:
             continue
         if " rg\n" in t and len(t) < limit:

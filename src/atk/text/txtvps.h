@@ -68,6 +68,7 @@ struct textps_tmp_word {
     struct textps_locatag *tag;
     struct view *v;		/* wordflag_View words */
     long deswidth, desheight, askw;	/* size the view asked for, and the width it was asked at */
+    long phoff;			/* placeholders: the part of the box above the baseline */
     long classw;		/* the line width flexible was found for */
     int flexible;		/* the view takes all the width it is offered */
     struct textview_insetdata inset;

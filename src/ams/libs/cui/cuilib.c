@@ -765,11 +765,15 @@ int CUI_PrintBodyFromCUIDWithFlags(int cuid, int flags, char *printer)
 	if (AMS_ERRNO == EWOULDBLOCK) {
 	    ReportError("Printing is temporarily locked; try again in a moment.", ERR_WARNING, FALSE);
 	} else {
-	    ReportError("Could not print the message; sorry", ERR_WARNING, TRUE);
+	    ReportError((flags & AMS_PRINT_PREVIEW) ? "Could not preview the message; sorry" : "Could not print the message; sorry", ERR_WARNING, TRUE);
 	}
 	return(-1);
     }
-    ReportSuccess("Message queued for printing as requested");
+    if (!(flags & AMS_PRINT_PREVIEW)) {
+	ReportSuccess("Message queued for printing as requested");
+    } else if (!(flags & AMS_PRINT_HOLD)) {
+	ReportSuccess("Message sent to the preview viewer as requested");
+    }
     return(0);
 }
 

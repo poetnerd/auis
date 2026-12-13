@@ -66,10 +66,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ezpr
 #ifdef hpux
 #include <unistd.h>
 #endif /* hpux */
-/* output options */
-#define PREVIEW 0
-#define PRINT 1
-#define TROFF 2
+/* output options: print and preview follow the PrintMethod preference,
+   as ez's File > Print does; TROFF writes troff to the output file */
+#define PREVIEW print_PREVIEWAUTO
+#define PRINT print_PRINTAUTO
+#define TROFF (-1)
 
 extern int errno;
 static boolean quiet;
@@ -83,6 +84,193 @@ static char *topts[] = {
 #endif /* PageOffsetOpt */
 
 char *progname;
+
+/* Print and preview to PDF put every file named on the command line into
+   one PDF job, each file starting on a new page and numbering its own
+   pages, and hand that one file to the print or preview command.  A job
+   ends early only when the mode or the printer changes between files. */
+struct jobfile {
+    char *name;		/* the source file */
+    FILE *f;		/* held open (and locked) until the job is done */
+    struct view *v;
+    long pages;		/* pages this file added to the job */
+    boolean zap;	/* -z: delete when printed, rename when not */
+};
+static struct jobfile *jobfiles = NULL;
+static int njobfiles = 0, maxjobfiles = 0;
+static boolean jobopen = FALSE;
+static int jobpopt;
+static char *jobprinter;
+static char *jobprargs;
+static char jobpdf[MAXPATHLEN + 1];
+static struct printdev *jobdev;
+
+/* Reports that currentfile did not print and, with -z, renames it to
+   PrintErr.N in its directory so it is neither lost nor printed again. */
+static void PrintFailed(currentfile, LockAndDelete)
+char *currentfile;
+int LockAndDelete;
+{
+    fprintf(stderr, "Print request for %s apparently failed.\n", currentfile);
+    if (LockAndDelete) {
+	char Fname[1+MAXPATHLEN], DirName[1+MAXPATHLEN], *s;
+	int ctr = 0;
+
+	strcpy(DirName, currentfile);
+	s = rindex(DirName, '/');
+	if (s) *++s = '\0';
+	else strcpy(DirName, ".");
+	while (++ctr < 1000) {
+	    sprintf(Fname, "%s/PrintErr.%d", DirName, ctr);
+	    if (access(Fname, F_OK) != 0) break;
+	}
+	if (ctr >= 1000) {
+	    fprintf(stderr, "Cannot rename failed print file %s!", currentfile);
+	} else {
+	    if (rename(currentfile, Fname)) {
+		fprintf(stderr, "Cannot rename %s to %s!", currentfile, Fname);
+	    }
+	}
+    }
+}
+
+/* True if popt prints or previews through a PDF job: the PrintMethod
+   preference is anything but troff. */
+static boolean UsePDFJob(popt)
+int popt;
+{
+    char *method;
+
+    if (popt != PRINT && popt != PREVIEW)
+	return FALSE;
+    method = environ_GetProfile("PrintMethod");
+    return (method == NULL || strcmp(method, "troff") != 0);
+}
+
+/* Ends the open job: writes the PDF, runs the print or preview command
+   once, then deletes or renames each file.  A file that added no pages
+   goes through print_ProcessView on its own afterwards, which can fall
+   back to troff as a single print does. */
+static void FinishJob()
+{
+    long pages = 0;
+    boolean ok;
+    int i, rc;
+
+    if (!jobopen)
+	return;
+    jobopen = FALSE;
+    for (i = 0; i < njobfiles; i++)
+	pages += jobfiles[i].pages;
+    ok = print_EndJob();
+    if (!ok)
+	fprintf(stderr, "ezprint: could not write the PDF file.\n");
+    if (ok && pages > 0) {
+	rc = print_ProcessPDF(jobpdf, jobpopt == PREVIEW ? print_PREVIEWPDF : print_PRINTPDF,
+			      0, jobprargs, TRUE);
+	if (rc != 0) {
+	    ok = FALSE;
+	    unlink(jobpdf);
+	}
+    }
+    else
+	unlink(jobpdf);
+    for (i = 0; i < njobfiles; i++) {
+	struct jobfile *jf = &jobfiles[i];
+
+	if (jf->pages > 0)
+	    rc = ok ? 0 : -1;
+	else
+	    rc = print_ProcessView(jf->v, jobpopt, 0, jf->name, jobprargs);
+	if (rc != 0)
+	    PrintFailed(jf->name, jf->zap);
+	else if (jf->zap && unlink(jf->name))
+	    fprintf(stderr, "Cannot delete file %s\n", jf->name);
+	/* Only close AFTER delete when we did the locking */
+	fclose(jf->f);
+	view_Destroy(jf->v);
+	free(jf->name);
+    }
+    njobfiles = 0;
+}
+
+static boolean SameString(a, b)
+char *a, *b;
+{
+    if (a == NULL || b == NULL)
+	return (a == b);
+    return (strcmp(a, b) == 0);
+}
+
+/* Adds v, read from f, to the job, starting the job if none is open.
+   title names the PDF; it is used only when the job starts.  Returns
+   FALSE, adding nothing, if a job cannot be started. */
+static boolean AddToJob(v, f, name, zap, popt, printer, prargs, title)
+struct view *v;
+FILE *f;
+char *name;
+int zap, popt;
+char *printer, *prargs, *title;
+{
+    struct jobfile *jf;
+    long w, h, before;
+    char base[101], *s, *c;
+    int fd;
+
+    if (jobopen && (popt != jobpopt || !SameString(prargs, jobprargs) ||
+		    !SameString(printer, jobprinter)))
+	FinishJob();
+    if (!jobopen) {
+	s = rindex(title, '/');
+	s = (s != NULL) ? s + 1 : title;
+	for (c = base; *s != '\0' && c < base + sizeof(base) - 1; s++)
+	    *c++ = (isalnum((unsigned char) *s) || *s == '.' || *s == '-') ? *s : '_';
+	*c = '\0';
+	if (base[0] == '\0')
+	    sprintf(base, "%ld", (long) getpid());
+	snprintf(jobpdf, sizeof(jobpdf), "/tmp/%s.XXXXXX.pdf", base);
+	if ((fd = mkstemps(jobpdf, 4)) < 0)
+	    return FALSE;
+	close(fd);
+	jobdev = print_BeginJob(v, print_BACKENDPDF, jobpdf, base);
+	if (jobdev == NULL) {
+	    unlink(jobpdf);
+	    return FALSE;
+	}
+	jobopen = TRUE;
+	jobpopt = popt;
+	jobprinter = printer;
+	jobprargs = prargs;
+    }
+    if (njobfiles >= maxjobfiles) {
+	int n = maxjobfiles ? 2 * maxjobfiles : 16;
+	struct jobfile *nj = (struct jobfile *) realloc(jobfiles, n * sizeof(struct jobfile));
+
+	if (nj == NULL) {
+	    fprintf(stderr, "ezprint: out of memory\n");
+	    exit(1);
+	}
+	jobfiles = nj;
+	maxjobfiles = n;
+    }
+    jf = &jobfiles[njobfiles++];
+    jf->name = strdup(name);
+    jf->f = f;
+    jf->v = v;
+    jf->pages = 0;
+    jf->zap = zap;
+    if (jf->name == NULL) {
+	fprintf(stderr, "ezprint: out of memory\n");
+	exit(1);
+    }
+    before = print_PageCount();
+    print_GetPageSize(&w, &h);
+    /* The view starts its first page with print_NewPage, which ends the
+       previous file's last page, and numbers its own pages from 1. */
+    view_PrintDevDoc(v, jobdev, w, h);
+    jf->pages = print_PageCount() - before;
+    return TRUE;
+}
 
 void ezprintapp__ReadInitFile(self)
 struct ezprintapp *self;
@@ -116,7 +304,8 @@ can handle the args as they come */
     int ffl = 0;
     int popt = PRINT;
     int status;
-    int LockAndDelete = 0; 
+    long readstatus;
+    int LockAndDelete = 0;
     struct view *ff;
     char *ScribeVersion = NULL;
     char *printer = NULL;
@@ -368,7 +557,7 @@ spoolers */
 		    fprintf(stderr, "ezprint: cannot load class %s for %s; printing it as text\n", objectName, currentfile);
 		    d = (struct dataobject *) text_New();
 		}
-		dataobject_Read(d,f,objectID);
+		readstatus = dataobject_Read(d,f,objectID);
 		viewName = dataobject_ViewName(d);
 		if(viewName == NULL || (v = (struct view *) class_NewObject(viewName)) == NULL)
 		    v = (struct view *) textview_New();
@@ -409,6 +598,21 @@ spoolers */
 				if(*c == '/'  ) *c = '-';
 				else if((!isprint(*c)) || isspace(*c)) *c = '_';
 				}
+			    }
+			if (UsePDFJob(popt)) {
+			    if (readstatus != dataobject_NOREADERROR) {
+				fprintf(stderr, "ezprint: %s is not a readable document (read error %ld)\n", currentfile, readstatus);
+				status = -1;
+			    }
+			    else if (AddToJob(v, f, currentfile, LockAndDelete, popt, printer, printargs,
+					      DocumentName ? DocumentName : currentfile)) {
+				DocumentName = NULL;
+				continue;	/* deleted or renamed when the job ends */
+			    }
+			    else
+				status = print_ProcessView(v, popt, 0, DocumentName ? DocumentName : currentfile, printargs);
+			}
+			else if(DocumentName){
 			    status = print_ProcessView(v, popt, 0 ,DocumentName,printargs);
 			    }
 			else {
@@ -417,26 +621,7 @@ spoolers */
 		}
 		DocumentName = NULL;
 		if (status) {
-		    fprintf(stderr, "Print request for %s apparently failed.\n", currentfile);
-		    if (LockAndDelete) {
-			char Fname[1+MAXPATHLEN], DirName[1+MAXPATHLEN], *s;
-			int ctr = 0;
-
-			strcpy(DirName, currentfile);
-			s = rindex(DirName, '/');
-			if (s) *++s = NULL;
-			while (++ctr < 1000) {
-			    sprintf(Fname, "%s/PrintErr.%d", DirName, ctr);
-			    if (access(Fname, F_OK) != 0) break;
-			}
-			if (ctr >= 1000) {
-			    fprintf(stderr, "Cannot rename failed print file %s!", currentfile);
-			} else {
-			    if (rename(currentfile, Fname)) {
-				fprintf(stderr, "Cannot rename %s to %s!", currentfile, Fname);
-			    }
-			}
-		    }
+		    PrintFailed(currentfile, LockAndDelete);
 		} else if (LockAndDelete && unlink(currentfile)) {
 		    fprintf(stderr, "Cannot delete file %s\n", currentfile);
 		}
@@ -454,6 +639,7 @@ spoolers */
 		}
 		usage(self);
 		}
+	FinishJob();
 	return TRUE;
 }
 int ezprintapp__Run(self)

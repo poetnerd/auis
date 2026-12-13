@@ -95,6 +95,7 @@ extern		void BSM_DeletePlease(struct messages *self);
 extern		void BSM_DifferentContentType(struct messages *self, char *ctype);
 extern		void BSM_ShowRaw(struct messages *self, char *ctype);
 extern		void BSM_ShowHtmlPlainText(struct messages *self);
+extern		void BSM_ShowAllHeaders(struct messages *self);
 extern		void BSM_LoadRemoteImages(struct messages *self);
 extern		void BSM_AllowImagesFromSender(struct messages *self);
 extern		void BSM_DummyQuit(struct messages *self);
@@ -181,6 +182,8 @@ extern          int PrepareAppendFileName(struct captions *self, char *Buf);
 extern		void PrevMarked(struct messages *self);
 extern		void PrintMarked(struct messages *self);
 extern		void PrintVisibleMessage(struct messages *self);
+extern		void PreviewMarked(struct messages *self);
+extern		void PreviewVisibleMessage(struct messages *self);
 extern		void PuntCurrent(struct messages *self, int GoToNext);
 extern		void PurgeAllDeletions(struct messages *self);
 static		void QuitMessages(struct messages *self);
@@ -269,6 +272,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-check-new-messages", "\030\001", NULL, "Other~60,Check New Messages~20", 0, NULL, BSM_CheckNewPlease, "Check for new messages"},
     {"messages-set-printer", NULL, NULL, "Other~60,Set Printer~45", 0, 0, (void (*)()) BSM_SetPrinter, "Set printer to use"},
     {"messages-print-current", "\033\020", NULL, "This Message~30,Print~41", NULL, MENUMASK_MSGSHOWING, (void (*)()) PrintVisibleMessage, "Print current message"},
+    {"messages-preview-current", NULL, NULL, "This Message~30,Preview~42", NULL, MENUMASK_MSGSHOWING, (void (*)()) PreviewVisibleMessage, "Preview current message as PDF"},
     {"messages-show-help", "?", NULL, NULL, NULL, 0, BSM_ShowHelp, "Show basic help text"},
     {"messages-captions-search", NULL, NULL,  "Search/Spell~1,Captions Forward~31", 0, NULL, CSearchFPlease, "Search forward in captions"},
     {"messages-captions-rsearch", NULL, NULL, "Search/Spell~1,Captions Backward~32", 0, NULL, CSearchRPlease, "Search backward in captions"},
@@ -292,6 +296,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-delete-marked", NULL, NULL, "Marked Messages~25,Delete All~10", NULL, MENUMASK_HASMARKS, DeleteMarked, "Delete all marked messages."},
     {"messages-undelete-marked", NULL, NULL, "Marked Messages~25,Undelete All~11", NULL, MENUMASK_HASMARKS, UndeleteMarked, "Undelete all marked messages."},
     {"messages-print-marked", NULL, NULL, "Marked Messages~25,Print All~20", NULL, MENUMASK_HASMARKS, PrintMarked, "Print all marked messages."},
+    {"messages-preview-marked", NULL, NULL, "Marked Messages~25,Preview All~21", NULL, MENUMASK_HASMARKS, PreviewMarked, "Preview all marked messages as one PDF."},
     {"messages-clear-marks", NULL, NULL, "Marked Messages~25,Clear Marks~70", NULL, MENUMASK_HASMARKS, ClearMarks, "Clear out all marks on messages."},
     {"messages-count-marks", NULL, NULL, "Marked Messages~25,Count Marks~80", NULL, MENUMASK_HASMARKS, CountMarks, "Count marked messages."},
 
@@ -350,6 +355,7 @@ static struct bind_Description messages_standardbindings [] = {
     {"messages-modifiable-body", NULL, NULL, NULL, NULL, 0, BSM_ModifiableBody, "Make the body of the message not be read-only"},
     {"messages-different-content-type", NULL, NULL, NULL, NULL, 0, BSM_DifferentContentType, "Display the body of a message using a different content-type header"},
     {"messages-show-as-plain-text", NULL, NULL, "This Message~30,Show Raw Body~33", NULL, MENUMASK_MSGSHOWING, BSM_ShowRaw, "Display the body of a message as if it were plain text"},
+    {"messages-show-all-headers", NULL, NULL, "This Message~30,Show All Headers~37", NULL, MENUMASK_MSGSHOWING, BSM_ShowAllHeaders, "Redisplay the message on display with all its headers, minor ones included"},
     {"messages-show-html-plain-text", NULL, NULL, "This Message~30,Show as Plain Text~34", NULL, MENUMASK_MSGSHOWING, BSM_ShowHtmlPlainText, "Redisplay an HTML message's text with tags stripped, bypassing the styled HTML renderer"},
     {"messages-load-remote-images", NULL, NULL, "This Message~30,Load Remote Images~35", NULL, MENUMASK_MSGSHOWING, BSM_LoadRemoteImages, "Redisplay an HTML message, fetching and showing any remote images it references, just for this one viewing"},
     {"messages-allow-images-from-sender", NULL, NULL, "This Message~30,Add Sender To Image Allow-list~36", NULL, MENUMASK_MSGSHOWING, BSM_AllowImagesFromSender, "Trust this message's sender: load their images automatically from now on, without asking again"},
@@ -673,6 +679,11 @@ void PrintMarked(struct messages *self)
     captions_ActOnMarkedMessages(GetCaptions(self), MARKACTION_PRINT, NULL);
 }
 
+void PreviewMarked(struct messages *self)
+{
+    captions_ActOnMarkedMessages(GetCaptions(self), MARKACTION_PREVIEW, NULL);
+}
+
 void ClassifyMarked(struct messages *self, char *name)
 {
     char FName[10+MAXPATHLEN];
@@ -851,6 +862,11 @@ void BSM_MarkCurrent(struct messages *self)
 void PrintVisibleMessage(struct messages *self)
 {
     captions_PrintVisibleMessage(GetCaptions(self));
+}
+
+void PreviewVisibleMessage(struct messages *self)
+{
+    captions_PreviewVisibleMessage(GetCaptions(self));
 }
 
 void BSM_ReplyToReaders(struct messages *self)
@@ -1211,6 +1227,22 @@ void BSM_ModifiableBody(struct messages *self)
     struct text *text = (struct text *) t822view_GetDataObject(GetBodies(self));
     text_SetReadOnly(text, FALSE);
     text_NotifyObservers(text, 0);	/* Update menus and post key state */
+}
+
+/* Redisplays the message on display with every header, minor ones
+   included, and scrolls to the top so they show. Like BSM_ShowRaw it
+   sets its bit rather than toggling it; the next message displayed
+   starts again from MODE822_NORMAL (captions__DisplayNewBody), so this
+   lasts for this one display only. */
+void BSM_ShowAllHeaders(struct messages *self)
+{
+    struct captions *c = GetCaptions(self);
+    struct t822view *tv = GetBodies(self);
+
+    captions_Redisplay(c, c->CurrentFormatting | MODE822_ALLHEADERS, NULL);
+    t822view_SetTopPosition(tv, 0);
+    t822view_SetDotPosition(tv, 0);
+    t822view_SetDotLength(tv, 0);
 }
 
 void BSM_SelectBody(struct messages *self)

@@ -51,6 +51,10 @@
    someone deliberately step around for one message they've decided to
    trust, not something a second control needs to re-enforce). */
 #define MODE822_LOADIMAGES 32
+/* one-shot, same shape as the two above: show every header of this one
+   displayed message, minor headers included, whatever the
+   ams.hideminorheaders setting (BSM_ShowAllHeaders, messages.c). */
+#define MODE822_ALLHEADERS 64
 
 class text822: text {
     overrides:

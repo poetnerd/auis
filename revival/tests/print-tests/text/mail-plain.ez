@@ -1,0 +1,22 @@
+\begindata{text822, 1700000000}
+Printed-For: Pat Example
+Printed-From: /home/pat/.MESSAGES/mail/+0Example0001
+Printed-Date: Tue, 14 Nov 2023 22:13:20 +0000 (UTC)
+Received: from mail.example.com by mx.example.com; Tue, 14 Nov 2023 21:58:02 +0000
+Message-ID: <plain.0001@example.com>
+Date: Tue, 14 Nov 2023 21:58:00 +0000
+From: Robin Sample <robin@example.com>
+To: Pat Example <pat@example.com>
+Subject: Lunch on Thursday
+MIME-Version: 1.0
+Content-Type: text/plain; charset=us-ascii
+
+Pat,
+
+Are we still on for lunch on Thursday? The usual place opens at
+noon, and I can hold a table if you let me know by Wednesday.
+
+I will bring the draft of the garden plan so we can look it over.
+
+Robin
+\enddata{text822, 1700000000}

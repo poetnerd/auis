@@ -287,7 +287,63 @@ being front-loaded here.
   6). Small leftover: text in a panel scroll view prints flush against
   the bar, where the screen leaves a margin. See
   `claude-history/print-piano-panel-REPORT.md`.
-- **Next step:** phase 5 (mail).
+- **Done 2026-12-12 (e0f242a688): horizontal polish.** An unprintable
+  inset's placeholder is an inline box at the screen's size; text in a
+  panel scroll view keeps the screen's 20 pt margin; contents leader
+  dots sit on a common grid. Left: the screen's 5 pt top border in a
+  scroll view, and the 2 pt border of texts with no scroll view. See
+  `claude-history/print-polish-horizontal-REPORT.md`.
+- **Phase 5 decisions (2026-12-12):** design doc, section 8, "Phase 5".
+- **Done 2026-12-12 (bc0f11e82f): phase 5 session A.** `ezprint` prints
+  and previews as PDF, following `PrintMethod`; `-t` stays troff.
+  text822 names its temp files itself instead of starting the message
+  server. Mail fixtures `mail-plain`, `mail-mime`, `mail-headers`
+  (synthetic). Headers already print as decided: key headers in the
+  body, minor ones in a footnote (at body size). The HTML part of a
+  mixed message prints only as an attachment line. Found: `gethome()`
+  cut a HOME of 100+ characters, losing all preferences (a test job
+  reached `lpr`); fixed on trunk. See
+  `claude-history/print-phase5-ezprint-REPORT.md`.
+- **Done 2026-12-12 (3161cad305): phase 5 session B.** One ezprint run
+  prints all its files as one PDF job, each from a new page, numbering
+  its own pages; failures renamed `PrintErr.N`, the rest still print.
+  msprint.c sorts the print queue (readdir order on APFS is scrambled).
+  `run-ezprinttest` covers ezprint headlessly. Header trimming (survey
+  session 3) needed nothing: headers already print as decided.
+- **Done 2026-12-13 (da3996dee1): phase 5 session C.** sendmessage
+  Preview gains "Show as it will look": the draft wrapped as text822
+  and previewed as a received message prints (no Printed-* lines).
+  Menu item "Preview Non-Andrew" renamed "Preview". Left: an empty
+  `CC:` shows as a bare header.
+- **Done 2026-12-13 (075628be7f): phase 5 session D.** HTML lset
+  rounded corners and borders print (rounded background, child clipped
+  to the shape, border ring inside the edge, as the screen's
+  `DrawRoundedBox`); new `printdev_Clip`. HTML render-then-print test
+  mode `htmlatktest.test print`; every html-synth fixture is a golden.
+- **Done 2026-12-13 (6057a48494): phase 5 session E.** Wide HTML tables
+  (`lsetscrollview`) print at their pixel width, scaled down to the
+  column when wider, with no scroller border or bar.
+- **Done 2026-12-13 (20075dad67): phase 5 session F.** Shrink-to-fit
+  lset cells print at their measured width; lsetview and
+  lsetscrollview answer `GetPrintOrigin`; a newline after an inset
+  that fills its line no longer starts a blank line (40 goldens moved,
+  checked against screen captures).
+- **Done 2026-12-13, phase 5 sessions G-J.** messages gains Preview and
+  Preview All (99aa933a84) and This Message > Show All Headers, which
+  printing follows (2708f3bf45); mail shows and prints key headers only
+  by default, with "Hide minor headers", "Print minor headers" and
+  "Print minor headers as a footnote" on the options screen
+  (fccfec6b45, 2708f3bf45); an inset taller than a page starts where it
+  is instead of on the next page; a fitting pixel-width HTML table
+  keeps the scroller's reserved 32 px, as on screen, which gives
+  bookrack's gray bands (8c84f8f3cd). Known: tree-wide `.ih`
+  dependencies are not tracked (trunk roadmap, Open issues).
+- **Phase 5 done.** Its small known differences are accepted as they
+  are, not open work (design doc, decision 7). Phase 6 (retire troff)
+  is out of scope: troff stays (decision 1, 2026-12-13).
+- **Next step:** wdc's design for screen-side inline inset placement
+  (with a preference keeping today's placement; screen and print share
+  one rule).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
@@ -295,7 +351,6 @@ being front-loaded here.
   in `piano_isolated` (15) and `xmas` (1). A full inventory of view
   classes without print support is in
   `claude-history/print-inventory-REPORT.md`.
-- **Polish (later):** align contents dot leaders on a common grid.
 - **Follow-up:** PDF previews leave their temp file in `/tmp` (`open`
   returns before Preview reads it). Keep them in one private directory
   and clear old ones at the next preview.

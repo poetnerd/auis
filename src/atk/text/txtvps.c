@@ -1219,10 +1219,14 @@ static void SlurpWord(struct textps_slurp *slurp)
 		}
 	    }
 	    else {
-		/* cannot be printed here: a placeholder line stands in */
+		/* cannot be printed here: a box of the inset's screen size
+		   stands in, inline like any inset, with a message in it */
 		char msg[300];
 		char *name = NULL;
-		size_t mlen;
+		size_t mlen, ix;
+		long munits = 0;
+		struct printfont *pf = FontFor("andy", printfont_ITALIC);
+		int psize = slurp->curstyle->fontsize;
 
 		if (vref != NULL && vref->dataObject != NULL)
 		    name = class_GetTypeName(vref->dataObject);
@@ -1237,8 +1241,23 @@ static void SlurpWord(struct textps_slurp *slurp)
 		memcpy(slurp->tmpletters + slurp->letters_pt, msg, mlen);
 		slurp->letters_pt += mlen;
 		wordpt->len = mlen;
-		wordpt->width = 0;	/* set to the line width while measuring */
 		wordpt->spaces = 0;
+		if (strcmp(name, "noprint") == 0) {
+		    /* noprintview's fixed screen size, and its origin 8
+		       pixels above the bottom */
+		    wordpt->deswidth = 120 * RESOLUTION;
+		    wordpt->desheight = 40 * RESOLUTION;
+		    wordpt->phoff = 32 * RESOLUTION;
+		}
+		else {
+		    /* no size to go by: the message's own width, one line tall */
+		    for (ix = 0; ix < mlen; ix++)
+			munits += pf->widths[(unsigned char) msg[ix]];
+		    wordpt->deswidth = UnitsToRes(munits, psize) + 8 * RESOLUTION;
+		    wordpt->desheight = (long) ((double) psize * 1.1667 * dRESOLUTION);
+		    wordpt->phoff = psize * RESOLUTION;
+		}
+		wordpt->width = wordpt->deswidth;
 		wordpt->placeholder = 1;
 		slurp->skipped++;
 		breakable = 1;
@@ -1552,7 +1571,11 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
     while (TRUE) {
 	breakable = 0;
 	unbrokenlength = 0;
-	while (breakable == 0 && widthsofar + unbrokenlength < linewidth) {
+	/* a line an inset fills exactly still reads on, for a line end
+	   that takes no room (the newline after it) */
+	while (breakable == 0 && (widthsofar + unbrokenlength < linewidth
+				  || (unbrokenlength == 0 && widthsofar == linewidth && wordat > firstwordat
+				      && slurp->tmpwords[wordat - 1].start == wordflag_View))) {
 	    while (wordat >= slurp->numwords)
 		SlurpWord(slurp);
 	    thiswd = &(slurp->tmpwords[wordat]);
@@ -1560,8 +1583,10 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    thiswd->tmppos = widthsofar + unbrokenlength;
 	    if (thiswd->start >= 0) {
 		if (thiswd->placeholder) {
-		    thiswd->width = linewidth;
-		    wordwidth = linewidth;
+		    /* a fixed-size box; one cut at the margin before gets
+		       its whole width back for a layout at another width */
+		    thiswd->width = thiswd->deswidth;
+		    wordwidth = thiswd->width;
 		}
 		else
 		    wordwidth = thiswd->width - thiswd->spaces;
@@ -1614,32 +1639,27 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    }
 	    unbrokenlength += wordwidth;
 	    wordat++;
-	    if (breakable == 0) {
-		/* a placeholder starts a line, so the words before it may break */
-		while (wordat >= slurp->numwords)
-		    SlurpWord(slurp);
-		thiswd = &(slurp->tmpwords[wordat - 1]);	/* SlurpWord may have moved the array */
-		if (slurp->tmpwords[wordat].placeholder)
-		    breakable = 1;
-	    }
 	}
 
-	/* an inset that takes exactly the rest of the line fits on it */
+	/* an inset that takes exactly the rest of the line fits on it, and
+	   so does a line end of no width after it, as on the screen */
 	if (widthsofar + unbrokenlength > linewidth
 	    || (widthsofar + unbrokenlength == linewidth
 		&& !(breakable != 0 && wordat > firstwordat
-		     && slurp->tmpwords[wordat - 1].start == wordflag_View))) {
+		     && (slurp->tmpwords[wordat - 1].start == wordflag_View
+			 || slurp->tmpwords[wordat - 1].placeholder))
+		&& !(breakable >= 2 && unbrokenlength == 0 && wordat > firstwordat))) {
 	    if (eattoword <= blankend) {
 		/* the first unbreakable string does not fit: break it here */
-		if (slurp->tmpwords[wordat - 1].start == wordflag_Tab
-		    || slurp->tmpwords[wordat - 1].placeholder) {
+		if (slurp->tmpwords[wordat - 1].start == wordflag_Tab) {
 		    eattoword = wordat;
 		    lastlineinpara = FALSE;
 		    breakable = 1;
 		    widthsofar = linewidth;
 		    break;
 		}
-		else if (slurp->tmpwords[wordat - 1].start == wordflag_View) {
+		else if (slurp->tmpwords[wordat - 1].start == wordflag_View
+			 || slurp->tmpwords[wordat - 1].placeholder) {
 		    /* an inset wider than the line is cut at the margin, not scaled */
 		    long splitlen = linewidth - (widthsofar + unbrokenlength - wordwidth);
 
@@ -1780,6 +1800,10 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 		tmpabove = 0;
 		tmpbelow = 0;
 	    }
+	    else if (slurp->tmpwords[ix].placeholder) {
+		tmpbelow = slurp->tmpwords[ix].desheight - slurp->tmpwords[ix].phoff + wsty->baselineoffset;
+		tmpabove = slurp->tmpwords[ix].desheight - tmpbelow;
+	    }
 	    else {
 		tmpabove = wsty->fontsize * RESOLUTION - wsty->baselineoffset;
 		tmpbelow = (long) ((double) (wsty->fontsize) * 0.1667 * dRESOLUTION) + wsty->baselineoffset;
@@ -1852,6 +1876,11 @@ static struct textps_line *LayoutOneLine(struct textps_slurp *slurp, long column
 	    ln->words[lix].xpos = wix + wd->tmppos;
 	    ln->words[lix].run = wd->run;
 	    ln->words[lix].width = wd->width - wd->spaces;
+	    if (wd->placeholder) {
+		ln->words[lix].deswidth = wd->deswidth;
+		ln->words[lix].vheight = wd->desheight;
+		ln->words[lix].voff = wd->phoff;
+	    }
 	    if (just == style_LeftAndRightJustified && totalspace && ix >= lasttabpos)
 		wix += (extraspace * wd->spaces) / totalspace;
 	    lix++;
@@ -2600,7 +2629,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
     long sliceremain = 0, sliceshown = 0;	/* a tall inset still being shown, a column at a time */
     int sliceend = 0;
     struct textps_word slicewd;
-    boolean isslice;
+    boolean isslice, slicestart;
 
     ly = Layout_New();
     History_NextColumn(history);	/* the first column */
@@ -2670,6 +2699,7 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	newwordat = wordat;
 	newlastline = lastlineinpara;
 	clipline = (-1);
+	slicestart = FALSE;
 	isslice = (sliceremain > 0);
 	if (isslice) {
 	    ln = SliceLine(&slicewd, sliceshown, sliceremain, colheight, sliceend, &breakable);
@@ -2753,8 +2783,37 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 		usethisline = TRUE;
 	    }
 	    else if (overend) {
-		breakable = 3;
-		usethisline = FALSE;
+		/* An inset taller than a whole column would only be sliced at
+		   the top of the next one, leaving the rest of this column
+		   empty: start it here instead, showing what fits above the
+		   notes (at least an inch of it), and go on a column at a
+		   time. A line that would fit in a fresh column moves there. */
+		long avail = colheight - colypos - (footsthispage ? footheight : 0);
+		int wx = ln->numwords;
+
+		if (!isslice && ln->lineheight > colheight && avail >= 72 * RESOLUTION)
+		    for (wx = 0; wx < ln->numwords; wx++)
+			if (ln->words[wx].start == wordflag_View && ln->words[wx].vheight > 0
+			    && ln->words[wx].vheight - (avail - ln->baseline + ln->words[wx].voff) > 0
+			    && avail - ln->baseline + ln->words[wx].voff >= 72 * RESOLUTION)
+			    break;
+		if (wx < ln->numwords) {
+		    long shown = avail - ln->baseline + ln->words[wx].voff;
+
+		    ln->words[wx].visheight = shown;
+		    slicewd = ln->words[wx];
+		    sliceshown = shown;
+		    sliceremain = ln->words[wx].vheight - shown;
+		    sliceend = (breakable == 5) ? 5 : 0;
+		    breakable = 3;
+		    clipline = avail;
+		    slicestart = TRUE;
+		    usethisline = TRUE;
+		}
+		else {
+		    breakable = 3;
+		    usethisline = FALSE;
+		}
 	    }
 	    else {
 		getnextpart = numnewpart - partnum;
@@ -2762,8 +2821,9 @@ static struct textps_layout *LayoutText(struct textview *txtv, struct textps_lay
 	    }
 	}
 
-	/* the notes would collide with this line */
-	if (footsthispage && usethisline && footlines
+	/* the notes would collide with this line (a slice started mid-column
+	   already stops above them) */
+	if (footsthispage && usethisline && footlines && !slicestart
 	    && colypos + ln->lineheight >= colheight - footheight) {
 	    if ((partnum == 0 && colypos == 0)
 		|| (footlimnum < 0
@@ -2996,23 +3056,44 @@ static void DrawRule(struct printdev *d, double x0, double x1, double y, double 
 }
 
 /* a dashed gray box with the message in italic, standing in for an
-   inset that cannot be printed */
-static void DrawPlaceholder(struct printdev *d, double x, double y, double w, int size, char *msg, long len)
+   inset that cannot be printed. (x, y) is the box's left edge and the
+   baseline; the box is w wide (vw of it shown, the rest is past the
+   margin), h tall, above of it over the baseline. The message is made
+   smaller to fit the box, down to 6 points, and clipped past that. */
+static void DrawPlaceholder(struct printdev *d, double x, double y, double w, double vw, double h, double above, int size, char *msg, long len)
 {
     struct printfont *f = FontFor("andy", printfont_ITALIC);
-    double top = y + size, bottom = y - size / 6.0;
+    double top = y + above, bottom = top - h;
+    double fs = (double) size, tw, ty;
+    long units = 0, ix;
+
+    for (ix = 0; ix < len; ix++)
+	units += f->widths[(unsigned char) msg[ix]];
+    tw = (double) units * fs / 1000.0;
+    if (tw > w - 8.0 && units > 0)
+	fs = (w - 8.0) * 1000.0 / (double) units;
+    if (fs > h / 1.1667)
+	fs = h / 1.1667;
+    if (fs < 6.0)
+	fs = 6.0;
+    /* the message centred top to bottom (cap height about 0.7 em); in a
+       box one line tall, that is on the line's baseline */
+    ty = bottom + (h - 0.7 * fs) / 2.0;
+    if (h - fs * 1.1667 < 1.0)
+	ty = y;
 
     printdev_Save(d);
+    printdev_ClipRect(d, x, bottom, vw, h);
     printdev_SetRGB(d, 0.6, 0.6, 0.6);
     printdev_SetLineWidth(d, 0.75);
     printdev_SetDash(d, 3.0, 2.0);
-    printdev_Rect(d, x + 0.5, bottom + 0.5, w - 1.0, top - bottom - 1.0);
+    printdev_Rect(d, x + 0.5, bottom + 0.5, w - 1.0, h - 1.0);
     printdev_Stroke(d);
     printdev_SetDash(d, 0.0, 0.0);
-    printdev_ClipRect(d, x, bottom, w, top - bottom);
+    printdev_ClipRect(d, x + 1.0, bottom + 1.0, vw - 2.0, h - 2.0);
     printdev_SetRGB(d, 0.35, 0.35, 0.35);
-    printdev_SetFont(d, f, (double) size);
-    printdev_ShowText(d, x + 4.0, y, msg, len);
+    printdev_SetFont(d, f, fs);
+    printdev_ShowText(d, x + 4.0, ty, msg, len);
     printdev_Restore(d);
 }
 
@@ -3272,7 +3353,7 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 		}
 	    }
 	    else if (tlin->words[wx].placeholder) {
-		DrawPlaceholder(d, ToPS(pageposx + tlin->words[wx].xpos), y, ToPS(tlin->words[wx].width), srun->fontsize, tlin->letters + tlin->words[wx].start, tlin->words[wx].len);
+		DrawPlaceholder(d, ToPS(pageposx + tlin->words[wx].xpos), y, ToPS(tlin->words[wx].deswidth), ToPS(tlin->words[wx].width), ToPS(tlin->words[wx].vheight), ToPS(tlin->words[wx].voff), srun->fontsize, tlin->letters + tlin->words[wx].start, tlin->words[wx].len);
 		miscflags = 0;
 		curfont = NULL;	/* the box used its own font */
 	    }
@@ -3343,7 +3424,11 @@ static long PrintColumn(struct printdev *d, long startline, struct textps_layout
 		    }
 		    SetRunColor(d, &st, srun_tTab);
 		    y = ToPS(pageposy - (tlin->baseline + srun_tTab->baselineoffset));
-		    for (reppos = tmp2; reppos + srun_tTab->tabfillwidth <= tmp; reppos += srun_tTab->tabfillwidth)
+		    /* the fill sits on a grid of its own width from the line's
+		       left edge, as typesetters do, so the leaders of
+		       different lines line up */
+		    reppos = ((tmp2 + srun_tTab->tabfillwidth - 1) / srun_tTab->tabfillwidth) * srun_tTab->tabfillwidth;
+		    for (; reppos + srun_tTab->tabfillwidth <= tmp; reppos += srun_tTab->tabfillwidth)
 			printdev_ShowText(d, ToPS(pageposx + reppos), y, srun_tTab->tabfill, tabfilllen);
 		}
 	    }
@@ -3878,18 +3963,32 @@ void textview__PrintDevDoc(struct textview *self, struct printdev *d, long width
     Plan_Free(layoutplan);
 }
 
+/* The blank the screen leaves at each side of a text in a scroll view
+   (its application layer); none when that would leave no room. */
+static long SideBorder(struct textview *self, long width)
+{
+    long bx = self->hasApplicationLayer ? self->bx : 0;
+
+    if (bx < 0 || width - 2 * bx < 1)
+	bx = 0;
+    return bx;
+}
+
 void textview__PrintDevRect(struct textview *self, struct printdev *d, long width, long height, struct rectangle *visrect)
 {
     struct textps_layout *ly;
     struct textps_layout_plan *layoutplan;
     struct textps_layout_history *history;
 
+    long bx = SideBorder(self, width);
+
     if (view_GetDataObject((struct view *) self) == NULL)
 	return;
+    width -= 2 * bx;
     /* a line that exactly fills the rectangle does not "fit" by the
        column rule, so the plan is a point taller than the rectangle; the
        caller's clip trims it */
-    layoutplan = CreateColumnPlan(0, height, width, height + 1, 0);
+    layoutplan = CreateColumnPlan(bx, height, width, height + 1, 0);
     history = History_New(width, height + 1);
     History_PushNewPlan(history, layoutplan);
 
@@ -3909,26 +4008,57 @@ void *textview__GetDevPrintInterface(struct textview *self, char *type)
     return NULL;
 }
 
-/* The size the text needs when laid out at the given width. */
+/* An offer at least this wide (points) asks for the text's natural
+   width, as the screen's textview_LineRedraw at its UNLIMITED width
+   does (lsetv.c's shrink-to-fit leaves use both). */
+#define NATURAL_PRINT_PROBE 100000
+
+/* The size the text needs when laid out at the given width. Offered a
+   natural-width probe, the width is that of its widest line, words
+   only, plus the side borders. */
 void textview__DesiredPrintSize(struct textview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
 {
     struct textps_layout *ly;
     struct textps_layout_plan *layoutplan;
     struct textps_layout_history *history;
-    long total = 0;
-    int lx;
+    long total = 0, bx, widest = 0;
+    int lx, wx;
 
     *dw = width;
     *dh = 0;
     if (view_GetDataObject((struct view *) self) == NULL || width <= 0)
 	return;
+    bx = SideBorder(self, width);
+    width -= 2 * bx;
     layoutplan = CreateColumnPlan(0, 100000, width, 100000, 0);
     history = History_New(width, 100000);
     History_PushNewPlan(history, layoutplan);
     ly = LayoutText(self, history, NULL, FALSE);
-    for (lx = 0; lx < ly->numlines; lx++)
-	total += ly->lines[lx]->lineheight;
+    for (lx = 0; lx < ly->numlines; lx++) {
+	struct textps_line *ln = ly->lines[lx];
+	long x0 = 0, x1 = 0;
+	int any = 0;
+
+	total += ln->lineheight;
+	for (wx = 0; wx < ln->numwords; wx++) {
+	    struct textps_word *wd = &(ln->words[wx]);
+
+	    if (wd->width <= 0)
+		continue;
+	    if (!any || wd->xpos < x0)
+		x0 = wd->xpos;
+	    if (!any || wd->xpos + wd->width > x1)
+		x1 = wd->xpos + wd->width;
+	    any = 1;
+	}
+	if (any && x1 - x0 > widest)
+	    widest = x1 - x0;
+    }
     *dh = (total + RESOLUTION - 1) / RESOLUTION;
+    /* the least whole width wider than the line: a line of text that
+       exactly fills its width does not fit (LayoutOneLine) */
+    if (width + 2 * bx >= NATURAL_PRINT_PROBE)
+	*dw = widest / RESOLUTION + 1 + 2 * bx;
     Layout_Free(ly);
     History_Free(history);
     Plan_Free(layoutplan);

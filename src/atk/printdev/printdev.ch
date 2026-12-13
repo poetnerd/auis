@@ -57,4 +57,7 @@ methods:
        printdev_EMBEDFAILED (it could not render this program). */
     EmbedPostScript(double x, double y, double w, double h, double *bbox,
 		    char *code, long len) returns long;
+    /* intersects the clip with the current path (nonzero winding) and
+       ends the path without painting it */
+    Clip();
 };

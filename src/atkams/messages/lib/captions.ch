@@ -94,6 +94,7 @@
 #define MARKACTION_COPYBYNAME 11
 #define MARKACTION_APPENDTOFILE 12
 #define MARKACTION_APPENDTOFILERAW 13
+#define MARKACTION_PREVIEW 14
 
 struct CaptionCache {
     int offset, cuid;
@@ -160,6 +161,7 @@ methods:
     Redisplay(int Mode, char *contenttype);
     GetFolders() returns struct folders *;
     GetBodView() returns struct t822view *;
+    PreviewVisibleMessage();
 macromethods:
     GetBodDoc() (struct text *) (t822view_GetDataObject(captions_GetBodView(self)))
 data:

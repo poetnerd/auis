@@ -61,6 +61,9 @@ extern char *ap_Shorten(char *pathname);
 
 #define DefaultDocumentFormat "2"
 #define PRINTPREFIX ".MS.ToPrint"
+#define PREVIEWPREFIX ".MS.ToPreview"	/* a separate queue: never printed */
+
+static int RunQueue(char *prefix, Boolean preview);
 
 extern char home[], MeInFull[];
 
@@ -71,19 +74,21 @@ extern int DelayPrinting, AlwaysPrintImmediately;
 int MS_PrintMessage(char *DirName, char *id, int flags, char *printer)
 {
     char RawFileName[1+MAXPATHLEN], PrintQueueFileName[1+MAXPATHLEN], LineBuf[2000];
-    int errsave, myid;
+    int errsave, myid, mode;
     FILE *rfp, *wfp;
     static int ctr=0;
+    Boolean preview = (flags & AMS_PRINT_PREVIEW) ? TRUE : FALSE;
 
     debug(1,("MS_PrintMessage %s %s flags %d printer %s\n", DirName, id, flags, printer ? printer : "<NULL>"));
     if (CheckPrinterValidity(printer)) AMS_RETURN_ERRCODE(EMSBADPRINTER, EIN_PARAMCHECK, EVIA_PRINTMESSAGE);
     if (!DirName || !id) AMS_RETURN_ERRCODE(EINVAL, EIN_PARAMCHECK, EVIA_PRINTMESSAGE);
     QuickGetBodyFileName(DirName, id, RawFileName);
     /* This next loop puts each print request in a separate file.  With this step, the whole raison d'etre of the text822 object is nearly gone, and we are wasting LOTS of paper on cover pages, but it was necessary to make MIME-format mail print properly, sigh... We could save a little paper by putting all plain text & Andrew print requests in a single file, but I'm not feeling up to that right now...  */
-    
+    /* A preview request goes in its own queue, without a printer name, and is run at once (or with the last of a held group) by RunQueue. */
+
     while (TRUE) {
-	sprintf(PrintQueueFileName, "%s/%s.%d.%d", home, PRINTPREFIX, getpid(), ++ctr);
-	if (printer) {
+	sprintf(PrintQueueFileName, "%s/%s.%d.%d", home, preview ? PREVIEWPREFIX : PRINTPREFIX, getpid(), ++ctr);
+	if (printer && !preview) {
 	    strcat(PrintQueueFileName, "_");
 	    strcat(PrintQueueFileName, printer);
 	}
@@ -108,7 +113,8 @@ int MS_PrintMessage(char *DirName, char *id, int flags, char *printer)
     }
     myid = time(0); /* Not ideal, but... */
     fprintf(wfp, "\\begindata{text822, %d}\nPrinted-For: %s\nPrinted-From: %s\nPrinted-Date: %s", myid, MeInFull, RawFileName, arpadate());
-    if (flags) fprintf(wfp, "X-Andrew-Text822Mode: %d\n", flags);
+    mode = flags & ~(AMS_PRINT_PREVIEW | AMS_PRINT_HOLD);
+    if (mode) fprintf(wfp, "X-Andrew-Text822Mode: %d\n", mode);
     while (fgets(LineBuf, sizeof(LineBuf), rfp) != NULL) {
 	fputs(LineBuf, wfp);
     }
@@ -120,6 +126,9 @@ int MS_PrintMessage(char *DirName, char *id, int flags, char *printer)
     }
     if (vfclose(wfp)) {
 	AMS_RETURN_ERRCODE(errno, EIN_VFCLOSE, EVIA_PRINTMESSAGE);
+    }
+    if (preview) {
+	return((flags & AMS_PRINT_HOLD) ? 0 : RunQueue(PREVIEWPREFIX, TRUE));
     }
     if (AlwaysPrintImmediately) {
 	return(PrintPendingRequests(TRUE));
@@ -187,34 +196,100 @@ int PrintSpecialStuff(FILE *fp, int prcode, char *FormatVersion)
     more-or-less inhibited by the PRINTCOLLISIONTIME hack */
 #define PRINTCOLLISIONTIME 30
 #define PRINTVECMAX 100
+
+static int QueuedPrefixLen;	/* strlen of the prefix being sorted */
+
+/* Orders queue file names <prefix>.<pid>.<count>[_printer] by pid and
+   then count, so the messages print in the order they were asked for
+   (readdir order is arbitrary). */
+static int CompareQueued(const void *a, const void *b)
+{
+    char *x = *(char **) a + QueuedPrefixLen + 1, *y = *(char **) b + QueuedPrefixLen + 1;
+    long xpid, ypid, xct, yct;
+
+    xpid = strtol(x, &x, 10);
+    ypid = strtol(y, &y, 10);
+    xct = (*x == '.') ? strtol(x + 1, NULL, 10) : 0;
+    yct = (*y == '.') ? strtol(y + 1, NULL, 10) : 0;
+    if (xpid != ypid) return (xpid < ypid) ? -1 : 1;
+    if (xct != yct) return (xct < yct) ? -1 : 1;
+    return strcmp(*(char **) a, *(char **) b);
+}
+
+static void FreeQueued(char **queued, int nqueued)
+{
+    while (nqueued > 0) free(queued[--nqueued]);
+    free(queued);
+}
+
 int PrintPendingRequests(Boolean MustPrint)
 {
-    DIR *dirp;
-    DIRENT_TYPE *dirent;
-    char *PrintVector[PRINTVECMAX+4], *s, PrintProg[1+MAXPATHLEN], *thisprinter = NULL;
-    int VecIndex = 3, homelen, prefixsize;
     static int lastgoodprint = 0;
-    extern char *DefaultPrinter;
 
     if (!MustPrint && (DelayPrinting || getla(0) > 0.8) || ((time(0) - lastgoodprint) < PRINTCOLLISIONTIME)) {
 	return(0);
     }
+    if (RunQueue(PRINTPREFIX, FALSE)) return(mserrcode);
+    lastgoodprint = time(0);
+    return(0);
+}
+
+/* Hands every file queued under prefix to one ezprint job.  With preview,
+   ezprint runs with -p: the PDF goes only to the preview command, and if
+   that fails ezprint reports it and renames the files; nothing is printed. */
+static int RunQueue(char *prefix, Boolean preview)
+{
+    DIR *dirp;
+    DIRENT_TYPE *dirent;
+    char *PrintVector[PRINTVECMAX+4], *s, PrintProg[1+MAXPATHLEN], *thisprinter = NULL;
+    char **queued = NULL, *d_name;
+    int nqueued = 0, maxqueued = 0, qx;
+    int VecIndex = 3, homelen, prefixsize, FirstFile;
+    extern char *DefaultPrinter;
+
     if ((dirp = opendir(home)) == NULL) {
 	AMS_RETURN_ERRCODE(errno, EIN_OPENDIR, EVIA_PRINTMESSAGE);
     }
     homelen = strlen(home)+2;
-    prefixsize = sizeof(PRINTPREFIX) -1;
+    prefixsize = strlen(prefix);
     sprintf(PrintProg, "%s", AndrewDir("/bin/ezprint"));
     PrintVector[0] = PrintProg;
     PrintVector[1] = "-o";
-    PrintVector[2] = "Messages_You_Wanted_To_Print";
+    PrintVector[2] = preview ? "Messages_You_Wanted_To_Preview" : "Messages_You_Wanted_To_Print";
+    if (preview) PrintVector[VecIndex++] = "-p";
+    FirstFile = VecIndex;
     while ((dirent = readdir(dirp)) != NULL) {
-	if (!strncmp(dirent->d_name, PRINTPREFIX, prefixsize)) {
+	if (!strncmp(dirent->d_name, prefix, prefixsize) && dirent->d_name[prefixsize] == '.') {
+	    if (nqueued >= maxqueued) {
+		char **nq = (char **) realloc(queued, (maxqueued + 64) * sizeof(char *));
+
+		if (!nq) {
+		    FreeQueued(queued, nqueued);
+		    closedir(dirp);
+		    AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
+		}
+		queued = nq;
+		maxqueued += 64;
+	    }
+	    if (!(queued[nqueued] = strdup(dirent->d_name))) {
+		FreeQueued(queued, nqueued);
+		closedir(dirp);
+		AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
+	    }
+	    nqueued++;
+	}
+    }
+    closedir(dirp);
+    QueuedPrefixLen = prefixsize;
+    if (nqueued > 1) qsort(queued, nqueued, sizeof(char *), CompareQueued);
+    for (qx = 0; qx < nqueued; qx++) {
+	d_name = queued[qx];
+	{
 	    char bashable_name[MAXPATHLEN];
-	    strcpy(bashable_name,dirent->d_name);
+	    strcpy(bashable_name,d_name);
 	    /* Found one! */
 	    PrintVector[VecIndex++] = "-z";
-	    thisprinter = strchr(bashable_name, '_');
+	    thisprinter = preview ? NULL : strchr(bashable_name, '_');
 	    if (thisprinter) {
 		*thisprinter++ = '\0';
 		s = strchr(thisprinter, '_'); /* future compatibility */
@@ -229,40 +304,40 @@ int PrintPendingRequests(Boolean MustPrint)
 		    thisprinter = NULL;
 		}
 	    }
-	    if (!thisprinter) {
+	    if (!thisprinter && !preview) {
 		debug(1, ("Using default printer: %s\n", DefaultPrinter));
 		thisprinter = DefaultPrinter;
 	    }
-	    debug(1, ("Printing %s on printer %s\n",dirent->d_name, thisprinter ? thisprinter : "<default>"));
+	    debug(1, ("Printing %s on printer %s\n",d_name, thisprinter ? thisprinter : "<default>"));
 	    if (thisprinter) {
 		PrintVector[VecIndex] = malloc(3+strlen(thisprinter));
 		if (!PrintVector[VecIndex]) {
 		    FreePrintVec(PrintVector, --VecIndex);
-		    closedir(dirp);
+		    FreeQueued(queued, nqueued);
 		    AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
 		}
 		sprintf(PrintVector[VecIndex++], "-S%s", thisprinter);
 	    }
-	    PrintVector[VecIndex] = malloc(homelen+strlen(dirent->d_name));
+	    PrintVector[VecIndex] = malloc(homelen+strlen(d_name));
 	    if (!PrintVector[VecIndex]) {
 		FreePrintVec(PrintVector, --VecIndex);
-		closedir(dirp);
+		FreeQueued(queued, nqueued);
 		AMS_RETURN_ERRCODE(ENOMEM, EIN_MALLOC, EVIA_PRINTMESSAGE);
 	    }
-	    sprintf(PrintVector[VecIndex++], "%s/%s", home,dirent->d_name);
+	    sprintf(PrintVector[VecIndex++], "%s/%s", home,d_name);
 	}
 	if (VecIndex >= PRINTVECMAX) {
 	    NonfatalBizarreError("Too many prints to do all at once; saving some for later.");
 	    break;
 	}
     }
-    closedir(dirp);
-    PrintVector[VecIndex] = NULL;    
-    if (VecIndex > 3) {
+    FreeQueued(queued, nqueued);
+    PrintVector[VecIndex] = NULL;
+    if (VecIndex > FirstFile) {
 	int fd;
 	char ErrTxt[500+MAXPATHLEN];
 
-	errprintf("ms", ERR_WARNING, 0, 0, "Now printing messages as requested");
+	errprintf("ms", ERR_WARNING, 0, 0, preview ? "Now previewing messages as requested" : "Now printing messages as requested");
 	if (! osi_vfork()) {
 	    /* I am a child */
 	    for (fd = getdtablesize(); fd > 2; --fd) (void) close(fd);
@@ -277,7 +352,6 @@ int PrintPendingRequests(Boolean MustPrint)
 	}
 	FreePrintVec(PrintVector, --VecIndex);
     }
-    lastgoodprint = time(0);
     return(0);
 }
 

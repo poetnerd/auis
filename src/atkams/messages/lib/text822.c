@@ -80,11 +80,12 @@ static char * translate(char *t);
 static int ungetc64(int c, FILE *fp);
 static int ungetcdecoding(int c, FILE *fp, int code);
 static int ungetcqp(int c, FILE *fp);
+static void GenTmpFileName(char *buf, size_t size);
 
 static char *EmptyMsgString = "<empty message>";
 static struct style *FixedStyle, *BoldStyle, *FormatStyle, *TinyStyle, *GlobalStyle;
 static char *myfontname = NULL;
-static int myfontsize, UsingFootNote, PrintMinorHeaders;
+static int myfontsize, UsingFootNote, PrintMinorHeaders, ShowMinorHeaders;
 static char *fgetsdecoding(char *buf, int size, FILE *fp, int code), *UnquoteString(char *s);
 
 /* The From: address of the top-level message most recently read by
@@ -235,8 +236,19 @@ boolean text822__InitializeObject(struct classheader *c, struct text822 *self)
 
 boolean text822__InitializeClass(struct classheader *c)
 {
-    UsingFootNote = environ_GetProfileSwitch("usefootnote", TRUE);
-    PrintMinorHeaders = environ_GetProfileSwitch("printminorheaders", TRUE);
+    /* Minor headers (all but messages.keyheaders): left out of printed
+       and previewed messages, and of the message display, unless asked
+       for. The ams.* keys are the ones messages' settings screen writes
+       (and ezprint, a different program, can read them); the bare keys
+       are the older preferences-file form. HideMinorHeaders off gives
+       the classic display: minor headers above the key ones, scrolled
+       out of view. */
+    PrintMinorHeaders = environ_GetProfileSwitch("ams.printminorheaders",
+			    environ_GetProfileSwitch("printminorheaders", FALSE));
+    UsingFootNote = environ_GetProfileSwitch("ams.usefootnote",
+			    environ_GetProfileSwitch("usefootnote", TRUE));
+    ShowMinorHeaders = !environ_GetProfileSwitch("ams.hideminorheaders",
+			    environ_GetProfileSwitch("hideminorheaders", TRUE));
     myfontname = amsutil_GetDefaultFontName();
     myfontsize = environ_GetProfileInt("fontsize", 12);
     FixedStyle = style_New();
@@ -380,6 +392,36 @@ static char * translate(char *t)
     return(t);
 }
 
+/* Whether the header block starting at fp's position has an
+   X-Andrew-Text822Mode line with AMS_PRINT_ALLHEADERS (MS_PrintMessage
+   writes it when the message was showing all its headers). Leaves fp
+   where it was. */
+static boolean PeekAllHeaders(FILE *fp)
+{
+    char buf[1024];
+    long pos = ftell(fp);
+    boolean atstart = TRUE, found = FALSE;
+
+    if (pos < 0)
+	return FALSE;
+    while (fgets(buf, sizeof(buf), fp) != NULL) {
+	int n = strlen(buf);
+
+	if (atstart) {
+	    if (buf[0] == '\n' || (buf[0] == '\r' && buf[1] == '\n'))
+		break;
+	    if (strncasecmp(buf, "x-andrew-text822mode:", 21) == 0
+		&& (atoi(buf + 21) & AMS_PRINT_ALLHEADERS)) {
+		found = TRUE;
+		break;
+	    }
+	}
+	atstart = (n > 0 && buf[n - 1] == '\n');
+    }
+    fseek(fp, pos, 0);
+    return found;
+}
+
 static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentTypeOverride, int *len, boolean IsReallyTextObject, int *BodyStart, int *IgnorePosition, struct text *AuxHeadText, int InsideRecursion, int AlternativeNumber, int JunkAtEnd, int DisplayAllHeaders)
 {
     struct environment *et;
@@ -394,7 +436,7 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
 	"x-andrew-scribeformat", "x-andrew-message-size",
 	"x-andrew-text822mode", NULL
     };
-    boolean showheads, usefn, printminors;
+    boolean showheads, usefn, printminors, hidethis = FALSE;
     boolean showallbutkeys = amsutil_GetOptBit(EXP_SHOWALLBUTKEYS);
     struct fnote *fn;
 
@@ -417,8 +459,9 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
 	showheads = !amsutil_GetOptBit(EXP_SHOWNOHEADS);
     }
     if (IsReallyTextObject || InsideRecursion) {
+	/* On screen the minor headers are shown only when asked for. */
 	usefn = FALSE;
-	printminors = TRUE;
+	printminors = ShowMinorHeaders || (Mode & MODE822_ALLHEADERS);
     } else {
 	printminors = PrintMinorHeaders;
 	usefn = PrintMinorHeaders ? UsingFootNote : FALSE;
@@ -426,6 +469,13 @@ static boolean ReadMessage(struct text822 *d, FILE *fp, int Mode, char *ContentT
     if (AuxHeadText) 
 	usefn = FALSE;
 restart:
+    if (!IsReallyTextObject && !InsideRecursion && !AuxHeadText) {
+	/* A printed message whose X-Andrew-Text822Mode asks for all
+	   headers prints the minor ones too, the Printed-* lines that
+	   come before that header included, so look ahead for it. */
+	printminors = PrintMinorHeaders || PeekAllHeaders(fp);
+	usefn = printminors ? UsingFootNote : FALSE;
+    }
     didbig = 0;
     didsmall = 0;
     *IgnorePosition = text822_GetLength(d);
@@ -482,6 +532,9 @@ restart:
 	    } else {
 		ColonOffset = 0;
 	    }
+	    /* MS_PrintMessage's own mode line is not part of the message */
+	    hidethis = !IsReallyTextObject && !InsideRecursion
+		&& !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf));
 	    if (!amsutil_lc2strncmp("content-type", LineBuf, sizeof(LineBuf))) {
 		if (!ColonLocation)
 		    strcpy(ContentType, "");
@@ -510,12 +563,13 @@ restart:
 	    } else if (!amsutil_lc2strncmp("x-andrew-scribeformat", LineBuf, sizeof(LineBuf))) {
 
 		strncpy(ScribeFormatVersion, ColonLocation ? ColonLocation+1 : "", sizeof(ScribeFormatVersion));
-	    } else if ((Mode == MODE822_NORMAL) && !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf))) {
+	    } else if (((Mode & ~MODE822_ALLHEADERS) == MODE822_NORMAL) && !amsutil_lc2strncmp("x-andrew-text822mode", LineBuf, sizeof(LineBuf))) {
 		int newmode;
 		newmode = ColonLocation ? (atoi(ColonLocation+1)) : MODE822_NORMAL;
-		Mode = 0;
+		Mode &= MODE822_ALLHEADERS;
 		if (newmode & AMS_PRINT_FIXED) Mode |= MODE822_FIXEDWIDTH;
 		if (newmode & AMS_PRINT_ROT13) Mode |= MODE822_ROT13;
+		if (newmode & AMS_PRINT_ALLHEADERS) Mode |= MODE822_ALLHEADERS;
 	    }
 	    if (showheads && MyHeadsArray) {
 		int i;
@@ -542,7 +596,7 @@ restart:
 		text_AlwaysInsertCharacters(AuxHeadText, hlen, LineBuf, linelen);
 		hlen += linelen;
 	    }
-	} else if (!InsideRecursion || DisplayAllHeaders) {
+	} else if ((!InsideRecursion || DisplayAllHeaders) && !hidethis) {
 	    /* Normal case -- put important ones in front, others in back */
 	    /* Shown with RFC 2047 encoded-words decoded.  Only the
 	       display copy: AuxHeadText above is sendmessage's editable
@@ -677,7 +731,7 @@ restart:
 	FILE *tmpfp;
 
 	int EncodingCode = ParseEncoding(ContentEncoding);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	tmpfp = (FILE *) fopen (TmpFileName, "w");
 	if (!tmpfp) return(FALSE);
 	fputs("Content-type: application/andrew-inset\n\n\\begindata{text, 42}\n\\template{messages}\n", tmpfp);
@@ -779,7 +833,7 @@ restart:
 	FILE *tmpfp;
 
 	int EncodingCode = ParseEncoding(ContentEncoding);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	tmpfp = (FILE *) fopen (TmpFileName, "w");
 	if (!tmpfp) return(FALSE);
 	fputs("Content-type: application/andrew-inset\n\n\\begindata{text, 42}\n\\template{messages}\n", tmpfp);
@@ -909,7 +963,7 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 	    text822_AlwaysInsertCharacters(d, ShowPos++, "\n", 1);
 	}
 	FindParam(ContentTypeOverride, "boundary", boundary);
-	ams_CUI_GenLocalTmpFileName(ams_GetAMS(), TmpFileName);
+	GenTmpFileName(TmpFileName, sizeof(TmpFileName));
 	/* Get to first boundary */
 	while (fgets(Buf, sizeof(Buf), fp)
 	       && ((Buf[0] != '-')
@@ -1028,7 +1082,7 @@ if (nofill <= 0 && JustSawNewline > 0) {		\
 		struct environment *env;
 		char Label[200];
 		if (mo) {
-		    ams_CUI_GenLocalTmpFileName(ams_GetAMS(), AltTmpName);
+		    GenTmpFileName(AltTmpName, sizeof(AltTmpName));
 		    btmpfp = (FILE *) fopen(AltTmpName, "w");
 		    if (btmpfp) {
 			fwrite(winner->body, sizeof(char), winner->bodylen, btmpfp);
@@ -1461,6 +1515,30 @@ static int InsertProperObject(struct text822 *d, FILE *fp, int *ShowPos, char *c
 	return(0);
     }
     return(-1);
+}
+
+/* A name for a scratch file that only this process writes and reads
+   back while decoding a body part.  Made here rather than through the
+   message server, which a program that only reads or prints a message
+   (ezprint, a headless test) has no reason to start.  The file is
+   created empty; callers reopen it with "w". */
+static void GenTmpFileName(char *buf, size_t size)
+{
+    char *dir = environ_GetProfile("AMStempfilelocation");
+    int fd;
+
+    if (dir == NULL || *dir == '\0')
+	dir = "/tmp";
+    snprintf(buf, size, "%s/text822.XXXXXX", dir);
+    fd = mkstemp(buf);
+    if (fd < 0) {
+	snprintf(buf, size, "/tmp/text822.XXXXXX");
+	fd = mkstemp(buf);
+    }
+    if (fd >= 0)
+	close(fd);
+    else
+	buf[0] = '\0';
 }
 
 static int ParseEncoding(char *enc)

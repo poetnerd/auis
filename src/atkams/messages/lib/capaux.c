@@ -173,12 +173,12 @@ void captions_SimulateRightClick(struct captions *self, long rock)
     captions_SimulateClick(self, FALSE);
 }
 
-void captions__PrintVisibleMessage(struct captions *self)
+static void PrintOrPreviewVisible(struct captions *self, boolean preview)
 {
-    int flags = 0;
+    int flags = preview ? AMS_PRINT_PREVIEW : 0;
 
     if (self->VisibleCUID <1) {
-	message_DisplayString(NULL, 10, "There is nothing to print.");
+	message_DisplayString(NULL, 10, preview ? "There is nothing to preview." : "There is nothing to print.");
 	return;
     }
     ams_WaitCursor(TRUE);
@@ -188,12 +188,25 @@ void captions__PrintVisibleMessage(struct captions *self)
     if (self->CurrentFormatting & MODE822_FIXEDWIDTH) {
 	flags |= AMS_PRINT_FIXED;
     }
-    message_DisplayString(NULL, 10, "Printing message; please wait...");
+    if (self->CurrentFormatting & MODE822_ALLHEADERS) {
+	flags |= AMS_PRINT_ALLHEADERS;
+    }
+    message_DisplayString(NULL, 10, preview ? "Previewing message; please wait..." : "Printing message; please wait...");
     im_ForceUpdate();
     if (ams_CUI_PrintBodyFromCUIDWithFlags(ams_GetAMS(), self->VisibleCUID, flags, NULL) == 0) {
-	message_DisplayString(NULL, 10, "Message queued for printing.");
+	message_DisplayString(NULL, 10, preview ? "Message sent to the preview viewer." : "Message queued for printing.");
     }
     ams_WaitCursor(FALSE);
+}
+
+void captions__PrintVisibleMessage(struct captions *self)
+{
+    PrintOrPreviewVisible(self, FALSE);
+}
+
+void captions__PreviewVisibleMessage(struct captions *self)
+{
+    PrintOrPreviewVisible(self, TRUE);
 }
 
 

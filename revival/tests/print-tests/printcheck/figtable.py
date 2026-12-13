@@ -154,20 +154,22 @@ def fig_layout(base, pages_n, fonts, log, check, gs, unescape, afm_widths):
         return c is not None and c[1] - 0.3 <= r["y"] <= c[3] + 0.3
     top_pg = [n for n, (bl, tp) in enumerate(pg) if any(r["s"] == "TallTopMark" and vis(r) for blk in bl for r in texts(blk))]
     bot_pg = [n for n, (bl, tp) in enumerate(pg) if any(r["s"] == "TallBottomMark" and vis(r) for blk in bl for r in texts(blk))]
-    check(top_pg == [2] and bot_pg == [3], "inset-fig-all tall: the figure runs over two pages, the top mark on the first, the bottom mark on the second (%s %s)" % (top_pg, bot_pg))
-    if top_pg == [2] and bot_pg == [3]:
+    # taller than a page, it starts where it is, on page 2 under the wide figure
+    check(top_pg == [1] and bot_pg == [2], "inset-fig-all tall: the figure starts on page 2 under the wide figure, with its top mark; the bottom mark is on page 3 (%s %s)" % (top_pg, bot_pg))
+    if top_pg == [1] and bot_pg == [2]:
         sl = []
-        for n in (2, 3):
+        # started part way down page 2, its last few points spill onto page 4
+        for n in (1, 2, 3):
             for blk in pg[n][0]:
                 if any(r["k"] == "stroke" and dims(r["bb"])[1] > 800 for r in blk):
                     sl.append([r for r in blk if r["k"] == "stroke" and dims(r["bb"])[1] > 800][0])
-        check(len(sl) == 2, "inset-fig-all tall: the 875 pt rectangle is drawn on both pages")
-        if len(sl) == 2:
+        check(len(sl) == 3, "inset-fig-all tall: the 875 pt rectangle is drawn on pages 2, 3 and 4 (%d)" % len(sl))
+        if len(sl) == 3:
             h = [r["clip"][3] - r["clip"][1] for r in sl]
-            check(abs(sum(h) - 899.5) < 3.0, "inset-fig-all tall: the two slices add up to the figure's height 899.5 (%.1f + %.1f)" % (h[0], h[1]))
+            check(abs(sum(h) - 899.5) < 3.0, "inset-fig-all tall: the slices add up to the figure's height 899.5 (%s)" % " + ".join("%.1f" % x for x in h))
             check(all(72 - 0.6 <= r["clip"][1] and r["clip"][3] <= 720 + 0.6 for r in sl), "inset-fig-all tall: each slice stays between the top and bottom margins")
-        tm = [r for blk in pg[2][0] for r in texts(blk) if r["s"] == "TallTopMark" and vis(r)][0]
-        bm = [r for blk in pg[3][0] for r in texts(blk) if r["s"] == "TallBottomMark" and vis(r)][0]
+        tm = [r for blk in pg[1][0] for r in texts(blk) if r["s"] == "TallTopMark" and vis(r)][0]
+        bm = [r for blk in pg[2][0] for r in texts(blk) if r["s"] == "TallBottomMark" and vis(r)][0]
         check(72 <= tm["y"] <= 720 and 72 <= bm["y"] <= 720, "inset-fig-all tall: both marks sit between the margins (%.1f, %.1f)" % (tm["y"], bm["y"]))
 
     # 8. insets inside a figure

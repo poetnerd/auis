@@ -1,0 +1,22 @@
+X-Andrew-Message-Size: 236+1
+Content-Type: X-BE2; 12
+If-Type-Unsupported: send
+To: Robin Sample <robin@example.com>
+Subject: Garden bed sizes
+CC:
+
+\begindata{text,1700000200}
+\textdsversion{12}
+\template{messages}
+Robin,
+
+
+The \bold{round} bed by the gate needs a radius that fits
+\begindata{eq,1700000201}
+{ x sup { 2 } + y sup { 2 } = r sup { 2 } } \enddata{eq,1700000201}
+\view{eqview,1700000201,1,0,0} and the path must stay \italic{clear}.
+
+
+Pat
+
+\enddata{text,1700000200}

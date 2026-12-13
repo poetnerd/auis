@@ -376,6 +376,45 @@ allows you to change the order in which your folder appear, and is
 documented in the  \italic{\helptopic{ams-subsorder}}  help file.
 
 
+\bold{Which headers are shown and printed.}  A message carries dozens of
+headers, most of them routing noise.  By default Messages shows and prints
+only the key headers, and neither shows nor prints the rest (the "minor"
+headers, including the Printed-For, Printed-From and Printed-Date lines
+added when you print).  Four preferences change this.  The last three are
+also on the Messages options screen, as "Hide minor headers", "Print minor
+headers" and "Print minor headers as a footnote"; KeyHeaders goes in your
+preferences file.  To see every header of one message without changing
+any of them, use \bold{This Message > Show All Headers}.
+
+
+\leftindent{\bold{messages.KeyHeaders}  Default:
+From:Date:Subject:To:CC:ReSent-From:ReSent-To.  The headers that count as
+key headers, separated by colons.  Example:
+\typewriter{messages.KeyHeaders: From:Date:Subject:To:CC:Reply-To}
+
+
+\bold{ams.HideMinorHeaders}  Default: yes.  Leave the minor headers out of
+the message display; \bold{This Message > Show All Headers} still shows
+everything for the message on display.  Set it to "no" for the classic display: the minor headers sit
+above the key ones, and the message opens scrolled past them, so you can
+scroll back to see them.  Does not affect printing.  Example:
+\typewriter{ams.HideMinorHeaders: no}
+
+
+\bold{ams.PrintMinorHeaders}  Default: no.  Print the minor headers too, as a
+footnote on the printed page (see UseFootnote).  Does not affect the screen.
+ Example (brings back the old printed form):
+\typewriter{ams.PrintMinorHeaders: yes}
+
+
+\bold{ams.UseFootnote}  Default: yes.  When the minor headers are printed,
+put them in a footnote; with "no" they print in small type above the body.
+Only matters when PrintMinorHeaders is on.  The older bare form
+\typewriter{*.UseFootnote} is still read when ams.UseFootnote is not set.
+Example:
+\typewriter{ams.UseFootnote: no}}
+
+
 The other type of preferences are referred to as "options."  Options are 
 set from within the Messages program itself, and are documented inside the 
 program, as well as in the the  \italic{\helptopic{messages-customization}} 
@@ -681,7 +720,20 @@ seeing the message in fixed-width font and has set things up in columns.
 Messages window.
 
 
+\bold{Show All Headers:}  Redisplays the message on display with every
+header, the minor headers included, even when \bold{ams.HideMinorHeaders}
+leaves them out.  Printing or previewing that message prints all headers
+too.  It lasts for this display only: the next message you open shows the
+usual headers. \
+
+
 \bold{Print:}  Prints the currently selected message. \
+
+
+\bold{Preview:}  Makes the same PDF that Print would print and opens it in
+your PDF viewer (the \bold{PDFPreviewCommand} preference; on macOS,
+\italic{open}) instead of printing it.  Nothing is sent to the printer, even
+if the viewer cannot be started. \
 
 
 }
@@ -818,6 +870,11 @@ deleted.
 
 
 \bold{Print All:}  Sends all the currently-marked messages to the printer.
+
+
+\bold{Preview All:}  Makes one PDF of all the currently-marked messages, as
+Print All would print them, and opens it in your PDF viewer instead of
+printing it (see \bold{Preview} above).
 
 
 \bold{Clear Marks: } Removes the marks from all the currently-marked 

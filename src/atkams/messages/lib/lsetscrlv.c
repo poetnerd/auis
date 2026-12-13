@@ -13,6 +13,7 @@
 #include <scroll.ih>
 #include <lset.ih>
 #include <lsetscrlc.ih>
+#include <printdev.ih>
 #include <rect.h>
 
 /* Deferred to here (not InitializeObject, where the dataobject isn't
@@ -90,6 +91,13 @@ void lsetscrollview__GetOrigin(struct lsetscrollview *self, long width, long hei
     *originY = 0;
     if (ls && ls->toporigin)
         *originY = (height / 2 < lset_TOPORIGIN) ? height / 2 : lset_TOPORIGIN;
+}
+
+/* The same on paper, where the printed line places an inset by its
+   print origin (txtvps.c). */
+void lsetscrollview__GetPrintOrigin(struct lsetscrollview *self, long width, long height, long *originX, long *originY)
+{
+    lsetscrollview_GetOrigin(self, width, height, originX, originY);
 }
 
 /* Forwards lsetscrollcontent's genuine content height (lsetscrlc.c's
@@ -254,4 +262,119 @@ void lsetscrollview__FullUpdate(struct lsetscrollview *self, enum view_UpdateTyp
         }
     }
     super_FullUpdate(self, type, left, top, width, height);
+}
+
+/* Printing. Paper shows the document, not the window: no scroll position,
+   no scrollbar, no border. The content lset is printed by its own lsetview
+   (the one lsetscrollcontent keeps) at the table's own width, and the whole of it is scaled down to the width offered when that
+   is narrower, as any other wide inset is. A table that fits prints at its
+   own width, unscaled; a row that widens with the window takes the whole
+   width offered. */
+
+static struct view *PrintInner(struct lsetscrollview *self)
+{
+    struct lsetscrollcontent *content = (struct lsetscrollcontent *) lsetscrollview_GetChild(self);
+
+    if (content == NULL || content->inner == NULL)
+	return NULL;
+    return (struct view *) content->inner;
+}
+
+/* the width the table lays out at on paper when offered width: its own
+   pixel width, one pixel to a point. The screen's safety pad is left
+   out; the print layout measures its text with the print fonts. */
+static long PrintNaturalWidth(struct lsetscrollview *self, long width)
+{
+    struct lset *ls = (struct lset *) lsetscrollview_GetDataObject(self);
+    long nat;
+
+    if (ls == NULL || ls->minwidth <= 0)
+	return width;
+    nat = ls->minwidth;
+    if (lsetscrollcontent_FillsWidth(ls) && width > nat)
+	nat = width;
+    return nat;
+}
+
+/* The height DesiredSize adds on the screen for the border and the
+   scrollbar, which a table that fits never shows: the scroll view then
+   gives its whole box to the table, whose cells stretch into it (a
+   middle-aligned cell is centered in it). Bookrack's gray frame above
+   and below its content is this. Paper adds the same, so the table is
+   as tall and painted the same; a row that widens with the window and
+   fits asks for none, as on the screen. */
+static long PrintReserve(struct lsetscrollview *self, long width)
+{
+    struct lset *ls = (struct lset *) lsetscrollview_GetDataObject(self);
+
+    if (ls == NULL || ls->minwidth <= 0)
+	return 0;
+    if (lsetscrollcontent_FillsWidth(ls) && width >= ls->minwidth)
+	return 0;
+    return LSETSCROLLVIEW_BORDER_PAD + LSETSCROLLVIEW_BAR_HEIGHT;
+}
+
+void *lsetscrollview__GetDevPrintInterface(struct lsetscrollview *self, char *type)
+{
+    if (type != NULL && strcmp(type, "generic") == 0 && PrintInner(self) != NULL)
+	return (void *) self;
+    return NULL;
+}
+
+void lsetscrollview__DesiredPrintSize(struct lsetscrollview *self, long width, long height, enum view_DSpass pass, long *dw, long *dh)
+{
+    struct view *inner = PrintInner(self);
+    long nat, w = 0, h = 0;
+
+    *dw = width;
+    *dh = 0;
+    if (inner == NULL || width <= 0)
+	return;
+    nat = PrintNaturalWidth(self, width);
+    view_DesiredPrintSize(inner, nat, height, view_WidthSet, &w, &h);
+    h += PrintReserve(self, width);
+    if (nat > width) {
+	double sh = (double) h * (double) width / (double) nat;
+
+	h = (long) sh;
+	if ((double) h < sh)
+	    h++;
+	*dw = width;
+    }
+    else
+	*dw = nat;
+    *dh = h < 1 ? 1 : h;
+}
+
+void lsetscrollview__PrintDevRect(struct lsetscrollview *self, struct printdev *d, long logw, long logh, struct rectangle *visrect)
+{
+    struct view *inner = PrintInner(self);
+    struct rectangle vis, *vp = visrect;
+    long nat, W = logw, H = logh;
+    double s;
+
+    if (inner == NULL || logw < 1 || logh < 1)
+	return;
+    nat = PrintNaturalWidth(self, logw);
+    printdev_Save(d);
+    if (nat > logw) {
+	s = (double) logw / (double) nat;
+	W = nat;
+	H = (long) ((double) logh / s);
+	if ((double) H < (double) logh / s)
+	    H++;
+	printdev_Translate(d, 0.0, (double) logh - (double) H * s);
+	printdev_Scale(d, s, s);
+	if (visrect != NULL) {
+	    vis.left = (long) ((double) visrect->left / s);
+	    vis.top = (long) ((double) visrect->top / s + 0.5);
+	    vis.width = W;
+	    vis.height = (long) ((double) visrect->height / s + 0.5);
+	    vp = &vis;
+	}
+    }
+    else
+	W = nat;
+    view_PrintDevRect(inner, d, W, H, vp);
+    printdev_Restore(d);
 }

@@ -410,6 +410,167 @@ def r09():
         '<p>Text after the quotes.</p>\n')
 
 
+@fixture("r10-rounded-borders.html")
+def r10():
+    # CSS border-radius and a uniform border on table cells and a table
+    # (lset.ch's radius, borderwidth, bordercolor, set in memory only):
+    # several radii, border widths and colours, a rounded cell with a
+    # background, a border with no radius (square strips), a radius with
+    # no border, a rounded table, and a rounded cell nested in another.
+    # Each box has its own colour so print checks can find it.
+    def cell(style, text):
+        return '<td style="%s">%s</td>' % (style, text)
+    return page(
+        table([
+            cell('border-radius:8px;border:2px solid #CC0000;background-color:#FFEECC;padding:6px',
+                 'Rounded red border on cream'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:16px;border:4px solid #0000CC;padding:10px',
+                 'Large radius blue border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:6px;background-color:#CCFFCC;padding:6px',
+                 'Rounded green no border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border:3px solid #008000;padding:6px', 'Square green border'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:3px;border:1px solid #555555;padding:6px',
+                 'Thin grey border small radius'),
+            cell('padding:4px', '&nbsp;'),
+            cell('border-radius:12px;border:2px solid #800080;padding:8px',
+                 'Outer rounded cell'
+                 '<table width="100%" border="0" cellpadding="0" cellspacing="0"><tr>'
+                 + cell('border-radius:6px;border:1px solid #FF8000;background-color:#FFFF99;padding:6px',
+                        'Inner rounded cell')
+                 + '</tr></table>'),
+        ])
+        + '<p>Between the tables.</p>\n'
+        + '<table width="100%" border="0" cellpadding="0" cellspacing="0" '
+          'style="border-radius:10px;border:2px solid #008080">\n'
+          '<tr><td style="padding:6px">Rounded table, first row</td></tr>\n'
+          '<tr><td style="padding:6px">Rounded table, second row</td></tr>\n'
+          '</table>\n')
+
+
+@fixture("r11-wide-pixel-tables.html")
+def r11():
+    # Two tables with a pixel width, which the renderer wraps in a
+    # horizontally scrollable inset: one 900px wide, wider than a window
+    # or a printed column, and one 300px wide that fits. On paper the
+    # wide one is scaled down whole to the column and the narrow one
+    # prints at its own width. Each cell has its own colour so print
+    # checks can find it.
+    def cell(color, text):
+        return ('<td width="300" bgcolor="%s" style="padding:6px">%s</td>'
+                % (color, text))
+    return page(
+        '<p>Before the wide table.</p>\n'
+        '<table width="900" border="0" cellpadding="0" cellspacing="0"><tr>'
+        + cell('#FFCCCC', 'Wide table, first column')
+        + cell('#CCFFCC', 'Wide table, second column')
+        + cell('#CCCCFF', 'Wide table, third column')
+        + '</tr></table>\n'
+        '<p>Between the tables.</p>\n'
+        '<table width="300" border="0" cellpadding="0" cellspacing="0"><tr>'
+        + cell('#FFFFCC', 'Narrow table, one column')
+        + '</tr></table>\n'
+        '<p>After the narrow table.</p>\n')
+
+
+@fixture("r12-shrink-buttons.html")
+def r12():
+    # Shrink-to-fit boxes, whose width the renderer can only estimate
+    # from the label's length (lset.ch's shrinkwidth, in memory only)
+    # and which are measured once the label can be: button-styled links
+    # and one-cell label tables with no width, short, medium and long
+    # labels, at the left, centre and right. Then two coloured rows one
+    # under the other: every table row sits at the top of its own text
+    # line (lset.ch's toporigin), so the two touch. Each box has its own
+    # colour so print checks can find it.
+    def button(color, text):
+        return ('<p><a href="https://example.com/%s" style="background-color:%s;'
+                'padding:6px 12px">%s</a></p>\n' % (text.split()[0].lower(), color, text))
+
+    def label(align, color, text):
+        return ('<table width="100%%" border="0" cellpadding="0" cellspacing="0"><tr>'
+                '<td align="%s"><table border="0" cellpadding="0" cellspacing="0"><tr>'
+                '<td bgcolor="%s" style="border:1px solid #333333;padding:6px 12px">%s</td>'
+                '</tr></table></td></tr></table>\n' % (align, color, text))
+    return page(
+        '<p>Buttons before the labels.</p>\n'
+        + button('#FFCCCC', 'Go')
+        + button('#CCFFCC', 'Track your package')
+        + button('#CCCCFF', 'Read the whole newsletter in your browser')
+        + label('left', '#FFFF99', 'Left label')
+        + label('center', '#99FFFF', 'Centred label, a little longer')
+        + label('right', '#FF99FF', 'Right')
+        + '<p>Two rows, one under the other.</p>\n'
+        + '<table width="100%" border="0" cellpadding="0" cellspacing="0">'
+          '<tr><td bgcolor="#FFCC99" style="padding:4px">First row</td></tr>\n'
+          '<tr><td bgcolor="#99CCFF" style="padding:4px">Second row</td></tr>\n'
+          '</table>\n'
+        + '<p>After the rows.</p>\n')
+
+
+def gray_frame(items):
+    # The newsletter frame: an outer table whose one cell is gray, with
+    # padding at the sides, an empty spacer row above and below (gray
+    # through the cell's own colour), and a white inner table holding
+    # the content. The gray shows on all four sides of the white.
+    rows = "".join('<tr><td style="padding:6px 12px">Item %d. %s</td></tr>\n'
+                   % (i + 1, SENTENCES[i % len(SENTENCES)]) for i in range(items))
+    return page(
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#CCCCCC">\n'
+        '<tr><td style="padding:0 24px">\n'
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0">\n'
+        '<tr><td height="24" style="font-size:0;line-height:0">&nbsp;</td></tr>\n'
+        '<tr><td bgcolor="#FFFFFF">\n'
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0">\n'
+        + rows +
+        '</table>\n'
+        '</td></tr>\n'
+        '<tr><td height="24" style="font-size:0;line-height:0">&nbsp;</td></tr>\n'
+        '</table>\n'
+        '</td></tr></table>\n')
+
+
+@fixture("r13-gray-frame.html")
+def r13():
+    # Short enough for one page.
+    return gray_frame(6)
+
+
+@fixture("r14-gray-frame-tall.html")
+def r14():
+    # The same frame, tall enough to be sliced across pages.
+    return gray_frame(40)
+
+
+@fixture("r15-side-column-frame.html")
+def r15():
+    # The other newsletter frame: no spacer rows at all. A gray page
+    # table holds a centred fixed-width row of thin side columns around
+    # a cream pixel-width content table. The row is a tableau (it has a
+    # pixel width); on the screen its cells stretch into the room kept
+    # for a scrollbar it does not need, so gray shows above and below
+    # the cream as well as at the sides.
+    rows = "".join('<tr><td style="padding:6px 12px">Item %d. %s</td></tr>\n'
+                   % (i + 1, SENTENCES[i % len(SENTENCES)]) for i in range(4))
+    side = '<td width="%d" bgcolor="%s" style="font-size:0;line-height:0"></td>\n'
+    return page(
+        '<table width="100%" border="0" cellpadding="0" cellspacing="0" bgcolor="#CCCCCC">\n'
+        '<tr><td width="1" valign="top">\n'
+        '<table align="center" border="0" cellpadding="0" cellspacing="0"><tr>\n'
+        + side % (12, "#CCCCCC") + side % (2, "#666666") +
+        '<td width="1">\n'
+        '<table width="440" border="0" cellpadding="0" cellspacing="0" bgcolor="#FFF8E0">\n'
+        + rows +
+        '</table>\n'
+        '</td>\n'
+        + side % (2, "#666666") + side % (12, "#CCCCCC") +
+        '</tr></table>\n'
+        '</td></tr></table>\n')
+
+
 def main():
     for name, fn in FIXTURES.items():
         with open(os.path.join(HERE, name), "w", newline="\n") as f:

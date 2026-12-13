@@ -1640,7 +1640,7 @@ void captions__ActOnMarkedMessages(struct captions *ci, int Code, char *GivenNam
 {
     char ErrorText[256];
     struct CaptionCache *hc;
-    int j, k, resultcode, OpCode, goodct = 0, len;
+    int j, k, resultcode, OpCode, goodct = 0, len, markedct;
     Boolean IsActiveCaption, HadDisaster, errct;
     char HeaderBuf[2000];
     char *HeadAccum = NULL;
@@ -1653,6 +1653,12 @@ void captions__ActOnMarkedMessages(struct captions *ci, int Code, char *GivenNam
     ams_WaitCursor(TRUE);
     HadDisaster = FALSE;
     errct = 0;
+    markedct = 0;
+    if (Code == MARKACTION_PREVIEW) {
+	for (j = 0; j < ci->captioncachecount; ++j) {
+	    if (ci->capcache[j].IsMarked) ++markedct;
+	}
+    }
     for (j = 0; j < ci->captioncachecount && !HadDisaster; ++j) {
 	hc = &ci->capcache[j];
 	if (hc->IsMarked || (Code == MARKACTION_RESTORE)) {
@@ -1716,6 +1722,15 @@ void captions__ActOnMarkedMessages(struct captions *ci, int Code, char *GivenNam
 			++errct;
 			HadDisaster = TRUE;
 			/* Errors were reported by cui routine */
+		    }
+		    break;
+		case MARKACTION_PREVIEW:
+		    /* Hold all but the last, which previews them all as one job. */
+		    if (ams_CUI_PrintBodyFromCUIDWithFlags(ams_GetAMS(), hc->cuid, AMS_PRINT_PREVIEW | ((goodct + 1 < markedct) ? AMS_PRINT_HOLD : 0), NULL)) {
+			HadDisaster = TRUE;
+			++errct;
+		    } else {
+			++goodct;
 		    }
 		    break;
 		case MARKACTION_PRINT:
@@ -1814,6 +1829,9 @@ void captions__ActOnMarkedMessages(struct captions *ci, int Code, char *GivenNam
 		break;
 	    case MARKACTION_PRINT:
 		sprintf(ErrorText, "Printed %s messages.", amsutil_cvEng(goodct, 0, 1000));
+		break;
+	    case MARKACTION_PREVIEW:
+		sprintf(ErrorText, "Previewing %s messages.", amsutil_cvEng(goodct, 0, 1000));
 		break;
 	    case MARKACTION_APPENDBYNAME:
 		sprintf(ErrorText, "Appended %s messages to folder %s.", amsutil_cvEng(goodct, 0, 1000), GivenName);

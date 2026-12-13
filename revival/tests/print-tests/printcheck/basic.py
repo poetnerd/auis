@@ -1,6 +1,6 @@
 """Plain text documents: margins, styles, pages, headers and footers, page-number round trip."""
 import os, re
-from .core import HERE, check, lines_of, register, register_run, spans, squeeze, streams
+from .core import HERE, check, fixture_log, lines_of, page_streams, register, register_run, spans, squeeze, streams
 
 
 def roundtrip(outdir):
@@ -152,13 +152,12 @@ def basic_layout(stem, base, pages):
             sup = [y for y, t in small if t == "2" and y < base - 5]
             sub = [y for y, t in small if t == "2" and y > base + 1]
             check(len(sup) == 1 and len(sub) == 1, "script: superscript is above the baseline and subscript below it")
-    elif stem == "skip":
+    elif stem in ("skip", "skip-inline"):
         txt = "\n".join(l[3] for p in pages for l in lines_of(p))
-        check("A noprint inset could not be printed" in txt, "skip: placeholder names the inset class")
-        ps = [l for p in pages for l in lines_of(p) if "could not be printed" in l[3]]
-        check(len(ps) == 1 and ps[0][1] <= 80, "skip: one placeholder line, at the left margin")
+        check("A noprint inset could not be printed" in txt, "%s: placeholder names the inset class" % stem)
         c = streams(base + ".pdf")
-        check("[3 2 ] 0 d" in c, "skip: placeholder box is dashed")
+        check("[3 2 ] 0 d" in c, "%s: placeholder box is dashed" % stem)
+        placeholders_inline(stem, base, pages, 1 if stem == "skip" else 2)
     elif stem == "pagenum":
         feet = [lines_of(p)[-1][3] for p in pages if p]
         check(feet == ["- 1 -", "- 2 -", "- 10 -", "- 1 -", "- 2 -"], "pagenum: footers follow the resets (%s)" % feet)
@@ -175,12 +174,40 @@ def basic_layout(stem, base, pages):
     elif stem == "empty":
         check(len(pages) == 1, "empty: one blank page")
 
+def placeholders_inline(stem, base, pages, n):
+    """each noprint placeholder is an inline 120 x 40 box (as on the
+    screen) on the line of the words around it, inside the column, with
+    its message inside it; the skipped count is one per placeholder"""
+    log = fixture_log(base)
+    check(re.search(r"INFO  %s\.pdf: \d+ page\(s\), %d inset\(s\) not printed" % (re.escape(stem), n), log) is not None,
+          "%s: %d inset(s) counted as not printed" % (stem, n))
+    boxes = []
+    for pg, s in enumerate(page_streams(base + ".pdf")):
+        for m in re.finditer(r"\[3 2 \] 0 d\n([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) re\nS", s):
+            x, y, w, h = (float(v) for v in m.groups())
+            # the stroke is inset half a point: back to the box, top-down like spans()
+            boxes.append((pg, x - 0.5, x + w + 0.5, 792 - (y + h + 0.5), 792 - (y - 0.5)))
+    check(len(boxes) == n, "%s: %d dashed placeholder box(es) (%d)" % (stem, n, len(boxes)))
+    for pg, x0, x1, top, bot in boxes:
+        what = "%s: box at x %.1f-%.1f y %.1f-%.1f" % (stem, x0, x1, top, bot)
+        check(abs(x1 - x0 - 120) < 1 and abs(bot - top - 40) < 1, what + " is the screen's 120 x 40")
+        check(x0 >= 71.4 and x1 <= 540.6, what + " is inside the column")
+        msg = [sp for sp in pages[pg] if "could not be printed" in sp[4] and top <= sp[2] <= bot and x0 - 1 <= sp[0]]
+        check(len(msg) == 1 and msg[0][1] <= x1 + 1, what + " holds its message")
+        # body words on the box's line: baseline 8 points above the box's bottom
+        base_y = bot - 8
+        nb = [sp for sp in pages[pg] if abs(sp[3] - 12.0) < 0.1 and abs(sp[2] - base_y) < 1.5
+              and (sp[1] <= x0 + 0.5 or sp[0] >= x1 - 0.5)]
+        check(any(sp[1] <= x0 + 0.5 for sp in nb) and any(sp[0] >= x1 - 0.5 for sp in nb),
+              what + " has words on its baseline before and after it (%d)" % len(nb))
+
+
 def furniture_got(base):
     pieces = [t for pg in spans(base + ".pdf") for x0, x1, y, size, t in pg if 40 < y < 750]
     return squeeze("".join(pieces))
 
 register(FURNITURE, layout=lambda stem, base, pages: furniture(stem, pages), got=furniture_got)
-register(["justify-double", "plain", "pages", "styles", "script", "skip", "pagenum", "anchors", "fnote", "empty"],
+register(["justify-double", "plain", "pages", "styles", "script", "skip", "skip-inline", "pagenum", "anchors", "fnote", "empty"],
          layout=basic_layout)
 register(["script"], noracle=True)
 register(["fnote", "figure"], lenient=True)
