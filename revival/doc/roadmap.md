@@ -315,8 +315,27 @@ being front-loaded here.
   and previewed as a received message prints (no Printed-* lines).
   Menu item "Preview Non-Andrew" renamed "Preview". Left: an empty
   `CC:` shows as a bare header.
-- **Next step:** phase 5, lset rounded corners and borders, then
-  shrinkwidth and toporigin (HTML mail).
+- **Done 2026-12-13 (075628be7f): phase 5 session D.** HTML lset
+  rounded corners and borders print (rounded background, child clipped
+  to the shape, border ring inside the edge, as the screen's
+  `DrawRoundedBox`); new `printdev_Clip`. HTML render-then-print test
+  mode `htmlatktest.test print`; every html-synth fixture is a golden.
+- **Done 2026-12-13 (6057a48494): phase 5 session E.** Wide HTML tables
+  (`lsetscrollview`) print at their pixel width, scaled down to the
+  column when wider, with no scroller border or bar.
+- **Done 2026-12-13 (20075dad67): phase 5 session F.** Shrink-to-fit
+  lset cells print at their measured width; lsetview and
+  lsetscrollview answer `GetPrintOrigin`; a newline after an inset
+  that fills its line no longer starts a blank line (40 goldens moved,
+  checked against screen captures).
+- **Phase 5 done.** Left, small: the header footnote prints at body
+  size; an empty `CC:` prints as a bare header; a very wide table
+  prints with small text (landscape or overflow pages would be new
+  work); tall lsets cut rows at page breaks; bordered labels print a
+  heavier shadow edge than the screen.
+- **Next step:** wdc's design for screen-side inline inset placement
+  (with a preference keeping today's placement; screen and print share
+  one rule); then phase 6 (retire troff).
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and
