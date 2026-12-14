@@ -1,0 +1,64 @@
+\begindata{text,548861192}
+\textdsversion{12}
+\template{help}
+\chapter{ez2pdf:  Writing a file made in ez to a PDF file
+
+}
+\section{What ez2pdf is
+
+}\leftindent{
+Ez2pdf is a shell script that writes a file created in Andrew
+\helptopic{EZ} to a PDF file, laid out as ez's File > Print and
+\italic{\helptopic{ezprint}} lay it out.  It never sends anything to a
+printer.
+
+}
+\section{Starting ez2pdf
+
+}\leftindent{
+Give it the input file name, and optionally the output file name:
+
+
+\example{ez2pdf infile [outfile]
+
+}
+Without an output file name, ez2pdf replaces a \typewriter{.ez} ending
+with \typewriter{.pdf}, or adds \typewriter{.pdf} to any other name.  So
+
+
+\example{ez2pdf report.ez
+
+}
+writes \typewriter{report.pdf} beside \typewriter{report.ez}.  The
+output file name may not contain a single quote or a percent sign.
+
+}
+\section{How it works
+
+}\leftindent{
+Ez2pdf runs ezprint once with a private preferences file.  In it the
+preview command copies the PDF to the output file and the print command
+does nothing.  Your own preferences follow those lines, so your other
+settings still apply (for example \typewriter{ams.PrintMinorHeaders});
+only PrintMethod, PDFPreviewCommand and PDFPrintCommand are replaced for
+that one run.  Your preferences file itself is not changed.
+
+}
+\section{Quick reference
+
+}
+\programexample{ez2pdf infile [outfile]\leftindent{
+
+}}
+\section{Related tools}
+
+
+Select (highlight) one of the italicized names and choose "Show Help on
+Selected Word" from the pop-up menu to see the help file for:
+
+
+\italic{\leftindent{\helptopic{ezprint}
+
+\helptopic{ez2ps}}}
+
+\enddata{text,548861192}

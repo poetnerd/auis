@@ -162,4 +162,12 @@ for run in msg-allheaders msg-allheaders-small msg-keyheaders; do
     HOME=$out/h
 done
 
-python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview ezprint-allheaders
+# ez2pdf: writes doc.pdf beside doc.ez; HOME's print and preview commands,
+# which would log to cmd.log, are not used
+EZP_OUT=$out/ez2pdf
+export EZP_OUT
+mkdir -p "$EZP_OUT"
+cp "$here/text/mail-plain.ez" "$EZP_OUT/doc.ez"
+"$root/build/bin/ez2pdf" "$EZP_OUT/doc.ez" > "$EZP_OUT/ez2pdf.log" 2>&1 || echo "exit $?" >> "$EZP_OUT/ez2pdf.log"
+
+python3 -I "$here/check-text.py" "$out" ezprint-job ezprint-errors ezprint-preview ezprint-msgpreview ezprint-allheaders ezprint-ez2pdf

@@ -377,6 +377,20 @@ def ezprint_msgpreview(outdir):
 
 
 # lenient: the footnote mark and the footnote itself sit among the document text
+
+def ezprint_ez2pdf(outdir):
+    d = os.path.join(outdir, "ez2pdf")
+    pdf = os.path.join(d, "doc.pdf")
+    check(log_lines(d, "ez2pdf.log") == [], "ez2pdf: ran silently with exit 0 (%s)" % log_lines(d, "ez2pdf.log"))
+    check(os.path.exists(pdf), "ez2pdf: doc.ez gave doc.pdf beside it")
+    check(not os.path.exists(os.path.join(d, "cmd.log")), "ez2pdf: the preferences' print and preview commands did not run")
+    if not os.path.exists(pdf):
+        return
+    rc, out, err = gs(["-sDEVICE=nullpage", pdf])
+    check(rc == 0 and not err.strip(), "ez2pdf: gs accepts the PDF with no warnings")
+    text = "".join(l[3] for l in mail_lines(spans(pdf)))
+    check(squeeze(SUBJECT["mail-plain"]) in text, "ez2pdf: the document's text prints")
+
 register(STEMS, layout=mail_layout, lenient=True)
 # the body is drawn by the HTML inset, so it is not in the .expected text
 register([TALL], layout=tall_layout, noracle=True)
@@ -387,4 +401,5 @@ register_run("ezprint-job", ezprint_job)
 register_run("ezprint-errors", ezprint_errors)
 register_run("ezprint-preview", ezprint_preview)
 register_run("ezprint-msgpreview", ezprint_msgpreview)
+register_run("ezprint-ez2pdf", ezprint_ez2pdf)
 register_run("ezprint-allheaders", ezprint_allheaders)

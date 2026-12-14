@@ -1,0 +1,90 @@
+#!/bin/sh
+# ez2pdf: write an ez document to a PDF file.
+#   ez2pdf infile [outfile]
+# The outfile defaults to infile with a .ez suffix replaced by .pdf (or
+# .pdf appended).  ezprint does the work: it is run once with a private
+# preferences file whose PDF preview command copies the PDF to outfile
+# and whose print command does nothing, so nothing reaches a printer.
+# The user's own preferences follow those lines and still apply.
+
+prog=`basename "$0"`
+usage() {
+    echo "usage: $prog infile [outfile]" >&2
+    exit 2
+}
+
+case $# in
+    1|2) ;;
+    *) usage ;;
+esac
+case "$1" in
+    -*) usage ;;
+esac
+
+in=$1
+if [ $# -eq 2 ]; then
+    out=$2
+else
+    case "$in" in
+	*.ez) out=`echo "$in" | sed 's/\.ez$//'`.pdf ;;
+	*) out=$in.pdf ;;
+    esac
+fi
+
+if [ ! -r "$in" ]; then
+    echo "$prog: cannot read $in" >&2
+    exit 1
+fi
+case "$out" in
+    *\'*|*%*) echo "$prog: the output name may not contain ' or %" >&2; exit 1 ;;
+esac
+case "$out" in
+    /*) ;;
+    *) out=`pwd`/$out ;;
+esac
+
+# ezprint is the one installed beside this script, else the one on PATH.
+ezprint=`dirname "$0"`/ezprint
+[ -x "$ezprint" ] || ezprint=ezprint
+
+tmp=`mktemp -d "${TMPDIR:-/tmp}/ez2pdf.XXXXXX"` || exit 1
+trap 'rm -rf "$tmp"' 0
+trap 'exit 1' 1 2 15
+prefs=$tmp/preferences
+
+# The first entry for a preference wins, so these lines come first.
+{
+    echo "ezprint.PrintMethod: pdf"
+    echo "*.PrintMethod: pdf"
+    echo "ezprint.PDFPreviewCommand: cat %s > '$out'"
+    echo "*.PDFPreviewCommand: cat %s > '$out'"
+    echo "ezprint.PDFPrintCommand: true"
+    echo "*.PDFPrintCommand: true"
+    if [ -n "$PROFILES" ]; then
+	list=$PROFILES
+    else
+	list="$HOME/preferences:$HOME/.preferences:$HOME/.Xdefaults"
+    fi
+    # ATK reads only the first profile in the list that exists.
+    IFS=:
+    for p in $list; do
+	case "$p" in
+	    "~"*) p=$HOME`echo "$p" | sed 's/^~//'` ;;
+	esac
+	if [ -r "$p" ]; then
+	    cat "$p"
+	    break
+	fi
+    done
+    unset IFS
+} > "$prefs"
+
+rm -f "$out"
+PROFILES=$prefs "$ezprint" -p -q "$in" > "$tmp/log" 2>&1
+status=$?
+if [ ! -s "$out" ]; then
+    cat "$tmp/log" >&2
+    echo "$prog: no PDF was written for $in" >&2
+    exit 1
+fi
+exit $status

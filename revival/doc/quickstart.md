@@ -408,6 +408,8 @@ Prerequisites) and the `null` example inset, which the build makes
 
 Never test printing by hand with your normal HOME: File > Print sends
 the job to your real printer. Use File > Preview, or a scratch HOME.
+To get a PDF file without going near a printer, use
+`build/bin/ez2pdf file.ez [out.pdf]` (help: `ez2pdf`).
 
 ## Test documents
 
