@@ -71,10 +71,9 @@ being front-loaded here.
   engine. Branch `postscript`, checkout `~/src/AUIS/postscript/`.
 - **Status (2026-12-13):** printing in `ez` (phases 0-4, `c69a306418`)
   and mail printing (phase 5, `2e2e65dc14`) are merged into trunk.
-  Phase 6 (retiring troff) is out of scope. The branch stays open for
-  the screen-side inline inset placement (design to come, with a
-  preference keeping today's placement; screen and print to share one
-  rule).
+  Phase 6 (retiring troff) is out of scope. Screen-side inline inset
+  placement needs no change: screen and print already share the rule
+  (2026-12-13, see below).
 - **Print tests:** see `quickstart.md`, "Print tests". The suite uses
   the `null` example inset, built since 2026-12-11 (`MK_CREATEINSET`).
 - **Design doc:** `pdf-printing-design.md`; baselines in
@@ -341,9 +340,16 @@ being front-loaded here.
 - **Phase 5 done.** Its small known differences are accepted as they
   are, not open work (design doc, decision 7). Phase 6 (retire troff)
   is out of scope: troff stays (decision 1, 2026-12-13).
-- **Next step:** wdc's design for screen-side inline inset placement
-  (with a preference keeping today's placement; screen and print share
-  one rule).
+- **Done:** lset fit (2026-12-13). Screen-side inline placement needs
+  no change; the remaining `cont-lset-split` differences were two bugs.
+  Print: an lset with a minwidth wider than the rest of the line was
+  squeezed beside its caption; its print size now reports the minimum,
+  so it wraps to its own line and is scaled to the column (`lsetv.c`,
+  `txtvps.c` MeasureView). Screen: a stacked percentage split cut off
+  its bottom child; its DesiredSize now asks both children (`lsetv.c`).
+  1 golden changed. HTML mail unchanged (htmlprv captures, wdc review).
+  See `claude-history/print-lset-fit-REPORT.md`.
+- **Next step:** none planned. Lset fit merged to trunk 2026-12-13.
 - **Added to phase 4 (2026-12-11, wdc):** the value family
   (`src/atk/value/`, 22 view classes on `valuev`: piano keys, sliders,
   buttons, bar graphs, on/off, check, four-way, click list, entry and

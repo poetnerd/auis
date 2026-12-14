@@ -829,6 +829,29 @@ enum view_DSattributes lsetview__DesiredSize(struct lsetview *self, long width, 
     if (self->mode == lsetview_IsSplit) {
 	long mw = Data(self)->minwidth;
 	if (mw > *dWidth) *dWidth = mw;
+	/* A stacked split that gives its bottom child pct percent is
+	   offered the sum of its children's heights and divides it by that
+	   percentage, which can leave one child less than it needs (the top
+	   half of a half-and-half stack lost its bottom half). It wants
+	   enough that each child gets its own height from its share, as
+	   NodeHeight does on paper. A fixed split, an auto-height one and a
+	   height-imposed pass are left as they are. */
+	if (pass != view_HeightSet && width < NATURAL_PROBE_MIN
+	    && Data(self)->type == lsetview_MakeVert && !Data(self)->autoheight
+	    && Data(self)->pct > 0 && Data(self)->pct < 100
+	    && self->header.lpair.obj[0] && self->header.lpair.obj[1]
+	    && view_GetIM(self->header.lpair.obj[0]) && view_GetIM(self->header.lpair.obj[1])) {
+	    long pct = Data(self)->pct, dw0, dw1, h0 = 0, h1 = 0, need0, need1, need;
+
+	    view_DesiredSize(self->header.lpair.obj[0], width, height, view_WidthSet, &dw0, &h0);
+	    view_DesiredSize(self->header.lpair.obj[1], width, height, view_WidthSet, &dw1, &h1);
+	    if (h0 > 0 && h1 > 0 && h0 < 100000 && h1 < 100000) {
+		need1 = (100 * h1 + pct - 1) / pct;
+		need0 = (100 * h0 + (100 - pct) - 1) / (100 - pct);
+		need = (need0 > need1 ? need0 : need1) + (Data(self)->noseam ? 0 : 1);
+		if (need > *dHeight) *dHeight = need;
+	    }
+	}
 	if (Data(self)->minheight > *dHeight) *dHeight = Data(self)->minheight;
     }
     return result;
@@ -1766,6 +1789,11 @@ void lsetview__DesiredPrintSize(struct lsetview *self, long width, long height, 
     if (Data(self) == NULL || width <= 0)
 	return;
     nat = PrintNatW(self, width);
+    /* Offered less than its minimum width it says so, as the screen's
+       size does: the text that places it then moves it to a line of its
+       own instead of squeezing it into the rest of this one. */
+    if (nat > width)
+	*dw = nat;
     h = NodeHeight(self, nat, height);
     if (nat > width)
 	h = AdewCeil((double) h * (double) width / (double) nat);
