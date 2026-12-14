@@ -1525,6 +1525,22 @@ being front-loaded here.
   bug (see table above); `convertraster` CLI bugs and `image` JPEG/TIFF
   import fixed 2026-08-08.
 
+### Sound: `play` and the piano
+
+- **Description:** Make the `play` class (`atk/music`) and the piano
+  keyboard controller (`pcontrol`, `atk/controllers`) make sound again.
+  Both drove only the IBM RT's `/dev/speaker` (and, for `play`, the
+  RS/6000 HFT), and both refuse to load on any other platform. The
+  piano demo renders (see the arbiter row above) but its controller
+  class fails to load. The design makes `play` render notes into a PCM
+  buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
+  and Windows recorded as later fits), and rewires `pcontrol` to call
+  `play` so chords sound together and saved scores still replay.
+- **Next step:** ANSI-convert `atk/music`, turn on `MK_MUSIC`, and build
+  a silent `play.do` (step 1 of the design's order of work). Waveform
+  and key-repeat behaviour are open questions.
+- **Design doc:** `play-sound-design.md`.
+
 ### Binary distribution
 
 - **Description:** A customer has asked for a binary distribution: an
@@ -1695,7 +1711,8 @@ packages shipped help files for programs they didn't include (`champ`,
 | `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
 | `datacat` | `atk/datacat`, `MK_DATACAT` | 1 file | Small |
 | `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
-| `helpcon` | `atk/controllers`, `MK_CONTROLLERS` | 3 files | Small; ADEW is already built |
+| `helpcon` | `atk/controllers`, `MK_CONTROLLERS` | 3 files | Small; ADEW is already built. The same directory holds `pcontrol` (the piano controller), part of Projects → Sound |
+| `play` (`play.do`, `playtest`) | `atk/music`, `MK_MUSIC` | 2 files | Needs a new audio backend, not just a conversion; see Projects → Sound |
 | `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter stays inert until Ness works |
 | `prefed` (+ `phelpv`, prefs help, tutorial and template) | `atk/prefed`, `MK_PREFS` (also builds `datacat`) | 22 files, about 270 K&R function heads | The largest conversion here; only header-level M1 edits so far |
 | `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |
@@ -1710,7 +1727,6 @@ packages shipped help files for programs they didn't include (`champ`,
 | `vui`/`vuin`, and the 101-file `doc/inprogram` (which is `vui`'s in-program help) | Already excluded (see Key tradeoffs) |
 | `bdffont` | Already excluded (see Key tradeoffs) |
 | `preview` (ditroff previewer) | Superseded by PDF printing; 7.5 had already dropped it in favour of Ghostscript |
-| `play` (`atk/music`) | Drives the IBM RT's `/dev/speaker` and HFT console. 6.3 shipped its help and docs, not the program |
 | `alink` | SunOS-only audio. 6.3 shipped help only |
 | `champ`/`chimp`/`chump` calendar (`contrib/champ`, `MK_CHAMP`) | 6.3 shipped help only; 7.5 listed it as no longer supported. Optional if a customer asks |
 
