@@ -1,6 +1,6 @@
 # AUIS Revival Roadmap
 
-Last updated: 2026-09-28
+Last updated: 2026-12-13
 
 This document is intended primarily for AUIS revival participants,
 with a summary of what's running, what's active, what's next, and the
@@ -36,7 +36,7 @@ solid versus still rough. Active work is listed under Projects.
 | `ez`, `help` | Fully working | |
 | `bush`, `org`, `chart`, `layout` | Fully working | |
 | `messages` | Mostly working | Runs against a local mailbox and against a live IMAP mirror, but the IMAP side still needs a manual `imapsync` step — see Projects → AMS over IMAP/SMTP |
-| `typescript` | Broken | Crashes on launch: PTY allocation fails, and a missing NULL check turns that failure into a crash instead of a clean error |
+| `typescript` | Out of scope | Crashes on launch (PTY allocation fails, and a missing NULL check turns that into a crash); not to be fixed, since other approaches are in place — see Key tradeoffs |
 | `ness` (scripting) | Inert | Blocked on a bison grammar extension specific to the (disabled-on-arm64) Andrew bison fork |
 | Core embedded insets — `eq`, `table`, `fad`, `fnote`, `bp`, `srctext`, `figure`, `value`/slider/button, `pushbutton`/`link`, `lset`, `org`, `apt`/`cel`/`arbiter` | Fully working | `figure` has one open cosmetic bug: italic-text sizing is non-monotonic (10pt renders bigger than 12pt). `eq` has one open bug: deleting a multi-line equation's lines only reduces each to a single "zilch" placeholder rather than merging down to one line — a long-standing bug, not new to this port (see `porting-assessment.md` §23). `arbiter`: a complex arb demo (an embedded piano keyboard) had a 35-year `short`-overflow (fixed 2026-08-21) plus an empty-spacer sizing bug and an architectural mismatch between old 1988 layout data and the corrected 2026-08-18 stacked-split summing behavior, both fixed 2026-09-01/03 — renders correctly now, no known open issues (see `revival.md` → "Old bugs never found till now") |
 | `calc`, `zip` (contrib) | Fully working | |
@@ -1514,8 +1514,9 @@ being front-loaded here.
 ### Application work
 
 - **Description:** Track and fix applications known broken.
-- **Next step:** `typescript`'s PTY crash is the one broken
-  application left (see table above).
+- **Next step:** No broken in-scope application is left
+  (`typescript` is out of scope). Programs that have never been built
+  are listed under "Programs not yet built", below.
 
 ### Inset work
 
@@ -1523,6 +1524,195 @@ being front-loaded here.
 - **Next step:** `figure` italic-text sizing, `eq`'s multi-line cleanup
   bug (see table above); `convertraster` CLI bugs and `image` JPEG/TIFF
   import fixed 2026-08-08.
+
+### Binary distribution
+
+- **Description:** A customer has asked for a binary distribution: an
+  installable ANDREWDIR they can unpack and run without building from
+  source. The Andrew Consortium shipped these for 6.3 (1994–95) and 7.5
+  (1996), so there is precedent, but no tooling for it survives.
+- **Next step:** Decide the open questions under "Proposed design"
+  below, then write the manifests and the `mkdist` script.
+
+**What the old releases did.** The archive (`bin-dist/` and
+`dist-6.3.1/` beside this checkout, not in the repository) records how
+to *install* the binary packages, but nothing records how they were
+*made*. No script, Imakefile target or document builds them, and
+`dist-6.3.1/` holds only the six source tarballs. The 6.3 and 7.5
+packages themselves show the method:
+
+1. Build normally into `DESTDIR`. The 95Spring newsletter calls the 6.3
+   "full" package "the full ~40MB /usr/andrew tree that results when
+   building Andrew." Its binaries are dated Sep 1994.
+2. Add files written by hand, dated Mar–Apr 1995, that no build makes:
+   - `etc/complete-setup`, a csh script run after unpacking. It runs
+     `doindex` over `dlib/atk`, rebuilds `lib/help.index` with
+     `mkindex`, merges the per-package `lib/help.{overviews,programs}.<pkg>`
+     lists, and sets the mail domain in `AndrewSetup`.
+   - `bin/runapp.faker`, which refuses to run until `complete-setup`
+     has been run.
+   - `sample.preferences`, `README.install`, `bin/auishelp` (one line:
+     `$ANDREWDIR/bin/help $*`), and the `lib/global.*init` files for
+     bush, help, messages and typescript.
+3. Tar subsets of the tree from hand-kept lists. The 6.3 packages
+   (`wp`, `src`, `mail`, `doc`, `full`) each repeat the `wp` core. The
+   7.5 packages (`w`, `h`, `i`, `m`, `d`, `a`) don't overlap, are rooted
+   at ANDREWDIR itself, and assume `/usr/local/andrew` as the default
+   install location.
+
+The hand-kept lists drifted. The 6.3 SunOS package left out
+`lib/arbiters`, which had to be shipped separately afterwards, and the
+packages shipped help files for programs they didn't include (`champ`,
+`chimp`, `alink`, `play`).
+
+`config/loginstall` was meant for exactly this kind of record: it wraps
+`install` and logs each file's source and destination to
+`$DESTDIR/doc/InstallLog`. It gets installed, but no rule in 6.3.1, 6.4,
+8.0 or trunk ever calls it.
+
+**trunk/build compared with the 6.3 "full" package** (SunOS,
+`auis63S3-full.tgz`, compared 2026-12-13):
+
+| | 6.3 full | trunk/build |
+|---|---|---|
+| Files | 1,137 | 3,152 |
+| Size | 34 MB | 63 MB |
+
+- **What trunk has that 6.3 didn't ship.** About 2,000 build and
+  developer files:
+  - `include/` (856 files), 16 static `lib/lib*.a` libraries, and
+    `config/` (20 files).
+  - `build/` (1,113 `.lls`/`.ols`/`.ref` class-registration records
+    that `register.csh` writes for `genstatl`). 6.3.1 wrote the same
+    files and left them out of the packages.
+  - 165 more `.do` files. In 6.3, core classes such as `text`, `view`,
+    `im` and `lpair` lived only inside `runapp`; trunk also installs
+    them as `.do` files. The rest are new insets: zip, `calc`, `sched`,
+    `png`, the print devices, and the HTML viewer classes.
+  - 32 more programs, among them `ez2pdf`, `imapsync`, ADEW and the
+    inset-building tools.
+  - Fonts are compiled `.pcf` (47) rather than `.bdf` source (43).
+- **What 6.3 had that trunk lacks.**
+  - The programs that CMU's build turned on beyond the default
+    `allsys.h` settings. See "Programs not yet built" below.
+  - The hand-written files from step 2 above.
+  - A pre-generated `.MESSAGES/demo` folder (24 messages, from
+    `gendemo`).
+
+**Proposed design.**
+
+1. **Platform and dependencies.** Start with macOS on arm64 only.
+   Runtime needs:
+   - XQuartz: `libX11` and `libXft` from `/opt/X11`.
+   - OpenSSL 3 from Homebrew, for `cuin`, `imapsync` and `amsn.do`.
+     Copy the two OpenSSL libraries into `$ANDREWDIR/lib`, point the
+     binaries at them with `install_name_tool` (`@loader_path`), and
+     re-sign ad hoc, so the customer doesn't need Homebrew. JPEG is
+     already linked in statically.
+   - Optional: Ghostscript (PostScript figures in printing) and ispell.
+2. **Install location.** Build with `DEFAULT_ANDREWDIR_ENV` set to
+   `/usr/local/andrew`, the 7.5 default, so `PATH` is the only setting a
+   user must change; `ANDREWDIR` still overrides it. Today's builds have
+   the checkout path compiled into them (`strings runapp` shows
+   `/Users/…/trunk/build`), so a distribution build needs its own
+   `site.h` value and a clean rebuild.
+3. **Staging.** `make World` into a staging `DESTDIR` while the compiled
+   default stays `/usr/local/andrew`. Anything that records absolute
+   paths at install time — the `doindex` class index and
+   `lib/help.index` — will contain staging paths, so it is rebuilt after
+   installation (step 6). That is the reason `complete-setup` existed.
+   Before release, scan every staged binary for leftover `/Users/` or
+   staging paths.
+4. **Manifest-driven packaging, not hand-kept lists.** A new script,
+   `revival/dist/mkdist`, reads one manifest per package (path
+   patterns) and tars from the staged tree. It fails if any staged file
+   belongs to no package and is not on an explicit exclude list. That
+   check prevents both 1990s failures: a forgotten directory, and help
+   shipped for programs that aren't in the package. Calling
+   `loginstall` from the install rules would show which source
+   directory produces each installed file, which helps when writing the
+   manifests.
+5. **Packages.** Start with two:
+   - `runtime`: everything a user needs.
+   - `dev`: `include/`, the static libraries, `config/` and `build/`,
+     for customers who build their own insets with `genmake` or
+     `genstatl`.
+
+   At 63 MB, disk space no longer justifies the 7.5 six-way split; it
+   can come back if a customer asks for a smaller install.
+6. **Post-install script.** A POSIX `sh` successor to `complete-setup`:
+   - check XQuartz is present;
+   - run `doindex` over `dlib/atk` (from inside the directory, with bare
+     file names — `doindex` fails on absolute paths);
+   - rebuild `lib/help.index`;
+   - write `etc/AndrewSetup` with `write-andrewsetup` (without it, mail
+     defaults to `AMS_OnlyMail: Yes`).
+
+   Keep the `runapp.faker` idea: until the script has run, `runapp`
+   should print what to do rather than fail obscurely.
+7. **Hand-written files to recreate.** A customer `README`/`INSTALL`,
+   `sample.preferences`, and any `lib/global.*init` files still needed:
+   `bushinit`, `helpinit` and `messagesinit` probably; `typescriptinit`
+   not, since typescript is out of scope. Also consider an `auishelp`
+   wrapper, in case `help` is shadowed by a shell builtin or another
+   command on the customer's path, and a pre-generated demo mail folder.
+8. **Fonts.** The package must include `con10`/`con12` (see below).
+   Check whether a user still needs `xset fp+`: `xim.c` adds
+   `$ANDREWDIR/X11fonts` to the server's font path at startup, but
+   `quickstart.md` still says to run `xset` by hand.
+9. **Format and signing.** A `.tar.gz` plus the post-install script
+   first; a macOS `.pkg` (`pkgbuild`, running the script as a
+   `postinstall` step) later if needed. The binaries are signed ad hoc.
+   A browser download marks them as quarantined, and Gatekeeper will
+   block them unless the user clears that mark
+   (`xattr -dr com.apple.quarantine`) or the release is signed with a
+   Developer ID and notarized, which needs an Apple developer account.
+   **Open question:** which of these to offer.
+10. **Verification.** Install into `/usr/local/andrew` on a machine or
+    account with no checkout and no Homebrew development tools. Run
+    `ez`, `help`, `messages` (local mailbox and IMAP) and `ez2pdf`
+    against the golden PDFs.
+
+### Programs not yet built
+
+- **Description:** The programs the 6.3 binary release included that
+  trunk doesn't build, and what each needs. CMU's binary build turned on
+  more than the default `allsys.h` build levels (`MK_AUTHORING`,
+  `MK_AUX_UTILS`, `MK_BASIC_UTILS` and `MK_EXAMPLES` are all off by
+  default, in 6.3.1 and in trunk). trunk's `site.h` and
+  `darwin/system.h` add only AMS, CUI, contrib, zip, calc, ezprint and
+  createinset. None of the directories below has ever been built in
+  trunk: no Makefile, no object files, and no ANSI conversion. Each one
+  is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
+  directory at a time.
+- **Next step:** Install `con10`/`con12` from the build (below), then
+  `datacat`, `toez` and `helpcon` as small first conversions.
+
+**Bring back:**
+
+| Program | Directory, switch | Size | Work |
+|---|---|---|---|
+| `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
+| `datacat` | `atk/datacat`, `MK_DATACAT` | 1 file | Small |
+| `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
+| `helpcon` | `atk/controllers`, `MK_CONTROLLERS` | 3 files | Small; ADEW is already built |
+| `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter stays inert until Ness works |
+| `prefed` (+ `phelpv`, prefs help, tutorial and template) | `atk/prefed`, `MK_PREFS` (also builds `datacat`) | 22 files, about 270 K&R function heads | The largest conversion here; only header-level M1 edits so far |
+| `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |
+| `ness`, `nessrun`, 7 `ness*.do`, `lib/ness` | `atk/ness`, `MK_NESS` | | Already marked Inert above: `ness.gra` is built with `bison -n`, an option of the Andrew bison fork, which is disabled on arm64. Needs the grammar ported to system bison, as `mkparser` was |
+| `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
+
+**Leave out:**
+
+| Program | Reason |
+|---|---|
+| `console`, `typescript` | Out of scope; other approaches are in place (see Key tradeoffs) |
+| `vui`/`vuin`, and the 101-file `doc/inprogram` (which is `vui`'s in-program help) | Already excluded (see Key tradeoffs) |
+| `bdffont` | Already excluded (see Key tradeoffs) |
+| `preview` (ditroff previewer) | Superseded by PDF printing; 7.5 had already dropped it in favour of Ghostscript |
+| `play` (`atk/music`) | Drives the IBM RT's `/dev/speaker` and HFT console. 6.3 shipped its help and docs, not the program |
+| `alink` | SunOS-only audio. 6.3 shipped help only |
+| `champ`/`chimp`/`chump` calendar (`contrib/champ`, `MK_CHAMP`) | 6.3 shipped help only; 7.5 listed it as no longer supported. Optional if a customer asks |
 
 ---
 
@@ -1587,10 +1777,12 @@ Smaller items that don't fit the tables above.
 
 - **Console (terminal-emulator) subsystem excluded.** *Why:* its
   interprocess-communication layer would need its own rewrite; set
-  aside rather than taken on alongside everything else. Known side
-  effect: two icon fonts an unrelated animation inset depends on
-  happen to live in Console's own build directory, so they go unbuilt
-  too unless Console (or just its font directory) is built standalone.
+  aside rather than taken on alongside everything else, and other
+  approaches are in place. Its two icon fonts (`con10`, `con12`) are
+  still needed by `fad` diagrams, so the build must install them
+  without building console — see Projects → Programs not yet built.
+- **`typescript` excluded.** *Why:* other approaches are in place; its
+  launch crash (see the table above) is not worth fixing.
 - **`vui`/`tm` (curses terminal clients on the removed BSD `sgtty`
   API) and `bdffont` left out rather than fixed.** *Why:* not needed
   for the GUI `messages` path; `bdffont` additionally has no working
