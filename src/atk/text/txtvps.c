@@ -1500,6 +1500,12 @@ static void MeasureView(struct textps_slurp *slurp, struct textps_tmp_word *wd, 
 	wd->deswidth = w * RESOLUTION;
 	wd->desheight = h * RESOLUTION;
 	wd->askw = askw;
+	/* A view that takes any width but wants more than a whole line
+	   (a minimum width above it) is offered the line and drawn scaled
+	   to it; asked for the rest of a line it answers its minimum, which
+	   is wider, and so goes to a line of its own. */
+	if (wd->flexible && askw == linewidth && w > linewidth / RESOLUTION)
+	    wd->deswidth = linewidth;
     }
     wd->width = wd->deswidth;
 }

@@ -514,6 +514,12 @@ def cont_layout(stem, base, fix, psts, alltext, log, check, gs, unescape):
                 check(root[0] >= 72 - CT and abs(root[2] - (root[0] + offered(root))) <= CT,
                       "%s: it takes the rest of the line, whole points to the right margin (x %.1f-%.1f)" % (label, root[0], root[2]))
                 n_, s, exp = cont_check_lset(label, o, blk, root, texts, check)
+                if n_["minwidth"] > 468:
+                    # a minimum width wider than the column: the lset does not squeeze into the rest of the
+                    # caption's line (it would start well right of the margin); it goes on a line of its own,
+                    # at the left margin, and is scaled to the column, not to a fifth of it
+                    check(abs(root[0] - 72.0) <= CT and (root[2] - root[0]) >= 0.6 * 700.0,
+                          "%s: minwidth %d is wider than the column, so it starts a line of its own at the left margin (x %.1f) at least 60%% of its width (%.1f of %.1f points)" % (label, n_["minwidth"], root[0], root[2] - root[0], 0.6 * 700.0))
                 if exp is not None:
                     cont_leaves(label, s, exp, root, blk, texts, check)
                     # words of children that are not text leaves in an lset child
