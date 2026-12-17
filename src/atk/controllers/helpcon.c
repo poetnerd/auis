@@ -55,22 +55,29 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/cont
 #include "filetype.ih"
 #include "environ.ih"
 #include <ctype.h>
+static struct helpcon * FindSelf(struct view *v);
+static int GetHelpOn(struct helpcon *self, char *buf, char *type, int SaveHistory);
+static void NoteHistory(struct helpcon *self);
+static void choicelabelCallBack(struct helpcon *self, struct value *val, long r1, long r2);
+static void handleclicks(struct helpcon *self, struct cltextview *cv, long *position, long *numberOfClicks, enum view_MouseAction *action, long *startLeft, long *startRight, long *leftPos, long *rightPos, long which, long type);
+static void helpcon_help(struct view *v, long dat);
+static void initself(struct helpcon *self, struct view *v);
+static void settopics(struct helpcon *self);
+static void topicschoiceCallBack(struct helpcon *self, struct value *val, long r1, long r2);
 
 /* #define HELPDIR "/usr/andy/help" */
 #define HELPDIR environ_AndrewDir("/help") 
 
-static NoteHistory(self)
-struct helpcon *self;
+static void NoteHistory(struct helpcon *self)
 {   /* insert current file and position into the history text buffer */
     char buf[256];
     struct text *txt =  self->historytext;
     if(*self->CurrentName == '\0') return;
-    sprintf(buf,"%s (%d,%d)\n",self->CurrentName,textview_GetDotPosition(self->bodyView), textview_GetDotLength(self->bodyView));
+    sprintf(buf,"%s (%ld,%ld)\n",self->CurrentName,textview_GetDotPosition(self->bodyView), textview_GetDotLength(self->bodyView));
     text_AlwaysInsertCharacters(txt, text_GetLength(txt),buf,strlen(buf));
     text_NotifyObservers(txt,1);
 }
-static settopics(self)
-struct helpcon *self;
+static void settopics(struct helpcon *self)
 {   /* insert current file and position into the history text buffer */
     DIRENT_TYPE **dl;
     char *cp,*dp;
@@ -90,13 +97,11 @@ struct helpcon *self;
     text_NotifyObservers(self->topics,1);
 }
 
-static GetHelpOn(self,buf,type,SaveHistory)
-struct helpcon *self;
-char *buf,*type;
+static int GetHelpOn(struct helpcon *self, char *buf, char *type, int SaveHistory)
 {   /* look up the file in the help directory and insert in the body text */
     char bb[512],*objectName,*cp;
     FILE *f;
-    int objectID;
+    long objectID;	/* filetype_Lookup stores a long */
     if((cp = strchr(buf,'(')) != NULL)
 	*(cp++ - 1) = '\0';
     if(type && *type)
@@ -116,7 +121,7 @@ char *buf,*type;
     text_Clear(self->body);
     objectName = filetype_Lookup(f, bb, &objectID, NULL);
     rewind(f);
-    if(objectID == 0 && (strcmp(objectName,"text") == 0))
+    if(objectID == 0 && objectName != NULL && (strcmp(objectName,"text") == 0))
 	/* reading old be1 datastream file */
 	text_Read(self->body,f,0);
     else text_AlwaysInsertFile(self->body,f,bb,0);
@@ -132,17 +137,7 @@ char *buf,*type;
     }
     return TRUE;
 }
-static void handleclicks(self,cv,position, numberOfClicks, action, startLeft, startRight, leftPos, rightPos,which,type)
-struct helpcon *self;
-struct cltextview *cv;
-long *position;
-long *numberOfClicks;
-enum view_MouseAction *action;
-long *startLeft;
-long *startRight;
-long *leftPos;
-long *rightPos;
-long which,type;
+static void handleclicks(struct helpcon *self, struct cltextview *cv, long *position, long *numberOfClicks, enum view_MouseAction *action, long *startLeft, long *startRight, long *leftPos, long *rightPos, long which, long type)
 {   /* deal with clicks */
     char buf[256],*cp;
     int len;
@@ -179,8 +174,7 @@ long which,type;
 /* user code ends here for includes */
 
 static struct helpcon *firsthelpcon;
-static struct helpcon *FindSelf(v)
-struct view *v;
+static struct helpcon * FindSelf(struct view *v)
 {
 	struct helpcon *self,*last = NULL;
 	struct arbiterview *arbv = (struct arbiterview *) view_WantHandler(v,"arbiterview");
@@ -195,25 +189,17 @@ struct view *v;
 	else last->next = self;
 	return self;
 }
-static void topicschoiceCallBack(self,val,r1,r2)
-struct helpcon *self;
-struct value *val;
-long r1,r2;
+static void topicschoiceCallBack(struct helpcon *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for topicschoiceCallBack */
 /* user code ends here for topicschoiceCallBack */
 }
-static void choicelabelCallBack(self,val,r1,r2)
-struct helpcon *self;
-struct value *val;
-long r1,r2;
+static void choicelabelCallBack(struct helpcon *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for choicelabelCallBack */
 /* user code ends here for choicelabelCallBack */
 }
-static initself(self,v)
-struct helpcon *self;
-struct view *v;
+static void initself(struct helpcon *self, struct view *v)
 {
 	self->v = v;
 	self->topicsView = (struct cltextview *)arbiterview_GetNamedView(v,"topics");
@@ -222,22 +208,19 @@ struct view *v;
 	self->choice = (struct text *)arbiterview_GetNamedObject(v,"choice");
 	self->topicschoiceView = (struct stringV *)arbiterview_GetNamedView(v,"topicschoice");
 	self->topicschoice = (struct value *)arbiterview_GetNamedObject(v,"topicschoice");
-	if(self->topicschoice) value_AddCallBackObserver(self->topicschoice, self,topicschoiceCallBack,0);
+	if(self->topicschoice) value_AddCallBackObserver(self->topicschoice, self,(procedure)topicschoiceCallBack,0);
 	self->bodyView = (struct textview *)arbiterview_GetNamedView(v,"body");
 	self->body = (struct text *)arbiterview_GetNamedObject(v,"body");
 	self->choicelabelView = (struct stringV *)arbiterview_GetNamedView(v,"choicelabel");
 	self->choicelabel = (struct value *)arbiterview_GetNamedObject(v,"choicelabel");
-	if(self->choicelabel) value_AddCallBackObserver(self->choicelabel, self,choicelabelCallBack,0);
+	if(self->choicelabel) value_AddCallBackObserver(self->choicelabel, self,(procedure)choicelabelCallBack,0);
 }
-static helpcon_help(v,dat)
-struct view *v;
- long dat;
+static void helpcon_help(struct view *v, long dat)
 {
 struct helpcon *self;
 if((self = FindSelf(v)) == NULL) return;
 /* user code begins here for helpcon_help */
 {
-    int alphasort();
     char *cp,*dp,*c,buf[1024];
     DIRENT_TYPE **dl;
     long count,len;
@@ -247,8 +230,8 @@ if((self = FindSelf(v)) == NULL) return;
 	 self->historytext = text_New();
 	 self->count = scandir(HELPDIR,&dl,NULL,alphasort);
 	 self->dl = dl;
-	 if(self->topics) cltextview_AddClickObserver(self->topicsView,self,handleclicks,0);
-	 if(self->choice) cltextview_AddClickObserver(self->choiceView,self,handleclicks,1);
+	 if(self->topics) cltextview_AddClickObserver(self->topicsView,self,(procedure)handleclicks,0);
+	 if(self->choice) cltextview_AddClickObserver(self->choiceView,self,(procedure)handleclicks,1);
 	 text_InsertCharacters(self->historytext,0,"History\n\n",9);
 	 message_DisplayString(NULL,0,"Help is now initialized");
 	 return;
@@ -285,19 +268,16 @@ if((self = FindSelf(v)) == NULL) return;
 }
 /* user code ends here for helpcon_help */
  }
-boolean helpcon__InitializeClass(ClassID)
-struct classheader *ClassID;
+boolean helpcon__InitializeClass(struct classheader *ClassID)
 {
 struct classinfo *viewtype = class_Load("view");
 firsthelpcon = NULL;
-proctable_DefineProc("helpcon-help",helpcon_help, viewtype,NULL,"helpcon help");
+proctable_DefineProc("helpcon-help",(procedure)helpcon_help, viewtype,NULL,"helpcon help");
 /* user code begins here for InitializeClass */
 /* user code ends here for InitializeClass */
 return TRUE;
 }
-boolean helpcon__InitializeObject(ClassID,self)
-struct classheader *ClassID;
-struct helpcon *self;
+boolean helpcon__InitializeObject(struct classheader *ClassID, struct helpcon *self)
 {
 self->topics = NULL;
 self->topicsView = NULL;

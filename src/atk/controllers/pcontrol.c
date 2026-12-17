@@ -55,6 +55,20 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/cont
 #include <message.ih>
 #include <complete.ih>
 #include <im.ih>
+static struct pcontrol * FindSelf(struct view *v);
+static void ReadCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void SaveCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void clearCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void initself(struct pcontrol *self, struct view *v);
+static void kbCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void modeCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void noteoutCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void ntCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void replayCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void restCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void speedCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void undoCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
+static void volumeCallBack(struct pcontrol *self, struct value *val, long r1, long r2);
 #define NUM 4
 #define MAXNAMES 40
 #define WHOLE 0
@@ -72,9 +86,7 @@ struct nh {
     float freq;
 };
 float arr[61];
-setbl(b,freq)
-struct spk_blk *b;
-float freq;
+int setbl(struct spk_blk *b, float freq)
 {
 #if defined (sys_rt_r3) || defined (sys_rt_aos4)
     if (freq < 23) {
@@ -108,9 +120,7 @@ float freq;
 #endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
 }
 static int sp = 0;
-play(buf,Speed)
-char *buf;
-int Speed;
+int play(char *buf, int Speed)
 {
 #if defined (sys_rt_r3) || defined (sys_rt_aos4)
     char *note;
@@ -142,8 +152,7 @@ char *names[] = { "","C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
 /* user code ends here for includes */
 
 static struct pcontrol *firstpcontrol;
-static struct pcontrol *FindSelf(v)
-struct view *v;
+static struct pcontrol * FindSelf(struct view *v)
 {
 	struct pcontrol *self,*last = NULL;
 	for(self= firstpcontrol; self != NULL; self = self->next){
@@ -156,10 +165,7 @@ struct view *v;
 	else last->next = self;
 	return self;
 }
-static void replayCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void replayCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for replayCallBack */
     char buf[256],*cp;
@@ -179,10 +185,7 @@ long r1,r2;
     closespk();
 /* user code ends here for replayCallBack */
 }
-static void kbCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void kbCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for kbCallBack */
     char buf[64];
@@ -194,8 +197,8 @@ long r1,r2;
     for(i = 1; i < 13; i++){
 	if(masks[i] & w){
 	    v = i + 2 + (r1 * 12);
-	    sprintf(buf,"%d,%d,%f %s",value_GetValue(self->volume),
-		    getspeed(self),arr[v],
+	    sprintf(buf,"%ld,%ld,%f %s",value_GetValue(self->volume),
+		    (long) getspeed(self),arr[v],
 		    names[i]);
 	    play(buf,Speed);
 	    if(value_GetValue(self->mode)){
@@ -210,36 +213,24 @@ long r1,r2;
     closespk();
 /* user code ends here for kbCallBack */
 }
-static void volumeCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void volumeCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for volumeCallBack */
 /* user code ends here for volumeCallBack */
 }
-static void clearCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void clearCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for clearCallBack */
     text_Clear(self->score);
     text_NotifyObservers(self->score,0);
 /* user code ends here for clearCallBack */
 }
-static void modeCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void modeCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for modeCallBack */
 /* user code ends here for modeCallBack */
 }
-static void ntCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void ntCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for ntCallBack */
     static int len[] = { 96,64,50,32,24,16,12,8,6,4,3,2};
@@ -250,18 +241,12 @@ long r1,r2;
     value_SetString(self->noteout,s);
 /* user code ends here for ntCallBack */
 }
-static void speedCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void speedCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for speedCallBack */
 /* user code ends here for speedCallBack */
 }
-static void ReadCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void ReadCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for ReadCallBack */
 
@@ -283,18 +268,12 @@ long r1,r2;
     }
 /* user code ends here for ReadCallBack */
 }
-static void noteoutCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void noteoutCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for noteoutCallBack */
 /* user code ends here for noteoutCallBack */
 }
-static void undoCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void undoCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for undoCallBack */
     int i;
@@ -309,15 +288,12 @@ long r1,r2;
     }
 /* user code ends here for undoCallBack */
 }
-static void restCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void restCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for restCallBack */
     char buf[64];
-    sprintf(buf,"0,%d,0.0 rest",
-	     getspeed(self));
+    sprintf(buf,"0,%ld,0.0 rest",
+	     (long) getspeed(self));
 /*    play(buf, value_GetValue(self->speed)); */
     if(value_GetValue(self->mode)){
 	self->lastlen = text_GetLength(self->score);
@@ -327,10 +303,7 @@ long r1,r2;
     }
 /* user code ends here for restCallBack */
 }
-static void SaveCallBack(self,val,r1,r2)
-struct pcontrol *self;
-struct value *val;
-long r1,r2;
+static void SaveCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for SaveCallBack */
 
@@ -351,77 +324,75 @@ long r1,r2;
     }
 /* user code ends here for SaveCallBack */
 }
-static initself(self,v)
-struct pcontrol *self;
-struct view *v;
+static void initself(struct pcontrol *self, struct view *v)
 {
 	self->v = v;
 	self->kb_2View = (struct pianoV *)arbiterview_GetNamedView(v,"kb-2");
 	self->kb_2 = (struct value *)arbiterview_GetNamedObject(v,"kb-2");
-	if(self->kb_2) value_AddCallBackObserver(self->kb_2, self,kbCallBack,2);
+	if(self->kb_2) value_AddCallBackObserver(self->kb_2, self,(procedure)kbCallBack,2);
 	self->kb_3View = (struct pianoV *)arbiterview_GetNamedView(v,"kb-3");
 	self->kb_3 = (struct value *)arbiterview_GetNamedObject(v,"kb-3");
-	if(self->kb_3) value_AddCallBackObserver(self->kb_3, self,kbCallBack,3);
+	if(self->kb_3) value_AddCallBackObserver(self->kb_3, self,(procedure)kbCallBack,3);
 	self->replayView = (struct buttonV *)arbiterview_GetNamedView(v,"replay");
 	self->replay = (struct value *)arbiterview_GetNamedObject(v,"replay");
-	if(self->replay) value_AddCallBackObserver(self->replay, self,replayCallBack,0);
+	if(self->replay) value_AddCallBackObserver(self->replay, self,(procedure)replayCallBack,0);
 	self->volumeView = (struct fourwayV *)arbiterview_GetNamedView(v,"volume");
 	self->volume = (struct value *)arbiterview_GetNamedObject(v,"volume");
-	if(self->volume) value_AddCallBackObserver(self->volume, self,volumeCallBack,0);
+	if(self->volume) value_AddCallBackObserver(self->volume, self,(procedure)volumeCallBack,0);
 	self->nt_10View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-10");
 	self->nt_10 = (struct value *)arbiterview_GetNamedObject(v,"nt-10");
-	if(self->nt_10) value_AddCallBackObserver(self->nt_10, self,ntCallBack,10);
+	if(self->nt_10) value_AddCallBackObserver(self->nt_10, self,(procedure)ntCallBack,10);
 	self->clearView = (struct buttonV *)arbiterview_GetNamedView(v,"clear");
 	self->clear = (struct value *)arbiterview_GetNamedObject(v,"clear");
-	if(self->clear) value_AddCallBackObserver(self->clear, self,clearCallBack,0);
+	if(self->clear) value_AddCallBackObserver(self->clear, self,(procedure)clearCallBack,0);
 	self->nt_11View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-11");
 	self->nt_11 = (struct value *)arbiterview_GetNamedObject(v,"nt-11");
-	if(self->nt_11) value_AddCallBackObserver(self->nt_11, self,ntCallBack,11);
+	if(self->nt_11) value_AddCallBackObserver(self->nt_11, self,(procedure)ntCallBack,11);
 	self->nt_0View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-0");
 	self->nt_0 = (struct value *)arbiterview_GetNamedObject(v,"nt-0");
-	if(self->nt_0) value_AddCallBackObserver(self->nt_0, self,ntCallBack,0);
+	if(self->nt_0) value_AddCallBackObserver(self->nt_0, self,(procedure)ntCallBack,0);
 	self->nt_1View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-1");
 	self->nt_1 = (struct value *)arbiterview_GetNamedObject(v,"nt-1");
-	if(self->nt_1) value_AddCallBackObserver(self->nt_1, self,ntCallBack,1);
+	if(self->nt_1) value_AddCallBackObserver(self->nt_1, self,(procedure)ntCallBack,1);
 	self->modeView = (struct onoffV *)arbiterview_GetNamedView(v,"mode");
 	self->mode = (struct value *)arbiterview_GetNamedObject(v,"mode");
-	if(self->mode) value_AddCallBackObserver(self->mode, self,modeCallBack,0);
+	if(self->mode) value_AddCallBackObserver(self->mode, self,(procedure)modeCallBack,0);
 	self->nt_2View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-2");
 	self->nt_2 = (struct value *)arbiterview_GetNamedObject(v,"nt-2");
-	if(self->nt_2) value_AddCallBackObserver(self->nt_2, self,ntCallBack,2);
+	if(self->nt_2) value_AddCallBackObserver(self->nt_2, self,(procedure)ntCallBack,2);
 	self->nt_3View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-3");
 	self->nt_3 = (struct value *)arbiterview_GetNamedObject(v,"nt-3");
-	if(self->nt_3) value_AddCallBackObserver(self->nt_3, self,ntCallBack,3);
+	if(self->nt_3) value_AddCallBackObserver(self->nt_3, self,(procedure)ntCallBack,3);
 	self->nt_4View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-4");
 	self->nt_4 = (struct value *)arbiterview_GetNamedObject(v,"nt-4");
-	if(self->nt_4) value_AddCallBackObserver(self->nt_4, self,ntCallBack,4);
+	if(self->nt_4) value_AddCallBackObserver(self->nt_4, self,(procedure)ntCallBack,4);
 	self->nt_5View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-5");
 	self->nt_5 = (struct value *)arbiterview_GetNamedObject(v,"nt-5");
-	if(self->nt_5) value_AddCallBackObserver(self->nt_5, self,ntCallBack,5);
+	if(self->nt_5) value_AddCallBackObserver(self->nt_5, self,(procedure)ntCallBack,5);
 	self->nt_6View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-6");
 	self->nt_6 = (struct value *)arbiterview_GetNamedObject(v,"nt-6");
-	if(self->nt_6) value_AddCallBackObserver(self->nt_6, self,ntCallBack,6);
+	if(self->nt_6) value_AddCallBackObserver(self->nt_6, self,(procedure)ntCallBack,6);
 	self->nt_7View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-7");
 	self->nt_7 = (struct value *)arbiterview_GetNamedObject(v,"nt-7");
-	if(self->nt_7) value_AddCallBackObserver(self->nt_7, self,ntCallBack,7);
+	if(self->nt_7) value_AddCallBackObserver(self->nt_7, self,(procedure)ntCallBack,7);
 	self->nt_8View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-8");
 	self->nt_8 = (struct value *)arbiterview_GetNamedObject(v,"nt-8");
-	if(self->nt_8) value_AddCallBackObserver(self->nt_8, self,ntCallBack,8);
+	if(self->nt_8) value_AddCallBackObserver(self->nt_8, self,(procedure)ntCallBack,8);
 	self->nt_9View = (struct buttonV *)arbiterview_GetNamedView(v,"nt-9");
 	self->nt_9 = (struct value *)arbiterview_GetNamedObject(v,"nt-9");
-	if(self->nt_9) value_AddCallBackObserver(self->nt_9, self,ntCallBack,9);
+	if(self->nt_9) value_AddCallBackObserver(self->nt_9, self,(procedure)ntCallBack,9);
 	self->speedView = (struct sliderV *)arbiterview_GetNamedView(v,"speed");
 	self->speed = (struct value *)arbiterview_GetNamedObject(v,"speed");
-	if(self->speed) value_AddCallBackObserver(self->speed, self,speedCallBack,0);
+	if(self->speed) value_AddCallBackObserver(self->speed, self,(procedure)speedCallBack,0);
 	self->ReadView = (struct buttonV *)arbiterview_GetNamedView(v,"Read");
 	self->Read = (struct value *)arbiterview_GetNamedObject(v,"Read");
-	if(self->Read) value_AddCallBackObserver(self->Read, self,ReadCallBack,0);
+	if(self->Read) value_AddCallBackObserver(self->Read, self,(procedure)ReadCallBack,0);
 	self->noteoutView = (struct stringV *)arbiterview_GetNamedView(v,"noteout");
 	self->noteout = (struct value *)arbiterview_GetNamedObject(v,"noteout");
-	if(self->noteout) value_AddCallBackObserver(self->noteout, self,noteoutCallBack,0);
+	if(self->noteout) value_AddCallBackObserver(self->noteout, self,(procedure)noteoutCallBack,0);
 	self->undoView = (struct buttonV *)arbiterview_GetNamedView(v,"undo");
 	self->undo = (struct value *)arbiterview_GetNamedObject(v,"undo");
-	if(self->undo) value_AddCallBackObserver(self->undo, self,undoCallBack,0);
+	if(self->undo) value_AddCallBackObserver(self->undo, self,(procedure)undoCallBack,0);
 	self->scoreView = (struct textview *)arbiterview_GetNamedView(v,"score");
 	self->score = (struct text *)arbiterview_GetNamedObject(v,"score");
 	self->ab1View = (struct arbiterview *)arbiterview_GetNamedView(v,"ab1");
@@ -430,20 +401,18 @@ struct view *v;
 	self->ab2 = (struct lset *)arbiterview_GetNamedObject(v,"ab2");
 	self->restView = (struct buttonV *)arbiterview_GetNamedView(v,"rest");
 	self->rest = (struct value *)arbiterview_GetNamedObject(v,"rest");
-	if(self->rest) value_AddCallBackObserver(self->rest, self,restCallBack,0);
+	if(self->rest) value_AddCallBackObserver(self->rest, self,(procedure)restCallBack,0);
 	self->kb_0View = (struct pianoV *)arbiterview_GetNamedView(v,"kb-0");
 	self->kb_0 = (struct value *)arbiterview_GetNamedObject(v,"kb-0");
-	if(self->kb_0) value_AddCallBackObserver(self->kb_0, self,kbCallBack,0);
+	if(self->kb_0) value_AddCallBackObserver(self->kb_0, self,(procedure)kbCallBack,0);
 	self->SaveView = (struct buttonV *)arbiterview_GetNamedView(v,"Save");
 	self->Save = (struct value *)arbiterview_GetNamedObject(v,"Save");
-	if(self->Save) value_AddCallBackObserver(self->Save, self,SaveCallBack,0);
+	if(self->Save) value_AddCallBackObserver(self->Save, self,(procedure)SaveCallBack,0);
 	self->kb_1View = (struct pianoV *)arbiterview_GetNamedView(v,"kb-1");
 	self->kb_1 = (struct value *)arbiterview_GetNamedObject(v,"kb-1");
-	if(self->kb_1) value_AddCallBackObserver(self->kb_1, self,kbCallBack,1);
+	if(self->kb_1) value_AddCallBackObserver(self->kb_1, self,(procedure)kbCallBack,1);
 }
-pcontrol_start(v,dat)
-struct view *v;
- long dat;
+static void pcontrol_start(struct view *v, long dat)
 {
 struct pcontrol *self;
 if((self = FindSelf(v)) == NULL) return;
@@ -452,38 +421,24 @@ arbiterview_SetIgnoreUpdates(v, TRUE);
 self->duration = (struct value *)arbiterview_GetNamedObject(v,"duration");
 /* user code ends here for pcontrol_start */
 }
-boolean pcontrol__InitializeClass(ClassID)
-struct classheader *ClassID;
+boolean pcontrol__InitializeClass(struct classheader *ClassID)
 {
 struct classinfo *viewtype = class_Load("view");
+int i;
 firstpcontrol = NULL;
-proctable_DefineProc("pcontrol-start",pcontrol_start, viewtype,NULL,"pcontrol start");
+proctable_DefineProc("pcontrol-start",(procedure)pcontrol_start, viewtype,NULL,"pcontrol start");
 /* user code begins here for InitializeClass */
-#if defined (sys_rt_r3) || defined (sys_rt_aos4)
-    int i;
-/*
-    if((sp = open("/dev/speaker",1)) < 0) {
-	printf("can't open speaker\n");
-	return FALSE;
-    }
-    ioctl(sp,TIOCNXCL,NULL);
-*/
     arr[60] = 1760.0 * 4.0;
     for(i = 59; i >= 0; i--){
 	arr[i] = arr[i + 1] - (arr[i + 1] / 17.817);
 	/*	  printf("\"%s\",%4.2f,\n",notes[12 - (i %12)],arr[i]); */
     }
-#endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
-#if !( defined (sys_rt_r3) || defined (sys_rt_aos4) )
-    return FALSE;
-#else /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
 /* user code ends here for InitializeClass */
+    /* Load on every platform, so the piano document works; the sound
+       comes from play (revival/doc/play-sound-design.md). */
 return TRUE;
-#endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
 }
-boolean pcontrol__InitializeObject(ClassID,self)
-struct classheader *ClassID;
-struct pcontrol *self;
+boolean pcontrol__InitializeObject(struct classheader *ClassID, struct pcontrol *self)
 {
 self->kb_2 = NULL;
 self->kb_2View = NULL;

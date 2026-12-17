@@ -49,13 +49,19 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/cont
 #include <lset.ih>
 #include <value.ih>
 #include <stringv.ih>
+static struct calccon * FindSelf(struct view *v);
+static void calcCallBack(struct calccon *self, struct value *val, long r1, long r2);
+static void decimalCallBack(struct calccon *self, struct value *val, long r1, long r2);
+static void digitCallBack(struct calccon *self, struct value *val, long r1, long r2);
+static void initself(struct calccon *self, struct view *v);
+static void outputCallBack(struct calccon *self, struct value *val, long r1, long r2);
+static void valenterCallBack(struct calccon *self, struct value *val, long r1, long r2);
 /* user code begins here for includes */
 #define ADD 1
 #define SUB 2
 #define MULT 3
 #define DIV 4
-displayval(self)
-struct calccon *self;
+int displayval(struct calccon *self)
 {
 if(self->error){
     value_SetString(self->output,"Error");
@@ -64,8 +70,7 @@ if(self->error){
 sprintf(self->buf,"%12.6g",self->val);
 value_SetString(self->output,self->buf);
 }
-clear(self)
-struct calccon *self;
+int clear(struct calccon *self)
 {
 self->val = 0.0;
 self->saveval = 0.0;
@@ -78,8 +83,7 @@ displayval(self);
 /* user code ends here for includes */
 
 static struct calccon *firstcalccon;
-static struct calccon *FindSelf(v)
-struct view *v;
+static struct calccon * FindSelf(struct view *v)
 {
 	struct calccon *self,*last = NULL;
 	struct arbiterview *arbv =arbiterview_FindArb(v);
@@ -95,10 +99,7 @@ struct view *v;
 	arbiterview_AddObserver(self->arbv,self);
 	return self;
 }
-static void calcCallBack(self,val,r1,r2)
-struct calccon *self;
-struct value *val;
-long r1,r2;
+static void calcCallBack(struct calccon *self, struct value *val, long r1, long r2)
 {
 if(r2 == value_OBJECTDESTROYED) {
 	if(self->calc_4 == val) self->calc_4 = NULL;
@@ -137,10 +138,7 @@ displayval(self);
 /* user code ends here for calcCallBack */
 }
 }
-static void valenterCallBack(self,val,r1,r2)
-struct calccon *self;
-struct value *val;
-long r1,r2;
+static void valenterCallBack(struct calccon *self, struct value *val, long r1, long r2)
 {
 if(r2 == value_OBJECTDESTROYED) {
 	if(self->valenter == val) self->valenter = NULL;
@@ -191,10 +189,7 @@ if(r2 == value_OBJECTDESTROYED) {
 /* user code ends here for valenterCallBack */
 }
 }
-static void decimalCallBack(self,val,r1,r2)
-struct calccon *self;
-struct value *val;
-long r1,r2;
+static void decimalCallBack(struct calccon *self, struct value *val, long r1, long r2)
 {
 if(r2 == value_OBJECTDESTROYED) {
 	if(self->decimal == val) self->decimal = NULL;
@@ -205,10 +200,7 @@ if(r2 == value_OBJECTDESTROYED) {
 /* user code ends here for decimalCallBack */
 }
 }
-static void digitCallBack(self,val,r1,r2)
-struct calccon *self;
-struct value *val;
-long r1,r2;
+static void digitCallBack(struct calccon *self, struct value *val, long r1, long r2)
 {
 if(r2 == value_OBJECTDESTROYED) {
 	if(self->digit_0 == val) self->digit_0 = NULL;
@@ -239,10 +231,7 @@ if(r2 == value_OBJECTDESTROYED) {
 /* user code ends here for digitCallBack */
 }
 }
-static void outputCallBack(self,val,r1,r2)
-struct calccon *self;
-struct value *val;
-long r1,r2;
+static void outputCallBack(struct calccon *self, struct value *val, long r1, long r2)
 {
 if(r2 == value_OBJECTDESTROYED) {
 	if(self->output == val) self->output = NULL;
@@ -252,87 +241,83 @@ if(r2 == value_OBJECTDESTROYED) {
 /* user code ends here for outputCallBack */
 }
 }
-static initself(self,v)
-struct calccon *self;
-struct view *v;
+static void initself(struct calccon *self, struct view *v)
 {
 	self->v = v;
 	self->calc_4View = (struct buttonV *)arbiterview_GetNamedView(v,"calc-4");
 	self->calc_4 = (struct value *)arbiterview_GetNamedObject(v,"calc-4");
-	if(self->calc_4) value_AddCallBackObserver(self->calc_4, self,calcCallBack,4);
+	if(self->calc_4) value_AddCallBackObserver(self->calc_4, self,(procedure)calcCallBack,4);
 	if(self->calc_4View) buttonV_AddObserver(self->calc_4View,self);
 	self->calc_5View = (struct buttonV *)arbiterview_GetNamedView(v,"calc-5");
 	self->calc_5 = (struct value *)arbiterview_GetNamedObject(v,"calc-5");
-	if(self->calc_5) value_AddCallBackObserver(self->calc_5, self,calcCallBack,5);
+	if(self->calc_5) value_AddCallBackObserver(self->calc_5, self,(procedure)calcCallBack,5);
 	if(self->calc_5View) buttonV_AddObserver(self->calc_5View,self);
 	self->valenterView = (struct enterstrV *)arbiterview_GetNamedView(v,"valenter");
 	self->valenter = (struct value *)arbiterview_GetNamedObject(v,"valenter");
-	if(self->valenter) value_AddCallBackObserver(self->valenter, self,valenterCallBack,0);
+	if(self->valenter) value_AddCallBackObserver(self->valenter, self,(procedure)valenterCallBack,0);
 	if(self->valenterView) enterstrV_AddObserver(self->valenterView,self);
 	self->decimalView = (struct buttonV *)arbiterview_GetNamedView(v,"decimal");
 	self->decimal = (struct value *)arbiterview_GetNamedObject(v,"decimal");
-	if(self->decimal) value_AddCallBackObserver(self->decimal, self,decimalCallBack,0);
+	if(self->decimal) value_AddCallBackObserver(self->decimal, self,(procedure)decimalCallBack,0);
 	if(self->decimalView) buttonV_AddObserver(self->decimalView,self);
 	self->digit_0View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-0");
 	self->digit_0 = (struct value *)arbiterview_GetNamedObject(v,"digit-0");
-	if(self->digit_0) value_AddCallBackObserver(self->digit_0, self,digitCallBack,0);
+	if(self->digit_0) value_AddCallBackObserver(self->digit_0, self,(procedure)digitCallBack,0);
 	if(self->digit_0View) buttonV_AddObserver(self->digit_0View,self);
 	self->digit_1View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-1");
 	self->digit_1 = (struct value *)arbiterview_GetNamedObject(v,"digit-1");
-	if(self->digit_1) value_AddCallBackObserver(self->digit_1, self,digitCallBack,1);
+	if(self->digit_1) value_AddCallBackObserver(self->digit_1, self,(procedure)digitCallBack,1);
 	if(self->digit_1View) buttonV_AddObserver(self->digit_1View,self);
 	self->digit_2View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-2");
 	self->digit_2 = (struct value *)arbiterview_GetNamedObject(v,"digit-2");
-	if(self->digit_2) value_AddCallBackObserver(self->digit_2, self,digitCallBack,2);
+	if(self->digit_2) value_AddCallBackObserver(self->digit_2, self,(procedure)digitCallBack,2);
 	if(self->digit_2View) buttonV_AddObserver(self->digit_2View,self);
 	self->digit_3View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-3");
 	self->digit_3 = (struct value *)arbiterview_GetNamedObject(v,"digit-3");
-	if(self->digit_3) value_AddCallBackObserver(self->digit_3, self,digitCallBack,3);
+	if(self->digit_3) value_AddCallBackObserver(self->digit_3, self,(procedure)digitCallBack,3);
 	if(self->digit_3View) buttonV_AddObserver(self->digit_3View,self);
 	self->digit_4View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-4");
 	self->digit_4 = (struct value *)arbiterview_GetNamedObject(v,"digit-4");
-	if(self->digit_4) value_AddCallBackObserver(self->digit_4, self,digitCallBack,4);
+	if(self->digit_4) value_AddCallBackObserver(self->digit_4, self,(procedure)digitCallBack,4);
 	if(self->digit_4View) buttonV_AddObserver(self->digit_4View,self);
 	self->digit_5View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-5");
 	self->digit_5 = (struct value *)arbiterview_GetNamedObject(v,"digit-5");
-	if(self->digit_5) value_AddCallBackObserver(self->digit_5, self,digitCallBack,5);
+	if(self->digit_5) value_AddCallBackObserver(self->digit_5, self,(procedure)digitCallBack,5);
 	if(self->digit_5View) buttonV_AddObserver(self->digit_5View,self);
 	self->digit_6View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-6");
 	self->digit_6 = (struct value *)arbiterview_GetNamedObject(v,"digit-6");
-	if(self->digit_6) value_AddCallBackObserver(self->digit_6, self,digitCallBack,6);
+	if(self->digit_6) value_AddCallBackObserver(self->digit_6, self,(procedure)digitCallBack,6);
 	if(self->digit_6View) buttonV_AddObserver(self->digit_6View,self);
 	self->digit_7View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-7");
 	self->digit_7 = (struct value *)arbiterview_GetNamedObject(v,"digit-7");
-	if(self->digit_7) value_AddCallBackObserver(self->digit_7, self,digitCallBack,7);
+	if(self->digit_7) value_AddCallBackObserver(self->digit_7, self,(procedure)digitCallBack,7);
 	if(self->digit_7View) buttonV_AddObserver(self->digit_7View,self);
 	self->digit_8View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-8");
 	self->digit_8 = (struct value *)arbiterview_GetNamedObject(v,"digit-8");
-	if(self->digit_8) value_AddCallBackObserver(self->digit_8, self,digitCallBack,8);
+	if(self->digit_8) value_AddCallBackObserver(self->digit_8, self,(procedure)digitCallBack,8);
 	if(self->digit_8View) buttonV_AddObserver(self->digit_8View,self);
 	self->digit_9View = (struct buttonV *)arbiterview_GetNamedView(v,"digit-9");
 	self->digit_9 = (struct value *)arbiterview_GetNamedObject(v,"digit-9");
-	if(self->digit_9) value_AddCallBackObserver(self->digit_9, self,digitCallBack,9);
+	if(self->digit_9) value_AddCallBackObserver(self->digit_9, self,(procedure)digitCallBack,9);
 	if(self->digit_9View) buttonV_AddObserver(self->digit_9View,self);
 	self->outputView = (struct stringV *)arbiterview_GetNamedView(v,"output");
 	self->output = (struct value *)arbiterview_GetNamedObject(v,"output");
-	if(self->output) value_AddCallBackObserver(self->output, self,outputCallBack,0);
+	if(self->output) value_AddCallBackObserver(self->output, self,(procedure)outputCallBack,0);
 	if(self->outputView) stringV_AddObserver(self->outputView,self);
 	self->calc_1View = (struct buttonV *)arbiterview_GetNamedView(v,"calc-1");
 	self->calc_1 = (struct value *)arbiterview_GetNamedObject(v,"calc-1");
-	if(self->calc_1) value_AddCallBackObserver(self->calc_1, self,calcCallBack,1);
+	if(self->calc_1) value_AddCallBackObserver(self->calc_1, self,(procedure)calcCallBack,1);
 	if(self->calc_1View) buttonV_AddObserver(self->calc_1View,self);
 	self->calc_2View = (struct buttonV *)arbiterview_GetNamedView(v,"calc-2");
 	self->calc_2 = (struct value *)arbiterview_GetNamedObject(v,"calc-2");
-	if(self->calc_2) value_AddCallBackObserver(self->calc_2, self,calcCallBack,2);
+	if(self->calc_2) value_AddCallBackObserver(self->calc_2, self,(procedure)calcCallBack,2);
 	if(self->calc_2View) buttonV_AddObserver(self->calc_2View,self);
 	self->calc_3View = (struct buttonV *)arbiterview_GetNamedView(v,"calc-3");
 	self->calc_3 = (struct value *)arbiterview_GetNamedObject(v,"calc-3");
-	if(self->calc_3) value_AddCallBackObserver(self->calc_3, self,calcCallBack,3);
+	if(self->calc_3) value_AddCallBackObserver(self->calc_3, self,(procedure)calcCallBack,3);
 	if(self->calc_3View) buttonV_AddObserver(self->calc_3View,self);
 }
-calccon_clear(v,dat)
-struct view *v;
- long dat;
+static void calccon_clear(struct view *v, long dat)
 {
 struct calccon *self;
 if((self = FindSelf(v)) == NULL) return;
@@ -341,10 +326,7 @@ arbiterview_SetIgnoreUpdates(v, TRUE);
 clear(self);
 /* user code ends here for calccon_clear */
 }
-void calccon__ObservedChanged(self,observed,status)
-struct calccon *self;
-struct observable * observed;
-long status;
+void calccon__ObservedChanged(struct calccon *self, struct observable *observed, long status)
 {
 /* user code begins here for ObservedChanged */
 /* user code ends here for ObservedChanged */
@@ -373,19 +355,16 @@ if (status == observable_OBJECTDESTROYED) {
 	if (observed == (struct observable *) self->calc_3View) self->calc_3View=NULL;
 }
 }
-boolean calccon__InitializeClass(ClassID)
-struct classheader *ClassID;
+boolean calccon__InitializeClass(struct classheader *ClassID)
 {
 struct classinfo *viewtype = class_Load("view");
 firstcalccon = NULL;
-proctable_DefineProc("calccon-clear",calccon_clear, viewtype,NULL,"calccon clear");
+proctable_DefineProc("calccon-clear",(procedure)calccon_clear, viewtype,NULL,"calccon clear");
 /* user code begins here for InitializeClass */
 /* user code ends here for InitializeClass */
 return TRUE;
 }
-void calccon__FinalizeObject(ClassID,self)
-struct classheader *ClassID;
-struct calccon *self;
+void calccon__FinalizeObject(struct classheader *ClassID, struct calccon *self)
 {
 	if(self->calc_4) value_RemoveCallBackObserver(self->calc_4, self);
 	if(self->calc_5) value_RemoveCallBackObserver(self->calc_5, self);
@@ -408,9 +387,7 @@ struct calccon *self;
 /* user code begins here for FinalizeObject */
 /* user code ends here for FinalizeObject */
 }
-boolean calccon__InitializeObject(ClassID,self)
-struct classheader *ClassID;
-struct calccon *self;
+boolean calccon__InitializeObject(struct classheader *ClassID, struct calccon *self)
 {
 self->calc_4 = NULL;
 self->calc_4View = NULL;

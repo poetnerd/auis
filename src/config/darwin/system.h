@@ -23,6 +23,10 @@
    see revival/doc/play-sound-design.md. */
 #define MK_MUSIC 1
 
+/* controllers (atk/controllers): helpcon, calccon and the piano's
+   pcontrol, which plays through play; see play-sound-design.md. */
+#define MK_CONTROLLERS 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

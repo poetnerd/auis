@@ -27,6 +27,9 @@
 */
 
 
+/* M3 ANSI sweep: typed .eh export prototypes (revival/doc/roadmap.md, M3) */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 AUXFILES = vallist helparb piano.txt piano.lst calc.lset calc.tbl
 DOBJS = helpcon.do pcontrol.do calccon.do
 IHFILES = helpcon.ih pcontrol.ih calccon.ih
