@@ -49,6 +49,7 @@ playtest.c
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <math.h>
 #include <class.h>
 #include <text.ih>
 
@@ -78,6 +79,8 @@ int main(int argc, char **argv)
 	struct attributes *attributes;
 	char tuning[2];		/* writable: -E/-J/-M/-P overwrite it */
 	boolean playtones = FALSE;
+	boolean playchords = FALSE;
+	char *voice = "piano";
 
 	char buf[500];
 	long i, max;
@@ -94,6 +97,9 @@ int main(int argc, char **argv)
 		argc --;
 		switch (*(argv[0]+1)) {
 		case 't':	playtones = TRUE;   break;
+		case 'c':	playchords = TRUE;   break;
+		case 'p':  voice = "piano";  break;
+		case 'o':  voice = "organ";  break;
 		case 'E':  *tuning = 'E';  break;
 		case 'J':  *tuning = 'J';  break;
 		case 'M':  *tuning = 'M';  break;
@@ -125,13 +131,26 @@ int main(int argc, char **argv)
 		 * attributes parameter.  */
 		text_SetAttributes(text, attributes);
 
-	play_Volume(3);
+	play_Volume(9);
 	play_Tuning((unsigned char *)tuning);
+	play_Voice((unsigned char *)voice);
 	play_Retard(0);
 
 	printf("inputfile: %p\n", (void *)inputfile);
 
-	if (inputfile && playtones) {
+	if (playchords) {
+		/* C, F, G, C major triads from middle C, equal temperament */
+		static long roots[] = { 60, 65, 67, 60 };	/* MIDI note numbers */
+		double f[3];
+		long r;
+		for (r = 0; r < 4; r++) {
+			f[0] = 440.0 * pow(2.0, (roots[r] - 69) / 12.0);
+			f[1] = f[0] * pow(2.0, 4 / 12.0);
+			f[2] = f[0] * pow(2.0, 7 / 12.0);
+			play_Chord(f, 3, 800, 6);
+		}
+	}
+	else if (inputfile && playtones) {
 		/* each line of input file specifies a tone with
 			frequency duration(msec) volume(0..9) */
 		double freq;
@@ -156,5 +175,6 @@ int main(int argc, char **argv)
 			L4 G >C   C < B A B  >C<  G G P4  \
 			G >C   C < B A B  >C<   G G P4  \
 			G L1 E D C");
+	play_Wait();	/* the sound plays asynchronously; let it finish */
 	return 0;
 }

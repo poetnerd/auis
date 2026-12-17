@@ -35,6 +35,17 @@ IHFILES = play.ih
 NormalObjectRule()
 NormalATKRule()
 
+/* One audio backend per platform (playback.h); see
+   revival/doc/play-sound-design.md.  Others get the silent one. */
+#ifdef sys_darwin
+PLAYBACK = playback_ca.o
+PLAYLIBS = -framework AudioToolbox
+#else
+PLAYBACK = playback_none.o
+PLAYLIBS =
+#endif
+DynamicMultiObject(play.do, play.o $(PLAYBACK),,$(PLAYLIBS))
+
 InstallClassFiles($(DOBJS),$(IHFILES))
 
 /* libbasics needs the window, error and util libraries too. */

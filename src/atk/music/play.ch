@@ -32,7 +32,9 @@
 /* play.H
 	play notes
 
-	At present only the RT has a speaker.
+	Notes are rendered into a sound buffer and handed to a
+	platform backend (playback.h); see
+	revival/doc/play-sound-design.md.
 */
 
 package play {
@@ -42,9 +44,8 @@ classprocedures:
 	InitializeClass() returns boolean;
 
 	Volume(long v);
-		/* set overall volume for playback  (0 <= v <= 9),
-		  but RT/PC only distinguishes 3 levels so v is mapped:  0 is off;  
-		 1,2,3 are low volume;  4,5,6 are medium;  7,8,9 are high) */
+		/* set overall volume for playback  (0 <= v <= 9, default 9).
+		  Each step is 3 dB; 0 is off. */
 
 	Retard(long v);
 		/* set overall retard for playback  (-30 <= v <= 40)
@@ -59,6 +60,21 @@ classprocedures:
 		/* play the given frequency for the given time at the given volume
 		  time is in milliseconds.   0 <= volume <= 9
 		  reasonable frequencies range from roughly  80.0 to 4000.0  */
+
+	Voice(unsigned char *name);
+		/* choose the sound: "piano" (default) or "organ"
+			(only the first letter of name is tested) */
+
+	Chord(double *freqs, long n, long duration, long volume);
+		/* play n frequencies together for duration milliseconds
+		  at the given volume  (0 <= volume <= 9) */
+
+	Stop();
+		/* cut off whatever is playing or queued */
+
+	Wait();
+		/* block until everything queued has played; for programs
+		  that exit after playing.  Views should not call it. */
 
 	Notes(unsigned char *s);
 		/*  Play the sequence of notes in the string s.
@@ -101,10 +117,12 @@ classprocedures:
 				middle C is note 37
 
 		Vx		relative volume for subsequent notes
-				(0 <= x <= 9)  default 3
-				(the RT/PC only distinguishes three levels)
+				(0 <= x <= 9)  default 6
 
-		Mc		ignored (where c is one character)
+		MN		normal: notes sound 7/8 of their length (default)
+		ML		legato: notes sound their full length
+		MS		staccato: notes sound 3/4 of their length
+		MF MB		(foreground, background) ignored
 		Xvariable;	ignored
 
 		spaces, newlines, tabs, and other undefined characters are ignored,
