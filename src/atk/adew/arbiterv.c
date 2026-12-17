@@ -487,7 +487,13 @@ printf("Found via arbiter %s = %s (%s)- Returning %d\n",cel_GetRefName(cl),Objec
 	{ /* support the new child finding stuff in arbiter */
 	    struct cel *cel;
 	    struct arbiter *fcel;
-	    if((fcel = (struct arbiter *)  self->header.view.dataobject) != NULL){
+	    /* Only a real arbiter has a child chain.  An older datastream
+	       can give an arbiterview a plain cel (an arbiter written as
+	       \begindata{cel,...}, as in the AMS demo's piano message);
+	       its struct ends before arbiter's "first", so walking it
+	       read past the cel and crashed. */
+	    if((fcel = (struct arbiter *)  self->header.view.dataobject) != NULL &&
+	       class_IsTypeByName(class_GetTypeName(fcel), "arbiter")){
 
 		for(cel = arbiter_GetFirst(fcel); cel != (struct cel *)fcel; cel = cel_GetNextChain(cel)){
 		    if(at == cel_GetRefAtom(cel)){
@@ -672,11 +678,13 @@ void arbiterview__SetIgnoreUpdates(struct classheader *classID, struct view *vw,
     struct buffer *buf;
     if(vw){
 	self = arbiterview_FindArb(vw);
-	if(self && Arbiter(self)){
+	if(self == NULL)
+	    return;	/* no arbiter found: nothing to mark */
+	if(Arbiter(self)){
 	    arbiter_SetNoSave(Arbiter(self),val);
 	}
 	fr = arbiterview_GetTrueChild(self);
-	if(class_IsTypeByName(class_GetTypeName(fr),"frame")){
+	if(fr && class_IsTypeByName(class_GetTypeName(fr),"frame")){
 	    if((buf = frame_GetBuffer(((struct frame *) fr))) != NULL)
 		buffer_SetScratch(buf,val);
 	}
