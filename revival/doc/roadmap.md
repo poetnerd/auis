@@ -1536,11 +1536,12 @@ being front-loaded here.
   buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
   and Windows recorded as later fits), and rewires `pcontrol` to call
   `play` so chords sound together and saved scores still replay.
-- **Status (2026-12-17):** steps 1-3 done: `play` plays through
-  CoreAudio with `piano` and `organ` voices, and `atk/controllers` is
-  built (`MK_CONTROLLERS`), so the piano document loads (still silent).
-- **Next step:** step 4, rewire `pcontrol` to `play`, with notes that
-  keep ringing (a new overlaying seam call; see the design doc).
+- **Status (2026-12-17):** steps 1-4 done: `play` plays through
+  CoreAudio with `piano` and `organ` voices, and the piano document
+  plays, records and replays, with chords and notes that keep ringing.
+- **Next step:** step 5, fixtures: a saved piano score and a `playtest`
+  input. Then this project can close; Ness's `play_notes` callers wait
+  on Ness itself (see the `ness` row above).
 - **Design doc:** `play-sound-design.md`.
 
 ### Binary distribution

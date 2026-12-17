@@ -177,24 +177,32 @@ Voice(unsigned char *name);
     /* "piano" or "organ" (only the first letter is tested) */
 Chord(double *freqs, long n, long duration, long volume);
     /* play n frequencies together for duration milliseconds */
+Strike(double *freqs, long n, long duration, long volume);
+    /* as Chord, but starts at once, ringing over what is playing */
+Sequence(long n, double *freqs, long *durations, long *volumes);
+    /* n notes back to back, in Hz (0 is a rest) and milliseconds */
+NoteFreq(long note) returns double;
+    /* note 1...84 in the current tuning (middle C is 37) */
 Stop();
     /* cut off whatever is playing */
 Wait();
     /* block until everything submitted has played */
 ```
 
-`Tone` becomes a one-voice `Chord`. `Wait` is for programs that exit
+`Tone` becomes a one-voice `Chord`. `Strike`, `Sequence` and
+`NoteFreq` are what `pcontrol` uses (section 2.7). `Wait` is for programs that exit
 after playing, such as `playtest`; an ATK view never calls it. New
 proctable entries: `play-voice`, `play-stop`.
 
 ### 2.5 Backend seam
 
-Each backend is one file behind four calls:
+Each backend is one file behind five calls:
 
 ```c
 int  playback_Open(void);                                  /* once; FALSE if no audio */
-void playback_Submit(short *pcm, long nframes, int rate);  /* async: returns at once */
-void playback_Stop(void);                                  /* discard what is queued */
+void playback_Submit(short *pcm, long nframes, int rate);  /* async: after what is queued */
+void playback_Overlay(short *pcm, long nframes, int rate); /* async: now, over what plays */
+void playback_Stop(void);                                  /* discard everything */
 void playback_Wait(void);                                  /* block until played */
 ```
 
@@ -246,35 +254,40 @@ Notes on the others:
 
 ### 2.7 `pcontrol` changes
 
-- Delete `setbl()`, the private `play()`, `openspk`/`closespk`, and the
-  `#ifdef` on the RT.
+- Delete `setbl()`, the private `play()`, `openspk`/`closespk`, the
+  `arr[]` frequency table, and the `#ifdef` on the RT. (`openspk()`
+  also gated recording: on any machine without `/dev/speaker`, a key
+  press returned before adding its line to the score.)
 - **Keyboard press.** Collect every set bit of the mask into one
-  frequency list (play note `v + 34`, from `play`'s tuning table) and
-  call `play_Chord` once. Chords then sound together, and the piano
-  follows `play-tuning`.
+  frequency list (keyboard `r1`'s key `i` is play note
+  `i + 36 + 12·r1`, from `play_NoteFreq`) and call `play_Strike` once.
+  Chords then sound together, and the piano follows `play-tuning`.
+  Recorded lines carry the tuned frequency.
+- **Volume control.** The document saves no value for it, so it starts
+  at 0, "off", and the piano is silent until it is moved to low, med
+  or high. This is the 1988 behaviour (RT volume code 0 was silence),
+  kept rather than changed.
 - **Score format unchanged.** Recorded lines keep their RT units, so
   songs saved in 1990 still read and replay. On playback the duration
   converts from 1/128 s to milliseconds, the volume from 0–3 to 0–9
   (0, 3, 6, 9), and the frequency is used as written.
-- **Replay** renders the whole score into one buffer, so playback no
-  longer blocks the UI.
+- **Replay** reads every score line (including a last line with no
+  newline, which 1988 skipped; and no longer overflowing its 256-byte
+  line buffer on a long line) and hands them to `play_Sequence` as one
+  buffer, so playback no longer blocks the UI. Each note sounds its
+  full length, as on the RT.
 - **Notes keep ringing** (decided 2026-12-17). A key pressed while an
   earlier note is still sounding starts at once and rings with it, as
   on a piano; it neither waits for the earlier note nor cuts it off.
   `Submit` cannot do this, since it queues after what is playing, so
-  step 4 adds a fifth seam call:
-
-  ```c
-  void playback_Overlay(short *pcm, long nframes, int rate);
-      /* start now, mixed over whatever is playing */
-  ```
-
-  and a matching classprocedure (`play_Chord` gains no flag; the
-  piano calls the overlaying form). On CoreAudio, `Overlay` uses a
-  small pool of queues (four, created at the first note), which the
-  system mixes: an idle queue if there is one, otherwise the one that
-  started earliest, which is cut off. ALSA and OSS get the same effect
-  with one child process per overlay, mixed by the sound server.
+  the seam has `playback_Overlay` and `play` has `Strike`. On
+  CoreAudio, `Overlay` uses a pool of eight queues, made as needed,
+  which the system mixes: an idle queue if there is one, otherwise the
+  one that started earliest, which is cut off. A key press returns in
+  10–25 ms (about 0.1 s for the first). ALSA and OSS would get the same
+  effect with one child process per overlay, mixed by the sound server.
+- **Build order.** `pcontrol.c` includes `play.ih`, so `atk/Imakefile`
+  now builds `music` before `controllers`.
 - **Rest.** `restCallBack`'s `play()` call is already commented out, and
   stays out: a rest on its own is silence.
 - `pcontrol__InitializeClass` returns TRUE on every platform.

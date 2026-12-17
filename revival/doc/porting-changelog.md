@@ -3033,3 +3033,25 @@ separately.
   document could not load its controller. It now loads; its RT speaker
   code stays until step 4.
 - Checked with a clean local build, twice, and by loading each class.
+
+### 2026-12-17 — the piano plays again (`pcontrol` through `play`)
+
+- Step 4 of `play-sound-design.md`. `pcontrol.c`: the RT `/dev/speaker`
+  code and its own frequency table are gone. A key press sounds every
+  key down as one chord through `play_Strike`, ringing over earlier
+  notes; Replay hands the whole score to `play_Sequence`. Score lines
+  keep the 1988 RT units, so saved songs still replay.
+- `pcontrol.c` bugs: `openspk()` also gated recording, so on any
+  machine without `/dev/speaker` a key press recorded nothing; Replay
+  copied score lines into a 256-byte buffer with no bound and skipped
+  a final line with no newline; missing controls (`speed`, `volume`,
+  `mode`) were dereferenced as NULL values.
+- `play`: new `Strike`, `Sequence` and `NoteFreq`; backend seam gains
+  `playback_Overlay`, a pool of eight AudioQueues on CoreAudio.
+- `atk/Imakefile`: `music` builds before `controllers`, since
+  `pcontrol.c` includes `play.ih`.
+- Checked by rendering the piano document's saved score and a chord
+  through a file backend (frame counts, pitches, tuning), by driving
+  the overlay pool with silence (overlap, cut-off, 10–25 ms per key
+  press, Stop), with clean builds of both directories twice, and by
+  ear in the piano document.
