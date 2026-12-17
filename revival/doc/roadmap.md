@@ -1536,10 +1536,11 @@ being front-loaded here.
   buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
   and Windows recorded as later fits), and rewires `pcontrol` to call
   `play` so chords sound together and saved scores still replay.
-- **Status (2026-12-17):** step 1 done: `atk/music` is ANSI and built
-  (`MK_MUSIC`), and `play.do` loads and stays silent.
-- **Next step:** step 2, PCM rendering and the CoreAudio backend. Waveform
-  and key-repeat behaviour are open questions.
+- **Status (2026-12-17):** steps 1 and 2 done: `play` is built and
+  plays through CoreAudio, with `piano` and `organ` voices.
+- **Next step:** step 3, ANSI-convert `atk/controllers` and turn on
+  `MK_CONTROLLERS`; then step 4, rewire `pcontrol` to `play`.
+  Key-repeat behaviour is an open question for step 4.
 - **Design doc:** `play-sound-design.md`.
 
 ### Binary distribution

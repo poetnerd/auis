@@ -109,53 +109,110 @@ buffer:
 
 - **Format.** 16-bit signed mono, 44100 Hz.
 - **Rests** are real silence, not a 12 kHz tone.
-- **Envelope.** A short attack and release on every note (about 5 ms) so
-  notes start and stop without clicks.
-- **Chords** are mixed by summing the voices and scaling by 1/n.
-- **Volume** uses all ten levels instead of the RT's four: the gain is
-  the product of a global gain and a per-note gain, each on a curve from
-  0 (silent) to 9 (full).
+- **Voices.** Each note is drawn by the current voice (section 2.2).
+  The new sound does not try to match the RT speaker's square wave.
+- **Release tails.** A note's release is mixed past its end into the
+  next note, so notes join without clicks or gaps.
+- **Chords** are mixed by summing the voices, scaled by 1/√n, and the
+  mix is clamped.
+- **Volume** uses all ten levels instead of the RT's four. Each level
+  is 3 dB, so 9 is full and 1 is 24 dB down; 0 is silent. The gain is
+  the product of the global and per-note gains. The global volume now
+  defaults to 9 and the note volume to 6, so the computer's own volume
+  control sets loudness.
 - **One buffer per call.** `play_Notes` renders the whole string, then
   hands it to the backend once. The UI thread never waits for the sound
   to finish.
 
-### 2.2 Class interface
+### 2.2 Voices
 
-The existing classprocedures keep their signatures. One is added:
+A voice is a function that adds one note into the buffer. Two ship
+first:
+
+- **`piano`** (the default): two-oscillator FM synthesis, the
+  technique behind the Yamaha DX7's electric piano. The modulation
+  index decays faster than the amplitude, so each note starts bright
+  and mellows as it fades, which sounds struck. Low notes ring longer
+  than high ones. The note's duration is when the damper falls, not
+  how long it holds at full level.
+- **`organ`**: a sine plus its 2nd, 3rd and 4th harmonics at fixed
+  levels, held for the note's length. Harmonics above 18 kHz are left
+  out so high notes do not alias.
+
+Why these two:
+
+- **Low notes need harmonics.** Laptop speakers cannot reproduce the
+  bottom octaves' fundamentals (`O0` C is about 33 Hz). A pure sine is
+  nearly silent there; with harmonics the ear hears the pitch anyway.
+- **Temperaments need harmonics.** Just, Meantone and Equal temperament
+  differ audibly in chords through beating between overlapping
+  harmonics. With pure sines `play-tuning` would seem to do nothing.
+  `organ` makes the differences clearest.
+
+A plucked string (Karplus–Strong) is a candidate third voice. It needs a
+fractional-delay filter to keep high notes in tune. A sampled piano was
+rejected: it brings sample files, licensing and pitch-shifting for the
+non-equal temperaments.
+
+### 2.3 Articulation (`M` codes)
+
+6.3.1 skipped `M` and one following character. GW-BASIC defined them,
+and `play` now does too:
+
+| Code | Meaning | Note sounds for |
+|---|---|---|
+| `MN` | normal (the default) | 7/8 of its length |
+| `ML` | legato | all of its length |
+| `MS` | staccato | 3/4 of its length |
+| `MF`, `MB` | foreground, background | ignored: `play` always returns at once |
+
+The rest of each note's length is silence, apart from the release tail.
+
+### 2.4 Class interface
+
+The existing classprocedures keep their signatures. These are added:
 
 ```
+Voice(unsigned char *name);
+    /* "piano" or "organ" (only the first letter is tested) */
 Chord(double *freqs, long n, long duration, long volume);
     /* play n frequencies together for duration milliseconds */
 Stop();
     /* cut off whatever is playing */
+Wait();
+    /* block until everything submitted has played */
 ```
 
-`Tone` becomes a one-voice `Chord`.
+`Tone` becomes a one-voice `Chord`. `Wait` is for programs that exit
+after playing, such as `playtest`; an ATK view never calls it. New
+proctable entries: `play-voice`, `play-stop`.
 
-### 2.3 Backend seam
+### 2.5 Backend seam
 
-Each backend is one file behind three calls:
+Each backend is one file behind four calls:
 
 ```c
 int  playback_Open(void);                                  /* once; FALSE if no audio */
 void playback_Submit(short *pcm, long nframes, int rate);  /* async: returns at once */
 void playback_Stop(void);                                  /* discard what is queued */
+void playback_Wait(void);                                  /* block until played */
 ```
 
 `Submit` appends to whatever is already playing, so successive calls are
 gapless. `Stop` followed by `Submit` replaces it. Every backend makes
 `Submit` asynchronous itself, so `play.c` does not know which one it is
-using.
+using. A platform with no backend gets `playback_none.c`, whose `Open`
+returns FALSE.
 
 `play__InitializeClass` returns TRUE on every platform. If
 `playback_Open` fails, the class loads and stays silent, so a document
 that uses it still opens.
 
-### 2.4 Backends
+### 2.6 Backends
 
 | Backend | Platforms | Mechanism | Size |
 |---|---|---|---|
-| CoreAudio `AudioQueue` | macOS | Output queue on CoreAudio's own thread; `Submit` copies into a queue buffer and enqueues it; `Stop` is `AudioQueueReset` | 60–80 lines |
+| CoreAudio `AudioQueue` | macOS | Output queue on CoreAudio's own thread; `Submit` copies the sound into one-second queue buffers and enqueues them; `Stop` disposes of the queue, which frees its buffers, and the next `Submit` makes a new one | about 150 lines |
 | ALSA | Linux | `snd_pcm_open("default")`, `snd_pcm_set_params`, `snd_pcm_writei`, `snd_pcm_drain` | about 40 lines |
 | OSS | FreeBSD and the other BSDs; Cygwin | `open("/dev/dsp")`, three `ioctl`s, `write()` | about 20 lines |
 | `PlaySound` or `waveOut` | native Windows | `PlaySound(buf, NULL, SND_MEMORY \| SND_ASYNC)` on an in-memory WAV, or a `waveOutWrite` queue for gapless playback | 30–60 lines |
@@ -182,7 +239,12 @@ Notes on the others:
   new call cuts off the sound still playing. `waveOut` queues buffers
   back to back. WASAPI and XAudio2 are much more code than this needs.
 
-### 2.5 `pcontrol` changes
+- **CoreAudio threading.** The queue's callback runs on CoreAudio's
+  thread. It touches no ATK state: it only moves a used buffer to a
+  done list under a mutex. The next `Submit`, on the UI thread, frees
+  the done buffers.
+
+### 2.7 `pcontrol` changes
 
 - Delete `setbl()`, the private `play()`, `openspk`/`closespk`, and the
   `#ifdef` on the RT.
@@ -200,7 +262,7 @@ Notes on the others:
   stays out: a rest on its own is silence.
 - `pcontrol__InitializeClass` returns TRUE on every platform.
 
-### 2.6 Build
+### 2.8 Build
 
 - Add `MK_MUSIC` and `MK_CONTROLLERS` to `src/config/site.h`, not all of
   `MK_AUTHORING` (which also turns on `layout`, `ness` and
@@ -218,13 +280,8 @@ Notes on the others:
   directory at a time, including the usual LP64 checks (`long` against
   `%d`, undeclared functions that return pointers).
 
-### 2.7 Open questions
+### 2.9 Open questions
 
-- **Waveform.** The RT speaker made a square wave. Options: a pure sine
-  (clean but thin), a naive square (faithful, but aliases on high notes
-  at 44.1 kHz), or a square built from its first few odd harmonics
-  (close to the RT sound without aliasing). The harmonic square is the
-  suggested default.
 - **Piano key repeat.** Whether a new key press cuts off the previous
   note (`Stop` then `Submit`) or overlaps it (`Submit` only). Cutting
   off is closer to the original and simpler.
@@ -244,7 +301,7 @@ Notes on the others:
    and on each temperament.
 3. ANSI-convert `src/atk/controllers`; turn on `MK_CONTROLLERS`; confirm
    `helpcon` and the piano demo load.
-4. Rewire `pcontrol` to `play` (section 2.5). Test key presses, chords,
+4. Rewire `pcontrol` to `play` (section 2.7). Test key presses, chords,
    record, save, read and replay in the piano demo.
 5. Add a fixture: a saved piano score and a `playtest` input, so both
    paths have something to replay after later changes.

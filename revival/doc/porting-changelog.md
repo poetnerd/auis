@@ -2989,3 +2989,27 @@ separately.
   file name passed to `%s` when run without an argument.
 - Checked with a clean local build, twice, and the test program in its
   three modes (built-in tune, note file, `-t` tone file).
+
+### 2026-12-17 — `play` makes sound again (CoreAudio)
+
+- Step 2 of `play-sound-design.md`. `play.c` renders notes into a
+  44.1 kHz buffer and hands each `Notes`/`Tone`/`Chord` call to a
+  backend in one piece, so the caller never waits. The RT `/dev/speaker`
+  and RS/6000 HFT code is gone.
+- Voices: `piano` (default, two-oscillator FM after the DX7 electric
+  piano) and `organ` (sine plus 2nd-4th harmonics). Volume is 3 dB a
+  step; global volume defaults to 9, note volume to 6. GW-BASIC
+  articulation codes `MN`/`ML`/`MS` now work (6.3.1 skipped them, and
+  skipped past the string's end on a final `M`). `C-` in octave 0 no
+  longer becomes a rest.
+- `play.ch`: new `Voice`, `Chord`, `Stop`, `Wait`; proctable gains
+  `play-voice` and `play-stop`.
+- New backend seam `playback.h`, with `playback_ca.c` (AudioQueue) on
+  darwin and `playback_none.c` (silent) elsewhere; `play.do` links
+  `-framework AudioToolbox` (checked with `otool -L`).
+- `playtest`: `-p`/`-o` voice, `-c` chords, and waits for the sound.
+- Checked by rendering to files through a test backend (pitch, length,
+  level, no clipping, ends at zero), by driving the CoreAudio backend
+  with silence (queueing, restart after idle, Stop, Wait), and by ear.
+  The first sound after the audio hardware has been idle can start up
+  to about 0.7 s late while the device wakes.
