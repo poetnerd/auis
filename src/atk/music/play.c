@@ -87,9 +87,7 @@ static long volTable[] = {
 	/* Volume code = 3 */	3, 3, 3, 3
 };
 
-	boolean
-openSpeaker(vol)
-	long vol;
+static boolean openSpeaker(long vol)
 {
 #if defined(IBM032_ENV)
 	Speaker = open("/dev/speaker", 1);
@@ -144,7 +142,7 @@ openSpeaker(vol)
 #endif /* defined(_IBMR2) */
 }
 
-closeSpeaker()
+static void closeSpeaker(void)
 {
 #if defined(IBM032_ENV) || defined (_IBMR2)
 	close(Speaker);
@@ -155,10 +153,7 @@ closeSpeaker()
 /* setbl(b, freq)
 	sets the speaker control block bl for frequency freq
 */
-	void
-setbl(b,freq)
-	struct spk_blk *b;
-	double freq;
+static void setbl(struct spk_blk *b, double freq)
 {
 	if (freq < 23) {
 		b->freqhigh=0;
@@ -197,10 +192,7 @@ setbl(b,freq)
 	note is 0..84.  0 is rest;  1..84 are keys (O0C .. O6B)
 	length is duration in milliseconds at tempo 120
 */
-	void
-playonenote(freq, length, tempo, vol)
-	double freq;
-	long length, tempo, vol;
+static void playonenote(double freq, long length, long tempo, long vol)
 {
 #if defined(IBM032_ENV)
 	struct spk_blk  b;
@@ -276,7 +268,7 @@ playonenote(freq, length, tempo, vol)
 enum interval {I76, I77, I90, I92, I100, I112, I114, I117};
 
 	/* cent: 1.00057778950655485929   1200'th root of 2 */
-double Ifactor[] = {
+static double Ifactor[] = {
 	1.04487715286087075242,		/* cent ^ 76 */
 	1.04548087191543268121,		/* cent ^ 77 */
 	1.05336103595483586152,		/* cent ^ 90 */
@@ -287,35 +279,33 @@ double Ifactor[] = {
 	1.06991782890027806748,		/* cent ^ 117 */
 };
 
-enum interval *TemperTable;	/* points to one of the following four 
+static enum interval *TemperTable;	/* points to one of the following four 
 					temper tables */
 
 /* each temper table is a list of the (geometric) intervals between 
    successive keys of the chromatic scale, starting with C. 
 An entry in the table is an index into Ifactor, which gives the factor. */
 
-enum interval Pythagorean[] = {
+static enum interval Pythagorean[] = {
 	I90, I114, I90, I90, I114, I90, I114, I90, I114, I90, I90, I114
 }; 
 
-enum interval JustIntonation[] = {
+static enum interval JustIntonation[] = {
 	I112, I92, I112, I90, I92, I112, I92, I112, I92, I90, I112, I92
 }; 	/* also called Ptolmeaic */
 
-enum interval MeanTone[] = {
+static enum interval MeanTone[] = {
 	I117, I76, I117, I117, I76, I117, I76, I117, I76, I117, I117, I76
 }; 	 /* sum is 1199.  octaves are shorter */
 
-enum interval EqualTemper[] = {
+static enum interval EqualTemper[] = {
 	I100, I100, I100, I100, I100, I100, I100, I100, I100, I100, I100, I100
 }; 
 
 /* InitFreq(tbl)
 	initialize frequency table according TemperTable
 */
-	void
-InitFreq(tbl)
-	enum interval *tbl;
+static void InitFreq(enum interval *tbl)
 {
 #if 0
 	static char *(names[]) = { 
@@ -349,44 +339,32 @@ InitFreq(tbl)
 }
 
 
-	void
-play_volume(v)
-	long v;
+static void play_volume(long v)
 {
 	if (v < 0) Volume = 0;
 	else if (v > 9) Volume = 9;
 	else Volume = v;
 }
 
-	void
-play__Volume(ClassID, v)
-	struct classheader *ClassID;
-	long v;
+void play__Volume(struct classheader *ClassID, long v)
 {
 	play_volume(v);
 }
 
-	void
-play_retard(v)
-	long v;
+static void play_retard(long v)
 {
 	if (v < -30) Retard = -30;
 	else if (v > 40) Retard = 40;
 	else Retard = v;
 }
 
-	void
-play__Retard(ClassID, v)
-	struct classheader *ClassID;
-	long v;
+void play__Retard(struct classheader *ClassID, long v)
 {
 	play_retard(v);
 }
 
 
-	void
-play_tuning(name)
-	unsigned char *name;
+static void play_tuning(unsigned char *name)
 {
 	switch (*name) {
 	case 'E':		InitFreq(EqualTemper);	break;
@@ -400,19 +378,13 @@ play_tuning(name)
 	choose tuning from among Pythagorean, Just, Mean, or Equal 
 	(only the first letter is tested) 
 */
-	void
-play__Tuning(ClassID, name)
-	struct classheader *ClassID;
-	unsigned char *name;
+void play__Tuning(struct classheader *ClassID, unsigned char *name)
 {
 	play_tuning(name);
 }
 
 
-	void
-play_tone(freq, duration)
-	double freq;
-	long duration;
+static void play_tone(double freq, long duration)
 {
 	long vol = 3;
 	if (duration < 0) return;
@@ -425,11 +397,7 @@ play_tone(freq, duration)
 	closeSpeaker();
 }
 
-	void
-play__Tone(ClassID, freq, duration, volume)
-	struct classheader *ClassID;
-	double freq;
-	long duration, volume;
+void play__Tone(struct classheader *ClassID, double freq, long duration, long volume)
 {
 	if (volume < 0) volume = 0;
 	else if (volume > 9) volume = 9;
@@ -443,10 +411,7 @@ play__Tone(ClassID, freq, duration, volume)
 
 
 
-	static long 
-getint(codepp, min, max)
-	unsigned char **codepp;
-	long min, max;
+static long getint(unsigned char **codepp, long min, long max)
 {
 	long v;
 	unsigned char c;
@@ -484,7 +449,7 @@ getint(codepp, min, max)
 */
 
 /* for each letter, this table gives the basic note */
-long NoteVal[] = {
+static long NoteVal[] = {
 	/* A */	10, 
 	/* B */	12, 
 	/* C */	1, 
@@ -501,10 +466,7 @@ long NoteVal[] = {
 	check for subsequent  #, +, -, and .    advancing codepp
 	adjust note and length
 */
-	static long
-getnote(codepp, lenp)
-	unsigned char **codepp;
-	long *lenp;
+static long getnote(unsigned char **codepp, long *lenp)
 {
 	long note;
 	unsigned char c;
@@ -577,9 +539,7 @@ getnote(codepp, lenp)
 	spaces newlines tabs and other undefined characters are ignored
 	if any x above is of form  =variable;  it is ignored
  */
-	void
-play_notes(s)
-	unsigned char *s;
+static void play_notes(unsigned char *s)
 {
 	unsigned char *codep;	/* points to string being sounded */
 	long 	length;		/* milliseconds per note */
@@ -640,36 +600,29 @@ play_notes(s)
 	closeSpeaker();
 }
 
-	void
-play__Notes(ClassID, s)
-	struct classheader *ClassID;
-	unsigned char *s;
+void play__Notes(struct classheader *ClassID, unsigned char *s)
 {
 	play_notes(s);
 }
 
-	boolean
-play__InitializeClass(ClassID)
-	struct classheader *ClassID;
+boolean play__InitializeClass(struct classheader *ClassID)
 {
-	proctable_DefineProc("play-volume",play_volume, NULL, NULL,
+	proctable_DefineProc("play-volume", (procedure) play_volume, NULL, NULL,
 		"set global volume for playing music   (arg is int)");
-	proctable_DefineProc("play-retard",play_retard, NULL, NULL,
+	proctable_DefineProc("play-retard", (procedure) play_retard, NULL, NULL,
 		"set retard factor for playing music   (arg is int)");
-	proctable_DefineProc("play-tuning",play_tuning, NULL, NULL,
+	proctable_DefineProc("play-tuning", (procedure) play_tuning, NULL, NULL,
 		"set tuning   (arg is \"E\", \"J\", \"M\", or \"P\")");
-	proctable_DefineProc("play-tone",play_tone, NULL, NULL,
-		"play a single tone (args are {double}freq  &  {long}duration in 128'ths sec");
-	proctable_DefineProc("play-notes",play_notes, NULL, NULL,
+	proctable_DefineProc("play-tone", (procedure) play_tone, NULL, NULL,
+		"play a single tone (args are {double}freq  &  {long}duration in milliseconds");
+	proctable_DefineProc("play-notes", (procedure) play_notes, NULL, NULL,
 		"play music   (arg is string of codes)");
 
 	Retard = 0;	/* normal speed */
 	Volume = 3;
 	InitFreq(EqualTemper);
 
-#if defined(IBM032_ENV) || defined (_IBMR2)
+	/* Load on every platform: with no speaker the class stays silent,
+	   so a document that uses it still opens. */
 	return TRUE;
-#else /* defined(IBM032_ENV) || defined (_IBMR2) */
-	return FALSE;
-#endif /* defined(IBM032_ENV) || defined (_IBMR2) */
 }

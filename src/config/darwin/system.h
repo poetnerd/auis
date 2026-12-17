@@ -19,6 +19,10 @@
 /* createinset and its null inset template; the print tests use nullview. */
 #define MK_CREATEINSET 1
 
+/* play (atk/music): note player, revived with a CoreAudio backend;
+   see revival/doc/play-sound-design.md. */
+#define MK_MUSIC 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

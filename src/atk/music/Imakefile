@@ -26,7 +26,10 @@
 * $
 */
 
-DOBJS = play.do 
+/* M3 ANSI sweep: typed .eh export prototypes (revival/doc/roadmap.md, M3) */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
+DOBJS = play.do
 IHFILES = play.ih
 
 NormalObjectRule()
@@ -34,10 +37,14 @@ NormalATKRule()
 
 InstallClassFiles($(DOBJS),$(IHFILES))
 
+/* libbasics needs the window, error and util libraries too. */
 LIBS = 	${BASEDIR}/lib/atk/libbasics.a \
 	${BASEDIR}/lib/libclass.a  \
+	$(WMLIB) \
+	${BASEDIR}/lib/liberrors.a \
+	${UTILLIB} \
 	${MALLOCLIB}
-ClassTestProgramTarget(play, playtest.o, ${LIBS},)
+ClassTestProgramTarget(play, playtest.o, ${LIBS}, -lm ${BSDLIB})
 
 DependTarget()
 

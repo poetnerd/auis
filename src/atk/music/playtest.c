@@ -47,6 +47,8 @@ playtest.c
 
 
 #include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
 #include <class.h>
 #include <text.ih>
 
@@ -64,22 +66,24 @@ playtest.c
 
 struct text *text;	/* the source text */
 
+extern char *AndrewDir(char *str);	/* returns a pointer: must be declared */
 
-main(argc, argv)
-        char **argv;
+
+int main(int argc, char **argv)
 {
 	FILE *inputfile;
 
 	long objectID;
 	char *objectType;
 	struct attributes *attributes;
-	char *tuning = "E";
+	char tuning[2];		/* writable: -E/-J/-M/-P overwrite it */
 	boolean playtones = FALSE;
 
 	char buf[500];
 	long i, max;
 
-	class_Init(".");		/* use current directory for dataobject path */
+	strcpy(tuning, "E");
+	class_Init(AndrewDir("/dlib/atk"));	/* installed classes */
 
 	observable_StaticEntry;
 	proctable_StaticEntry;
@@ -101,7 +105,7 @@ main(argc, argv)
 
 	inputfile = 0;
 
-	if (argc < 2 || (inputfile=fopen(argv[1], "r" )) == NULL) {
+	if (argc >= 2 && (inputfile=fopen(argv[1], "r" )) == NULL) {
 		printf("File %s not found\n", argv[1]);
 	}
 
@@ -122,17 +126,17 @@ main(argc, argv)
 		text_SetAttributes(text, attributes);
 
 	play_Volume(3);
-	play_Tuning(tuning);
+	play_Tuning((unsigned char *)tuning);
 	play_Retard(0);
 
-	printf("inputfile: %d\n", inputfile);
+	printf("inputfile: %p\n", (void *)inputfile);
 
 	if (inputfile && playtones) {
 		/* each line of input file specifies a tone with
 			frequency duration(msec) volume(0..9) */
 		double freq;
 		long dura, vol;
-		while (fscanf(inputfile, "%lf %d %d", &freq, &dura, &vol) == 3) {
+		while (fscanf(inputfile, "%lf %ld %ld", &freq, &dura, &vol) == 3) {
 			play_Tone(freq, dura, vol);
 		}
 	}
@@ -143,13 +147,14 @@ main(argc, argv)
 		for (i = 0; i < max; i ++)
 			buf[i] = text_GetChar(text, i);
 		buf[i] = '\0';
-		play_Notes(buf);
+		play_Notes((unsigned char *)buf);
 	}
 	else
 		/* play three blind mice */
-		play_Notes("T180 L2 E D C  P4     E D C P4  \
+		play_Notes((unsigned char *)"T180 L2 E D C  P4     E D C P4  \
 			G L4 F F L2 E P4    G L4 F F L2 E P4  \
 			L4 G >C   C < B A B  >C<  G G P4  \
 			G >C   C < B A B  >C<   G G P4  \
 			G L1 E D C");
+	return 0;
 }
