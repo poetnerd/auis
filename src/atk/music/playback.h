@@ -17,6 +17,11 @@ extern int playback_Open(void);
    Returns at once; the samples are copied. */
 extern void playback_Submit(short *pcm, long nframes, int rate);
 
+/* Start nframes samples now, mixed over whatever is already playing
+   (a struck piano key rings with the notes before it).  Returns at
+   once; the samples are copied. */
+extern void playback_Overlay(short *pcm, long nframes, int rate);
+
 /* Discard everything playing or queued. */
 extern void playback_Stop(void);
 

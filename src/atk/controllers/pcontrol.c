@@ -51,7 +51,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/cont
 #include <textv.ih>
 /* user code begins here for includes */
 #include <attribs.h>
-#include <sys/ioctl.h>
+#include <play.ih>
 #include <message.ih>
 #include <complete.ih>
 #include <im.ih>
@@ -77,75 +77,34 @@ static void volumeCallBack(struct pcontrol *self, struct value *val, long r1, lo
 #define EIGHTH 3
 #define getspeed(self) ((self->duration) ? (8 << ((3 - value_GetValue(self->duration)))) : self->lastnoteval)
 
-#if defined (sys_rt_r3) || defined (sys_rt_aos4)
+/* Sound comes from the play class (atk/music); see
+   revival/doc/play-sound-design.md, section 2.7.
 
-#include  <machineio/speakerio.h>
-#endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
-struct nh {
-    char *note;
-    float freq;
-};
-float arr[61];
-int setbl(struct spk_blk *b, float freq)
+   Score lines keep the 1988 RT units, so songs saved then still replay:
+	volume,length,frequency name
+   volume is 0...3 (off, low, med, high), length is in 1/128 seconds,
+   frequency is in Hz (0.0 for a rest). */
+
+/* score length (1/128 s) and Speed slider (-35...35) to milliseconds */
+static long scoreMs(long len128, long speed)
 {
-#if defined (sys_rt_r3) || defined (sys_rt_aos4)
-    if (freq < 23) {
-	b->freqhigh=0;
-	b->freqlow=SPKOLOMIN;
-    } else if (freq < 46) {
-	b->freqhigh=64;
-	b->freqlow = (char) ((6000.0 /(float) freq) - 9.31);
-    } else if (freq < 91) {
-	b->freqhigh=32;
-	b->freqlow = (char) ((12000.0 /(float) freq) - 9.37);
-    } else if (freq < 182) {
-	b->freqhigh=16;
-	b->freqlow = (char) ((24000.0 /(float) freq) - 9.48);
-    } else if (freq < 363) {
-	b->freqhigh=8;
-	b->freqlow = (char) ((48000.0 /(float) freq) - 9.71);
-    } else if (freq < 725) {
-	b->freqhigh=4;
-	b->freqlow = (char) ((96000.0 /(float) freq) - 10.18);
-    } else if (freq < 1433) {
-	b->freqhigh=2;
-	b->freqlow = (char) ((192000.0 /(float) freq) - 11.10);
-    } else if (freq < 12020) {
-	b->freqhigh=1;
-	b->freqlow = (char) ((384000.0 /(float) freq) - 12.95);
-    } else {
-	b->freqhigh=0;
-	b->freqlow=SPKOLOMIN;
-    }
-#endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
-}
-static int sp = 0;
-int play(char *buf, int Speed)
-{
-#if defined (sys_rt_r3) || defined (sys_rt_aos4)
-    char *note;
-    int v,d;
-    float f;
-    struct spk_blk  b;
-    char *rindex();
-    sscanf(buf,"%d,%d,%f",&v,&d,&f);
-    b.volume = v;
-    b.duration = d + (d * Speed / 50) ;
-    if((note = rindex(buf,',')) == NULL){
-	printf("bad format\n");
-	return;
-    }
-    note++;
-    setbl(&b,f);
-    write(sp,&b,sizeof(b));
-    b.volume = 0;	
-    b.duration = 1;
-    write(sp,&b,sizeof(b));
-#endif /* defined (sys_rt_r3) || defined (sys_rt_aos4) */
+    long d = len128 + len128 * speed / 50;
+    return d * 1000 / 128;
 }
 
-#define openspk() ((sp = open("/dev/speaker",1)) > 0)
-#define closespk() close(sp)
+/* score volume 0...3 to play's 0...9 */
+static long scoreVol(long v)
+{
+    if (v < 0) v = 0;
+    if (v > 3) v = 3;
+    return v * 3;
+}
+
+/* a control's value, or dflt if the document has no such control */
+static long valueOr(struct value *val, long dflt)
+{
+    return val ? value_GetValue(val) : dflt;
+}
 
 static int masks[] = {1,2,4,8,16,32,64,128,256,512,1024,2048,4096 };
 char *names[] = { "","C","C#","D","D#","E","F","F#","G","G#","A","A#","B","C" };
@@ -168,49 +127,84 @@ static struct pcontrol * FindSelf(struct view *v)
 static void replayCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for replayCallBack */
-    char buf[256],*cp;
-    int i,len;
-    int Speed =  value_GetValue(self->speed);
-    if(self->score == NULL || !openspk()) return;
+    /* the whole score goes to play as one sequence */
+    char buf[256];
+    long i, len, n, cap, cp, vol, d;
+    long Speed = valueOr(self->speed, 0);
+    double f, *freqs;
+    long *durs, *vols;
+    if(self->score == NULL) return;
     len = text_GetLength(self->score);
-    for(i = 0, cp = buf; i < len; i++){
-	*cp = text_GetChar(self->score,i);
-	if(*cp == '\n'){
-	    *cp = '\0';
-	    play (buf,Speed);
-	    cp = buf;
+    cap = 64;
+    freqs = (double *) malloc(cap * sizeof(double));
+    durs = (long *) malloc(cap * sizeof(long));
+    vols = (long *) malloc(cap * sizeof(long));
+    if (freqs == NULL || durs == NULL || vols == NULL) goto done;
+    n = 0;
+    for(i = 0, cp = 0; i <= len; i++){
+	buf[cp] = (i < len) ? text_GetChar(self->score,i) : '\n';
+	if(buf[cp] == '\n' || cp == sizeof(buf) - 1){
+	    buf[cp] = '\0';
+	    cp = 0;
+	    if(sscanf(buf,"%ld,%ld,%lf",&vol,&d,&f) != 3) continue;
+	    if(n == cap){
+		double *nf; long *nd, *nv;
+		cap *= 2;
+		nf = (double *) realloc(freqs, cap * sizeof(double));
+		if (nf == NULL) break;
+		freqs = nf;
+		nd = (long *) realloc(durs, cap * sizeof(long));
+		if (nd == NULL) break;
+		durs = nd;
+		nv = (long *) realloc(vols, cap * sizeof(long));
+		if (nv == NULL) break;
+		vols = nv;
+	    }
+	    freqs[n] = f;
+	    durs[n] = scoreMs(d, Speed);
+	    vols[n] = scoreVol(vol);
+	    n++;
 	}
 	else cp++;
     }
-    closespk();
+    play_Sequence(n, freqs, durs, vols);
+done:
+    if (freqs) free(freqs);
+    if (durs) free(durs);
+    if (vols) free(vols);
 /* user code ends here for replayCallBack */
 }
 static void kbCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
 {
 /* user code begins here for kbCallBack */
+    /* every key down sounds at once, as one chord, ringing over
+       earlier notes; in Record mode each is also added to the score */
     char buf[64];
-    long w,i,v;
-    int Speed =  value_GetValue(self->speed);
+    double freqs[12];
+    long w,i,n,vol,len128;
+    long Speed = valueOr(self->speed, 0);
     if(self->score == NULL) return;
     w = value_GetValue(val);
-    if(w == 0 || !openspk()) return;
+    if(w == 0) return;
+    vol = valueOr(self->volume, 2);
+    len128 = getspeed(self);
+    n = 0;
     for(i = 1; i < 13; i++){
 	if(masks[i] & w){
-	    v = i + 2 + (r1 * 12);
-	    sprintf(buf,"%ld,%ld,%f %s",value_GetValue(self->volume),
-		    (long) getspeed(self),arr[v],
-		    names[i]);
-	    play(buf,Speed);
-	    if(value_GetValue(self->mode)){
+	    /* keyboard r1's C is play note 37 + 12 * r1 (kb-0 is middle C) */
+	    freqs[n] = play_NoteFreq(i + 36 + (r1 * 12));
+	    if(valueOr(self->mode, 0)){
+		sprintf(buf,"%ld,%ld,%f %s\n",vol,len128,freqs[n],names[i]);
 		self->lastlen = text_GetLength(self->score);
-		strcat(buf,"\n");
 		text_InsertCharacters(self->score,self->lastlen,buf,strlen(buf));
 		text_NotifyObservers(self->score,0);
 	    }
+	    n++;
 	}
     }
+    if (n > 0)
+	play_Strike(freqs, n, scoreMs(len128, Speed), scoreVol(vol));
     value_SetValue(val,0);
-    closespk();
 /* user code ends here for kbCallBack */
 }
 static void volumeCallBack(struct pcontrol *self, struct value *val, long r1, long r2)
@@ -295,7 +289,7 @@ static void restCallBack(struct pcontrol *self, struct value *val, long r1, long
     sprintf(buf,"0,%ld,0.0 rest",
 	     (long) getspeed(self));
 /*    play(buf, value_GetValue(self->speed)); */
-    if(value_GetValue(self->mode)){
+    if(valueOr(self->mode, 0)){
 	self->lastlen = text_GetLength(self->score);
 	strcat(buf,"\n");
 	text_InsertCharacters(self->score,self->lastlen,buf,strlen(buf));
@@ -424,18 +418,11 @@ self->duration = (struct value *)arbiterview_GetNamedObject(v,"duration");
 boolean pcontrol__InitializeClass(struct classheader *ClassID)
 {
 struct classinfo *viewtype = class_Load("view");
-int i;
 firstpcontrol = NULL;
 proctable_DefineProc("pcontrol-start",(procedure)pcontrol_start, viewtype,NULL,"pcontrol start");
 /* user code begins here for InitializeClass */
-    arr[60] = 1760.0 * 4.0;
-    for(i = 59; i >= 0; i--){
-	arr[i] = arr[i + 1] - (arr[i + 1] / 17.817);
-	/*	  printf("\"%s\",%4.2f,\n",notes[12 - (i %12)],arr[i]); */
-    }
 /* user code ends here for InitializeClass */
-    /* Load on every platform, so the piano document works; the sound
-       comes from play (revival/doc/play-sound-design.md). */
+    /* Load on every platform: the sound comes from play. */
 return TRUE;
 }
 boolean pcontrol__InitializeObject(struct classheader *ClassID, struct pcontrol *self)

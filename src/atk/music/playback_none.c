@@ -12,6 +12,10 @@ void playback_Submit(short *pcm, long nframes, int rate)
 {
 }
 
+void playback_Overlay(short *pcm, long nframes, int rate)
+{
+}
+
 void playback_Stop(void)
 {
 }

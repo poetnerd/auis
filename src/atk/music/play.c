@@ -244,8 +244,9 @@ static boolean ready(void)
 	return Ready == 1;
 }
 
-/* hand the first len samples of the mix to the backend, then clear it */
-static void flush(long len)
+/* hand the first len samples of the mix to the backend, then clear it.
+	overlay: start it now over whatever is playing, rather than after */
+static void flush(long len, boolean overlay)
 {
 	short *pcm;
 	long i;
@@ -266,7 +267,10 @@ static void flush(long len)
 			else if (y < -1.0) y = -1.0;
 			pcm[i] = (short) (y * 32767.0);
 		}
-		playback_Submit(pcm, BufLen, RATE);
+		if (overlay)
+			playback_Overlay(pcm, BufLen, RATE);
+		else
+			playback_Submit(pcm, BufLen, RATE);
 		free(pcm);
 	}
 	bufReset();
@@ -550,10 +554,10 @@ static void play_notes(unsigned char *s)
 					codep++;		break;
 		}
 	}
-	flush(at);
+	flush(at, FALSE);
 }
 
-static void chord(double *freqs, long n, long duration, long volume)
+static void chord(double *freqs, long n, long duration, long volume, boolean overlay)
 {
 	long i, ns;
 	double amp;
@@ -569,7 +573,29 @@ static void chord(double *freqs, long n, long duration, long volume)
 	amp = MASTER * gain(Volume) * gain(volume) / sqrt((double) n);
 	for (i = 0; i < n; i++)
 		addNote(0, ns, freqs[i], amp);
-	flush(0);
+	flush(0, overlay);
+}
+
+/* sequence: n notes back to back, each sounding its full length;
+	freqs[i] Hz (0 is a rest) for durations[i] ms at volumes[i] */
+static void sequence(long n, double *freqs, long *durations, long *volumes)
+{
+	long i, at, ns, d;
+
+	if (n <= 0 || freqs == NULL || durations == NULL || volumes == NULL
+			|| ! ready())
+		return;
+	at = 0;
+	for (i = 0; i < n; i++) {
+		d = durations[i];
+		if (d < 0) d = 0;
+		if (d > 10000) d = 5000;
+		ns = toSamples(d, 120);
+		addNote(at, ns, freqs[i],
+			MASTER * gain(Volume) * gain(volumes[i]));
+		at += ns;
+	}
+	flush(at, FALSE);
 }
 
 
@@ -648,19 +674,39 @@ play__Voice(struct classheader *ClassID, unsigned char *name)
 	static void
 play_tone(double freq, long duration)
 {
-	chord(&freq, 1, duration, NOTEVOL);
+	chord(&freq, 1, duration, NOTEVOL, FALSE);
 }
 
 	void
 play__Tone(struct classheader *ClassID, double freq, long duration, long volume)
 {
-	chord(&freq, 1, duration, volume);
+	chord(&freq, 1, duration, volume, FALSE);
 }
 
 	void
 play__Chord(struct classheader *ClassID, double *freqs, long n, long duration, long volume)
 {
-	chord(freqs, n, duration, volume);
+	chord(freqs, n, duration, volume, FALSE);
+}
+
+	void
+play__Strike(struct classheader *ClassID, double *freqs, long n, long duration, long volume)
+{
+	chord(freqs, n, duration, volume, TRUE);
+}
+
+	void
+play__Sequence(struct classheader *ClassID, long n, double *freqs, long *durations, long *volumes)
+{
+	sequence(n, freqs, durations, volumes);
+}
+
+	double
+play__NoteFreq(struct classheader *ClassID, long note)
+{
+	if (note < 1 || note > 84)
+		return 0.0;
+	return freq[note];
 }
 
 	static void

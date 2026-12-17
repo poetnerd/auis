@@ -69,6 +69,18 @@ classprocedures:
 		/* play n frequencies together for duration milliseconds
 		  at the given volume  (0 <= volume <= 9) */
 
+	Strike(double *freqs, long n, long duration, long volume);
+		/* like Chord, but starts at once and rings over whatever
+		  is already playing, as a struck piano key does */
+
+	Sequence(long n, double *freqs, long *durations, long *volumes);
+		/* play n notes one after another: freqs[i] Hz (0 is a rest)
+		  for durations[i] milliseconds at volumes[i] (0...9) */
+
+	NoteFreq(long note) returns double;
+		/* frequency of note 1...84 in the current tuning
+		  (middle C is 37; 0 or out of range gives 0.0) */
+
 	Stop();
 		/* cut off whatever is playing or queued */
 

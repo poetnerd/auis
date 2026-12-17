@@ -260,6 +260,7 @@ EXAMPLES = examples
 
 /* printdev first: print.c and the raster inset need its installed headers,
    and it needs only the class system and util headers. */
+/* MUSIC before CONTROLLERS: pcontrol.c includes play.ih. */
 SUBDIRS = printdev \
 	$(BASICS) \
 	$(APT) \
@@ -278,8 +279,8 @@ SUBDIRS = printdev \
 	$(SRCTEXT) \
 	$(LOOKZ) \
 	$(LAYOUT) \
-	$(CONTROLLERS) \
 	$(MUSIC) \
+	$(CONTROLLERS) \
 	$(CREATEINSET) \
 	$(NESS) \
 	$(DATACAT) \
