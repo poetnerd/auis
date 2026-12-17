@@ -258,6 +258,23 @@ Notes on the others:
   (0, 3, 6, 9), and the frequency is used as written.
 - **Replay** renders the whole score into one buffer, so playback no
   longer blocks the UI.
+- **Notes keep ringing** (decided 2026-12-17). A key pressed while an
+  earlier note is still sounding starts at once and rings with it, as
+  on a piano; it neither waits for the earlier note nor cuts it off.
+  `Submit` cannot do this, since it queues after what is playing, so
+  step 4 adds a fifth seam call:
+
+  ```c
+  void playback_Overlay(short *pcm, long nframes, int rate);
+      /* start now, mixed over whatever is playing */
+  ```
+
+  and a matching classprocedure (`play_Chord` gains no flag; the
+  piano calls the overlaying form). On CoreAudio, `Overlay` uses a
+  small pool of queues (four, created at the first note), which the
+  system mixes: an idle queue if there is one, otherwise the one that
+  started earliest, which is cut off. ALSA and OSS get the same effect
+  with one child process per overlay, mixed by the sound server.
 - **Rest.** `restCallBack`'s `play()` call is already commented out, and
   stays out: a rest on its own is silence.
 - `pcontrol__InitializeClass` returns TRUE on every platform.
@@ -282,9 +299,6 @@ Notes on the others:
 
 ### 2.9 Open questions
 
-- **Piano key repeat.** Whether a new key press cuts off the previous
-  note (`Stop` then `Submit`) or overlaps it (`Submit` only). Cutting
-  off is closer to the original and simpler.
 - **Ness.** Ness is inert (see `roadmap.md`), so `play-notes` from a Ness
   script cannot be tested until Ness builds. The proctable entries pass
   a `double` through the untyped proctable call path; that needs

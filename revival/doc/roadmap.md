@@ -1536,11 +1536,11 @@ being front-loaded here.
   buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
   and Windows recorded as later fits), and rewires `pcontrol` to call
   `play` so chords sound together and saved scores still replay.
-- **Status (2026-12-17):** steps 1 and 2 done: `play` is built and
-  plays through CoreAudio, with `piano` and `organ` voices.
-- **Next step:** step 3, ANSI-convert `atk/controllers` and turn on
-  `MK_CONTROLLERS`; then step 4, rewire `pcontrol` to `play`.
-  Key-repeat behaviour is an open question for step 4.
+- **Status (2026-12-17):** steps 1-3 done: `play` plays through
+  CoreAudio with `piano` and `organ` voices, and `atk/controllers` is
+  built (`MK_CONTROLLERS`), so the piano document loads (still silent).
+- **Next step:** step 4, rewire `pcontrol` to `play`, with notes that
+  keep ringing (a new overlaying seam call; see the design doc).
 - **Design doc:** `play-sound-design.md`.
 
 ### Binary distribution
@@ -1704,7 +1704,8 @@ packages shipped help files for programs they didn't include (`champ`,
   is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
   directory at a time.
 - **Next step:** Install `con10`/`con12` from the build (below), then
-  `datacat`, `toez` and `helpcon` as small first conversions.
+  `datacat` and `toez` as small first conversions. (`helpcon` and
+  `play` are built since 2026-12-17; see Projects → Sound.)
 
 **Bring back:**
 
@@ -1713,7 +1714,6 @@ packages shipped help files for programs they didn't include (`champ`,
 | `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
 | `datacat` | `atk/datacat`, `MK_DATACAT` | 1 file | Small |
 | `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
-| `helpcon` | `atk/controllers`, `MK_CONTROLLERS` | 3 files | Small; ADEW is already built. The same directory holds `pcontrol` (the piano controller), part of Projects → Sound |
 | `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter stays inert until Ness works |
 | `prefed` (+ `phelpv`, prefs help, tutorial and template) | `atk/prefed`, `MK_PREFS` (also builds `datacat`) | 22 files, about 270 K&R function heads | The largest conversion here; only header-level M1 edits so far |
 | `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |

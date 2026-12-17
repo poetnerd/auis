@@ -3013,3 +3013,23 @@ separately.
   with silence (queueing, restart after idle, Stop, Wait), and by ear.
   The first sound after the audio hardware has been idle can start up
   to about 0.7 s late while the device wakes.
+
+### 2026-12-17 — controllers built (`MK_CONTROLLERS`)
+
+- Step 3 of `play-sound-design.md`. `config/darwin/system.h`:
+  `MK_CONTROLLERS`; `atk/controllers/Imakefile`: `-pe` in `CLASSFLAGS`.
+  `helpcon`, `calccon` and `pcontrol` build and load.
+- All three: ANSI heads (`ansify`, plus the two root-class
+  `InitializeObject`s by hand); empty forward declarations replaced by
+  full prototypes; missing return types; `(procedure)` casts on value
+  callbacks, click observers and proctable entries.
+- `helpcon.c`: `GetHelpOn` passed an `int` to `filetype_Lookup`, which
+  stores a `long` (8 bytes into a 4-byte local, on every help lookup);
+  `strcmp` on a NULL object name for a file with no datastream header;
+  `%d` for `long` positions; a K&R `alphasort` declaration hid the
+  system prototype.
+- `pcontrol.c`: `%d` for `long` volume and note length in score lines;
+  `InitializeClass` returned FALSE except on the RT, so the piano
+  document could not load its controller. It now loads; its RT speaker
+  code stays until step 4.
+- Checked with a clean local build, twice, and by loading each class.
