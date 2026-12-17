@@ -3055,3 +3055,16 @@ separately.
   the overlay pool with silence (overlap, cut-off, 10–25 ms per key
   press, Stop), with clean builds of both directories twice, and by
   ear in the piano document.
+
+### 2026-12-17 — piano message in `amsdemo` crashed `messages`
+
+- `atk/adew/arbiterv.c`: `GetNamedObject` walked its data object's
+  child chain as an arbiter's even when the data object is a plain
+  `cel`. The AMS demo's piano message (`ams/demo/d7`) stores its
+  arbiter as `\begindata{cel,...}`, and `lset` makes child objects
+  from the `\begindata` name, so clicking Go read past the `cel` and
+  crashed (EXC_BAD_ACCESS at 0x58, found with lldb). The walk now runs
+  only when the data object is an `arbiter`. `SetIgnoreUpdates` no
+  longer dereferences a NULL arbiterview when none is found.
+- Checked in `messages` (Go, Replay and keys in the demo message) and in
+  `ez` with `piano.txt`.

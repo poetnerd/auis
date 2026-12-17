@@ -1478,6 +1478,21 @@ the test preferences sent to a copy command went to `lpr` instead;
 only a stand-in `lpr` stopped it. The copy is now path-sized, and a
 HOME too long for it is read from the environment on each call.
 
+**The piano, in a mail message (2026-12-17).** Reviving `play` and
+the piano controller (`play-sound-design.md`) built two directories
+for the first time in this tree, and with them three old faults. The
+piano's controller checked for the RT's `/dev/speaker` before doing
+anything, so on every other machine a key press recorded nothing as
+well as playing nothing. The help controller passed an `int` to a
+function that stores a `long` through it, writing 8 bytes into 4 on
+every help lookup. And the AMS demo's piano message crashed `messages`
+when its Go button was clicked: the message stores its arbiter as
+`\begindata{cel,...}`, so it is read as a plain `cel`, and
+`arbiterview` walked that object's child chain as if it were an
+arbiter's, reading past the end of the `cel`. The same document opened
+fine in `ez` only because `piano.txt` stores a real arbiter. The chain
+is now walked only for a real arbiter.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
