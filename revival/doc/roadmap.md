@@ -1536,8 +1536,9 @@ being front-loaded here.
   buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
   and Windows recorded as later fits), and rewires `pcontrol` to call
   `play` so chords sound together and saved scores still replay.
-- **Next step:** ANSI-convert `atk/music`, turn on `MK_MUSIC`, and build
-  a silent `play.do` (step 1 of the design's order of work). Waveform
+- **Status (2026-12-17):** step 1 done: `atk/music` is ANSI and built
+  (`MK_MUSIC`), and `play.do` loads and stays silent.
+- **Next step:** step 2, PCM rendering and the CoreAudio backend. Waveform
   and key-repeat behaviour are open questions.
 - **Design doc:** `play-sound-design.md`.
 
@@ -1712,7 +1713,6 @@ packages shipped help files for programs they didn't include (`champ`,
 | `datacat` | `atk/datacat`, `MK_DATACAT` | 1 file | Small |
 | `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
 | `helpcon` | `atk/controllers`, `MK_CONTROLLERS` | 3 files | Small; ADEW is already built. The same directory holds `pcontrol` (the piano controller), part of Projects → Sound |
-| `play` (`play.do`, `playtest`) | `atk/music`, `MK_MUSIC` | 2 files | Needs a new audio backend, not just a conversion; see Projects → Sound |
 | `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter stays inert until Ness works |
 | `prefed` (+ `phelpv`, prefs help, tutorial and template) | `atk/prefed`, `MK_PREFS` (also builds `datacat`) | 22 files, about 270 K&R function heads | The largest conversion here; only header-level M1 edits so far |
 | `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |

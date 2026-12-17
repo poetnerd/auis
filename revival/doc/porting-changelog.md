@@ -2970,3 +2970,22 @@ separately.
   `claude-history/print-phase5-*`.
 - Checked with a clean `make Clean; make World` on trunk, the print
   suite (192 goldens, all matching) and `run-ezprinttest`.
+
+### 2026-12-17 — `play` built (`atk/music`, `MK_MUSIC`), silent
+
+- Step 1 of `play-sound-design.md`. `config/darwin/system.h`:
+  `MK_MUSIC`. `atk/music/Imakefile`: `-pe` in `CLASSFLAGS`; the class
+  test program links `libutil`, `liberrors` and the window library.
+- `play.c`: ANSI heads (`ansify`); `closeSpeaker` given a return type;
+  file-local helpers and tables made `static` (`pcontrol.c` defines its
+  own global `setbl`); `(procedure)` casts on the proctable entries;
+  the `play-tone` help said 1/128 s, the code uses milliseconds;
+  `InitializeClass` returns TRUE on every platform (was FALSE except on
+  the RT and RS/6000), so the class loads and stays silent.
+- `playtest.c`: `fscanf` read `%d` into `long` (now `%ld`); the
+  `-E/-J/-M/-P` options wrote into a string literal (now a buffer); a
+  `FILE *` printed with `%d`; `class_Init(".")` found no classes, so
+  `text_New` crashed (now `AndrewDir("/dlib/atk")`, prototyped); a NULL
+  file name passed to `%s` when run without an argument.
+- Checked with a clean local build, twice, and the test program in its
+  three modes (built-in tune, note file, `-t` tone file).
