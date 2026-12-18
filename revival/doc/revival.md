@@ -1493,6 +1493,22 @@ arbiter's, reading past the end of the `cel`. The same document opened
 fine in `ez` only because `piano.txt` stores a real arbiter. The chain
 is now walked only for a real arbiter.
 
+**Ness, built at last (2026-12-17).** Ness, ATK's scripting language,
+had never been built in this revival, so none of the 64-bit fixes had
+reached it. Building it found that every call a script made would have
+crashed: the compiled code kept the called function's address in 32
+bits. No script could even compile, because an access level declared
+`unsigned long` was compared with -1 and every level read as the most
+restrictive. A run-time error in a script crashed rather than
+reporting, through a -1 passed to a function declared only in a
+comment. And Ness could not pass a real number to C at all: the code
+for it, a trick that split a double into two 32-bit words, had long
+been disabled. Real arguments now go in floating-point registers, so a
+script can call `play_tone(440.0, 500)`. The grammar itself was never
+the problem: the system bison accepts it, but Ness's parse engine
+needed the old bison's split output, which a new script,
+`bison-split`, now recreates.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single

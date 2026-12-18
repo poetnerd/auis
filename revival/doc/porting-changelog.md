@@ -3138,3 +3138,30 @@ separately.
   two duplicate `%type` names removed; `testparse` builds (it never
   had) and runs. Done by a delegated instance:
   `claude-history/ness-grammar-gate2-REPORT.md`.
+
+### 2026-12-17 — Ness built (`MK_NESS`), Gate 3
+
+- `config/darwin/system.h`: `MK_NESS`. `ness/objects` and `ness/type`
+  ANSI-converted with `ansify --gate report`, then the compiler's
+  fallout fixed (delegated: `claude-history/ness-grammar-gate3-REPORT.md`).
+- Bugs: the call opcode stored the callnode's address in 32 bits (every
+  Ness call would crash); `ness_access` `unsigned long` compared with -1
+  (no script could compile); comment-only prototypes in `.hn`/`.h`
+  headers (a run-time error crashed); a pointer printed with `%d` (menu
+  and key events never matched); `rexf.c` called `RunError` with an
+  argument missing; wrong `self` types in two `FinalizeObject`s;
+  `nessv.c` used `ness` members through base-class parameters; the
+  `err.c` signal handler's type; an unparenthesized macro argument; a
+  dozen `%d`-with-`long` formats. `type__GetDeclaration` lost an unused
+  parameter `type.ch` never declared (the one DRIFT).
+- `call.c`: real (double) arguments were rejected ("unknown arg type";
+  the 32-bit two-word code was `#ifdef notdef`). They are now collected
+  apart and passed through a prototype of eight longs then eight
+  doubles, so they reach floating-point registers. Checked headless:
+  `play_tone(440.0, 500)` from a script renders 25,578 frames at 440 Hz.
+- `objects/Imakefile` links `libparse.a`, a new `libtlex.a` and
+  `libsym.a` (it named a nonexistent `libsyntax.a`); `lexan.o` added to
+  `libparse.a`. `nessfunc.doc`: `play_tone` units and `play_volume`
+  levels corrected.
+- Checked: `happybday.d`, `xmas.d` and `calc.d` (events) run in `ez`.
+  `calc.d`'s warning text draws wrongly (roadmap Open issues).

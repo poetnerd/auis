@@ -299,6 +299,9 @@ Retired here 2026-07-19; in development order:
   playbook fixes. Finding: system bison accepts Ness's grammars; what
   is missing is the Andrew fork's `-n` split output (`.tab.c` plus
   `.act`), which also explains `bdffont`'s missing `bdfparse.act`.
+  `ness-grammar-gate2-REPORT.md` and `ness-grammar-gate3-REPORT.md`
+  (same day) are Gates 2 and 3, also delegated: `bison-split`, the
+  `gentlex` and `parse.c` fixes, then Ness activated and converted.
 
 ## M2 — ANSI C prototype sweep (`m2/` subdirectory)
 

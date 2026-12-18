@@ -182,3 +182,68 @@ root (`fossil diff`). Include again a **"Notes on these instructions and
 tools"** section: what was unclear, wrong or missing, and any command
 you were not permitted to run. Then stop and say you have stopped at
 Gate 2. Gate 3 (activating `ness`) needs new instructions.
+
+## Gate 3: activate `ness`
+
+Gates 1 and 2 are done (reports in `revival/doc/claude-history/`,
+`ness-grammar-REPORT.md` and `ness-grammar-gate2-REPORT.md`):
+`bison-split` is installed, and the `ness/objects` and `ness/type`
+Imakefiles already use it, with `-pe`. This gate builds Ness for the
+first time, following `revival/doc/activating-new-subtree.md` (read it
+all; it is the procedure).
+
+### Work
+
+1. **Turn it on**: `#define MK_NESS 1` in `src/config/darwin/system.h`,
+   with a one-line comment like its neighbours'. Regenerate:
+   `make Makefile` in `src/atk`, then
+   `make subdirMakefiles NEWTOP=../ MAKE_SUBDIR=ness` in `src/atk`
+   (this generates `ness`'s own Makefile and its subdirectories').
+   Find the build order inside `ness` from its Imakefile.
+2. **Convert**: `revival/tools/ansify --gate report --dir src/atk/ness/<dir>`
+   for each directory with C sources, in build order. Run
+   `ansify --build-db` first only if `ansify` warns that a DB entry is
+   stale. Then fix what the compiler reports, per the activation
+   playbook steps 2, 4 and 5: `(procedure)` casts, `%d` with `long`,
+   missing includes and prototypes, and the LP64 classes in the
+   delegation playbook. Fix a format mismatch by fixing whichever side
+   is wrong, not by rote (a variable that receives a `long` may need to
+   be `long`). Do the playbook's `malloc`-family grep.
+3. **The one DRIFT**: `type__GetDeclaration` has 2 parameters in
+   `type.c` and 0+1 in `type.ch`. Find which is right from its callers
+   and fix the other; say what you found.
+4. **Build and install** each `ness` directory (`make install` in it,
+   in build order). `ness` builds dynamically loaded `.do` files; it
+   needs no `runapp` relink. Ask (at the gate) before anything wider.
+
+### Verify
+
+- Every C file in `ness` compiles under the strict flags with no errors;
+  list remaining warnings by kind.
+- **Headless run** (no window): `nessrun` is a command-line program
+  (`nessrun [-d] programfile args`); the build makes one in
+  `src/atk/ness/objects`. Write a tiny Ness program in the scratch
+  directory that calls `play_notes("T120 L4 CDE")` and
+  `play_tone(440.0, 500)` (see `ness/doc/nessfunc.doc` and
+  `demos/happybday.d` for the call syntax), and run it with `play`'s
+  file backend so nothing is heard, the way `revival/tests/play-tests`
+  does: build a `play.do` from `src/atk/music/play.o` and
+  `playback_file.c` in the scratch directory, `doindex` it there, and
+  run with `CLASSPATH=<scratch>:<trunk>/build/dlib/atk`,
+  `ANDREWDIR=<trunk>/build` and `PLAYRAW=<scratch>/out.raw`. Check the
+  frames written: `play_notes` should give 2*22050 + 19293 + 3528
+  frames (as in play-tests), and `play_tone` 22050 + 3528 more at 440 Hz.
+  `play_tone` takes a `double` through Ness's untyped proctable call;
+  a wrong pitch or length there is a real arm64 calling-convention bug,
+  so report exactly what you see. If `nessrun` needs an X display, say
+  so and stop rather than working around it.
+- Do not launch GUI apps (`ez`, `runapp`); list for wdc the GUI checks
+  to do (`demos/happybday.d` and `xmas.d` in `ez`).
+
+### Gate 3: STOP
+
+Write `revival/doc/claude-history/ness-grammar-gate3-REPORT.md` and
+`ness-grammar-session.diff` in the tree root (`fossil diff -N`; `fossil
+add` any file you create). Include the **"Notes on these instructions
+and tools"** section again, and the playbook's "Suggested runtime
+checks for wdc". Then stop and say you have stopped at Gate 3.
