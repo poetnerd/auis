@@ -30,6 +30,7 @@
  *Major Symbols:                                                          *
  *	MK_BLD_BLKS                                                            *
  *	MK_BASIC_UTILS                                                         *
+ *	MK_LAUNCHAPP                                                           *
  *	MK_BASIC_INSETS                                                        *
  *	MK_HELP                                                                *
  *	MK_TEXT_EXT                                                            *
@@ -135,6 +136,10 @@ CONSOLE = console
 
 #ifdef MK_EZPRINT
 EZPRINT = ezprint
+#endif
+
+#ifdef MK_LAUNCHAPP
+LAUNCHAPP = launchapp
 #endif
 
 #if (defined(MK_PREVIEW) && defined(DITROFF_ENV))

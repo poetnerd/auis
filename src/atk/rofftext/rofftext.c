@@ -215,7 +215,7 @@ static Trickle topen(struct rofftext *self, char *filename, FILE *f, char *s)
         else {
             fprintf(stderr,"rofftext: could not open file %s\n",filename);
             cur->type = trickle_String;
-            cur->u.s = cur->buf = "";
+            cur->u.s = cur->buf = StrDup("");
         }
         cur->filename = StrDup(filename);
         cur->LineNumber = 0;
@@ -240,7 +240,7 @@ static Trickle topen(struct rofftext *self, char *filename, FILE *f, char *s)
     }
     else {
         cur->type = trickle_String;
-        cur->u.s = cur->buf = "";
+        cur->u.s = cur->buf = StrDup("");
         cur->prev = NULL;
         cur->pop = FALSE;
     }
@@ -372,7 +372,7 @@ int tpush(struct rofftext *self, Trickle t, char *filename, FILE *f, char *s, bo
 	    else {
 		fprintf(stderr,"rofftext: could not open file %s\n",filename);
 		temp->type = trickle_String;
-		temp->u.s = temp->buf = "";
+		temp->u.s = temp->buf = StrDup("");
 	    }
         }
         temp->filename = StrDup(filename);

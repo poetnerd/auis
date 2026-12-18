@@ -1,6 +1,9 @@
 IHFILES = launchapp.ih
 DOBJS = launchapp.do
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 #define IHaveSubdirs
 
 SUBDIRS = text

@@ -31,6 +31,9 @@ DOBJS = toeza.do
 IHFILES = toeza.ih
 OBJS = readscrb.o
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 NormalObjectRule()
 NormalATKRule()
 

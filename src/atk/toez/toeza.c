@@ -65,10 +65,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/toez
 #include <text.ih>
 #include <rofftext.ih>
 
-	boolean
-toezapp__InitializeObject(classID,self)
-	struct classheader *classID;
-	struct toezapp *self;
+boolean toezapp__InitializeObject(struct classheader *classID, struct toezapp *self)
 {
 	self->macrofile = NULL;
 	self->inputtype = NULL;
@@ -84,10 +81,7 @@ toezapp__InitializeObject(classID,self)
 	return  TRUE;
 }
 
-	void
-toezapp__FinalizeObject(classID,self)
-	struct classheader *classID;
-	struct toezapp *self;
+void toezapp__FinalizeObject(struct classheader *classID, void *self)
 {
 }
 
@@ -95,9 +89,7 @@ toezapp__FinalizeObject(classID,self)
 /*
  * usage statement
  */
-	static void
-show_usage(self)
-	struct toezapp *self;
+static void show_usage(struct toezapp *self)
 {
 	fprintf(stderr,
 		"Usage: toez [-help] [-scribe | [[-nroff | -troff][-m macro file][-H]]] [-o outputfile] [-] [file]\n");
@@ -114,20 +106,14 @@ show_usage(self)
 ", TMACPREFIX);
 }
 
-	static void
-InsistOn(arg, assumed)
-	char *arg, *assumed;
+static void InsistOn(char *arg, char *assumed)
 {
 	if (strcmp(arg+1, assumed) != 0)
 		fprintf(stderr, "Assuming -%s instead of \"%s\"\n", assumed, arg);
 }
 
 
-	boolean 
-toezapp__ParseArgs(self,argc,argv)
-	struct toezapp *self;
-	int argc;
-	char **argv;
+boolean toezapp__ParseArgs(struct toezapp *self, int argc, char **argv)
 {
 	char temp2[128];
 
@@ -203,19 +189,15 @@ toezapp__ParseArgs(self,argc,argv)
 	return TRUE;
 }
 
-	boolean
-toezapp__Start(self)
-	struct toezapp *self;
+boolean toezapp__Start(struct toezapp *self)
 {
 	return TRUE;
 }
 
 
-	static void
-AnalyzeInput(self)
-	struct toezapp *self;
+static void AnalyzeInput(struct toezapp *self)
 {
-	long c;
+	int c;
 	char *extension;
 
 	if (self->inputfile == NULL)
@@ -270,9 +252,7 @@ AnalyzeInput(self)
 	fprintf(stderr, "Assuming -%s by default\n", self->inputtype);
 }
 
-	static void
-OpenOutputFile(self)
-	struct toezapp *self;
+static void OpenOutputFile(struct toezapp *self)
 {
 	/* XXX should check the extension on the file name versus
 		the type deduced */
@@ -287,9 +267,7 @@ OpenOutputFile(self)
 }
 
 
-	static void
-rofftext(self)
-	struct toezapp *self;
+static void rofftext(struct toezapp *self)
 {
 	struct rofftext *r;
 	struct text *t;
@@ -333,18 +311,15 @@ rofftext(self)
 = = = = = = = = = = = = = = = = = = = = =*/
 
 
-	static void
-errhandler(lineno, msg)
-	long lineno;
-	char *msg;
+extern boolean ReadScribeFromFileToDoc(FILE *f, struct text *doc, int pos, void (*errhandler)(long lineno, char *msg));
+
+static void errhandler(long lineno, char *msg)
 {
-	fprintf(stderr, "line %d: %s\n", lineno, msg);
+	fprintf(stderr, "line %ld: %s\n", lineno, msg);
 }
 
 
-	static void
-describe(self)
-	struct toezapp *self;
+static void describe(struct toezapp *self)
 {
 	struct text *txt = text_New();
 	text_ReadTemplate(txt, "default", TRUE);
@@ -354,9 +329,7 @@ describe(self)
 }
 
 
-	int 
-toezapp__Run(self)
-	struct toezapp *self;
+int toezapp__Run(struct toezapp *self)
 {
 	/* if no type given, analyze the input file to determine type */
 	AnalyzeInput(self);

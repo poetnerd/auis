@@ -35,6 +35,13 @@
    the tool that builds prefs.def from the .pr files. */
 #define MK_PREFS 1
 
+/* toez (atk/toez): converts troff and Scribe files to ez documents. */
+#define MK_TOEZ 1
+
+/* launchapp (atk/launchapp): the launcher window (bin/launch) and the
+   AtkTour documents. */
+#define MK_LAUNCHAPP 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

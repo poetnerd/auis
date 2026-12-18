@@ -167,6 +167,7 @@ with passthru set.
 
 #include <ctype.h>
 #include <stdio.h>
+#include <andrewos.h>
 #include <text.ih>
 #include <stylesht.ih>
 #include <style.ih>
@@ -178,7 +179,12 @@ with passthru set.
 
 static struct text *ScribeDoc = NULL;	/* has Scribe.tpl */
 static struct stylesheet *ScribeSheet;	/* stylesheet for ScribeDoc */
-static void InitCharType (), SaveWhiteSpace(), DoText(),appendtobuf();
+static void InitCharType(void), SaveWhiteSpace(void), DoText(void), appendtobuf(char *buf, long buflen, boolean doit);
+static void InitStyles(struct text *doc);
+static void DoAt(void);
+static void OpenEnvt(struct style *style, unsigned char endc, unsigned closemode);
+static void CloseEnvt(unsigned char c, unsigned char *word);
+static void ProcessLine(boolean NextIsNewline);
 
 struct stylemap {
 	struct style *s;
@@ -201,10 +207,10 @@ static long WhereTo;  /* where to put buf into doc */
 #define pout(c) (*outp++ = c, DocPos++)
 #define putstring(s,len)   {strcpy(outp, s); outp += len; DocPos += len;}
 
-static void (*error)();
-static unsigned char ErrBuf[100];
+static void (*error)(long lineno, char *msg);
+static char ErrBuf[100];
 static boolean HadError;
-static int LineNo=1;   /* current line */ 
+static long LineNo=1;   /* current line */ 
 
 static boolean HaveNonWhiteSpace = FALSE;		/* TRUE after 1st non-white */
 static int EmbeddedWhiteSpace = 0;		/* count number of embedded tabs or triple spaces */
@@ -247,12 +253,7 @@ static struct stylemap *LatestEndMap = NULL;
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
-	boolean
-ReadScribeFromFileToDoc(f, doc, pos, errhandler)  
-	FILE *f; 
-	struct text *doc; 
-	int pos; 
-	void (*errhandler)();
+boolean ReadScribeFromFileToDoc(FILE *f, struct text *doc, int pos, void (*errhandler)(long lineno, char *msg))
 {
 	error = errhandler;
 	LineNo = 1;
@@ -277,30 +278,22 @@ ReadScribeFromFileToDoc(f, doc, pos, errhandler)
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 	static void
-Error()
+Error(void)
 {
 	error(LineNo, ErrBuf);
 	HadError = TRUE;
 }
-	static void
-Error0(msg) 
-	char *msg; 
-{	sprintf (ErrBuf, msg);   Error();   }
-	static void
-Error1(msg, a) 
-	char *msg, *a; 
+static void Error0(char *msg)
+{	sprintf (ErrBuf, "%s", msg);   Error();   }
+static void Error1(char *msg, char *a)
 {	sprintf (ErrBuf, msg, a);   Error();   }
-Error2(msg, a, b) 
-	char *msg, *a, *b; 
+void Error2(char *msg, char *a, char *b)
 {	sprintf (ErrBuf, msg, a, b);   Error();   }
-Error3(msg, a, b, c) 
-	char *msg, *a, *b, *c; 
+void Error3(char *msg, char *a, char *b, char *c)
 {	sprintf (ErrBuf, msg, a, b, c);   Error();   }
-Error4(msg, a, b, c, d) 
-	char *msg, *a, *b, *c, *d; 
+void Error4(char *msg, char *a, char *b, char *c, char *d)
 {	sprintf (ErrBuf, msg, a, b, c, d);   Error();   }
-Error5(msg, a, b, c, d, e) 
-	char *msg, *a, *b, *c, *d, *e; 
+void Error5(char *msg, char *a, char *b, char *c, char *d, char *e)
 {	sprintf (ErrBuf, msg, a, b, c, d, e);   Error();   }
 
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
@@ -361,7 +354,7 @@ static char *ResWord[] = {0,
 static unsigned char CharType[256];
 
 	static void
-InitCharType ()
+InitCharType(void)
 {
 	int i;
 	static char upper[] = "ABCDEFGHJIKLMNOPQRSTUVWXYZ";
@@ -374,13 +367,11 @@ InitCharType ()
 	for (i=strlen(other); i; )		 CharType[other[--i]] = 1;
 }
 
-	static unsigned char *
-CollectWord(len) 
-	int *len; 
+static unsigned char * CollectWord(int *len)
 {
 	static unsigned char word[102];
 	register unsigned char c, *wx = word;
-	register cnt = 100;
+	register int cnt = 100;
 	SaveWhiteSpace();
 	c = nextch;
 	while (cnt-- && CharType[c]) {
@@ -392,11 +383,9 @@ CollectWord(len)
 	return(word);
 }
 
-	static int
-IsReserved (word) 
-	register unsigned char *word; 
+static int IsReserved(unsigned char *word)
 {
-	register inx;
+	register int inx;
 
 	if (*word >='a' && *word <= 'z') {
 		inx = ResInx[*word - 'a'] - 1;
@@ -416,14 +405,12 @@ IsReserved (word)
 	blank characters skipped over are saved
 		and can be output with OutputWhiteSpace()
 */
-	static unsigned char
-ScribeDelimiter(tc)
-	unsigned char *tc;
+static unsigned char ScribeDelimiter(unsigned char *tc)
 {
 	static char
 		left[]  = "{[(<\"`'",	/* at end, null is paired to blank*/
 		right[] = "}])>\"'' ";
-	register endc;
+	register int endc;
 	register char *pc = left;
 	SaveWhiteSpace();
 	*tc = nextch;
@@ -437,7 +424,7 @@ static unsigned char SavedWhite[200];
 static int WhiteLen;
 
 	static void
-SaveWhiteSpace() 
+SaveWhiteSpace(void)
 {
 	WhiteLen = 0;
 	while (WhiteLen<199 && (nextch==' ' || nextch=='\t')) {
@@ -451,7 +438,7 @@ SaveWhiteSpace()
 	returns TRUE if there was any 
 */
 	static boolean 
-OutputWhiteSpace()
+OutputWhiteSpace(void)
 {
 	if (WhiteLen) putstring (SavedWhite, WhiteLen);
 	return (WhiteLen!=0);
@@ -461,9 +448,7 @@ OutputWhiteSpace()
 
 struct style *iStyle, *bStyle, *uStyle, *inxiStyle, *passStyle;
 
-	static struct style *
-createStyle(name, mnm)
-	char *name, *mnm;
+static struct style * createStyle(char *name, char *mnm)
 {
 	struct style *s;
 	s = style_New();
@@ -473,9 +458,7 @@ createStyle(name, mnm)
 	return s;
 }
 
-	static 
-InitStyles(doc)
-	struct text *doc;
+static void InitStyles(struct text *doc)
 {
 	if (ScribeDoc == NULL) {
 		ScribeDoc = text_New();
@@ -537,11 +520,7 @@ DefineSheet()
 	To allow styles inside index item, this routine has a miniature DoText
 	and uses DoAt and checks for terminating characters equal to endsp.
 */
-	static void
-appendtobuf(buf,buflen,doit)
-	char *buf;
-	long buflen;
-	boolean doit;
+static void appendtobuf(char *buf, long buflen, boolean doit)
 {
 	boolean quoted, scanning;
 	if (nextch == '=')  {
@@ -607,13 +586,13 @@ appendtobuf(buf,buflen,doit)
 /* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 	static void
-DoText() 
+DoText(void)
 {
 		/* reads inf and  writes it appropriately to Doc
 		   Converts newlines and @word`s according to rules 
 		*/
 #define ouch(c)  (*op++ = c, DocPos++)
-	register c;
+	register int c;
 	register unsigned char *op, *ep;
 	op = outp;
 	ep = &(buf[BUFSIZE-1024]);
@@ -639,7 +618,7 @@ DoText()
 			c = getnextch();
 			break;
 		case ' ': 
-			{register nsp = 0;
+			{register int nsp = 0;
 				do {
 					nsp++;
 					ouch(c);
@@ -723,8 +702,7 @@ DoText()
 #undef ouch
 }
 
-	static 
-DoAt()
+static void DoAt(void)
 {
 	struct style *style;
 	register unsigned char *word, endc;
@@ -1027,11 +1005,7 @@ DoAt()
 	}
 }
 
-	static 
-OpenEnvt(style, endc, closemode) 
-	register struct style *style; 
-	unsigned char endc; 
-	unsigned closemode;
+static void OpenEnvt(struct style *style, unsigned char endc, unsigned closemode)
 {
 	struct stylemap *map;
 	scribeEnd[++endsp] = endc;
@@ -1052,10 +1026,7 @@ OpenEnvt(style, endc, closemode)
 			||  style_TestAddFlag(style, style_NoWrap);
 }
 
-	static
-CloseEnvt(c, word)
-	unsigned char c;
-	unsigned char *word;
+static void CloseEnvt(unsigned char c, unsigned char *word)
 {
 	static unsigned char C1[2];
 	while (endsp > 0) {
@@ -1090,9 +1061,7 @@ CloseEnvt(c, word)
 		Error0("Excess @end");
 }
 
-	static
-ProcessLine(NextIsNewline)
-	boolean NextIsNewline;
+static void ProcessLine(boolean NextIsNewline)
 {
 		/* Scans the output buffer and decides whether
 		preceding newline is real or should be a blank. 
@@ -1173,7 +1142,7 @@ ProcessLine(NextIsNewline)
 				punct ["] space* => punct ["] space
 				non-punct space space* => non-punct space* 
 				An additional space will occur from \n */
-		register havespace = outp-cx-1;
+		register int havespace =outp-cx-1;
 		if ((*cx=='"' || *cx==')') && cx>buf) cx--;
 		if (*cx=='.'||*cx=='!'||*cx==';'||*cx==':'||*cx=='?') {
 			if (havespace<1) pout(' ');
