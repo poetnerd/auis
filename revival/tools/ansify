@@ -327,14 +327,38 @@ def prototype_decls(text, rep):
         nxt = next((l for l in lines[k + 1:] if l.strip()), '')
         if nxt.strip().startswith('{'):
             defs.setdefault(m.group('name'), m.group('hdr').strip())
+    # A struct tag first mentioned inside a prototype's parameter list has
+    # prototype scope: it is a different type from the struct the file
+    # defines later, and the definition then conflicts with the
+    # declaration.  So for each tag the file defines below the
+    # declaration and has not mentioned above it, add `struct X;` first.
+    defined_at = {}
+    for k, line in enumerate(lines):
+        for t in STRUCT_DEF.findall(line):
+            defined_at.setdefault(t, k)
+    declared = set()
+    out = []
     for k, line in enumerate(lines):
         m = EMPTY_DECL.match(line)
-        if not m or m.group('name') not in defs:
-            continue
-        hdr = defs[m.group('name')]
-        lines[k] = hdr + ';' + (' ' + m.group('cmt') if m.group('cmt') else '')
-        rep.prototypes.append(m.group('name'))
-    return '\n'.join(lines)
+        if m and m.group('name') in defs:
+            hdr = defs[m.group('name')]
+            for t in dict.fromkeys(STRUCT_TAG.findall(hdr)):
+                if t in declared or defined_at.get(t, -1) <= k:
+                    continue
+                if any(re.search(r'\bstruct\s+' + t + r'\b', l)
+                       for l in lines[:k]):
+                    continue
+                out.append(f'struct {t};')
+                declared.add(t)
+                rep.struct_tags.append(t)
+            line = hdr + ';' + (' ' + m.group('cmt') if m.group('cmt') else '')
+            rep.prototypes.append(m.group('name'))
+        out.append(line)
+    return '\n'.join(out)
+
+
+STRUCT_TAG = re.compile(r'\bstruct\s+([A-Za-z_]\w*)')
+STRUCT_DEF = re.compile(r'\bstruct\s+([A-Za-z_]\w*)\s*\{')
 
 
 # ------------------------------------------------------- definition parsing
@@ -444,6 +468,7 @@ class FileReport:
         self.drift = []          # (funcname, detail) -- .ch vs .c mismatch
         self.skipped = []        # (funcname, reason)
         self.prototypes = []     # forward declarations given prototypes
+        self.struct_tags = []    # `struct X;` added before them
         self.typed = []          # (funcname, inferred return type)
 
 
@@ -761,6 +786,8 @@ def process(path, dbdir, args):
             print(f"    DRIFT   {fn}: {why}  << check for a real .ch-vs-.c bug")
         for fn, why in rep.skipped:
             print(f"    skipped {fn}: {why}")
+        for t in rep.struct_tags:
+            print(f"    struct  {t}: declared before a prototype that uses it")
 
         total = len(rep.methods) + len(rep.classprocs) + len(rep.helpers)
 

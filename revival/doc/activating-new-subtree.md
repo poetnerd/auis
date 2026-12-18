@@ -141,7 +141,10 @@ ran was never `ansify`-converted.
    static helper whose returns carry no value, else `int`), turns empty
    forward declarations into prototypes, and converts root-class
    `InitializeObject`/`FinalizeObject`/`InitializeClass` from the
-   `.eh` (2026-12-17).
+   `.eh` (2026-12-17). When such a prototype names a struct the file
+   defines further down, it adds `struct X;` before it (reported as
+   `struct  X: declared ...`); without it the definition conflicts with
+   the declaration.
    What it leaves by design, for the compiler to point at and a person
    to fix: `(procedure)` casts on callbacks and proctable entries, and
    `%d` with `long` arguments. Fix the format with care, not by rote:
@@ -156,6 +159,15 @@ ran was never `ansify`-converted.
    subtree turns out to be one of the two directories M2/M3 already
    singled out for extra caution (`atkams/messages/lib`,
    `contrib/zip/lib`) or shows unexpected cross-directory reach.
+6. If the subtree installs help files (`InstallDocs(... help)`,
+   `InstallHelpAlias`), rebuild the help index: `make install` in
+   `src/helpindex`. Only that step (normally the end of `make World`)
+   reindexes `build/help` and rewrites `help.aliases`, so until it runs
+   `help` cannot find the new pages.
+7. The compiler does not catch a `.ch` that gives `InitializeObject` or
+   `FinalizeObject` another class's `self` type in a class that has
+   never been built with `-pe`. Check each `.ch`'s `self` type against
+   its class name (the 2026-06-24 header edits copied some across).
 
 ## Step 6: same rhythm and conventions throughout
 
