@@ -20,9 +20,32 @@ Pipeline, per .c file:
      reported, never guessed at. (cproto was evaluated for this job and
      rejected: its internal parser cannot read modern macOS SDK
      headers.)
-  4. Compile gate: `make <base>.o` in the file's directory. On failure
-     the original file is restored and the errors reported. A
-     conversion that does not compile never survives.
+     A helper written with no return type (`static initself(...)`) gets
+     `void` if no `return` in its body carries a value, else `int`;
+     only for static helpers -- a non-static one keeps `int`, since
+     other files may use its value.
+  4. Forward declarations with empty parentheses (`static int foo();`)
+     are rewritten to the matching definition's full prototype, so
+     calls placed before the definition are checked too.
+  5. Compile gate: `make <base>.o` in the file's directory.
+     --gate strict (default): on failure the original file is restored
+       and the errors reported; a conversion that does not compile
+       never survives. Right for a directory that already compiles.
+     --gate report: the conversion is kept, and the errors it adds
+       over the original's are listed. Right for a directory being
+       activated for the first time (revival/doc/activating-new-
+       subtree.md), whose original does not compile under the tree's
+       strict flags either, and where the new errors are the point:
+       calls the compiler can now check.
+
+InitializeObject, FinalizeObject and InitializeClass are special-cased
+by classpp (porting-assessment §20): their prototypes come from the
+directory's generated .eh, not the DB, which fixes both the "no
+signature in DB" skip for root classes and §20's DRIFT false positive.
+
+Before converting, each target directory's class headers (.eh/.ih) are
+generated with make, and a missing `-pe` in CLASSFLAGS or a .ch newer
+than its DB entry is reported.
 
 Argument-count mismatches between a .ch signature and a .c definition
 are NOT converted; they are reported as DRIFT — historically these are
@@ -37,6 +60,7 @@ Options:
     --db DIR        signature database directory (default: <root>/build/desc)
     --dry-run       report what would change; write nothing
     --no-compile    skip the compile gate
+    --gate MODE     strict (default) or report; see step 5
     --no-helpers    convert only DB-backed class methods/classprocs
     --keep-backup   keep <file>.ansify-orig even on success
 """
@@ -220,6 +244,99 @@ def weave(typetext, name):
     return f"{t} {name}"
 
 
+# --------------------------------------------- classpp's special classprocs
+
+SPECIAL = {'InitializeObject', 'FinalizeObject', 'InitializeClass'}
+
+
+def eh_prototype(dirpath, fname):
+    """(ret, [argtypes]) for fname from a generated .eh in dirpath, or None.
+
+    classpp writes these three names' prototypes itself (§20), so the
+    .eh -- what the compiler checks the definition against -- is the
+    authority, not the .ch-derived DB."""
+    pat = re.compile(r'^(?P<ret>[A-Za-z_][\w \t]*?[\w*])\s*\b' + re.escape(fname)
+                     + r'\((?P<args>[^)]*)\);\s*$')
+    for fn in sorted(os.listdir(dirpath)):
+        if not fn.endswith('.eh'):
+            continue
+        with open(os.path.join(dirpath, fn), errors='replace') as f:
+            for line in f:
+                m = pat.match(line)
+                if m:
+                    return m.group('ret').strip(), split_args(m.group('args'))
+    return None
+
+
+# ------------------------------------------------------- return types
+
+STORAGE = {'static', 'extern', 'register', 'inline'}
+
+
+def body_text(lines, brace_idx):
+    """The function body from its opening brace to the matching close,
+    with comments, strings and character constants blanked."""
+    text = '\n'.join(lines[brace_idx:])
+    text = re.sub(r'/\*.*?\*/', ' ', text, flags=re.DOTALL)
+    text = re.sub(r'"(?:\\.|[^"\\\n])*"', '""', text)
+    text = re.sub(r"'(?:\\.|[^'\\\n])+'", "' '", text)
+    depth = 0
+    for k, c in enumerate(text):
+        if c == '{':
+            depth += 1
+        elif c == '}':
+            depth -= 1
+            if depth == 0:
+                return text[:k + 1]
+    return None
+
+
+def infer_return(storage, lines, brace_idx):
+    """Return type for a helper written with none: void if it is static
+    and no return carries a value, else int (C's implicit int)."""
+    if 'static' not in storage.split():
+        return 'int'
+    body = body_text(lines, brace_idx)
+    if body is None or re.search(r'\breturn\b\s*[^;\s]', body):
+        return 'int'
+    return 'void'
+
+
+# ------------------------------------------------------- forward declarations
+
+DEF_HDR = re.compile(
+    r'^(?P<hdr>(?:static\s+)?[A-Za-z_][\w \t*]*?\b(?P<name>[A-Za-z_]\w*)'
+    r'\((?P<params>[^()]*(?:\([^()]*\)[^()]*)*)\))\s*(?:/\*.*?\*/\s*)?$')
+EMPTY_DECL = re.compile(
+    r'^(?P<pre>(?:static\s+|extern\s+)?[A-Za-z_][\w \t*]*?)\b(?P<name>[A-Za-z_]\w*)'
+    r'\s*\(\s*\)\s*;\s*(?P<cmt>/\*.*?\*/)?\s*$')
+
+
+def prototype_decls(text, rep):
+    """Rewrite column-0 forward declarations with empty parentheses to
+    the full prototype of the same file's ANSI definition."""
+    lines = text.split('\n')
+    defs = {}
+    for k, line in enumerate(lines):
+        m = DEF_HDR.match(line)
+        if not m or m.group('name') in RESERVED:
+            continue
+        params = m.group('params').strip()
+        if params != 'void' and (BARE_PARAMS.match(params) or not params):
+            continue                       # K&R or ()
+        nxt = next((l for l in lines[k + 1:] if l.strip()), '')
+        if nxt.strip().startswith('{'):
+            defs.setdefault(m.group('name'), m.group('hdr').strip())
+    for k, line in enumerate(lines):
+        m = EMPTY_DECL.match(line)
+        if not m or m.group('name') not in defs:
+            continue
+        hdr = defs[m.group('name')]
+        lines[k] = hdr + ';' + (' ' + m.group('cmt') if m.group('cmt') else '')
+        rep.prototypes.append(m.group('name'))
+    return '\n'.join(lines)
+
+
 # ------------------------------------------------------- definition parsing
 
 BARE_PARAMS = re.compile(r'^\s*[A-Za-z_]\w*(\s*,\s*[A-Za-z_]\w*)*\s*$')
@@ -323,6 +440,8 @@ class FileReport:
         self.helpers = []
         self.drift = []          # (funcname, detail) -- .ch vs .c mismatch
         self.skipped = []        # (funcname, reason)
+        self.prototypes = []     # forward declarations given prototypes
+        self.typed = []          # (funcname, inferred return type)
 
 
 def convert_file(path, dbdir, do_helpers=True):
@@ -340,13 +459,24 @@ def convert_file(path, dbdir, do_helpers=True):
         line = lines[i]
         m = HDR.match(line)
         cand = None
-        if m and m.group('name') not in RESERVED and BARE_PARAMS.match(m.group('params') or ''):
+        # bare parameter names, or none at all -- `closeSpeaker()` -- for a
+        # helper (a class method always has its implicit first parameter)
+        noparams = (m is not None and not (m.group('params') or '').strip()
+                    and '__' not in m.group('name'))
+        if m and m.group('name') not in RESERVED and (
+                BARE_PARAMS.match(m.group('params') or '') or noparams):
             ret = (m.group('ret') or '').strip()
             # two-line form: return type (possibly with static) on the previous line
             prev_type = ''
             if not ret and out and TYPEONLY.match(out[-1].strip()) and out[-1].strip():
                 prev_type = out[-1].strip()
             body = parse_decl_block(lines, i + 1)
+            # a definition with no parameters has no declarations either:
+            # its brace must come next, and an already typed one is left
+            # alone unless it is a helper with no return type
+            if body is not None and noparams and (
+                    body[1] or not all(w in STORAGE for w in (ret or prev_type).split())):
+                body = None
             if body is not None:
                 cand = (m, ret, prev_type, body)
 
@@ -371,13 +501,23 @@ def convert_file(path, dbdir, do_helpers=True):
                     sig, kind = desc['method'][meth], 'method'
                 elif meth in desc['classproc']:
                     sig, kind = desc['classproc'][meth], 'classproc'
+            if meth in SPECIAL:
+                ehsig = eh_prototype(os.path.dirname(os.path.abspath(path)), fname)
+                if ehsig is not None and len(ehsig[1]) == len(params):
+                    sig, kind = (ehsig[0], ehsig[1][1:]), 'special'
             if sig is None:
                 rep.skipped.append((fname, 'no signature in DB'))
             else:
                 dbret, dbargs = sig
                 if len(params) != len(dbargs) + 1:
-                    rep.drift.append(
-                        (fname, f'.c has {len(params)} params, .ch has {len(dbargs)}+1'))
+                    if meth in SPECIAL:
+                        rep.skipped.append(
+                            (fname, 'classpp special (porting-assessment §20) and no '
+                                    'matching prototype in a generated .eh here -- '
+                                    'run make <class>.eh in this directory'))
+                    else:
+                        rep.drift.append(
+                            (fname, f'.c has {len(params)} params, .ch has {len(dbargs)}+1'))
                 else:
                     first = (f'struct {cls} *{params[0]}' if kind == 'method'
                              else f'struct classheader *{params[0]}')
@@ -400,10 +540,13 @@ def convert_file(path, dbdir, do_helpers=True):
                 rep.skipped.append((fname, 'unparseable K&R declarations'))
             else:
                 woven = [local.get(nm, f'int {nm}') for nm in params]
-                static_kw = ''
-                base_ret = ret or prev_type or 'int'
-                if base_ret.startswith('static'):
-                    static_kw = ''
+                base_ret = ret or prev_type
+                words = base_ret.split()
+                if all(w in STORAGE for w in words):
+                    # storage class only (or nothing): implicit int
+                    rt = infer_return(base_ret, lines, brace_idx)
+                    rep.typed.append((fname, rt))
+                    base_ret = ' '.join(words + [rt])
                 new_hdr = f"{tidy_type(base_ret)} {fname}({', '.join(woven) if woven else 'void'})"
                 rep.helpers.append(fname)
 
@@ -424,12 +567,50 @@ def convert_file(path, dbdir, do_helpers=True):
         i = brace_idx           # skip the K&R decl block entirely
         changed = True
 
+    text = '\n'.join(out)
+    if do_helpers:
+        text = prototype_decls(text, rep)
+        if rep.prototypes:
+            changed = True
     if not changed:
         return None, rep
-    return '\n'.join(out), rep
+    return text, rep
 
 
 # ---------------------------------------------------------------- driver
+
+def prepare_dirs(dirs, dbdir, dry_run):
+    """Per target directory with class files: generate .eh/.ih (the
+    compile gate and the special-classproc lookup need them), and report
+    a missing -pe or a stale DB entry."""
+    for d in sorted(dirs):
+        chs = sorted(f for f in os.listdir(d) if f.endswith('.ch'))
+        if not chs or not os.path.isfile(os.path.join(d, 'Makefile')):
+            continue
+        rel = os.path.relpath(d, ROOT)
+        cf = makefile_value(d, 'CLASSFLAGS') or ''
+        if '-pe' not in cf.split():
+            print(f"{rel}: WARNING CLASSFLAGS lacks -pe -- add it to the Imakefile "
+                  f"and regenerate the Makefile (typed .eh prototypes)")
+        for ch in chs:
+            base = ch[:-3]
+            with open(os.path.join(d, ch), errors='replace') as f:
+                m = re.search(r'^\s*(?:class|package)\s+(\w+)', f.read(), re.M)
+            cls = m.group(1) if m else base
+            desc = os.path.join(dbdir, cls + '.desc')
+            if not os.path.isfile(desc):
+                print(f"{rel}: WARNING {ch}: class {cls} not in the signature DB "
+                      f"-- run: ansify --build-db")
+            elif os.path.getmtime(os.path.join(d, ch)) > os.path.getmtime(desc):
+                print(f"{rel}: WARNING {ch} is newer than its DB entry "
+                      f"-- run: ansify --build-db")
+            if not dry_run:
+                r = subprocess.run(['make', base + '.eh', base + '.ih'], cwd=d,
+                                   capture_output=True, text=True)
+                if r.returncode != 0:
+                    print(f"{rel}: WARNING make {base}.eh {base}.ih failed: "
+                          f"{(r.stderr or r.stdout).strip().splitlines()[-1:]}")
+
 
 def run_fix_tools(path, dry_run):
     for tool in ('fix-static-methods', 'fix-missing-static-decl'):
@@ -454,6 +635,67 @@ def compile_gate(path):
     return False, (r.stderr or r.stdout)
 
 
+def makefile_value(d, var):
+    val = None
+    with open(os.path.join(d, 'Makefile'), errors='replace') as f:
+        for line in f:
+            m = re.match(r'^\s*' + var + r'\s*=\s*(.*?)\s*$', line)
+            if m:
+                val = m.group(1)
+    return val
+
+
+def compile_errors(path):
+    """Compile path's .o afresh with no error limit; return the list of
+    error messages (file:line:col stripped, so they compare across a
+    conversion that moves lines), or None if there is no Makefile.
+    Raises RuntimeError if make fails without a compiler error (a
+    broken Makefile must not read as a clean compile)."""
+    d = os.path.dirname(os.path.abspath(path))
+    base = os.path.splitext(os.path.basename(path))[0]
+    if not os.path.isfile(os.path.join(d, 'Makefile')):
+        return None
+    obj = os.path.join(d, base + '.o')
+    if os.path.exists(obj):
+        os.unlink(obj)
+    flags = (makefile_value(d, 'CDEBUGFLAGS') or '') + ' -ferror-limit=0'
+    r = subprocess.run(['make', base + '.o', 'CDEBUGFLAGS=' + flags],
+                       cwd=d, capture_output=True, text=True)
+    errs = []
+    for line in (r.stderr + r.stdout).split('\n'):
+        m = re.match(r'^[^:\s][^:]*:\d+:\d+: (?:fatal )?error: (.*)$', line)
+        if m:
+            errs.append(m.group(1))
+    if r.returncode != 0 and not errs:
+        last = (r.stderr or r.stdout).strip().splitlines()[-1:]
+        raise RuntimeError(f"make {base}.o failed with no compiler error: {last}")
+    return errs
+
+
+def report_gate(path, backup):
+    """Compile the original and the conversion; print the errors the
+    conversion adds. The conversion is kept either way."""
+    from collections import Counter
+    converted = path + '.ansify-new'
+    shutil.copyfile(path, converted)
+    shutil.copyfile(backup, path)
+    try:
+        before = compile_errors(path)
+    finally:
+        shutil.copyfile(converted, path)
+        os.unlink(converted)
+    after = compile_errors(path)
+    if before is None or after is None:
+        print("    no Makefile -- compile gate skipped")
+        return
+    added = Counter(after) - Counter(before)
+    gone = Counter(before) - Counter(after)
+    print(f"    compile: {len(before)} error(s) before, {len(after)} after; "
+          f"{sum(added.values())} new, {sum(gone.values())} gone")
+    for msg, n in sorted(added.items()):
+        print(f"      new{'' if n == 1 else f' x{n}'}: {msg}")
+
+
 def process(path, dbdir, args):
     print(f"{os.path.relpath(path, ROOT) if path.startswith(ROOT) else path}:")
     backup = path + '.ansify-orig'
@@ -464,6 +706,8 @@ def process(path, dbdir, args):
             run_fix_tools(path, dry_run=False)
         new_text, rep = convert_file(path, dbdir, do_helpers=not args.no_helpers)
 
+        for fn, rt in rep.typed:
+            print(f"    typed   {fn}: no return type, given {rt}")
         for fn, why in rep.drift:
             print(f"    DRIFT   {fn}: {why}  << check for a real .ch-vs-.c bug")
         for fn, why in rep.skipped:
@@ -488,7 +732,8 @@ def process(path, dbdir, args):
         else:
             if args.dry_run:
                 print(f"    would convert: {len(rep.methods)} methods, "
-                      f"{len(rep.classprocs)} classprocs, {len(rep.helpers)} helpers")
+                      f"{len(rep.classprocs)} classprocs, {len(rep.helpers)} helpers, "
+                      f"{len(rep.prototypes)} forward declarations")
                 shutil.copyfile(backup, path)   # undo fix-tools edits too
                 os.unlink(backup)
                 return True, rep
@@ -496,9 +741,13 @@ def process(path, dbdir, args):
             with open(path, 'w') as f:
                 f.write(new_text)
             print(f"    converted: {len(rep.methods)} methods, "
-                  f"{len(rep.classprocs)} classprocs, {len(rep.helpers)} helpers")
+                  f"{len(rep.classprocs)} classprocs, {len(rep.helpers)} helpers, "
+                  f"{len(rep.prototypes)} forward declarations")
 
         if args.no_compile:
+            ok = True
+        elif args.gate == 'report':
+            report_gate(path, backup)
             ok = True
         else:
             ok, detail = compile_gate(path)
@@ -531,6 +780,7 @@ def main():
     ap.add_argument('--no-compile', action='store_true')
     ap.add_argument('--no-helpers', action='store_true')
     ap.add_argument('--keep-backup', action='store_true')
+    ap.add_argument('--gate', choices=('strict', 'report'), default='strict')
     ap.add_argument('files', nargs='*')
     args = ap.parse_args()
 
@@ -549,6 +799,9 @@ def main():
         sys.exit(1)
     if not os.path.isdir(args.db):
         sys.exit(f"ansify: signature DB {args.db} missing -- run: ansify --build-db")
+
+    prepare_dirs({os.path.dirname(os.path.abspath(t)) for t in targets},
+                 args.db, args.dry_run)
 
     failures = drift_total = 0
     for path in targets:
