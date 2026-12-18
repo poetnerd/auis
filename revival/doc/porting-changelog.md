@@ -3079,3 +3079,24 @@ separately.
   (backend timing harness). `playtest` gains `-n` (codes on the command
   line), `-s` (a `pcontrol` score), `-k` (struck chords) and `-f` (the
   tuning table).
+
+### 2026-12-17 — `ansify` improvements for activating new subtrees
+
+- `revival/tools/ansify`: `--gate report` keeps a conversion and lists
+  the compile errors it adds over the original (for a directory being
+  activated, whose original does not compile under the strict flags
+  either); a broken Makefile now fails loudly rather than reading as a
+  clean compile. Helpers with no return type get one (`void` for a
+  static helper whose returns carry no value, else `int`), including
+  zero-parameter `f()` definitions; empty forward declarations become
+  the definition's prototype; `InitializeObject`/`FinalizeObject`/
+  `InitializeClass` take their prototype from the generated `.eh`
+  (porting-assessment §20: fixes the root-class skip and the DRIFT
+  false positive). Each target directory's `.eh`/`.ih` are generated
+  first; a missing `-pe` or stale DB entry is reported.
+- Checked by re-converting this session's pre-conversion `controllers`
+  and `music` sources from fossil and diffing against the hand
+  conversions: the only differences left are the casts, `%ld` formats
+  and behaviour changes a person made. Strict-gate spot checks on
+  `bush.c`, `eqparse.c` and `ezscan.c` copies compile. A tree-wide
+  `--dry-run` census: DRIFT 20 → 1.

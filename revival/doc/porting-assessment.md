@@ -2384,11 +2384,14 @@ correction, confirmed garbled before it (see above).
 
 ### 20. `ansify` DRIFT false-positive: classpp's own `InitializeClass`/`InitializeObject`/`FinalizeObject` special-casing
 
-**Status:** Documented 2026-07-25 (M3 tree-wide census). Not itself an
-action item beyond consulting this section during future DRIFT triage —
-the tool-side fix in `ansify` is deliberately deferred (§14's delegation
-ruling keeps tool construction top-level). Two live instances remain
-unchecked: `contrib/zip/utility/schedv.ch`/`ltv.ch` (Wave 7).
+**Status:** Documented 2026-07-25 (M3 tree-wide census). **Tool-side
+fix done 2026-12-17:** `ansify` takes these three names' prototypes from
+the directory's generated `.eh` (what the compiler checks the
+definition against), not the DB. A tree-wide `--dry-run` census went
+from 20 DRIFT findings to 1 (`ness`'s `type__GetDeclaration`, a real
+mismatch); the special names in unbuilt directories with no `.eh`
+(`console`, `neos`) are reported as skipped. `schedv`/`ltv` (Wave 7)
+now convert cleanly. The rest of this section is the history.
 
 A tree-wide `ansify --dry-run --dir src` census (M3's "first concrete
 step," run before any batch execution) found 56 DRIFT findings across

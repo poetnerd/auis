@@ -129,14 +129,28 @@ ran was never `ansify`-converted.
    directory is a class directory). If it has `.ch` files: add `-pe`
    to `CLASSFLAGS`, force `.eh` regeneration, same as any other M3
    batch.
-3. `ansify --dir <subtree>` — real run, not `--dry-run` (dry-run can't
-   surface compile-gate fallout, only DRIFT/instance counts).
+3. `ansify --gate report --dir <subtree>` — real run, not `--dry-run`
+   (dry-run can't surface compile-gate fallout, only DRIFT/instance
+   counts). Use `--gate report`, not the default strict gate: a
+   directory that was never converted doesn't compile under the
+   tree's strict flags before conversion either, so the strict gate
+   restores every file. Report mode keeps the conversion and lists the
+   errors it adds over the original. `ansify` now also generates the
+   directory's `.eh`/`.ih` first, warns about a missing `-pe` or a
+   stale DB entry, gives helpers with no return type one (`void` for a
+   static helper whose returns carry no value, else `int`), turns empty
+   forward declarations into prototypes, and converts root-class
+   `InitializeObject`/`FinalizeObject`/`InitializeClass` from the
+   `.eh` (2026-12-17).
+   What it leaves by design, for the compiler to point at and a person
+   to fix: `(procedure)` casts on callbacks and proctable entries, and
+   `%d` with `long` arguments. Fix the format with care, not by rote:
+   in `helpcon.c` the real fix was the variable's type (an `int` that
+   `filetype_Lookup` stores a `long` through).
 4. Triage DRIFT and parser-bailout findings per `porting-assessment.md`
-   §14/§20 — §20 in particular documents that `InitializeClass`/
-   `InitializeObject`/`FinalizeObject` DRIFT reports are usually a
-   tool-side false positive (classpp special-cases these three names;
-   `ansify`'s DRIFT check doesn't know that), not a real interface bug
-   — check the shape against §20 before escalating.
+   §14/§20. Since 2026-12-17 `ansify` takes the three special names'
+   prototypes from the generated `.eh`, so they no longer show as
+   DRIFT; if one is reported as skipped, generate the `.eh` first.
 5. Subtree-local gate (`make clean && make depend && make -k
    install`, twice for determinism). Tree-wide gate only if the
    subtree turns out to be one of the two directories M2/M3 already
