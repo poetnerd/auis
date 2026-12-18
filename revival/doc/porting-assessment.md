@@ -460,13 +460,18 @@ detail in `porting-changelog.md`'s 2026-07-07 entry.
 `contrib/bdffont`'s parser splits bison's output across two files: a
 generated `bdfparse.tab.c` plus a hand-maintained `bdfparse.act`
 containing the grammar's C action bodies (`#include`d separately at
-`bdffont.c`). `bdfparse.act` does not exist anywhere in the source tree —
-no fossil history, no Imakefile rule that generates it. `overhead/mkparser`
+`bdffont.c`). `bdfparse.act` does not exist anywhere in the source tree;
+it was never hand-maintained. **Corrected 2026-12-17:** the Andrew bison
+fork's `-n` option (`noparserflag`, `overhead/bison/getargs.c:131`)
+wrote it: `-n` omits the parser skeleton, emits only the tables into
+`.tab.c`, and writes the action bodies to a permanent `X.act`
+(`files.c:232`). System bison ignores `-n`, so the file is simply never
+generated now (`claude-history/ness-grammar-REPORT.md`). `overhead/mkparser`
 is a working, already-fixed tool for a related scheme, but it emits one
 merged `prefix.c`/`prefix.h`, not this split `.tab.c`+`.act` convention, so
-it doesn't apply here. Reconstructing `bdfparse.act` means hand-writing the
-parser's semantic actions from `bdfparse.y`'s grammar with nothing to
-verify against — exploratory reverse-engineering, not a mechanical fix.
+it doesn't apply here. The fix is a tool that splits system bison's
+output the way `-n` did (`mkparsetab`, planned for `ness`, which uses
+the same convention), not hand-writing the actions.
 
 (The same broken split-file convention also appears in `atk/ness/type`,
 `atk/ness/objects`, and `atk/syntax/parse`'s `testparse` test target, but
@@ -480,9 +485,7 @@ Conditionalized out of the build rather than patched to merely compile:
 - `contrib/Imakefile`: `BDFFONT` now requires `#define MK_BDFFONT` (was
   unconditional)
 
-Revisit if `bdfparse.act` can be recovered from an original CMU
-distribution, or if someone is willing to hand-write it against the
-grammar.
+Revisit once `mkparsetab` exists (see the roadmap's `ness` row).
 
 ### 7. Console/stats module
 

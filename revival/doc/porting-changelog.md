@@ -3100,3 +3100,25 @@ separately.
   and behaviour changes a person made. Strict-gate spot checks on
   `bush.c`, `eqparse.c` and `ezscan.c` copies compile. A tree-wide
   `--dry-run` census: DRIFT 20 → 1.
+
+### 2026-12-17 — Ness grammar investigated; `ansify` messages for unbuilt directories
+
+- Gate 1 of `ness-grammar-prompt.md`, run by a delegated Sonnet
+  instance from the playbook alone (`claude-history/ness-grammar-REPORT.md`).
+  Ness's blocker is not its grammar: system bison 2.3 accepts
+  `ness.gra` (`parse.gra` needs two duplicate `%type` names removed).
+  What is missing is the Andrew fork's `-n` output, tables in `.tab.c`
+  and actions in a separate `.act`, which Ness's parse engine includes.
+  Roadmap, activation playbook and porting-assessment §7b corrected
+  (`bdffont`'s missing `bdfparse.act` was that same `-n` output).
+- `revival/tools/ansify`: a target directory with no Makefile is now
+  reported as not built yet, naming the switch that gates it (found by
+  walking up the Imakefiles) and pointing at the activation playbook,
+  instead of being skipped in silence; a K&R declaration it cannot
+  parse is quoted in the skip message; the summary counts skipped
+  definitions and unbuilt directories; a pointer star glued to the type
+  (`struct varnode* v`) now parses. Tree-wide census and the
+  `controllers` regression unchanged apart from those messages.
+- `sonnet-playbook.md`: debug sessions skip the project-checkout steps;
+  investigations write no `session.diff`; scratch-directory work may
+  chain commands; report item 6 is for rollout batches only.

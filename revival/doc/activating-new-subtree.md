@@ -185,13 +185,15 @@ have to re-derive the reason from scratch:
   macro), old `varargs.h`-style variadic code with no mechanical ANSI
   path — needs a real rewrite to `stdarg.h`, not just activation, if
   ever revived.
-- **`ness`** (`atk/ness/objects`, `atk/ness/type`) — blocked on a
-  bison grammar extension (a multi-character string token specific to
-  the Andrew bison fork) that has nothing to do with LP64/ANSI;
-  needs a `%skeleton` implementation or a grammar rewrite before this
-  playbook's steps even become relevant. `celv`'s only callers live in
-  `ness/objects`.
-- **`atk/controllers`, `atk/prefed`, `atk/console`, `atk/ezprint`** —
+- **`ness`** (`atk/ness/objects`, `atk/ness/type`) — not a grammar
+  problem (corrected 2026-12-17): system bison accepts the grammars,
+  but Ness's parse engine needs the Andrew fork's `-n` output (tables
+  and actions split into `.tab.c` and `.act`), which system bison does
+  not produce. Needs a splitting tool first; see the roadmap's `ness`
+  row and `claude-history/ness-grammar-REPORT.md`. `celv`'s only
+  callers live in `ness/objects`.
+- **`atk/prefed`, `atk/console`** (`atk/controllers` and `atk/ezprint`
+  are built since 2026-12) —
   confirmed `MK_*`/site.h-gated inert (M1 point 10's inert-directory
   survey); no specific blocker investigated yet beyond "off by
   default."
@@ -201,8 +203,9 @@ have to re-derive the reason from scratch:
   already mechanically correct and waiting, just compile-unverified.
 - **`contrib/atkbook`, `tm`, `ams/msclients/vui`/`cui`-adjacent dead
   paths, `contrib/bdffont`** — conditionalized out per
-  `porting-assessment.md` §7a/§7b; `bdffont` specifically is missing
-  its `bdfparse.act` action file with no surviving generator/history.
+  `porting-assessment.md` §7a/§7b; `bdffont`'s missing `bdfparse.act`
+  was the Andrew bison fork's `-n` output, so it waits on the same
+  splitting tool as `ness`.
 
 ## What this doc replaces
 

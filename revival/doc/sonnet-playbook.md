@@ -5,7 +5,9 @@ This file is the standing briefing; a companion `*-prompt.md` file
 gives your specific task. Read both fully before doing anything.
 
 **Two kinds of session use this playbook — check which one you are
-before doing anything else:**
+before doing anything else.** Most sessions are debug sessions: if
+yours is, skip the project-session steps below (they set up a separate
+branch checkout and are long).
 
 - **Debug/bugfix session** (the common case: one bug, one directory,
   a rollout-style batch, etc.) — work directly in
@@ -141,7 +143,8 @@ pointer.
   `<task>-REPORT.md` to `revival/doc/claude-history/` (not the tree
   root — that's where findings live, active or retired; see that
   directory's `README.md`). Leave the working tree as-is; revert
-  nothing unless your prompt says so.
+  nothing unless your prompt says so. An investigation that changes
+  no tracked file writes no `session.diff`; say so in the report.
 - **Gates are STOP points.** Task prompts number their gates. At each
   gate: write/update the report, then stop and say you have stopped.
   Do not continue past a gate without new instructions, even if the
@@ -228,6 +231,10 @@ pointer.
   This replaces "redirect to a scratchpad file and Read it", which
   cost two or three round trips per look. Still never `rm`, never
   `sed -i`; edit files with the file-editing tool.
+  Work in a scratch directory outside the tree (experiments on copied
+  files, as an investigation prompt may ask) may chain commands and
+  redirect generated output into that directory; the one-command rule
+  is for changes to the tree and the build.
 - **Read only what you need.** The print checkers are large; read the
   section you extend (find it with `grep -n`) and the shared helpers it
   calls, not the whole file. Read build logs through `grep`, not whole.
@@ -323,6 +330,8 @@ When a value reads as a huge positive number, or lldb shows
   draw-time-only ones, entirely offline, no X11 needed for either.
 
 ## Report format (`<task>-REPORT.md`)
+
+Use the items that apply: item 6 is for rollout batches only.
 
 1. Status: which gate you are stopped at.
 2. What you did, in order, with the actual commands and the relevant

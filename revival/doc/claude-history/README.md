@@ -290,6 +290,15 @@ Retired here 2026-07-19; in development order:
   "Untouched hazards" list (unchecked malloc in RegisterOpenFile,
   openprofile's `~`-expansion comma bug, gethome's 100-byte buffer,
   prefed's unverified save path) is documented nowhere else.
+- `ness-grammar-REPORT.md` (2026-12-17) — Gate 1 of
+  `ness-grammar-prompt.md` (still active in `revival/doc/`; later gates
+  port the parser glue and activate `ness`). Run by a delegated Sonnet
+  instance from the playbook alone, partly as a test of whether a
+  fresh instance can work from the docs; its "Notes on these
+  instructions and tools" section led to the same-day `ansify` and
+  playbook fixes. Finding: system bison accepts Ness's grammars; what
+  is missing is the Andrew fork's `-n` split output (`.tab.c` plus
+  `.act`), which also explains `bdffont`'s missing `bdfparse.act`.
 
 ## M2 — ANSI C prototype sweep (`m2/` subdirectory)
 
