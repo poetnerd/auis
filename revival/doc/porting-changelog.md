@@ -3183,3 +3183,24 @@ separately.
 - Checked: a headless driver read and wrote back a preferences file;
   wdc edited yes/no, slider and text values in `prefed` against a
   scratch copy and saved.
+
+### 2026-12-18 — `toez` and `launch` built; Ness frame limit
+
+- `config/darwin/system.h`: `MK_TOEZ` and a new `MK_LAUNCHAPP`
+  (`atk/Imakefile`), so `launch` and the AtkTour build without
+  `MK_BASIC_UTILS` and console. `toez` and `launchapp` gained `-pe` and
+  were ANSI-converted with `ansify --gate report` (delegated:
+  `claude-history/small-activations-REPORT.md`).
+- Bugs: `launchapp` freed its button count (an integer) on destroy, and
+  a failed `execvp` left the forked child running as a second launcher
+  (`_exit(1)` added); `readscrb.c` passed a `long` line number through
+  an unprototyped callback as `int`; `rofftext.c` `free()`d a string
+  literal when a macro file was missing (three sites), which crashed
+  `toez -m`.
+- Ness: a function's frame offsets are one byte, and were counted in
+  bytes. On LP64 a string variable is 48 bytes, so a function could
+  hold only five ("More than 10 arguments and locals"), and the
+  AtkTour Dict script would not compile. Offsets now count 8-byte units
+  (`interp.h` `STACKREFUNIT`; `gen.c`, `interp.c`, `dump.c`), raising
+  the limit to 2040 bytes. Checked headless with an 8-variable function
+  and the `play` script; wdc ran the Dict chapter.

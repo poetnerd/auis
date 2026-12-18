@@ -37,8 +37,10 @@ solid versus still rough. Active work is listed under Projects.
 | `bush`, `org`, `chart`, `layout` | Fully working | |
 | `messages` | Mostly working | Runs against a local mailbox and against a live IMAP mirror, but the IMAP side still needs a manual `imapsync` step — see Projects → AMS over IMAP/SMTP |
 | `typescript` | Out of scope | Crashes on launch (PTY allocation fails, and a missing NULL check turns that into a crash); not to be fixed, since other approaches are in place — see Key tradeoffs |
-| `ness` (scripting) | Mostly working | Built since 2026-12-17 (`MK_NESS`; parsers through `bison-split`). The `happybday.d`, `xmas.d` and `calc.d` demos run, and Ness scripts can call `play_notes`/`play_tone`. Open: in `calc.d` the warning text with the Empower buttons is drawn squeezed and cannot be reached (workaround: Esc ~, then Ness → Empower-compile); see Open issues |
+| `ness` (scripting) | Mostly working | Built since 2026-12-17 (`MK_NESS`; parsers through `bison-split`). The `happybday.d`, `xmas.d` and `calc.d` demos run, and Ness scripts can call `play_notes`/`play_tone`; the AtkTour Dict chapter runs. Open: in `calc.d` the warning text with the Empower buttons is drawn squeezed and cannot be reached (workaround: Esc ~, then Ness → Empower-compile); see Open issues |
 | `prefed` (preferences editor), `datacat` | Fully working | Built since 2026-12-17 (`MK_PREFS`). Yes/no, slider and text values edit and save; the help catalogue `lib/prefs.def` is built by `datacat`. On its first save `prefed` rewrites the whole file in its own form (`#~PrefEdVersion 1`, catalogue spellings such as `Messages.`, `*.` for unqualified names, a space after the colon); lookups are unaffected. An unset text value's editor is an invisible empty line under its "Set … to" line: click there to type |
+| `toez` (troff/Scribe to ez) | Mostly working | Built since 2026-12-18 (`MK_TOEZ`). Scribe converts well; plain troff keeps fonts and indents. `.ce` was never implemented (only `.Ce 1`/`.Ce 0` centres). Man pages lose their macros: `rofftext` looks only in `/usr/lib/tmac`, which macOS lacks, and AUIS's own `tmac.an` is not installed. Options are read only before the input file, so `toez in.mss -o out.d` (the help's own example) ignores `-o` |
+| `launch` and the AtkTour | Mostly working | Built since 2026-12-18 (`MK_LAUNCHAPP`, without console). The tour's Dict chapter (Ness) works, and so does Exit. The console button says a window will appear, but console is not built, so none does; the failed launch no longer leaves a second launcher |
 | Core embedded insets — `eq`, `table`, `fad`, `fnote`, `bp`, `srctext`, `figure`, `value`/slider/button, `pushbutton`/`link`, `lset`, `org`, `apt`/`cel`/`arbiter` | Fully working | `figure` has one open cosmetic bug: italic-text sizing is non-monotonic (10pt renders bigger than 12pt). `eq` has one open bug: deleting a multi-line equation's lines only reduces each to a single "zilch" placeholder rather than merging down to one line — a long-standing bug, not new to this port (see `porting-assessment.md` §23). `arbiter`: a complex arb demo (an embedded piano keyboard) had a 35-year `short`-overflow (fixed 2026-08-21) plus an empty-spacer sizing bug and an architectural mismatch between old 1988 layout data and the corrected 2026-08-18 stacked-split summing behavior, both fixed 2026-09-01/03 — renders correctly now, no known open issues (see `revival.md` → "Old bugs never found till now") |
 | `calc`, `zip` (contrib) | Fully working | |
 | `clock` | Fully working | |
@@ -1708,16 +1710,14 @@ packages shipped help files for programs they didn't include (`champ`,
   is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
   directory at a time.
 - **Next step:** Install `con10`/`con12` from the build (below), then
-  `toez` as a small conversion. (`helpcon`, `play`, `ness`, `prefed`
-  and `datacat` are built since 2026-12-17.)
+  `2rtf`/`rtf2`. (`helpcon`, `play`, `ness`, `prefed`, `datacat`,
+  `toez` and `launch` are built since 2026-12-17/18.)
 
 **Bring back:**
 
 | Program | Directory, switch | Size | Work |
 |---|---|---|---|
 | `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
-| `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
-| `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter needs Ness, which is built since 2026-12-17 |
 | `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |
 | `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
 

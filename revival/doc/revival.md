@@ -1879,6 +1879,13 @@ upstream fix.
   way (table-cell links reaching the wrong view class; a message-line
   word-wrap visibility issue): `porting-assessment.md` item t.
 
+- **The launcher's leftovers (2026-12-18).** `launch`, built for the
+  first time in this revival, had two bugs from the start. Closing its
+  window called `free()` on the button count, an integer rather than a
+  pointer. And when a button's program failed to start, the forked
+  child never exited: it carried on as a second copy of the launcher.
+  Both fixed in `launchapp.c`; see `porting-changelog.md` (2026-12-18).
+
 ## Further reading
 
 - `porting-changelog.md` — the complete, dated history of every fix, in
