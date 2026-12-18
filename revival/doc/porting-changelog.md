@@ -3165,3 +3165,21 @@ separately.
   levels corrected.
 - Checked: `happybday.d`, `xmas.d` and `calc.d` (events) run in `ez`.
   `calc.d`'s warning text draws wrongly (roadmap Open issues).
+
+### 2026-12-17 — `prefed` and `datacat` built (`MK_PREFS`)
+
+- `config/darwin/system.h`: `MK_PREFS`, which builds `atk/prefed` and
+  `atk/datacat`; `src/doc` now makes `lib/prefs.def` with `datacat`.
+  Both directories gained `-pe` and were ANSI-converted with `ansify
+  --gate report`, then the compiler's fallout fixed (delegated:
+  `claude-history/prefed-activation-REPORT.md`).
+- Fixes, none of which had ever compiled: `prefval` `CopyValue`'s
+  `strcccct` and `SetChoices`'s nonexistent `struct prefvalue`;
+  `prefs` `enum pref_SortType`; two `datacat` `fprintf` formats; pointer
+  rocks passed as `long`. The `.ch` files of seven classes gave
+  `InitializeObject`/`FinalizeObject` a neighbouring class's `self`
+  type, copied in by the 2026-06-24 header edits; the `.c` bodies were
+  always right.
+- Checked: a headless driver read and wrote back a preferences file;
+  wdc edited yes/no, slider and text values in `prefed` against a
+  scratch copy and saved.

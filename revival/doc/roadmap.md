@@ -38,6 +38,7 @@ solid versus still rough. Active work is listed under Projects.
 | `messages` | Mostly working | Runs against a local mailbox and against a live IMAP mirror, but the IMAP side still needs a manual `imapsync` step — see Projects → AMS over IMAP/SMTP |
 | `typescript` | Out of scope | Crashes on launch (PTY allocation fails, and a missing NULL check turns that into a crash); not to be fixed, since other approaches are in place — see Key tradeoffs |
 | `ness` (scripting) | Mostly working | Built since 2026-12-17 (`MK_NESS`; parsers through `bison-split`). The `happybday.d`, `xmas.d` and `calc.d` demos run, and Ness scripts can call `play_notes`/`play_tone`. Open: in `calc.d` the warning text with the Empower buttons is drawn squeezed and cannot be reached (workaround: Esc ~, then Ness → Empower-compile); see Open issues |
+| `prefed` (preferences editor), `datacat` | Fully working | Built since 2026-12-17 (`MK_PREFS`). Yes/no, slider and text values edit and save; the help catalogue `lib/prefs.def` is built by `datacat`. On its first save `prefed` rewrites the whole file in its own form (`#~PrefEdVersion 1`, catalogue spellings such as `Messages.`, `*.` for unqualified names, a space after the colon); lookups are unaffected. An unset text value's editor is an invisible empty line under its "Set … to" line: click there to type |
 | Core embedded insets — `eq`, `table`, `fad`, `fnote`, `bp`, `srctext`, `figure`, `value`/slider/button, `pushbutton`/`link`, `lset`, `org`, `apt`/`cel`/`arbiter` | Fully working | `figure` has one open cosmetic bug: italic-text sizing is non-monotonic (10pt renders bigger than 12pt). `eq` has one open bug: deleting a multi-line equation's lines only reduces each to a single "zilch" placeholder rather than merging down to one line — a long-standing bug, not new to this port (see `porting-assessment.md` §23). `arbiter`: a complex arb demo (an embedded piano keyboard) had a 35-year `short`-overflow (fixed 2026-08-21) plus an empty-spacer sizing bug and an architectural mismatch between old 1988 layout data and the corrected 2026-08-18 stacked-split summing behavior, both fixed 2026-09-01/03 — renders correctly now, no known open issues (see `revival.md` → "Old bugs never found till now") |
 | `calc`, `zip` (contrib) | Fully working | |
 | `clock` | Fully working | |
@@ -1707,18 +1708,16 @@ packages shipped help files for programs they didn't include (`champ`,
   is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
   directory at a time.
 - **Next step:** Install `con10`/`con12` from the build (below), then
-  `datacat` and `toez` as small first conversions. (`helpcon` and
-  `play` are built since 2026-12-17; see Projects → Sound.)
+  `toez` as a small conversion. (`helpcon`, `play`, `ness`, `prefed`
+  and `datacat` are built since 2026-12-17.)
 
 **Bring back:**
 
 | Program | Directory, switch | Size | Work |
 |---|---|---|---|
 | `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
-| `datacat` | `atk/datacat`, `MK_DATACAT` | 1 file | Small |
 | `toez` | `atk/toez`, `MK_TOEZ` | 2 files | Small; needs `rofftext`, which is built |
-| `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter stays inert until Ness works |
-| `prefed` (+ `phelpv`, prefs help, tutorial and template) | `atk/prefed`, `MK_PREFS` (also builds `datacat`) | 22 files, about 270 K&R function heads | The largest conversion here; only header-level M1 edits so far |
+| `launch`/`launchapp`, AtkTour docs | `atk/launchapp`, only via `MK_BASIC_UTILS` | 1 file plus tour docs | Add an `MK_LAUNCHAPP` switch, because `MK_BASIC_UTILS` also turns on console. The tour's Ness chapter needs Ness, which is built since 2026-12-17 |
 | `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |
 | `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
 
