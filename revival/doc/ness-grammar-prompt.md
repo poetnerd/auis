@@ -96,3 +96,89 @@ can work from these documents without help.
 Then stop and say you have stopped at Gate 1. Later gates (porting
 the grammars, activating `ness` with `ansify --gate report`, running
 the `play_notes` demos) need new instructions.
+
+## Gate 2: `bison-split`, `gentlex` and the parse engine
+
+Gate 1 is done: read `revival/doc/claude-history/ness-grammar-REPORT.md`
+first; its plan is approved, with one change: the new script is called
+**`bison-split`** (Gate 1 called it `mkparsetab`). This gate builds the
+tools and proves them on `atk/syntax/parse`'s own test program. It does
+**not** turn on `MK_NESS` or touch the build of anything that is built
+today, apart from the three directories named below.
+
+Background in brief: AUIS has two engines that run bison's tables
+themselves. `cparser` (`overhead/mkparser`, used by `overhead/mail/lib`
+and `atk/eq`) gets its input from the `mkparser` script, which works.
+The `parse` class (`atk/syntax/parse`, used with `tlex`) got its input
+from the Andrew bison fork's `-n`: tables in `X.tab.c`, action bodies in
+`X.act`. `bison-split` recreates that split from system bison's output.
+Nothing built today uses the `parse` class (only `ness`, `bdffont` and
+`testparse`, none built), so changing `parse.c` cannot affect a working
+program.
+
+System bison 2.3 traps (found at Gate 1): it accepts `-n` and ignores
+it; its `-r` takes an argument and swallows the next word (the grammar
+file name); the output name needs `-o`.
+
+### Work
+
+1. **`bison-split`**, a new `sh`/`awk` script in `src/overhead/mkparser/`
+   beside `mkparser` (no Python: it runs during the build), installed
+   to `build/bin` the same way (`InstallShScript` in that Imakefile).
+   It runs `/usr/bin/bison` and writes, for `X.gra` (or `X.y`):
+   - `X.gra.tab.c`: the tables and the grammar's epilogue, with no
+     `yyparse`; the tables the engine reads at the widths it expects
+     (bison 2.3 narrows some to 8 bits: porting-assessment §15 is the
+     same bug in `cparser`); whatever `parsedesc.h`, `parse.c` and
+     `gentlex` read, and nothing that clashes with the includer (the
+     `YYSTYPE` typedef: Ness defines its own in `compdefs.hn`).
+   - `X.gra.act`: the action bodies as `case N:` entries, in the form
+     `parsepre.h`/`parsepost.h` wrap.
+   - with a `-d`-style option, `X.gra.tab.h`; with an option replacing
+     the fork's `-r`, token numbers as the engine's internal symbol
+     numbers, which `type.tlx`'s `case tokNULL:` style relies on (see
+     the report's risk on this).
+   Derive each requirement from the code that consumes it (Gate 1 Q2),
+   and say in the script's header comment what it produces and why.
+2. **`gentlex`** (`src/atk/syntax/tlex/readtabc.c`): the two fixes the
+   report found, so it reads bison 2.3 output.
+3. **`parse.c`**: port the three engine fixes `cparser.c` got on
+   2026-07-11 (porting-assessment §15), and anything they need in
+   `parsedesc.h`/`parse.ch`.
+4. **Imakefiles**: `atk/syntax/parse` (its `foo.tab.c` rule) uses
+   `bison-split`; `atk/ness/objects` and `atk/ness/type` use it too,
+   with `-pe` added to `CLASSFLAGS` (these two cannot be built until
+   Gate 3; write the rules, don't build them). `tlex`'s own test rules
+   (`../bison/bison -n`) too, if the change is the same.
+5. **`parse.gra`**: remove the two duplicate `%type` names (lines 102
+   and 109).
+
+### Verify
+
+- Build and install only these, one `make install` per directory, in
+  this order: `src/overhead/mkparser`, `src/atk/syntax/tlex`,
+  `src/atk/syntax/parse`. If a `Makefile` there needs regenerating for
+  a new rule, `make Makefile` in that directory. No other builds, no
+  full build.
+- **`testparse`** (`atk/syntax/parse`): generate `foo.tab.c`/`foo.act`
+  with `bison-split`, build `testparse`, run it on inputs that exercise
+  its grammar (read `testparse.c` and `foo.y` for what it accepts), and
+  show the output. It is the end-to-end proof that `bison-split`'s
+  output and the fixed engine work together.
+- **Ness grammars, in the scratch directory** (not in `src/`): run the
+  installed `bison-split` and `gentlex` on copies of `ness.gra`/
+  `ness.tlx` and `parse.gra`/`type.tlx`. Report: the number of action
+  cases and the rule count they should match; each table's type; that
+  `gentlex` ran cleanly; and, for `type`, that the token numbers
+  `type.tlx` uses now match the engine's internal numbers.
+- Compile-check every C file you changed under the tree's strict flags
+  (`make X.o` in its directory).
+
+### Gate 2: STOP
+
+Write `revival/doc/claude-history/ness-grammar-gate2-REPORT.md` in the
+playbook's report format, and `ness-grammar-session.diff` in the tree
+root (`fossil diff`). Include again a **"Notes on these instructions and
+tools"** section: what was unclear, wrong or missing, and any command
+you were not permitted to run. Then stop and say you have stopped at
+Gate 2. Gate 3 (activating `ness`) needs new instructions.

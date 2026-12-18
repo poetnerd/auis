@@ -235,6 +235,12 @@ pointer.
   files, as an investigation prompt may ask) may chain commands and
   redirect generated output into that directory; the one-command rule
   is for changes to the tree and the build.
+  Also allowed without asking: `make Makefile` in a directory whose
+  Imakefile you changed; `fossil add` of a new file you created (so
+  `fossil diff -N` shows it; still no commit). A stale generated file
+  that blocks regeneration: `touch` its source rather than `rm` it.
+  macOS has no `timeout`; bound a test run with
+  `perl -e 'alarm 20; exec @ARGV' ./prog args`.
 - **Read only what you need.** The print checkers are large; read the
   section you extend (find it with `grep -n`) and the shared helpers it
   calls, not the whole file. Read build logs through `grep`, not whole.

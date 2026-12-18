@@ -3122,3 +3122,19 @@ separately.
 - `sonnet-playbook.md`: debug sessions skip the project-checkout steps;
   investigations write no `session.diff`; scratch-directory work may
   chain commands; report item 6 is for rollout batches only.
+
+### 2026-12-17 — `bison-split`; parse engine fixed (Ness Gate 2)
+
+- New `overhead/mkparser/bison-split` (installed to `build/bin`): runs
+  system bison and splits its output the way the Andrew fork's `-n`
+  did, tables in `X.tab.c` (narrowed tables widened, no `YYSTYPE`) and
+  action bodies in `X.act`; `-d` writes a header, `-i` numbers tokens
+  by internal symbol number (the fork's `-r`, which `ness/type` needs).
+- `atk/syntax/tlex/readtabc.c`: `gentlex` reads bison 2.3 output.
+  `atk/syntax/parse/parse.c`, `parsedesc.h`, `parse.ch`: the three
+  engine fixes `cparser.c` got on 2026-07-11 (porting-assessment §15).
+- Imakefiles of `syntax/parse`, `syntax/tlex`, `ness/objects`,
+  `ness/type` use `bison-split` (`ness` not built yet); `parse.gra`'s
+  two duplicate `%type` names removed; `testparse` builds (it never
+  had) and runs. Done by a delegated instance:
+  `claude-history/ness-grammar-gate2-REPORT.md`.

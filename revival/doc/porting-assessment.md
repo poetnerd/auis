@@ -470,7 +470,7 @@ generated now (`claude-history/ness-grammar-REPORT.md`). `overhead/mkparser`
 is a working, already-fixed tool for a related scheme, but it emits one
 merged `prefix.c`/`prefix.h`, not this split `.tab.c`+`.act` convention, so
 it doesn't apply here. The fix is a tool that splits system bison's
-output the way `-n` did (`mkparsetab`, planned for `ness`, which uses
+output the way `-n` did (`bison-split`, planned for `ness`, which uses
 the same convention), not hand-writing the actions.
 
 (The same broken split-file convention also appears in `atk/ness/type`,
@@ -485,7 +485,7 @@ Conditionalized out of the build rather than patched to merely compile:
 - `contrib/Imakefile`: `BDFFONT` now requires `#define MK_BDFFONT` (was
   unconditional)
 
-Revisit once `mkparsetab` exists (see the roadmap's `ness` row).
+Revisit once `bison-split` exists (see the roadmap's `ness` row).
 
 ### 7. Console/stats module
 
