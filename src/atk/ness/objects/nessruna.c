@@ -125,10 +125,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 struct ness *program;
 
 
-	boolean
-nessrunapp__InitializeObject(classID,self)
-	struct classheader *classID;
-	struct nessrunapp *self;
+boolean nessrunapp__InitializeObject(struct classheader *classID, struct nessrunapp *self)
 {
 	self->inputfile = NULL;
 	self->dump = FALSE;
@@ -139,10 +136,7 @@ nessrunapp__InitializeObject(classID,self)
 	return  TRUE;
 }
 
-	void
-nessrunapp__FinalizeObject(classID,self)
-	struct classheader *classID;
-	struct nessrunapp *self;
+void nessrunapp__FinalizeObject(struct classheader *classID, struct nessrunapp *self)
 {
 	ness_Destroy(self->theNess);
 	/* do not free self->inputfile because it is in argv */
@@ -152,9 +146,7 @@ nessrunapp__FinalizeObject(classID,self)
 /*
  * usage statement
  */
-	static void
-show_usage(self)
-	struct nessrunapp *self;
+static void show_usage(struct nessrunapp *self)
 {
 	fprintf(stderr,
 		"Usage: %s  [-d]  programfilename  arguments\n",
@@ -181,11 +173,7 @@ dumpall()
 }
 
 
-	boolean 
-nessrunapp__ParseArgs(self, argc, argv)
-	struct nessrunapp *self;
-	int argc;
-	char **argv;
+boolean nessrunapp__ParseArgs(struct nessrunapp *self, int argc, char **argv)
 {
 	struct nessmark *arg, *args, *blank;
 
@@ -240,9 +228,7 @@ nessrunapp__ParseArgs(self, argc, argv)
 	return TRUE;
 }
 
-	boolean
-nessrunapp__Start(self)
-	struct nessrunapp *self;
+boolean nessrunapp__Start(struct nessrunapp *self)
 {
 	char fullName[MAXPATHLEN+1];
 	char *fname;
@@ -258,9 +244,7 @@ nessrunapp__Start(self)
 }
 
 
-	int 
-nessrunapp__Run(self)
-	struct nessrunapp *self;
+int nessrunapp__Run(struct nessrunapp *self)
 {
 	struct errornode *result;
 	long t0, t1;
@@ -286,7 +270,7 @@ nessrunapp__Run(self)
 	if (ness_PrintAllErrors("Compile") != 0)
 		return(1);
 	else fprintf (stderr, "Compiled in %d.%02d sec.\n",
-			(t1-t0)/1000, (t1-t0)%1000/10);
+			(int)((t1-t0)/1000), (int)((t1-t0)%1000/10));
 
 	forkit = nessrunapp_GetFork(self);
 	if(!nessrunapp_Fork(self))
@@ -300,7 +284,7 @@ nessrunapp__Run(self)
 		ness_PrintAllErrors("Execution");
 	else if ( ! forkit)
 		fprintf (stderr, "Executed in %d.%02d sec.\n",
-			(t1-t0)/1000, (t1-t0)%1000/10);
+			(int)((t1-t0)/1000), (int)((t1-t0)%1000/10));
 
 	return ((result == NULL) ? 0 : 1);
 }

@@ -189,7 +189,7 @@ attrDecl
 			    } else return parse_ERROR; }
 	|	error
 		type
-			{ if (isFuncStart($2, 0, 3)) {
+			{ if (isFuncStart(NULL, 0, 3)) {
 				abortfunc(); 
 				return errorsynch(0);
 			    } else return parse_ERROR; }

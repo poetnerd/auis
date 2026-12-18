@@ -39,8 +39,8 @@ overrides:
 	Run() returns int;
 
 classprocedures:
-	InitializeObject(self) returns boolean;
-	FinalizeObject(self);
+	InitializeObject(struct nessrunapp *self) returns boolean;
+	FinalizeObject(struct nessrunapp *self);
 
 data:
 	char *inputfile;

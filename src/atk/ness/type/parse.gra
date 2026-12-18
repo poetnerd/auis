@@ -1004,7 +1004,7 @@ macrodef
 		}
 	'(' func_args ')'
 		{
-		char * extractMacrodef();
+		char * extractMacrodef(void);
 		type_SetMacro(stackPtr[0], extractMacrodef());
 		--stackPtr;
 		}
@@ -1015,8 +1015,8 @@ macrodef
 
 /* pop all the operations off of opstack, applying them to self */
 
-applyOpStack(self)
-struct type * self;
+void
+applyOpStack(struct type *self)
 {
 	operation *pos;
 
@@ -1032,7 +1032,7 @@ struct type * self;
 	the first newline not preceded by '\'
 */
 	char *
-extractMacrodef()
+extractMacrodef(void)
 {
 	long len;
 	char *buf;
@@ -1052,8 +1052,8 @@ extractMacrodef()
 }
 
 
-extractSuperClassInfo(nameBuf, filenameBuf)
-char *nameBuf, *filenameBuf;
+void
+extractSuperClassInfo(char *nameBuf, char *filenameBuf)
 {
 	struct toksym *tok;
 	long tokNum;
@@ -1095,7 +1095,8 @@ char *nameBuf, *filenameBuf;
 	}
 }
 
-yyparse_init()
+void
+yyparse_init(void)
 {
 	stackPtr = stack;
 	*stackPtr = NULL;

@@ -217,8 +217,18 @@ The initial stack has only a dummy frame record.
 
 */
 
+/* number of bytes in the operand of an opcode that holds an address
+	(the call opcode embeds the address of a callnode in the object code),
+	most significant byte first */
+#define ADDRBYTES ((int)sizeof(unsigned long))
+
 /* in interp.c */
-union stackelement *popValue(/* union stackelement *NSP */);
+union stackelement *popValue(union stackelement *NSP);
+
+/* in dump.c */
+struct nesssym;
+void dumpStack(FILE *f, union stackelement *NSP);
+void dumpAttrList(FILE *file, struct nesssym *symlist);
 
 #define NSPushSpace(type) (NSPstore=NSP=(union stackelement *)(((unsigned long)NSP) - sizeof(struct type)))
 #define NSPopSpace(type) (NSPstore=NSP=(union stackelement *)(((unsigned long)NSP) + sizeof(struct type)))

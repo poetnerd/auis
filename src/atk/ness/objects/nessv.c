@@ -241,11 +241,24 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <nesssym.ih>
 #include <error.h>
 #include <compdefs.h>	/* for flag_xobj */
+static void Append(struct nessview *self, long rock);
+static long AskForScript(struct view *self, struct ness *current, char *prompt, char *buf, long bufsiz);
+static boolean DoAppend(struct nessview *self, struct ness *src, struct ness *dest);
+static char * GetName(struct ness *n);
+static void Invert(struct nessview *self);
+static void ScriptAppend(struct nessview *self, long rock);
+static void UpdateFile(struct nessview *self, struct ness *src, struct buffer *b, char *filename);
+static void Visit(struct view *self, long rock);
+static void WaitOff();
+static void WaitOn();
+struct helpRock;
+static void helpProc(char *partial, struct helpRock *myrock, procedure HelpWork, long rock);
+static long match(struct ness *n, struct helpRock *h);
 
 static boolean  debug;      /* This debug switch is toggled with ESC-^D-D */
 #define DEBUG(s) {if (debug) {printf s ; fflush(stdout);}}
-#define ENTER(r) DEBUG(("Enter %s(0x%lx)\n", "r", self))
-#define LEAVE(r) DEBUG(("Leave %s(0x%lx)\n", "r", self))
+#define ENTER(r) DEBUG(("Enter %s(%p)\n", "r", (void *)self))
+#define LEAVE(r) DEBUG(("Leave %s(%p)\n", "r", (void *)self))
 
 
 #define	MenuOff		(0)
@@ -258,9 +271,7 @@ static boolean  debug;      /* This debug switch is toggled with ESC-^D-D */
 #define	MenuUser	(1<<6)
 #define	MenuDanger	(1<<7)
 
-	static void 
-PostMenus(self)
-	struct nessview *self;
+static void PostMenus(struct nessview *self)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	long menumask;
@@ -293,10 +304,7 @@ PostMenus(self)
 
 static char *defaultExecFunc = "main";
 
-	static void
-setExecFunc(self, funcname)
-	struct nessview *self;
-	char *funcname;
+static void setExecFunc(struct nessview *self, char *funcname)
 {
 	if (self->ExecFunction != defaultExecFunc)
 		free(self->ExecFunction);
@@ -305,10 +313,7 @@ setExecFunc(self, funcname)
 }
 
 
-	static void
-nessview_NextError(self, rock)
-	register struct nessview *self;
-	long rock;
+static void nessview_NextError(struct nessview *self, long rock)
 {
 	register struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	struct im *im = nessview_GetIM(self);
@@ -338,9 +343,7 @@ nessview_NextError(self, rock)
 /* FirstError(struct nessview *self)
 	display message and highlight for first error 
 */
-	void
-nessview__FirstError(self)
-	struct nessview *self;
+void nessview__FirstError(struct nessview *self)
 {
 	if (ness_GetErrors((struct ness *)self->header.view.dataobject) == NULL)
 		return;
@@ -359,10 +362,7 @@ nessview__FirstError(self)
 }
 
 
-	static void
-nessview_Compile(self, accesslevel)
-	register struct nessview *self;
-	ness_access accesslevel;
+static void nessview_Compile(struct nessview *self, ness_access accesslevel)
 {
 	register struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	struct errornode *errs;
@@ -402,10 +402,7 @@ nessview_Compile(self, accesslevel)
 	/* PostMenus(self); */
 }
 
-	static void
-nessview_Execute(self, rock)
-	register struct nessview *self;
-	long rock;
+static void nessview_Execute(struct nessview *self, long rock)
 {
 	register struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	char buffer[1000];
@@ -470,9 +467,7 @@ nessview_Execute(self, rock)
 	PostMenus(self);
 }
 
-	static void
-ShowOrigin(self)
-	struct nessview *self;
+static void ShowOrigin(struct nessview *self)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	unsigned char buf[500];
@@ -490,9 +485,7 @@ ShowOrigin(self)
 	prompts the user to see if s/he really means it
 	if yes, deauthenticate this process
 */
-	static void
-DeauthButton(self)
-	struct nessview *self;
+static void DeauthButton(struct nessview *self)
 {
 	/* XXX give dialog box to see if he really wants to */
 	/* when this is implemented it should deauthenticate first 
@@ -509,10 +502,7 @@ DeauthButton(self)
 	prompts the user to see if s/he really means it
 	if yes, change to author mode
 */
-	static void
-AuthorButton(self, option)
-	struct nessview *self;
-	long option;
+static void AuthorButton(struct nessview *self, long option)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 
@@ -563,9 +553,7 @@ AuthorButton(self, option)
 	processes a click on the Scan button:
 	compiles the text at level orange
 */
-	static void
-ScanButton(self)
-	struct nessview *self;
+static void ScanButton(struct nessview *self)
 {
 	nessview_Compile(self, ness_codeOrange);
 	nessview_WantInputFocus(self, self);		/* to ensure having Ness menus */
@@ -575,9 +563,7 @@ ScanButton(self)
 	processes a click on the Compile button:
 	compiles at level Green
 */
-	static void
-CompileButton(self)
-	struct nessview *self;
+static void CompileButton(struct nessview *self)
 {
 	nessview_Compile(self, ness_codeGreen);
 	nessview_WantInputFocus(self, self);		/* to ensure having Ness menus */
@@ -588,19 +574,14 @@ CompileButton(self)
 	turns off the PromptBeforeCompile switch
 	compiles at level Green
 */
-	static void
-CompileMenu(self)
-	struct nessview *self;
+static void CompileMenu(struct nessview *self)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	dobj->PromptBeforeCompile = FALSE;
 	nessview_Compile(self, ness_codeGreen);
 }
 
-	static void
-ToggleDebug(self, rock)
-	register struct nessview *self;
-	long rock;
+static void ToggleDebug(struct nessview *self, long rock)
 {
 	debug = ! debug;
 	ness_SetDebug(debug);
@@ -648,9 +629,7 @@ static void WaitOff()
 }
 
 /* Append the src ness to the end ness.  First it compiles the src if it has not already been compiled.  Errors are sent to the src view and to stderr, a notice is displayed in a dialog if any errors occurred. If the src compiles successfullly, it is appended to the dest and the dest is compiled.  Any errors encountered in compiling the dest are treated the same way as errors compiling the src. */
-static boolean DoAppend(self, src, dest)
-struct nessview *self;
-struct ness *src,*dest;
+static boolean DoAppend(struct nessview *self, struct ness *src, struct ness *dest)
 {
     long end;
     ness_SetAccessLevel(dest, ness_codeUV);
@@ -707,11 +686,7 @@ struct ness *src,*dest;
 }
 
 /* Saves the buffer b to filename, and if src is in a buffer which is visible replaces it with the buffer b on the destination of the append. */
-static void UpdateFile(self, src, b, filename)
-struct nessview *self;
-struct ness *src;
-struct buffer *b;
-char *filename;
+static void UpdateFile(struct nessview *self, struct ness *src, struct buffer *b, char *filename)
 {
     struct buffer *ob;
     WaitOn();
@@ -754,8 +729,7 @@ struct helpRock {
 };
 
 /* Get a name for a ness, either uses it's Adew name, or the tail of it's filename, if any.  Otherwise returns NULL. */
-static char *GetName(n)
-struct ness *n;
+static char * GetName(struct ness *n)
 {
     char *name=(char *)ness_GetName(n), *p;
     if(name) return name;
@@ -767,9 +741,7 @@ struct ness *n;
 }
 
 /* Appends the name of the ness n to the help text if it matches the partial name in the help rock. */
-static long match(n,h)
-struct ness *n;
-struct helpRock *h;
+static long match(struct ness *n, struct helpRock *h)
 {
     char buf[1024];
     int len;
@@ -786,11 +758,7 @@ struct helpRock *h;
 
 static char *headingtxt="Active Ness Scripts\n";
 /* This is the function called to provide help when the user uses '?' in a prompt for a Ness script. */
-static void helpProc(partial,myrock,HelpWork,rock)
-char *partial;
-struct helpRock *myrock;
-procedure HelpWork;
-long rock;
+static void helpProc(char *partial, struct helpRock *myrock, procedure HelpWork, long rock)
 {
     struct text *t=myrock->text;
     struct ness *n=ness_GetList();
@@ -813,11 +781,7 @@ long rock;
 }
 
 /* Does the actual completion by interating over all the nesses except the current one and ones with no name calling completion_CompletionWork. */
-static enum message_CompletionCode mycomplete(partial, myrock, buffer, bufferSize)
-char *partial;
-struct helpRock *myrock;
-char *buffer;
-int bufferSize;
+static enum message_CompletionCode mycomplete(char *partial, struct helpRock *myrock, char *buffer, int bufferSize)
 {
     struct result result;
     char textBuffer[1024];
@@ -841,12 +805,7 @@ int bufferSize;
 
 static char sbuf[1024]=".atkmacros";
 
-static long AskForScript(self, current, prompt, buf, bufsiz)
-struct view *self;
-struct ness *current;
-char *prompt;
-char *buf;
-long bufsiz;
+static long AskForScript(struct view *self, struct ness *current, char *prompt, char *buf, long bufsiz)
 {
     struct ness *n=ness_GetList();
     struct helpRock myrock;
@@ -875,7 +834,7 @@ long bufsiz;
     }
 
     /* Actually ask, if n is non-NULL sbuf contains the name of an existing ness script which is the default answer. */
-    if(message_AskForStringCompleted(self, 0, prompt, n?sbuf:NULL, buf, bufsiz, NULL, mycomplete, helpProc, &myrock, message_MustMatch)) {
+    if(message_AskForStringCompleted(self, 0, prompt, n?sbuf:NULL, buf, bufsiz, NULL, (procedure)mycomplete, (procedure)helpProc, &myrock, message_MustMatch)) {
 	message_DisplayString(self,0,"Cancelled.");
 	return -1;
     }
@@ -885,9 +844,7 @@ long bufsiz;
 }
 
 /* Appends one Ness script to another.  If the rock is >255 it is assumed to be a pointer to the name of the destination Ness script, otherwise AskForScript is used to get the name of the destination. If the destination has a filename associated with it the file is updated to reflect the new contents of the script, throwing away any changes which had been made to the file. The destination Ness will be recompiled with the new code, and the source will be destroyed if it has a buffer. */
-static void ScriptAppend(self, rock)
-struct nessview *self;
-long rock;
+static void ScriptAppend(struct nessview *self, long rock)
 {
     char buf[1024];
     char *name=NULL;
@@ -943,9 +900,7 @@ static char *appendchoices[]={
 };
 
 /* Appends a Ness script to a file.  If the rock is >255 it is assumed to be a pointer to the filename of the destination, otherwise completion_GetFilename is used to get the filename of the destination. The destination is read in if necessary and the script is appended to it. The destination Ness will be recompiled with the new code, and the source will be destroyed if it has a buffer. Changes to the destination will be saved or a warning will be given. */
-static void Append(self, rock)
-struct nessview *self;
-long rock;
+static void Append(struct nessview *self, long rock)
 {
     char buf[1024];
     char *filename=NULL, *p, *q;
@@ -1050,9 +1005,7 @@ long rock;
 }
 
 /* Visit an existing Ness script, brings up the specified Ness script in a buffer in a window. */
-static void Visit(self, rock)
-struct view *self;
-long rock;
+static void Visit(struct view *self, long rock)
 {
     struct ness *n=ness_GetList();
     char buf[1024];
@@ -1175,9 +1128,7 @@ Trust Script Author - Compile/Execute
 /* DisplayDialogBox(self, time)
 	prompt the user as to whether to execute this Ness
  */
-DisplayDialogBox(self, time)
-	struct nessview *self;
-	long time;  /* ignored */
+int DisplayDialogBox(struct nessview *self, long time)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	long choice;
@@ -1207,7 +1158,7 @@ kludgefornathaniel:
 	switch (choice) {
 	case 1:	/* Help - add warning text */
 		ness_AddWarningText(dobj);
-		DEBUG(("Added warning.  Author button at %d\n", 
+		DEBUG(("Added warning.  Author button at %ld\n", 
 			dobj->AuthorButtonLoc));
 		textview_SetDotPosition(self->SourceText, 0);
 		textview_FrameDot(self->SourceText, 0);
@@ -1237,9 +1188,7 @@ kludgefornathaniel:
 }
 
 
-	boolean
-nessview__InitializeClass(ClassID)
-struct classhdr *ClassID;
+boolean nessview__InitializeClass(struct classheader *ClassID)
 {
 	    char *dmf;
 	    struct proctable_Entry *pe;
@@ -1249,7 +1198,7 @@ struct classhdr *ClassID;
 	    ApplicationKeymap = keymap_New();
 	    bind_BindList(EmbeddedBindings, EmbeddedKeymap, EmbeddedMenus,
 			  &nessview_classinfo);
-	    pe=proctable_DefineProc("nessview-visit-script", Visit, class_Load("frame"), "nessview", "Visit an existing Ness script.");
+	    pe=proctable_DefineProc("nessview-visit-script", (procedure)Visit, class_Load("frame"), "nessview", "Visit an existing Ness script.");
 	    if(pe!=NULL) menulist_AddToML(EmbeddedMenus, "Ness,Visit Script~50", pe, NULL, 0);
 	    bind_BindList(ApplicationBindings, ApplicationKeymap, ApplicationMenus,
 			  &nessview_classinfo);
@@ -1279,10 +1228,7 @@ struct classhdr *ClassID;
  *	Override methods
  *	
 \* - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
-	boolean
-nessview__InitializeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct nessview  *self;
+boolean nessview__InitializeObject(struct classheader *ClassID, struct nessview *self)
 {
 	self->Menus = menulist_DuplicateML(EmbeddedMenus, self);
 	/* ApplicationMenus are added in GetApplicationLayer */
@@ -1305,10 +1251,7 @@ nessview__InitializeObject(ClassID, self)
 	return TRUE;
 }
 
-	void 
-nessview__FinalizeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct nessview  *self;
+void nessview__FinalizeObject(struct classheader *ClassID, struct nessview *self)
 {
 	menulist_Destroy(self->Menus);
 	keystate_Destroy(self->Keystate);
@@ -1316,11 +1259,9 @@ nessview__FinalizeObject(ClassID, self)
 	textview_Destroy(self->SourceText);
 }
 
-	void 
-nessview__SetDataObject(self, dobj)
-	register struct nessview  *self;
-	register struct ness *dobj;
+void nessview__SetDataObject(struct nessview *self, struct dataobject *dataobj)
 {
+	struct ness *dobj = (struct ness *)dataobj;
 	ENTER(nessview_SetDataObject);
 
 	if (dobj->header.text.templateName == NULL) {
@@ -1346,10 +1287,7 @@ nessview__SetDataObject(self, dobj)
 }
 
 
-	void
-nessview__WantInputFocus(self, requestor)
-	struct nessview *self;
-	struct view *requestor;
+void nessview__WantInputFocus(struct nessview *self, struct view *requestor)
 {
 ENTER(nessview__WantInputFocus);
 	if (requestor == nessview_GetChild(self))
@@ -1361,9 +1299,7 @@ ENTER(nessview__WantInputFocus);
 LEAVE(nessview__WantInputFocus);
 }
 
-	void 
-nessview__ReceiveInputFocus(self)
-	register struct nessview  *self;
+void nessview__ReceiveInputFocus(struct nessview *self)
 {
 	ENTER(nessview_ReceiveInputFocus);
 	self->MenusPostedRecently = FALSE;
@@ -1385,9 +1321,7 @@ nessview__ReceiveInputFocus(self)
 }
 
 
-	void 
-nessview__LoseInputFocus(self)
-	register struct nessview  *self;
+void nessview__LoseInputFocus(struct nessview *self)
 {
 	ENTER(nessview_LoseInputFocus);
 	if (self->HasIF) {
@@ -1399,10 +1333,7 @@ nessview__LoseInputFocus(self)
 	LEAVE(nessview_LoseInputFocus);
 }
 
-	void
-nessview__PostMenus(self, menulist)
-	register struct nessview  *self;
-	struct menulist *menulist;
+void nessview__PostMenus(struct nessview *self, struct menulist *menulist)
 {
 ENTER(nessview__PostMenus);
 	if (menulist != self->Menus) {
@@ -1417,12 +1348,9 @@ ENTER(nessview__PostMenus);
 LEAVE(nessview__PostMenus);
 }
 
-	void
-nessview__PostKeyState(self, keystate)
-	register struct nessview  *self;
-	struct keystate *keystate;
+void nessview__PostKeyState(struct nessview *self, struct keystate *keystate)
 {
-DEBUG(("nessview_PostKeyState(0x%lx)  self has 0x%lx\n", keystate, self->Keystate));
+DEBUG(("nessview_PostKeyState(%p)  self has %p\n", (void *)keystate, (void *)self->Keystate));
 	if (keystate != self->Keystate)
 		keystate_AddBefore(self->Keystate, keystate);
 	super_PostKeyState(self, self->Keystate);
@@ -1431,9 +1359,7 @@ LEAVE(nessview__PostKeyState);
 }
 
 
-static	void
-Invert(self)
-	struct nessview *self;
+static void Invert(struct nessview *self)
 {
 	struct rectangle r;
 
@@ -1442,11 +1368,7 @@ Invert(self)
 	nessview_FillRect(self, &r, nessview_BlackPattern(self));
 }
 
-	void
-nessview__FullUpdate(self, type, left, top, width, height)
-	register struct nessview  *self;
-	register enum view_UpdateType  type;
-	register long  left, top, width, height;
+void nessview__FullUpdate(struct nessview *self, enum view_UpdateType type, long left, long top, long width, long height)
 {
 	register struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	
@@ -1474,9 +1396,7 @@ nessview__FullUpdate(self, type, left, top, width, height)
 	LEAVE(nessview_FullUpdate);
 }
 
-	void
-nessview__Update(self)
-	register struct nessview  *self;
+void nessview__Update(struct nessview *self)
 {
 	register struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	struct errornode *errs = NULL;
@@ -1510,12 +1430,7 @@ nessview__Update(self)
 /* nessview__Hit(self, action, x, y, numberOfClicks)
 	checks to see if there is a click on a button in novice text mode
 */
-	struct view *
-nessview__Hit(self, action, x, y, numberOfClicks)
-	struct nessview *self;
-	enum view_MouseAction action;
-	long x, y;
-	long numberOfClicks;
+struct view * nessview__Hit(struct nessview *self, enum view_MouseAction action, long x, long y, long numberOfClicks)
 {
 	struct ness *dobj = (struct ness *)self->header.view.dataobject;
 	static long initialx, initialy;
@@ -1546,7 +1461,7 @@ nessview__Hit(self, action, x, y, numberOfClicks)
 
 		pos = textview_Locate(self->SourceText, tvx, tvy, &temp);
 
-			DEBUG(("LeftDown at %d  x %d y %d (Scan Button at %d)\n", 
+			DEBUG(("LeftDown at %ld  x %ld y %ld (Scan Button at %ld)\n", 
 			pos, x, y, dobj->ScanButtonLoc));
 
 		if (pos == dobj->ScanButtonLoc
@@ -1570,7 +1485,7 @@ nessview__Hit(self, action, x, y, numberOfClicks)
 
 	if (action == view_LeftMovement) {
 		if (x - initialx > 5 || initialx - x > 5 || y - initialy > 5 || initialy - y > 5) {
-				DEBUG(("Move too far:  x %d  y %d    #clicks %d\n", 
+				DEBUG(("Move too far:  x %ld  y %ld    #clicks %ld\n", 
 				x, y, numberOfClicks));
 			self->ButtonPending = 0;
 			super_Hit(self, view_LeftDown, initialx, initialy, numberOfClicks);
@@ -1589,11 +1504,11 @@ nessview__Hit(self, action, x, y, numberOfClicks)
 
 		if (numberOfClicks == 1)
 		switch (self->ButtonPending) {
-		case 1:	im_EnqueueEvent(ScanButton, self, 0);
+		case 1:	im_EnqueueEvent((procedure)ScanButton, self, 0);
 			break;
 		case 2:	AuthorButton(self, 0);
 			break;
-		case 3:	im_EnqueueEvent(CompileButton, self, 0);
+		case 3:	im_EnqueueEvent((procedure)CompileButton, self, 0);
 			break;
 		case 4:	DeauthButton(self);
 			break;
@@ -1611,31 +1526,18 @@ nessview__Hit(self, action, x, y, numberOfClicks)
 	'pass' indicates which of 'width' and 'height' should be considered fixed.
 	If neither is fixed, they may be arbitrary values. 
 */
-	enum view_DSattributes
-nessview__DesiredSize(self, width, height, pass, desiredWidth, desiredHeight) 
-	register struct nessview *self;
-	long width;
-	long height;
-	enum view_DSpass pass;
-	long *desiredWidth;
-	long *desiredHeight;
+enum view_DSattributes nessview__DesiredSize(struct nessview *self, long width, long height, enum view_DSpass pass, long *desiredWidth, long *desiredHeight)
 {
-	DEBUG(("DesiredSize(...%d, %d, %d...)\n", width, height, pass));
+	DEBUG(("DesiredSize(...%ld, %ld, %d...)\n", width, height, (int)pass));
 
 	*desiredWidth = 550;
 	*desiredHeight = 200;
 
-	DEBUG(("Leave DesiredSize: %d x %d\n", *desiredWidth, *desiredHeight));
+	DEBUG(("Leave DesiredSize: %ld x %ld\n", *desiredWidth, *desiredHeight));
 	return view_HeightFlexible | view_WidthFlexible;
 }
 
-	void
-nessview__Print(self, file, processor, format, level)
-	register struct nessview  *self;
-	register FILE  file;
-	register char  *processor;
-	register char  *format;
-	register boolean  level;
+void nessview__Print(struct nessview *self, FILE *file, char *processor, char *format, boolean level)
 {
 	DEBUG(("Ignore nessview__Print\n"));
 }
@@ -1646,13 +1548,10 @@ nessview__Print(self, file, processor, format, level)
 		in the latter case, we show the first error message
 	if WARNINGTEXTCHANGED, we have to adjust the menus
 */
-	void
-nessview__ObservedChanged(self, changed, value)
-	register struct nessview  *self;
-	register struct ness *changed;
-	long value;
+void nessview__ObservedChanged(struct nessview *self, struct observable *changedobj, long value)
 {
-	DEBUG(("Observed changed (value=%d)\n", value));
+	struct ness *changed = (struct ness *)changedobj;
+	DEBUG(("Observed changed (value=%ld)\n", value));
 	if (value == ness_NEWERROR)
 		/* display the error */
 		nessview_FirstError(self);

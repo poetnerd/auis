@@ -106,73 +106,75 @@ nodeclass fixupstackrefnode {
 	struct fixupstackrefnode *next;	
 };
 
-struct nessmark *makeFunction(/* TSysMarkRef *loc */); 
+struct nessmark *makeFunction(TSysMarkRef *loc); 
 		/*creates a marker for a new function */
-TSysMarkRef makeConst(/* unsigned char *s */);  
+TSysMarkRef makeConst(char *s);  
 		/*  return index of marker for const with s  */
-TSysMarkRef makeStyledConst(/* struct text *text, long pos, long len, 
-			boolean bsReduce */); 
+TSysMarkRef makeStyledConst(struct text *text, long pos, long len, boolean bsReduce); 
 		/*  return index of marker for const from text at pos,len */
-TSysMarkRef makeGlobal();		
+TSysMarkRef makeGlobal(void);		
 		/*  return index of marker for a global var  */
-void addOp(/* struct nessmark *m, unsigned char op */);	
+void addOp(struct nessmark *m, unsigned char op);	
 		/* add operator to func def'n */
-TCodeRef refStack(/* struct nessmark *m, unsigned char op, TStackRef rand */); 
+TCodeRef refStack(struct nessmark *m, unsigned char op, TStackRef rand); 
 		 /* add op w/ 1 byte rand */
-void fixRefStack(/* struct nessmark *m, TCodeRef loc, TStackRef val */);  
+void fixRefStack(struct nessmark *m, TCodeRef loc, TStackRef val);  
 		/* fix a refStack */
-TCodeRef refSysMark(/* struct nessmark *m, char op, TSysMarkRef rand */);  
+TCodeRef refSysMark(struct nessmark *m, unsigned char op, TSysMarkRef rand);  
 		/* op w/ 2 byte rand */
-void refAddress(/* struct nessmark *m, unsigned char op, 
-			struct object *address */);
+void refAddress(struct nessmark *m, unsigned char op, struct object *address);
 		/* add op followed by four byte operand */
 
-void genLinkGlobal(/* struct nesssym *sym */);	/* attach sym to *AttrDest */
-void genLocStore(/* struct nesssym *sym */);	/* call codelocStore */
+void genLinkGlobal(struct nesssym *sym);	/* attach sym to *AttrDest */
+void genLocStore(struct nesssym *sym);	/* call codelocStore */
 void defineBuiltins(/* nesssym_scopeType scope */);  
 		/* add def'ns of built-ins to symtab */
-TSysMarkRef genEnter(/* */);	/* generate function entry */
-boolean genExit(/* struct nesssym *parmlist, struct nesssym *locallist */);  
+TSysMarkRef genEnter(void);	/* generate function entry */
+boolean genExit(struct nesssym *parmlist, struct nesssym *locallist);  
 		/* func exit */
-void startfunc(/* struct nesssym *fname */);
-void genreturn(/* boolean hasExpr */);
-void finishfunc(/* struct nesssym *fname, *locallist */);
-void abortfunc(/**/);	/* exit scope if in a func */
-struct nesssym * appendlists(/* struct nesssym *list1, *list2 */);
+void startfunc(struct nesssym *fname);
+void genreturn(boolean hasExpr);
+void finishfunc(struct nesssym *fname, struct nesssym *locallist);
+void abortfunc(void);	/* exit scope if in a func */
+struct nesssym * appendlists(struct nesssym *list1, struct nesssym *list2);
 
-struct exprnode *genarith(/* char op, exprnode left, exprnode right */);
+struct exprnode *genarith(unsigned char op, struct exprnode *left, struct exprnode *right);
 
-void gencomp(/* struct exprnode *left, *right */);   /* generate comparison code */
-void genvarref(/* struct nesssym *var */);
-void genvarstore(/* struct varnode *var */);
-struct varnode *genvarnode(/* struct nesssym *sym */);
-void genconstref(/* struct nesssym *constant */);
-void genop(/* unsigned char op */);
+void gencomp(struct exprnode *left, struct exprnode *right);   /* generate comparison code */
+void genvarref(struct nesssym *var);
+void genvarstore(struct varnode *varnode);
+struct varnode *genvarnode(struct nesssym *sym);
+void genconstref(struct nesssym *constant);
+void genop(unsigned char op);
+void predexit(char construct);
+long BackSlashReduce(struct text *text);
+void setcurfuncmark(struct nessmark *m);
+struct nessmark *getcurfuncmark(void);
 
-long genlabel(/**/);  /*returns loc of next opcode emitted */
-long genbranch(/* unsigned char op, long dest */); /* emits branch to target; returns its loc */
-void fixbranch(/* long loc */); /* fix branch at 'loc' to go to next op code emitted */
+long genlabel(void);  /*returns loc of next opcode emitted */
+long genbranch(unsigned char op, long dest); /* emits branch to target; returns its loc */
+void fixbranch(long loc); /* fix branch at 'loc' to go to next op code emitted */
 
-struct predstatenode * predpush(/* boolean cond, long loc */); /* return predicate state 
+struct predstatenode * predpush(boolean cond, long loc, char construct); /* return predicate state 
 					and init to cond */
-void predpop(/* */); /* restore predicate state */
-void predvalue(/* Texpr *type */);  /* emit code to generate value from a predicate */
-void predbranch(/* struct exprnode *expr */);  /* emit code to convert value to branching */
-void preddropthru(/* long rop */); /* generate branch & put fixup on dropthru list */
-void predtarget(/* long rop */); /* generate branch & put fixup on target list */
-void predfixdropthru(/**/); /* make elts of dropthru list goto next opcode emitted;  empty list */
-void predfixtarget(/**/); /* make elts of target list goto next opcode emitted;  empty the list */
+void predpop(void); /* restore predicate state */
+void predvalue(Texpr *Ptype);  /* emit code to generate value from a predicate */
+void predbranch(struct exprnode *expr);  /* emit code to convert value to branching */
+void preddropthru(long rop); /* generate branch & put fixup on dropthru list */
+void predtarget(long rop); /* generate branch & put fixup on target list */
+void predfixdropthru(void); /* make elts of dropthru list goto next opcode emitted;  empty list */
+void predfixtarget(void); /* make elts of target list goto next opcode emitted;  empty the list */
 
-void demandsymboltype(/* sym, type */);  /* error message if wrong type  */
-void demandnodetype(/* exprnode, type */);  /* generate error if wrong type  */
-struct varnode *varIsStorable(/* varsym */); /* checks that var is a variable */
-struct varnode *varIsFunction(/* varsym */); /* checks that var is a function */
-struct nesssym *uniqueinscope(/* var, flags*/);  /* hide outer scope */
-void ProcessIdList(/* type, varlist, flags, kind */); 
-void parencheck(/* varnode left, struct toksym *right */);	/* check parenthesis match */
-void genCheckEndtag(/* struct nesssym *tag, long desired */);	/* check token after END */
-void genSaveFuncState(/* */);		/* save global initializer */
-void genRestoreFuncState(/* struct nesssym *func */);   /* resume global initializer */
-void deallocSysMarks(/* int n */);
+void demandsymboltype(struct nesssym *sym, Texpr type);  /* error message if wrong type  */
+void demandnodetype(struct exprnode *node, Texpr type);  /* generate error if wrong type  */
+struct varnode *varIsStorable(struct varnode *var); /* checks that var is a variable */
+struct varnode *varIsFunction(struct varnode *var); /* checks that var is a function */
+struct nesssym *uniqueinscope(struct nesssym *var, unsigned long flags, long tokoff);  /* hide outer scope */
+void ProcessIdList(Texpr type, struct nesssym *idlist, long flags); 
+void parencheck(struct varnode *left, struct toksym *right);	/* check parenthesis match */
+void genCheckEndtag(struct nesssym *tag, long desired);	/* check token after END */
+void genSaveFuncState(void);		/* save global initializer */
+void genRestoreFuncState(struct nesssym *func);   /* resume global initializer */
+void deallocSysMarks(sysMarkIndex ind);
 #endif /* _ness_gen_h_ */
 

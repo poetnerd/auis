@@ -44,25 +44,30 @@ struct errornode {
 	struct errornode *next;
 };
 
-struct errornode *errornode_New();
-struct errornode *errornode_Create(/* long loc, long len, long execloc, unsigned char *msg,
-	boolean ownmsg, struct errornode *next */);
-void errornode_Destory(/* struct errornode *enode */);
+struct ness;
+struct nesssym;
+struct exprnode;
+struct parse;
 
-void codelocStore(/* struct nesssym *fness */);		/* record code location */
-void codelocForget(/* struct nesssym *fness */);	/* forget it */
-struct nesssym *codelocFind(/* long loc */);		/* find nesssym for loc */
+struct errornode *errornode_New(void);
+struct errornode *errornode_Create(struct ness *ness, long loc, long len, long execloc,
+	char *msg, boolean ownmsg, struct errornode *next);
+void errornode_Destroy(struct errornode *enode);
 
-void   SaveError(/* unsigned char *msg, long loc, long len */);	/* add to error list */
-void   ReportError(/* unsigned char *msg,  long index */); /* SaveError at the loc of 'index'th token */
-void   ExprError(/* unsigned char *msg, struct exprnode *expr */); /* SaveError at the loc of 'expr' */
-void   SetupErrorHandling(/*  */);		/* init compilation recovery */
-void   errorfromparse(/* struct parse *parser, int severity, unsigned char *msg */);	/* capture parser error */
-long   errorsynch(/* int index */);		/* "... restart with token" */
-boolean   isFuncStart(/* struct nesssym *tok */);	/* ? 0 indent for this or next two tokens */
+void codelocStore(struct nesssym *fness);		/* record code location */
+void codelocForget(struct nesssym *fness);	/* forget it */
+struct nesssym *codelocFind(long loc);		/* find nesssym for loc */
 
-struct errornode *LocateErrorFunc(/* loc, base, msg, ness */);  /* see which ness has the error */
-void   MapRunErrors(/* struct ness *ness */);
+void   SaveError(char *msg, long loc, long len);	/* add to error list */
+void   ReportError(char *msg, long index); /* SaveError at the loc of 'index'th token */
+void   ExprError(char *msg, struct exprnode *expr); /* SaveError at the loc of 'expr' */
+void   SetupErrorHandling(struct ness *ness);		/* init compilation recovery */
+void   errorfromparse(struct parse *parser, int severity, unsigned char *msg);	/* capture parser error */
+long   errorsynch(long index);		/* "... restart with token" */
+boolean   isFuncStart(struct nesssym *tok, int nexttok, long ncheck);	/* ? 0 indent for this or next two tokens */
+
+struct errornode *LocateErrorFunc(unsigned char *loc, unsigned char *base, char *msg, struct ness *ness);  /* see which ness has the error */
+void   MapRunError(struct ness *ness);
 
 #endif /* _ness_error_h_ */
 

@@ -56,8 +56,9 @@ extern jmp_buf err_env;
 
 #define err_LookAhead() (_err_LookAhead(), setjmp(err_env))
 
-int	_err_LookAhead();
-void	err_MarkEnd();
+void	_err_LookAhead(void);
+void	err_HandleSignal(int sig);
+void	err_MarkEnd(void);
 
 
 #endif    /* _err_ */

@@ -166,22 +166,22 @@ static boolean WantsDialogBox = FALSE;
 
 extern struct ness *InterpretationInProgress;   /* defined in interp.c */
 
-static void dostmt();
-static void procload();
+static void dostmt(struct view *parentview);
+static void procload(unsigned char *filename);
 
 
 static boolean debug;
+extern int CheckServiceConfiguration(void);
 #define DEBUG(s) {if (debug) {printf s ; fflush(stdout);}}
-#define ENTER(r) DEBUG(("Enter %s(0x%lx)\n", "r", self))
-#define LEAVE(r) DEBUG(("Leave %s(0x%lx)\n", "r", self))
+#define ENTER(r) DEBUG(("Enter %s(%p)\n", "r", (void *)self))
+#define LEAVE(r) DEBUG(("Leave %s(%p)\n", "r", (void *)self))
 
 
 /* releaseResources(self)
 	release all data structures allocated for 'self' by a compilation
 	XXX later need to delete nodes, object code, and SysMark space.
 */
-releaseResources(self)
-	struct ness *self;
+int releaseResources(struct ness *self)
 {
 	struct nesssym *g, *tg;
 	struct libusenode *tuse;
@@ -222,10 +222,7 @@ releaseResources(self)
 	self->marks=(-1);
 }
 
-	static struct errornode *
-execute(self, func)
-	struct ness *self;
-	char *func;
+static struct errornode * execute(struct ness *self, char *func)
 {
 	struct nesssym *funcsym;
 	ENTER(execute);
@@ -310,15 +307,11 @@ ThisUser()
 	Construct an origin value from the date d and user name n
 	THIS VALUE IS FORGABLE.  Just edit the file with (say) ed.
 */
-	static unsigned char *
-udate(self, d, n)
-	struct ness *self;
-	unsigned char *d;
-	unsigned char *n;
+static unsigned char * udate(struct ness *self, unsigned char *d, unsigned char *n)
 {
 	static unsigned char buf[356];
 	if (strlen(n) > 299) n[299] = '\0';
-	sprintf(buf, "%02d\\\\%s\\\\%s\\\\00", self->syntaxlevel, d, n); 
+	sprintf(buf, "%02ld\\\\%s\\\\%s\\\\00", self->syntaxlevel, d, n); 
 	return buf;
 }
 
@@ -326,9 +319,7 @@ udate(self, d, n)
 	create new origin information
 	use current time and user
 */
-	static void
-ResetOrigin(self)
-	struct ness *self;
+static void ResetOrigin(struct ness *self)
 {
 	unsigned char *neworigin;
 	long now = time(0);
@@ -340,9 +331,7 @@ ResetOrigin(self)
 
 extern void ness_callDirLibs();
 	
-	boolean
-ness__InitializeClass(ClassID)
-	struct classhdr *ClassID;
+boolean ness__InitializeClass(struct classheader *ClassID)
 {
 	struct proctable_Entry *pe;
 	WantsDialogBox = environ_GetProfileSwitch("NessUseDialogBoxInsteadOfWarning",
@@ -350,7 +339,7 @@ ness__InitializeClass(ClassID)
 
 	ness_callDirLibs();	/* find all library files */
 
-	pe = proctable_DefineProc("ness-dostmt", dostmt, class_Load("view"),
+	pe = proctable_DefineProc("ness-dostmt", (procedure)dostmt, class_Load("view"),
 			"ness", "Read and execute a Ness statement");
 	if ( ! pe) return FALSE;
 
@@ -358,15 +347,12 @@ ness__InitializeClass(ClassID)
 		facility of init.c.  Its first argument is to be the name of
 		a file to be loaded, compiled, and posted.
 		This file can use -extend proctable-  */
-	pe = proctable_DefineProc("ness-load", procload, NULL,  "ness", 
+	pe = proctable_DefineProc("ness-load", (procedure)procload, NULL,  "ness", 
 			"Read, compile, and post procs from a named file");
 	return (pe != NULL);
 }
 
-	boolean
-ness__InitializeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct ness  *self;
+boolean ness__InitializeObject(struct classheader *ClassID, struct ness *self)
 {
 
 	self->errorpending=FALSE;
@@ -414,10 +400,7 @@ ness__InitializeObject(ClassID, self)
 
 static void WatchForArb();
 
-	void 
-ness__FinalizeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct ness  *self;
+void ness__FinalizeObject(struct classheader *ClassID, struct ness *self)
 {
 	struct ness *n, *prev;
 
@@ -439,18 +422,13 @@ ness__FinalizeObject(ClassID, self)
 	}
 }
 
-	void 
-ness__SetDebug(ClassID, d)
-	struct classhdr *ClassID;
-	boolean d;
+void ness__SetDebug(struct classheader *ClassID, boolean d)
 {
 	debug = d;
 	printf("Ness: debug is now %d\n", debug);
 }
 
-void ness__SetFilename(self, name)
-struct ness *self;
-char *name;
+void ness__SetFilename(struct ness *self, char *name)
 {
     char buf[1024];
     if(self->filename!=NULL) free(self->filename);
@@ -467,12 +445,7 @@ char *name;
 	revise or insert the initial line with author, date, and checksum
 	be sure not to write the warning text or buttons
 */
-	long 
-ness__Write(self, file, writeID, level)
-	struct ness *self;
-	FILE *file;
-	long writeID;
-	int level;
+long ness__Write(struct ness *self, FILE *file, long writeID, int level)
 {
 
 	if (ness_GetWriteID(self) != writeID)  {
@@ -502,9 +475,7 @@ ness__Write(self, file, writeID, level)
 
 
 
-void ness__SetAttributes(self, attributes)
-struct ness *self;
-struct attributes *attributes;
+void ness__SetAttributes(struct ness *self, struct attributes *attributes)
 {
     super_SetAttributes(self, attributes);
     while (attributes) {
@@ -519,11 +490,7 @@ struct attributes *attributes;
 	read the file into the ness
 	check the origin
 */
-	long
-ness__Read(self, file, id)
-	struct ness *self;
-	FILE *file;
-	long id;
+long ness__Read(struct ness *self, FILE *file, long id)
 {
 	long retval;
 	if (self->ReadingTemplate)
@@ -562,11 +529,7 @@ ness__Read(self, file, id)
 	read the template file
 	set switch to tell __Read we are reading a template
 */
-	long
-ness__ReadTemplate(self, templateName, inserttemplatetext)
-	struct ness *self;
-	char *templateName;
-	boolean inserttemplatetext;
+long ness__ReadTemplate(struct ness *self, char *templateName, boolean inserttemplatetext)
 {
 	long val;
 	self->ReadingTemplate = TRUE;
@@ -576,12 +539,7 @@ ness__ReadTemplate(self, templateName, inserttemplatetext)
 }
 
 
-	long
-ness__HandleKeyWord(self, pos, keyword, file)
-	struct ness *self;
-	long pos;
-	char *keyword;
-	FILE *file;
+long ness__HandleKeyWord(struct ness *self, long pos, char *keyword, FILE *file)
 {
 	if ( ! self->ReadingTemplate && strcmp(keyword, "origin") == 0)  {
 		unsigned char buf[356], *bx = buf;
@@ -603,9 +561,7 @@ ness__HandleKeyWord(self, pos, keyword, file)
 	super_HandleKeyWord(self, pos, keyword, file);
 }
 
-	unsigned char *
-ness__GetOrigin(self)
-	struct ness *self;
+unsigned char * ness__GetOrigin(struct ness *self)
 {
 	if ( ! self->IsNowOriginator 
 			&& ness_GetModified(self) != self->OriginalModValue) 
@@ -615,10 +571,7 @@ ness__GetOrigin(self)
 	return self->Origin;
 }
 
-	void
-ness__GetOriginData(self, date, author)
-	struct ness *self;
-	char **date, **author;
+void ness__GetOriginData(struct ness *self, char **date, char **author)
 {
 	char *origin = (char *)ness_GetOrigin(self);
 	char *start, *end;
@@ -662,10 +615,7 @@ ness__GetOriginData(self, date, author)
 	modifies the underlying text
 	We set the compiled flag to false.
 */
-	void 
-ness__NotifyObservers(self, status)
-	register struct ness  *self;
-	long status;
+void ness__NotifyObservers(struct ness *self, long status)
 {
 	super_NotifyObservers(self, status);
 
@@ -680,10 +630,7 @@ ness__NotifyObservers(self, status)
 	override this method to prevent being not read-only 
 	while the warning text is in place
 */
-	void 
-ness__SetReadOnly(self, readOnly)
-	register struct ness  *self;
-	boolean readOnly;
+void ness__SetReadOnly(struct ness *self, boolean readOnly)
 {
 	if (self->hasWarningText && ! readOnly) return;
 	super_SetReadOnly(self, readOnly);
@@ -698,10 +645,7 @@ ness__SetReadOnly(self, readOnly)
 	Also reads and sets attributes.
 	returns TRUE for a successful read and FALSE otherwise
 */
-	long
-ness__ReadNamedFile(self, name)
-	struct ness *self;
-	unsigned char *name;
+long ness__ReadNamedFile(struct ness *self, unsigned char *name)
 {
 	long val;
 	FILE *inputfile;
@@ -745,10 +689,7 @@ ness__ReadNamedFile(self, name)
 	The default text is changed if the ness is ever
 	told about a child of the arbiter called "defaulttext".
 */
-	void
-ness__EstablishViews(self, child)
-	register struct ness *self;
-	struct view *child;
+void ness__EstablishViews(struct ness *self, struct view *child)
 {
 	struct textview *deftext = ness_GetDefaultText(self);
 	struct arbiterview *arbview = ness_GetArbiter(self);
@@ -765,7 +706,7 @@ ness__EstablishViews(self, child)
 					: (struct view *)child);
 		ness_SetArbiter(self, arbview);
 		if (debug)
-			printf("arbiterview at 0x%lx\n", arbview);
+			printf("arbiterview at %p\n", (void *)arbview);
 	}
 
 
@@ -776,13 +717,13 @@ ness__EstablishViews(self, child)
 		dt = arbiterview_GetNamedView(arbview, "defaulttext");
 		deftext = (struct textview *)ProperPtr(dt, textviewClass);
 		if (dt != NULL)
-			DEBUG(("dt 0x%lx   deftext from dt 0x%lx\n", dt, deftext));
+			DEBUG(("dt %p   deftext from dt %p\n", (void *)dt, (void *)deftext));
 		if (deftext == NULL)
 			/* try for a child of the arbview itself. */
 			deftext = (struct textview *)ProperPtr((struct basicobject *)arbview,
 					 textviewClass);
 		if (deftext != NULL)
-			DEBUG(("deftext from arbview 0x%lx\n", dt, deftext));
+			DEBUG(("deftext from arbview %p\n", (void *)deftext));
 		if (deftext == NULL)
 		    /* still no default text. search upward from arb and then child */
 		    textchild = (struct view *)arbview, textsecond = (struct view *)child;
@@ -807,9 +748,7 @@ ness__EstablishViews(self, child)
 
 
 
-	struct errornode *
-ness__Compile(self)
-	register struct ness *self;
+struct errornode * ness__Compile(struct ness *self)
 {
 	static char *RedMsg = 
 		":You must Empower this Ness before trying to compile";
@@ -858,17 +797,12 @@ ness__Compile(self)
 	return(NULL);
 }
 
-	struct errornode *
-ness__Execute(self, func)
-	register struct ness *self;
-	char *func;
+struct errornode * ness__Execute(struct ness *self, char *func)
 {
 	return execute(self, func);
 }
 
-	void
-ness__ClearErrors(self)
-	struct ness *self;
+void ness__ClearErrors(struct ness *self)
 {
 	while (self->ErrorList != NULL) {
 		struct errornode *t = self->ErrorList;
@@ -877,10 +811,7 @@ ness__ClearErrors(self)
 	}
 }
 
-	struct errornode *
-ness__NextError(self, curr)
-	struct ness *self;
-	struct errornode *curr;
+struct errornode * ness__NextError(struct ness *self, struct errornode *curr)
 {
 	if (curr == NULL || self->ErrorList == NULL)
 		return self->ErrorList;
@@ -893,10 +824,7 @@ ness__NextError(self, curr)
 	if curr is NULL, return last error
 	return NULL for the predecessor of first error node 
 */
-	struct errornode *
-ness__PreviousError(self, curr)
-	struct ness *self;
-	struct errornode *curr;
+struct errornode * ness__PreviousError(struct ness *self, struct errornode *curr)
 {
 	struct errornode *pre = self->ErrorList;
 	while (pre != NULL  &&  pre->next != curr)
@@ -906,17 +834,12 @@ ness__PreviousError(self, curr)
 
 
 
-	void
-ness__dumpattrs(self, file)
-	struct ness *self;
-	FILE *file;
+void ness__dumpattrs(struct ness *self, FILE *file)
 {
 	dumpAttrList(file, self->globals);
 }
 
-	static void
-dostmt(parentview)
-	struct view *parentview;
+static void dostmt(struct view *parentview)
 {
 	struct ness *tempNess = ness_New();
 	unsigned char stmt [1025];
@@ -955,7 +878,7 @@ dostmt(parentview)
 			break;
 		}
 		sprintf(prompt, "%s at %d.  Try again: ", success->msg+1,
-				mark_GetPos(success->where) - strlen(prefix));
+				(int)(mark_GetPos(success->where) - strlen(prefix)));
 		ness_ClearErrors(tempNess);
 		tempNess->compiled = FALSE;
 		strcpy(def, stmt);
@@ -963,9 +886,7 @@ dostmt(parentview)
 	ness_Destroy(tempNess);
 }
 
-	static void
-procload(filename)
-	unsigned char *filename;
+static void procload(unsigned char *filename)
 {
 	/* XXX we ought to make a buffer for the object,
 	 *	but done the simple way creates a Ness object in the file. 
@@ -1046,8 +967,7 @@ cantread:
 	}
 }
 
-void GetViewForError(self)
-struct ness *self;
+void GetViewForError(struct ness *self)
 {
     struct buffer *b=buffer_FindBufferByData(self);
 
@@ -1065,9 +985,7 @@ struct ness *self;
 
 static struct frame *LibFrame = NULL;
 
-	void
-ness__Expose(self)
-	struct ness *self;
+void ness__Expose(struct ness *self)
 {
 	struct im *im;
 	struct buffer *Buffer;
@@ -1114,9 +1032,7 @@ ness__Expose(self)
 	}
 }
 
-	struct ness *
-ness__GetList(ClassID)
-	struct classhdr *ClassID;
+struct ness * ness__GetList(struct classheader *ClassID)
 {
 	return NessList;
 }
@@ -1126,10 +1042,7 @@ ness__GetList(ClassID)
 	checks the validity
 	clears errors and sets to indicate that a compilation is needed
 */
-	void
-ness__SetAccessLevel(self, level)
-	struct ness *self;
-	long level;
+void ness__SetAccessLevel(struct ness *self, ness_access level)
 {
 	if (level < ness_codeInfrared) level = ness_codeRed;
 	if (level > ness_codeUV) level = ness_codeGreen;
@@ -1138,11 +1051,7 @@ ness__SetAccessLevel(self, level)
 	self->compiled = FALSE;
 }
 
-	static void
-xferfromwarning(self, pLoc, t, pPrevi, i, codelen)
-	struct ness *self;
-	struct text *t;
-	long *pLoc, *pPrevi, i;
+static void xferfromwarning(struct ness *self, long *pLoc, struct text *t, long *pPrevi, long i, int codelen)
 {
 	long len = i - codelen - *pPrevi;
 	ness_AlwaysCopyTextExactly(self, *pLoc, t, *pPrevi + 1, len);
@@ -1182,9 +1091,7 @@ xferfromwarning(self, pLoc, t, pPrevi, i, codelen)
 			A for author mode
 		(strange effects will be observed if $ is used otherwise)
  */
-	void
-ness__AddWarningText(self)
-	struct ness *self;
+void ness__AddWarningText(struct ness *self)
 {
 	unsigned char *name;
 	FILE *wtext;
@@ -1302,9 +1209,7 @@ ness__AddWarningText(self)
 /* ness__RemoveWarningText(self)
 	remove the warning text and set the Ness to read-write 
 */
-	void
-ness__RemoveWarningText(self)
-	struct ness *self;
+void ness__RemoveWarningText(struct ness *self)
 {
 	long len1, len2;
 	if ( ! self->hasWarningText) return;
@@ -1327,10 +1232,7 @@ ness__RemoveWarningText(self)
 	Cache the previous result to optimize for multiple messages in
 	the same ness.
 */
-	static char *
-LineMsg(ness, loc, len)
-	struct ness *ness;
-	long loc, len;
+static char * LineMsg(struct ness *ness, long loc, long len)
 {
 	long lineno;
 	long curloc, endloc;
@@ -1364,9 +1266,9 @@ LineMsg(ness, loc, len)
 	prevline = lineno;
 	
 	if (curloc >= endloc)
-		sprintf(msg, "location %d (len %d)", prevloc, len);
+		sprintf(msg, "location %ld (len %ld)", prevloc, len);
 	else
-		sprintf(msg, "line %d", lineno);
+		sprintf(msg, "line %ld", lineno);
 
 	return msg;
 }
@@ -1375,10 +1277,7 @@ LineMsg(ness, loc, len)
 	format and print error messages for 'self' to 'file'
 	return number of errors 
 */
-	long
-ness__printerrors(self, file)
-	struct ness *self;
-	FILE *file;
+long ness__printerrors(struct ness *self, FILE *file)
 {
 	register struct errornode *list = ness_GetErrors(self);
 	long cnt = 0;
@@ -1388,7 +1287,7 @@ ness__printerrors(self, file)
 		loc = mark_GetPos(list->where);
 		len = mark_GetLength(list->where);
 		if (list->execloc != 0)
-			fprintf(file, "(Code location: %d)\n", list->execloc);
+			fprintf(file, "(Code location: %ld)\n", list->execloc);
 		fprintf(file, "%s - %s\n   source text is:  ", 
 				LineMsg(self, loc, len), list->msg+1);
 		textend = ness_GetLength(self);
@@ -1416,10 +1315,7 @@ ness__printerrors(self, file)
 	'when' is printed in header
 	return number of errors found
 */
-	long
-ness__PrintAllErrors(class, when)
-	struct classheader *class;
-	char *when;
+long ness__PrintAllErrors(struct classheader *class, char *when)
 {
 	struct ness *n;
 	long cnt = 0;
@@ -1443,10 +1339,7 @@ ness__PrintAllErrors(class, when)
 	variable named 'var'
    returns NULL if there is none such
 */
-	struct nessmark *
-ness__GetVarAddr(self, var)
-	struct ness *self;
-	char *var;
+struct nessmark * ness__GetVarAddr(struct ness *self, char *var)
 {
 	struct nesssym *s;
 	unsigned char tnm[100];

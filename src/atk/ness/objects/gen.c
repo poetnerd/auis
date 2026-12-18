@@ -162,10 +162,7 @@ struct predstatenode *pssp = predstack - 1;   /* points to the in-use elt of pre
 	if we ever extend SysMark, we must not go over 65535 entries
 		because there are only two bytes for addressing in operands
 */
-	static struct nessmark *
-allocSysMark(erroff, theNess)
-	long erroff;
-	struct ness *theNess;
+static struct nessmark * allocSysMark(long erroff, struct ness *theNess)
 {
 	struct nessmark * v;
 
@@ -214,9 +211,7 @@ allocSysMark(erroff, theNess)
 	return v;
 }
 
-	void 
-deallocSysMarks(ind)
-	sysMarkIndex ind;
+void deallocSysMarks(sysMarkIndex ind)
 {
     sysMarkIndex i=ind, j;
 
@@ -245,9 +240,7 @@ deallocSysMarks(ind)
 	adds a dummy RETURN after the function to separate its marks 
 	from that of the next function
 */
-	struct nessmark *
-makeFunction(loc) 
-	TSysMarkRef *loc;
+struct nessmark * makeFunction(TSysMarkRef *loc)
 {
 	long endpos;
 	struct nessmark *v = allocSysMark(-1, curComp->ness);
@@ -266,9 +259,7 @@ makeFunction(loc)
 	make a Ness constant for C string s
 	returns an index into SysMark
 */
-	TSysMarkRef
-makeConst(s)
-	char *s;
+TSysMarkRef makeConst(char *s)
 {
 	struct nessmark *v = allocSysMark(0, NULL);
 
@@ -286,9 +277,7 @@ makeConst(s)
 	if text ends with backslash, it will be deleted
 	return length of resulting text
 */
-	long
-BackSlashReduce(text)
-	register struct text *text;
+long BackSlashReduce(struct text *text)
 {
 	register long pos, len;
 	register unsigned char c;
@@ -324,11 +313,7 @@ BackSlashReduce(text)
 		starting at 'pos'
 	returns an index into SysMark
 */
-	TSysMarkRef
-makeStyledConst(text, pos, len, bsReduce)
-	struct text *text;
-	long pos, len;
-	boolean bsReduce;
+TSysMarkRef makeStyledConst(struct text *text, long pos, long len, boolean bsReduce)
 {
 	struct nessmark *v;
 	struct text *newt;
@@ -355,7 +340,7 @@ makeStyledConst(text, pos, len, bsReduce)
 	returns an index into SysMark
 */
 	TSysMarkRef
-makeGlobal()
+makeGlobal(void)
 {
 	struct nessmark *v = allocSysMark(0, curComp->ness);
 
@@ -370,10 +355,7 @@ makeGlobal()
 /* addOp(m, op);
 	appends operator 'op' to 'm'
 */
-	void
-addOp(m, op)
-	struct nessmark *m;
-	unsigned char op;
+void addOp(struct nessmark *m, unsigned char op)
 {
 	long pos, len;
 	if (curComp->Locating) {compileLocate(1); return;}
@@ -389,11 +371,7 @@ addOp(m, op)
 
 	the case of rand>0xFF is tested for in finishfunc 
 */
-	TCodeRef
-refStack(m, op, rand)
-	struct nessmark *m;
-	unsigned char op;
-	TStackRef rand;
+TCodeRef refStack(struct nessmark *m, unsigned char op, TStackRef rand)
 {
 	long pos, len;
 	unsigned char s[2];
@@ -407,11 +385,7 @@ refStack(m, op, rand)
 	return (len+1);
 }
 
-	void
-fixRefStack(m, loc, val)
-	struct nessmark *m;
-	TCodeRef loc;
-	TStackRef val;
+void fixRefStack(struct nessmark *m, TCodeRef loc, TStackRef val)
 {
 	if (curComp->Locating)  {compileLocate(1); return;}
 	simpletext_ReplaceCharacters(nessmark_GetText(m), nessmark_GetPos(m)+loc,
@@ -425,11 +399,7 @@ fixRefStack(m, loc, val)
 	overflow of the address field is covered in the MakeXxx functions above, 
 	which do not allocate more than 65535 SysMarks
 */
-	TCodeRef
-refSysMark(m, op, rand)
-	struct nessmark *m;
-	unsigned char op;
-	TSysMarkRef rand;
+TCodeRef refSysMark(struct nessmark *m, unsigned char op, TSysMarkRef rand)
 {
 	long pos, len;
 	unsigned char s[3];
@@ -444,45 +414,35 @@ refSysMark(m, op, rand)
 	return len+1;
 }
 
-	void
-fixRefSysMark(m, loc, val)
-	struct nessmark *m;
-	TCodeRef loc;
-	TSysMarkRef val;
+void fixRefSysMark(struct nessmark *m, TCodeRef loc, TSysMarkRef val)
 {
 	if (curComp->Locating)  {compileLocate(1); return;}
 	simpletext_ReplaceCharacters(nessmark_GetText(m), nessmark_GetPos(m)+loc,
 			sizeof(TSysMarkRef), &val, sizeof(TSysMarkRef));
 }
 /* refAddress(m, op, address)
-	append to m the opcode op with the four-byte operand rand 
+	append to m the opcode op with the ADDRBYTES-byte operand 'address',
+	most significant byte first
 */
-	void
-refAddress(m, op, address)
-	struct nessmark *m;
-	unsigned char op;
-	struct object *address;
+void refAddress(struct nessmark *m, unsigned char op, struct object *address)
 {
 	long pos, len;
-	unsigned char s[5];
-	if (curComp->Locating)  {compileLocate(5); return;}
+	unsigned char s[1 + sizeof(unsigned long)];
+	int i;
+	if (curComp->Locating)  {compileLocate(1 + ADDRBYTES); return;}
 	s[0] = op;
-	s[1] = ((unsigned long)address)>>24;
-	s[2] = ((unsigned long)address)>>16;
-	s[3] = ((unsigned long)address)>>8;
-	s[4] = ((unsigned long)address) & 0xFF;
+	for (i = 0; i < ADDRBYTES; i++)
+		s[1+i] = (unsigned char)(((unsigned long)address) >> (8 * (ADDRBYTES-1-i)));
 	pos = nessmark_GetPos(m);
 	len = nessmark_GetLength(m);
-	simpletext_InsertCharacters(nessmark_GetText(m), pos+len, s, 5);
-	nessmark_SetLength(m, len+5);
+	simpletext_InsertCharacters(nessmark_GetText(m), pos+len, s, 1 + ADDRBYTES);
+	nessmark_SetLength(m, len + 1 + ADDRBYTES);
 }
 
 /* genLinkGlobal(sym)
 	attach sym to the global list given by *curComp->ness->AttrDest
 */
-	void
-genLinkGlobal(sym)
-	struct nesssym *sym;
+void genLinkGlobal(struct nesssym *sym)
 {
 	if (curComp->Locating) return;
 	sym->next = *curComp->ness->AttrDest;
@@ -493,18 +453,13 @@ genLinkGlobal(sym)
 /* genLocStore(sym)
 	store the code location in codelocTable
 */
-	void
-genLocStore(sym)
-	struct nesssym *sym;
+void genLocStore(struct nesssym *sym)
 {
 	if (curComp->Locating) return;
 	codelocStore(sym);
 }
 
-	static void
-RememberFixup(refloc, sym)
-	TCodeRef refloc;
-	struct nesssym *sym;
+static void RememberFixup(TCodeRef refloc, struct nesssym *sym)
 {
 	struct fixupstackrefnode *f;
 	if (curComp->freefixups != NULL) {
@@ -518,9 +473,7 @@ RememberFixup(refloc, sym)
 	else
 		curComp->varfixups = fixupstackrefnode_Create(refloc, sym, curComp->varfixups);
 }
-	static void
-DoFixups(lpsize)
-	unsigned long lpsize;
+static void DoFixups(unsigned long lpsize)
 {
 	struct fixupstackrefnode *f, *t;
 	for (f = curComp->varfixups; f != NULL; f = t) {
@@ -543,10 +496,7 @@ DoFixups(lpsize)
 	means they are in the order of increasing positive offset from the 
 	frame header, which is at a higher location and lower address in the stack.
 */
-	static unsigned long 
-allocate(syml, prior)
-	register struct nesssym *syml;
-	register unsigned long prior;
+static unsigned long allocate(struct nesssym *syml, unsigned long prior)
 {
 	for ( ; syml != NULL; syml = syml->next) {
 		nesssym_NSetInfo(syml, long, prior);
@@ -577,9 +527,7 @@ genEnter()
 	return loc;
 }
 
-	void
-genreturn(hasExpr)
-	boolean hasExpr;
+void genreturn(boolean hasExpr)
 {
 	if ( ! hasExpr)
 		addOp(curComp->curfuncmark, '0');	/* provide zero as the default value */
@@ -590,9 +538,7 @@ genreturn(hasExpr)
 	generates code at end of function and does fixups
 	returns TRUE if offsets are less than 255 and FALSE otherwise
 */
-	boolean
-genExit(parmlist, locallist)
-	struct nesssym *parmlist, *locallist;
+boolean genExit(struct nesssym *parmlist, struct nesssym *locallist)
 {
 	long locsize, totsize;
 	locsize = allocate(locallist, 0);
@@ -603,9 +549,7 @@ genExit(parmlist, locallist)
 	return (totsize <= 255);
 }
 
-	void
-startfunc(fname)
-	struct nesssym *fname;
+void startfunc(struct nesssym *fname)
 {
 	nesssym_scopeType curscope = curComp->scopes[curComp->scopex];
 	nesssym_NSetINode(fname, funcnode, 
@@ -616,9 +560,7 @@ startfunc(fname)
 			NULL, NULL, Tstr));
 }
 
-	void
-finishfunc(fname, locallist)
-	struct nesssym *fname, *locallist;
+void finishfunc(struct nesssym *fname, struct nesssym *locallist)
 {
 	long lastloc, lastlen, srclen, srcloc;
 	struct funcnode *func = nesssym_NGetINode(fname, funcnode);
@@ -646,9 +588,7 @@ abortfunc()
 	Concatenate the symbol lists 'list1' and 'list2'
 	The lists are in _reverse_ order, so put 'list2' before 'list1'.
 */
-	struct nesssym *
-appendlists(list1, list2)
-	register struct nesssym *list1, *list2;
+struct nesssym * appendlists(struct nesssym *list1, struct nesssym *list2)
 {
 	register struct nesssym *lastElt, *t;
 	if (list2 == NULL) return list1;
@@ -661,10 +601,7 @@ appendlists(list1, list2)
 	return list2;
 }
 
-	struct exprnode *
-genarith(op, left, right)
-	unsigned char op;
-	struct exprnode *left, *right;
+struct exprnode * genarith(unsigned char op, struct exprnode *left, struct exprnode *right)
 {
 	struct exprnode *r;
 	if (left->type == Tdbl) {
@@ -685,9 +622,7 @@ genarith(op, left, right)
 	return r;
 }
 
-	void
-gencomp(left, right)
-	struct exprnode *left, *right;
+void gencomp(struct exprnode *left, struct exprnode *right)
 {
 	if (left->type != right->type) 
 		SaveError(":comparison of different types", left->loc,
@@ -708,9 +643,7 @@ gencomp(left, right)
 	addOp(curComp->curfuncmark, 't');
 }
 
-	void
-genvarref(var)
-	struct nesssym *var;
+void genvarref(struct nesssym *var)
 {
 	if ((var->flags & flag_undef) != 0) 
 		ReportError(":refers to undefined var", -1);
@@ -734,9 +667,7 @@ genvarref(var)
 			RememberFixup(refStack(curComp->curfuncmark, 'l', 0), var);
 	}
 }
-	void
-genvarstore(varnode)
-	struct varnode *varnode;
+void genvarstore(struct varnode *varnode)
 {
 	struct nesssym *var = varnode->sym;
 	if (var->type == Tbool)
@@ -757,9 +688,7 @@ genvarstore(varnode)
 	varnode_Destroy(varnode);
 }
 
-	struct varnode *
-genvarnode(sym)
-	struct nesssym *sym;
+struct varnode * genvarnode(struct nesssym *sym)
 {
 	long loc, len;
 	if ((sym->flags & (flag_function | flag_var)) == 0)
@@ -768,9 +697,7 @@ genvarnode(sym)
 	return varnode_Create(loc, len, sym, NULL);
 }
 
-	void
-genconstref(constant)
-	struct nesssym *constant;
+void genconstref(struct nesssym *constant)
 {
 		if (constant->type == Tlong)
 			addOp(curComp->curfuncmark, 'I');
@@ -781,9 +708,7 @@ genconstref(constant)
 	refSysMark(curComp->curfuncmark, 'k', nesssym_NGetInfo(constant, long));
 }
 
-	void
-genop(op)
-	unsigned char op;
+void genop(unsigned char op)
 {
 	addOp(curComp->curfuncmark, op);
 }
@@ -797,9 +722,7 @@ genop(op)
 	Use This ONLY for Testing 
 	and nevent
 */
-	void
-setcurfuncmark(m)
-	struct nessmark *m;
+void setcurfuncmark(struct nessmark *m)
 {
 	curComp->curfuncmark = m;
 }
@@ -808,7 +731,7 @@ setcurfuncmark(m)
 	used ONLY by call.c
 */
 	struct nessmark *
-getcurfuncmark()
+getcurfuncmark(void)
 {
 	return curComp->curfuncmark;
 }
@@ -833,10 +756,7 @@ genlabel()
 	emits to the object code a branch with opcode 'op' to location 'dest'
 	returns the location of the opcode of the branch
 */
-	long
-genbranch(op, dest)
-	unsigned char op;
-	long dest;
+long genbranch(unsigned char op, long dest)
 {
 	long branchloc = genlabel();
 	unsigned char buf[3];
@@ -858,9 +778,7 @@ genbranch(op, dest)
 /* fixbranch(loc)
 	fixes up the branch op at 'loc' to branch to next generated opcode
 */
-	void
-fixbranch(loc)
-	long loc;
+void fixbranch(long loc)
 {
 	long dest = genlabel();
 	short t = dest - loc;		/* compute offset */
@@ -895,11 +813,7 @@ fixbranch(loc)
 	initialize for a new predicate, setting curComp->predcond from 'cond'
 	save loc in predstack for compileLocate
 */
-	struct predstatenode *
-predpush(cond, loc, construct)
-	boolean cond;
-	long loc;
-	char construct;
+struct predstatenode * predpush(boolean cond, long loc, char construct)
 {
 	if (pssp - predstack >= MAXEXPRDEPTH - 1) {
 		ReportError(":expression is too complicated", 0);
@@ -921,9 +835,7 @@ predpush(cond, loc, construct)
 	return pssp;
 }
 
-	static void
-appendgotolists(list, addon)
-	struct gotonode **list, *addon;
+static void appendgotolists(struct gotonode **list, struct gotonode *addon)
 {
 	if (*list == NULL) *list = addon;
 	else if (addon == NULL) {}
@@ -953,9 +865,7 @@ predpop()
 /* predvalue(Ptype)
 	Emit code to generate a value from a branching predicate
 */
-	void
-predvalue(Ptype)
-	Texpr *Ptype;
+void predvalue(Texpr *Ptype)
 {
 	long branchloc;
 
@@ -973,9 +883,7 @@ predvalue(Ptype)
 /* predbranch(expr)
 	Emit code to convert boolean value to branching
 */
-	void
-predbranch(expr)
-	struct exprnode *expr;
+void predbranch(struct exprnode *expr)
 {
 	if (expr->type == Tbra) 
 		return;		/* it is already a branching predicate */
@@ -996,9 +904,7 @@ predbranch(expr)
 	Generates a branch and put a fixup for it on 'preddropthru' list
 	opcode depends on curComp->predcond: 'topTbl[rop]' for TRUE, 'fopTbl[rop]' for FALSE
 */
-	void
-preddropthru(rop)
-	long rop;
+void preddropthru(long rop)
 {
 	unsigned char opcode = (curComp->predcond) ? TopTbl[rop] : FopTbl[rop];
 	if (opcode == '\n')  return;
@@ -1009,9 +915,7 @@ preddropthru(rop)
 	Generates a branch and put a fixup for it on 'predtarget' list
 	opcode depends on curComp->predcond: 'topTbl[rop]' for TRUE, 'fopTbl[rop]' for FALSE
 */
-	void
-predtarget(rop)
-	long rop;
+void predtarget(long rop)
 {
 	unsigned char opcode = (curComp->predcond) ? TopTbl[rop] : FopTbl[rop];
 	if (opcode == '\n')  return;
@@ -1024,9 +928,7 @@ predtarget(rop)
 	cause them to branch to next opcode generated
 	Discard list elements.
 */
-	static void
-fixbranchlist(list)
-	struct gotonode * list;
+static void fixbranchlist(struct gotonode *list)
 {
 	while (list != NULL) {
 		struct gotonode *next = list->next;
@@ -1064,9 +966,7 @@ predfixtarget()
 	The curComp->predtargetlist we want may be the current one or the one on the stack
 	in the frame one more recent than the most recent instance of 'construct'.
 */
-	void
-predexit(construct)
-	char construct;
+void predexit(char construct)
 {
 	struct gotonode **targetlist;
 	struct predstatenode *sp;
@@ -1099,10 +999,7 @@ predexit(construct)
 	and give an error message if not.
 	Cannot generate coercions because the symbol is not on the stack.
 */
-	void
-demandsymboltype(sym, type)
-	struct nesssym *sym;
-	Texpr type;
+void demandsymboltype(struct nesssym *sym, Texpr type)
 {
 	if (sym->type != type)
 		ReportError(":wrong type of variable", -1);
@@ -1113,18 +1010,13 @@ demandsymboltype(sym, type)
 	and give an error message if not.
 	
 */
-	void
-demandnodetype(node, type)
-	struct exprnode *node;
-	Texpr type;
+void demandnodetype(struct exprnode *node, Texpr type)
 {
 	if (node->type != type)
 		ExprError(":expression is of the wrong type", node);
 }
 
-	struct varnode *
-varIsStorable(var)
-	struct varnode *var;
+struct varnode * varIsStorable(struct varnode *var)
 {
 	struct nesssym *sym = var->sym;
 	if ((sym->flags & (flag_var | flag_undef | flag_builtin)) != flag_var) {
@@ -1141,9 +1033,7 @@ varIsStorable(var)
 	return var;
 }
 
-	struct varnode *
-varIsFunction(var)
-	struct varnode *var;
+struct varnode * varIsFunction(struct varnode *var)
 {
 	struct nesssym *sym = var->sym;
 	if ((sym->flags & (flag_var | flag_const)) != 0) {
@@ -1157,11 +1047,7 @@ varIsFunction(var)
 	return var;
 }
 
-	struct nesssym *
-uniqueinscope(var, flags, tokoff)
-	struct nesssym* var;
-	unsigned long flags;
-	long tokoff;
+struct nesssym * uniqueinscope(struct nesssym *var, unsigned long flags, long tokoff)
 {
 	static long junknum = 91;
 	 /* if var->flags is not zero, we have some old symbol
@@ -1171,9 +1057,9 @@ uniqueinscope(var, flags, tokoff)
 	if (var->flags != 0 && nesssym_NGetScope(var) 
 					== curComp->scopes[curComp->scopex]) {
 		/* redefining a symbol already defined in this function */
-		char buf[12];
+		char buf[24];
 		ReportError(":previously defined", tokoff);
-		sprintf(buf, "X:%d", junknum++);
+		sprintf(buf, "X:%ld", junknum++);
 		var = nesssym_NDefine(buf, var, 
 				curComp->scopes[curComp->scopex]); 
 	}
@@ -1190,11 +1076,7 @@ uniqueinscope(var, flags, tokoff)
 /* process a list of id's being declared.  
 	set flags and kind to given values. 
 */
-	void
-ProcessIdList(type, idlist, flags)
-	Texpr type;
-	struct nesssym *idlist;
-	long flags;
+void ProcessIdList(Texpr type, struct nesssym *idlist, long flags)
 {
 	struct nesssym *id;
 	for (id = idlist; id != NULL; id = id->next) {
@@ -1209,10 +1091,7 @@ ProcessIdList(type, idlist, flags)
 		[] and {} are no longer mapped to ()
 		any way, ness.tlx does not return symbols for constant tokens
 */
-	void
-parencheck(left, right)
-	struct varnode *left;
-	struct toksym *right;
+void parencheck(struct varnode *left, struct toksym *right)
 {
 	char l;
 	char r; 
@@ -1239,10 +1118,7 @@ parencheck(left, right)
 	pop the predstate stack to get to the desired one
 		or until get to function or extend
 */
-	void
-genCheckEndtag(tag, desired)
-	struct nesssym *tag;
-	long desired;
+void genCheckEndtag(struct nesssym *tag, long desired)
 {
 	long tagtok;
 	char *desiredname;
@@ -1297,9 +1173,7 @@ genSaveFuncState()
 	curComp->LocationAdvancing = ! curComp->LocationAdvancing;
 	compPopScope();	/* scope is saved in the funcnode */
 }
-	void
-genRestoreFuncState(func)
-	 struct nesssym *func;
+void genRestoreFuncState(struct nesssym *func)
 {
 	curComp->curfuncmark = curComp->savedCurfuncmark;
 	curComp->varfixups = curComp->savedVarFixups;

@@ -71,6 +71,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <tlex.ih>
 #include <call.h>	/* for callInitAll */
 #include <ness.ih>
+static char * pfreeze(char *name);
 
 /* data for functions reporting event parameters */
 static long MouseX = 0;
@@ -87,11 +88,10 @@ static struct init *globalInit = NULL;
 		RunError(":not a pointer to a mark (uninitialized variable?)", iar);
 
 extern struct basicobject *ProperPtr();
-extern struct text *FrameMark();
+struct text *FrameMark(struct ness *ness, struct nessmark *m, char *title, char *pgmnm, boolean enablecommands, long *pPos, long *pLen);
 
 /* This is used to generate a permanent copy of something, hopefully we will want this same string many times, and won't want too many different strings frozen. */
-static char *pfreeze(name)
-char *name;
+static char * pfreeze(char *name)
 {
     struct atom *a=atom_Intern(name);
     return atom_Name(a);
@@ -100,9 +100,7 @@ char *name;
 
 #define 		MAXNAME 100
 
-	static unsigned char *
-CelSymName(name)
-	unsigned char *name;
+static unsigned char * CelSymName(unsigned char *name)
 {
 	static unsigned char buf[MAXNAME+1];
 	strncpy(buf+1, name, MAXNAME-1);
@@ -120,10 +118,7 @@ CelSymName(name)
 	uniquify the object name string to be different than a string constant
 	and Return the unique object nesssym with its info field pointing at an objnode
 */
-	struct nesssym *
-neventStartExtend(currobj, name)
-	struct nesssym *currobj;
-	struct nesssym *name;
+struct nesssym * neventStartExtend(struct nesssym *currobj, struct nesssym *name)
 {
 	struct nesssym *newobj;
 	boolean new;
@@ -169,9 +164,7 @@ neventStartExtend(currobj, name)
 	restore script scope
 	return the obj
 */
-	struct nesssym *
-neventFinishExtend(obj)
-	struct nesssym *obj;
+struct nesssym * neventFinishExtend(struct nesssym *obj)
 {
 	struct objnode *onode = nesssym_NGetINode(obj, objnode);
 	long loc, len;
@@ -191,11 +184,7 @@ static struct eventnode *allevents=NULL;
 	start a function definition and put object code loc in event node
 	Return the new symbol
 */
-	struct nesssym *
-neventStartEvent(currobj, e, spec)
-	struct nesssym *currobj;
-	struct nesssym *e;
-	struct nesssym *spec;
+struct nesssym * neventStartEvent(struct nesssym *currobj, struct nesssym *e, struct nesssym *spec)
 {
 	struct nesssym *newevent;
 	boolean new;
@@ -217,7 +206,7 @@ neventStartEvent(currobj, e, spec)
 	cname = (char *)nessmark_ToC(newm);
 	nessmark_Destroy(newm);		/* also destroys newt */
 
-	sprintf(buf, "\\ Event %d (%s)", nextevent++, cname);
+	sprintf(buf, "\\ Event %ld (%s)", nextevent++, cname);
 
 	if (currobj == NULL) 
 		ReportError(":'on' is not allowed outside an 'extend' block", -2);
@@ -252,9 +241,7 @@ neventStartEvent(currobj, e, spec)
 	check 'e' versus value in event's eventnode
 	finish the function and do fixups for it 
 */
-	struct nesssym *
-neventFinishEvent(event, locals, e)
-	struct nesssym *event, *locals, *e;
+struct nesssym * neventFinishEvent(struct nesssym *event, struct nesssym *locals, struct nesssym *e)
 {
 	struct eventnode *enode = nesssym_NGetINode(event, eventnode);
 	long loc, len;
@@ -289,11 +276,7 @@ neventFinishEvent(event, locals, e)
 
 \* = = = = = = = = = = = = = = = = = = = = = = = = = = = = = = */
 
-	static union stackelement *
-unstackLong(NSP, iar, pLong)
-	union stackelement *NSP;
-	unsigned char *iar;
-	long *pLong;
+static union stackelement * unstackLong(union stackelement *NSP, unsigned char *iar, long *pLong)
 {
 	if (NSP->l.hdr != longHdr)
 		RunError(":arg should be an integer", iar);
@@ -310,12 +293,7 @@ unstackLong(NSP, iar, pLong)
 	The types of pObj and type are specific to valueview, but the routine can 
 	be used to pop any object by using casts on the arguments.
 */
-	static union stackelement *
-unstackObject(NSP, iar, pObj, type)
-	union stackelement *NSP;
-	unsigned char *iar;
-	struct valueview **pObj;
-	struct classinfo *type;
+static union stackelement * unstackObject(union stackelement *NSP, unsigned char *iar, struct valueview **pObj, struct classinfo *type)
 {
 	if (NSP->p.hdr != ptrHdr)
 		RunError(":arg should be an object", iar);
@@ -343,11 +321,7 @@ unstackObject(NSP, iar, pObj, type)
 /* neventInfo(op, iar, ness)
 	return information about the most recent interactive input
 */
-	void
-neventInfo(op, iar, ness)
-	unsigned char op;
-	unsigned char *iar;
-	struct ness *ness;
+void neventInfo(unsigned char op, unsigned char *iar, struct ness *ness)
 {
 	union stackelement *NSP = NSPstore;
 	long v;
@@ -653,10 +627,7 @@ neventInfo(op, iar, ness)
 
 static boolean PostDebug = FALSE;	/* side arg to HandleNamedCell */
 
-	void
-InterpretEvent(obj, enode)
-	struct view *obj;
-	struct eventnode *enode;
+void InterpretEvent(struct view *obj, struct eventnode *enode)
 {
 	struct ness *ness = enode->parentness;
 	struct view *RememberCurrentInset;
@@ -692,12 +663,7 @@ InterpretEvent(obj, enode)
 			view_LeftDown, view_LeftUp, view_LeftMovement,
 			view_RightDown, view_RightUp, view_RightMovement
 */
-	struct view *
-MouseProcStub(obj, action, x, y, nclicks, enode)
-	struct view *obj;	/* the celview */
-	enum view_MouseAction action;
-	long x, y, nclicks;
-	struct eventnode *enode;
+struct view * MouseProcStub(struct view *obj, enum view_MouseAction action, long x, long y, long nclicks, struct eventnode *enode)
 {
 	/* XXX we need to scan xattr looking for other mouse event handlers */
 	MouseX = x;
@@ -714,10 +680,7 @@ MouseProcStub(obj, action, x, y, nclicks, enode)
 	This procedure is called by a menu selection event.  
 	From the xattr it gets everything it needs to initiate the proper Ness stmtList.
 */
-	void
-MenuProcStub(obj, enodeptr)
-	struct view *obj;	/* the celview, I think. I will ignore it */
-	char *enodeptr;
+void MenuProcStub(struct view *obj, char *enodeptr)
 {
 	struct eventnode *enode;
 	struct eventnode *p=allevents;
@@ -739,10 +702,7 @@ MenuProcStub(obj, enodeptr)
 	This procedure is called by a key sequence event.
 	From the enode it gets everything it needs to initiate the proper Ness stmtList.
 */
-	void
-KeyProcStub(obj, enodeptr)
-	struct view *obj;	/* the celview, I think. I will ignore it */
-	char *enodeptr;
+void KeyProcStub(struct view *obj, char *enodeptr)
 {
 	struct eventnode *enode;
 	struct eventnode *p=allevents;
@@ -761,10 +721,7 @@ KeyProcStub(obj, enodeptr)
 }
 
 
-EventEventStub(ness, obj, enode)
-	struct ness *ness;
-	struct view *obj;
-	struct eventnode *enode;
+int EventEventStub(struct ness *ness, struct view *obj, struct eventnode *enode)
 {
 	InterpretEvent(obj, enode);
 }
@@ -775,11 +732,7 @@ EventEventStub(ness, obj, enode)
 		and having a Menu event 'enode'
 	post it to onode->obj
 */
-	static void
-PostMenuEvent(ness, onode, enode)
-	struct ness *ness;
-	struct objnode *onode;
-	struct eventnode *enode;
+static void PostMenuEvent(struct ness *ness, struct objnode *onode, struct eventnode *enode)
 {
 	unsigned char name[400];
 	if (onode->menupe == NULL) {
@@ -787,7 +740,7 @@ PostMenuEvent(ness, onode, enode)
 		sprintf(name, "%s-NessMenuEvent",
 				class_GetTypeName(onode->obj));
 		onode->menupe = proctable_DefineProc(pfreeze(name),
-				MenuProcStub, class_GetType(onode->obj), 
+				(procedure)MenuProcStub, class_GetType(onode->obj), 
 				class_GetTypeName(onode->obj), 
 				"Call Ness for a menu event");
 	}
@@ -802,7 +755,7 @@ PostMenuEvent(ness, onode, enode)
 		}
 		else celview_SetMenulist(onode->obj, onode->menulist);
 	}
-	sprintf(name, "%d", enode);
+	sprintf(name, "%ld", (long)enode);
 	enode->rock=(char *)malloc(strlen(name)+1);
 	if(enode->rock) {
 	    strcpy(enode->rock, name);
@@ -817,11 +770,7 @@ PostMenuEvent(ness, onode, enode)
 		and having a Keys event 'enode'
 	post it to onode->obj
 */
-	static void
-PostKeysEvent(ness, onode, enode)
-	struct ness *ness;
-	struct objnode *onode;
-	struct eventnode *enode;
+static void PostKeysEvent(struct ness *ness, struct objnode *onode, struct eventnode *enode)
 {
 	unsigned char name[400];
 	if (onode->keype == NULL) {
@@ -829,7 +778,7 @@ PostKeysEvent(ness, onode, enode)
 		sprintf(name, "%s-NessKeysEvent",
 				class_GetTypeName(onode->obj));
 		onode->keype = proctable_DefineProc(pfreeze(name),
-				KeyProcStub, 	class_GetType(onode->obj), 
+				(procedure)KeyProcStub, 	class_GetType(onode->obj), 
 				class_GetTypeName(onode->obj), 
 				"Call Ness for a keys event");
 	}
@@ -845,7 +794,7 @@ PostKeysEvent(ness, onode, enode)
 		else celview_SetKeymap(onode->obj, onode->keymap);
 	}
 
-	sprintf(name, "%d", enode);
+	sprintf(name, "%ld", (long)enode);
 	enode->rock=(char *)malloc(strlen(name)+1);
 	if(enode->rock) {
 	    strcpy(enode->rock, name);
@@ -860,11 +809,7 @@ PostKeysEvent(ness, onode, enode)
 		and having a Mouse event 'enode'
 	post it to onode->obj
 */
-	static void
-PostMouseEvent(ness, onode, enode)
-	struct ness *ness;
-	struct objnode *onode;
-	struct eventnode *enode;
+static void PostMouseEvent(struct ness *ness, struct objnode *onode, struct eventnode *enode)
 {
 	if (onode->MouseEnabled || onode->ExtendAView) 
 		return;
@@ -879,18 +824,13 @@ PostMouseEvent(ness, onode, enode)
 	If successful set enode->TriggerHolder and enode->enable
 	return TRUE for success and FALSE for failure
 */
-	static boolean
-TryTrigger(obj, trigger, ness, enode)
-	struct observable *obj;
-	struct atom *trigger;
-	struct ness *ness;
-	struct eventnode *enode;
+static boolean TryTrigger(struct observable *obj, struct atom *trigger, struct ness *ness, struct eventnode *enode)
 {
 	if (obj == NULL) {
 		return FALSE;
 	}
 	if (observable_AddRecipient(obj, trigger, ness, 
-				EventEventStub, enode))  {
+				(void (*)())EventEventStub, (long)enode))  {
 		enode->TriggerHolder = obj;
 		enode->enabled = TRUE;
 		return TRUE;
@@ -915,10 +855,7 @@ TryTrigger(obj, trigger, ness, enode)
 	We look at the cel, the celview, the child, and the true child,
 	the child's data object, and the true child's data object.
 */
-PostEventEvent(ness, onode, enode)
-	struct ness *ness;
-	struct objnode *onode;
-	struct eventnode *enode;
+int PostEventEvent(struct ness *ness, struct objnode *onode, struct eventnode *enode)
 {
 	struct atom *trigger;
 
@@ -961,10 +898,7 @@ PostEventEvent(ness, onode, enode)
 	the script 'ness' has an extension for object with name 'attr'
 	post all events intended for this object
 */
-	static void
-postevents(ness, attr)
-	struct ness *ness;
-	struct nesssym *attr;
+static void postevents(struct ness *ness, struct nesssym *attr)
 {
 	boolean repost;
 	struct nesssym *xattr;
@@ -1011,11 +945,7 @@ postevents(ness, attr)
 	the script 'ness' has an extension for object with name 'attr'
 	unpost all its events
 */
-	static void
-unpostevents(ness, attr, debug)
-	struct ness *ness;
-	struct nesssym *attr;
-	boolean debug;
+static void unpostevents(struct ness *ness, struct nesssym *attr, boolean debug)
 {
 	register struct objnode *onode = nesssym_NGetINode(attr, objnode);
 	struct nesssym *xattr;
@@ -1049,9 +979,9 @@ unpostevents(ness, attr, debug)
 					nesssym_ToC(attr, ness, buf, sizeof(buf)-1)))
 				== NULL) {
 		if (debug) {
-			printf("unpostevents could not find \"%s\" in arb at 0x%lx\n",
+			printf("unpostevents could not find \"%s\" in arb at %p\n",
 				nesssym_ToC(attr, ness, buf, sizeof(buf)-1),
-				ness_GetArbiter(ness));
+				(void *)ness_GetArbiter(ness));
 		}
 		return;
 	}
@@ -1105,10 +1035,7 @@ unpostevents(ness, attr, debug)
 	It scans the NessList looking for a ness with an extend for a cel of that name.
 	(The ness arg is ignored because arbiters may have multiple nesses.)
 */
-	static void
-HandleNamedCel(cv, null)
-	struct celview *cv;
-	struct ness *null;
+static void HandleNamedCel(struct celview *cv, struct ness *null)
 {
 	struct cel *c;
 	unsigned char *tname;
@@ -1160,10 +1087,7 @@ HandleNamedCel(cv, null)
 /* neventPost (ness)
 	Post all events for the extended objects in ness->globals
 */
-	void 
-neventPost (ness, debug)
-	struct ness *ness;
-	boolean debug;
+void neventPost(struct ness *ness, boolean debug)
 {
 	struct arbiterview *arb = ness_GetArbiter(ness);
 	struct nesssym *attr;
@@ -1173,7 +1097,7 @@ neventPost (ness, debug)
 	globalInit = im_GetGlobalInit();
 
 	if (arb != NULL)
-		arbiterview_AddHandler(arb, HandleNamedCel, NULL);
+		arbiterview_AddHandler(arb, (procedure)HandleNamedCel, NULL);
 
 	/* process -extend "view:name"- */
 	for (attr = ness->globals; attr != NULL; attr = attr->next) 
@@ -1192,10 +1116,7 @@ neventPost (ness, debug)
 /* neventUnpost (ness)
 	Remove all events posted for the extended objects in ness->globals
 */
-	void
-neventUnpost (ness, debug)
-	struct ness *ness;
-	boolean debug;
+void neventUnpost(struct ness *ness, boolean debug)
 {
 	struct nesssym *attr;
 	char buf[100];

@@ -79,7 +79,7 @@ corresponding output:
 #include <stdio.h>
 #include <ctype.h>
 
-unsigned char filestem[100];		/* stem of input filename */
+char filestem[100];		/* stem of input filename */
 
 
 
@@ -88,9 +88,9 @@ FILE *outf, *inf;
 char CurTok[200];
 
 
-SkipComment()
+void SkipComment(void)
 {
-	register c;
+	register int c;
 	register boolean SawStar = FALSE;
 	putc('*', outf);
 	while ((c=getc(inf)) != EOF)  {
@@ -101,10 +101,9 @@ SkipComment()
 	}
 }
 
-SkipString(d)
-	char d;	/* the close delimiter */
+void SkipString(char d)
 {
-	register c;
+	register int c;
 	putc(d, outf);	/* open the string */
 	while ((c=getc(inf)) != d)  {
 		putc(c, outf);
@@ -115,7 +114,7 @@ SkipString(d)
 }
 
 
-PutToken() 
+void PutToken(void)
 {
 	fprintf(outf, "%s", CurTok);
 }
@@ -165,7 +164,7 @@ GetToken()
 	return FALSE;  /* EOF */
 }
 
-PutNodeClass()
+void PutNodeClass(void)
 {
 	int c;
 
@@ -208,14 +207,13 @@ PutNodeClass()
 }
 
 
-main(argc, argv)
-	unsigned char **argv;
+int main(int argc, char **argv)
 {
-	unsigned char *dot;
+	char *dot;
 
-	dot = (unsigned char *)rindex(argv[1], '.');
+	dot = rindex(argv[1], '.');
 	if (dot)
-		sprintf(filestem, "%.*s", dot-argv[1], argv[1]);
+		sprintf(filestem, "%.*s", (int)(dot-argv[1]), argv[1]);
 	else
 		strcpy(filestem, argv[1]);
 

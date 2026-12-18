@@ -124,6 +124,7 @@ MapRunError(ness)
 		newly generated for each occurrence)
 */
 
+#include <andrewos.h>
 #include <parse.ih>
 #include <tlex.ih>
 #include <nodeclss.h>
@@ -146,13 +147,7 @@ errornode_New()
 	return (struct errornode *)malloc(sizeof(struct errornode));
 }
 
-	struct errornode *
-errornode_Create(ness, loc, len, execloc, msg, ownmsg, next)
-	struct ness *ness;
-	long loc, len, execloc;
-	char *msg;
-	boolean ownmsg;
-	struct errornode *next;
+struct errornode * errornode_Create(struct ness *ness, long loc, long len, long execloc, char *msg, boolean ownmsg, struct errornode *next)
 {
 	struct errornode *enode = (struct errornode *)malloc(sizeof(struct errornode));
 	enode->where = ness_CreateMark(ness, loc, len);
@@ -164,9 +159,7 @@ errornode_Create(ness, loc, len, execloc, msg, ownmsg, next)
 }
 
 
-	void 
-errornode_Destroy(enode)
-	struct errornode *enode;
+void errornode_Destroy(struct errornode *enode)
 {
 	if (enode->ownmsg) free(enode->msg);
 	ness_RemoveMark((struct ness *)mark_GetObject(enode->where), enode->where);
@@ -180,19 +173,12 @@ errornode_Destroy(enode)
 	Map from object code location to the nesssym
 \* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 
-	void
-codelocStore(fness)
-	struct nesssym *fness;
+void codelocStore(struct nesssym *fness)
 {}
-	void
-codelocForget(fness)
-	struct nesssym *fness;
+void codelocForget(struct nesssym *fness)
 {}
 
-	static boolean
-HasLoc(s, loc)
-	struct nesssym *s;
-	long loc;
+static boolean HasLoc(struct nesssym *s, long loc)
 {
 	struct nessmark *resmark = &SysMarkLowEnd [
 			nesssym_NGetINode(s, funcnode)->SysMarkOffset   ];
@@ -206,9 +192,7 @@ HasLoc(s, loc)
 	scan NessList and scan globals for each Ness  
 		(and scan children for each XObject)
 */
-	struct nesssym *
-codelocFind(loc)
-	long loc;
+struct nesssym * codelocFind(long loc)
 {
 	struct ness *ness;
 	struct nesssym *g, *xg;
@@ -239,9 +223,7 @@ codelocFind(loc)
 static long lastloc, lastlen;	/* loc/len of last ":. . . restart" */
 static boolean Restarted;
 
-	void
-SetupErrorHandling(ness)
-	struct ness *ness;
+void SetupErrorHandling(struct ness *ness)
 {
 	lastloc = -1;
 	Restarted = FALSE;
@@ -258,10 +240,7 @@ SetupErrorHandling(ness)
 	calls SaveError after getting the loc and len
 		from the token at 'index'
 */
-	void
-ReportError(msg, index)
-	char *msg;
-	long index;
+void ReportError(char *msg, long index)
 {
 	long loc, len;
 	loc = tlex_RecentPosition(curComp->tlex, index, &len);
@@ -271,10 +250,7 @@ ReportError(msg, index)
 /* ExprError(msg, expr)
 	calls SaveError after getting the loc and len from 'expr'
 */
-	void
-ExprError(msg, expr)
-	char *msg;
-	struct exprnode *expr;
+void ExprError(char *msg, struct exprnode *expr)
 {
 	SaveError(msg, expr->loc, expr->len);
 }
@@ -283,10 +259,7 @@ ExprError(msg, expr)
 	adds the message to the list of errors
 	list is maintained with earliest message first
 */
-	void
-SaveError(msg, loc, len)
-	char *msg;
-	long loc, len;
+void SaveError(char *msg, long loc, long len)
 {
 	struct errornode *err;
 	struct ness *ness = curComp->ness;
@@ -303,11 +276,7 @@ SaveError(msg, loc, len)
 }
 
 
-	void
-errorfromparse(parser, severity, msg)
-	struct parse *parser;
-	int severity;
-	unsigned char *msg;
+void errorfromparse(struct parse *parser, int severity, unsigned char *msg)
 {
 	/* struct toksym *token; */
 	long loc, len;
@@ -339,9 +308,7 @@ errorfromparse(parser, severity, msg)
 	However, if it is the same restart token as the last, skip it
 	returns value to return to parse
 */
-	long
-errorsynch(index)
-	long index;
+long errorsynch(long index)
 {
 	long loc, len;
 
@@ -369,11 +336,7 @@ errorsynch(index)
 	The position in the token stream is unaffected; the next lex_NextToken
 	will get the token it would have returned had this function not been called
 */
-	boolean
-isFuncStart(tok, nexttok, ncheck)
-	struct nesssym *tok;
-	int nexttok;
-	long ncheck;
+boolean isFuncStart(struct nesssym *tok, int nexttok, long ncheck)
 {
 	struct nesssym *ttok;
 	long n;
@@ -423,9 +386,7 @@ isFuncStart(tok, nexttok, ncheck)
 	Modify the errornode ness->ErrorList to have the source code location 
 	corresponding to the object code location.
 */
-	void
-MapRunError(ness)
-	struct ness *ness;
+void MapRunError(struct ness *ness)
 {
 	register struct funcnode *fnode;
 	struct nesssym *errsym;
@@ -492,11 +453,7 @@ MapRunError(ness)
 		is in the 'ness' and the returned error indicates a 
 		failure in the library routine called at that point.
 */
-	struct errornode *
-LocateErrorFunc(loc, base, msg, ness)
-	unsigned char *loc, *base;
-	char *msg;
-	struct ness *ness;
+struct errornode * LocateErrorFunc(unsigned char *loc, unsigned char *base, char *msg, struct ness *ness)
 {
 	struct nesssym *wheresym;
 	struct ness *whereness;

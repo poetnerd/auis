@@ -66,14 +66,14 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 
 jmp_buf err_env;
 
-err_HandleSignal()
+void err_HandleSignal(int sig)
 {
     err_MarkEnd();
     longjmp(err_env, 1);
 }
 
 
-_err_LookAhead()
+void _err_LookAhead(void)
 {
 #ifdef SIGBUS
     signal(SIGBUS, err_HandleSignal);
@@ -82,7 +82,7 @@ _err_LookAhead()
 }
 
 void
-err_MarkEnd()
+err_MarkEnd(void)
 {
 #ifdef SIGBUS
     signal(SIGBUS, SIG_DFL);

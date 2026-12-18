@@ -36,8 +36,8 @@ overrides:
 classprocedures:
 
 	InitializeClass() returns boolean;
-	InitializeObject(struct nessview *self) returns boolean;
-	FinalizeObject(struct nessview *self);
+	InitializeObject(struct nessmv *self) returns boolean;
+	FinalizeObject(struct nessmv *self);
 
 data:
 	struct menulist *ml;

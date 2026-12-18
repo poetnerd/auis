@@ -133,9 +133,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 	checks that item at stack offset n is a marker
 	returns a pointer to the marker
 */
-	static struct nessmark *
-ISMARK(n)
-	long n;
+static struct nessmark * ISMARK(long n)
 {
 	struct nessmark *m = (struct nessmark *)((long)NSPstore + n);
 	if ((TType)m->header.nessmark_methods != nessmarkHdr) 
@@ -148,9 +146,7 @@ ISMARK(n)
 	remove an integer from the stack (at NSPstore)
 	check that it is at least as great as min
 */
-	static long
-popInt(min)
-	long min;
+static long popInt(long min)
 {
 	struct longstkelt *l = &NSPstore->l;
 	long v;
@@ -158,7 +154,7 @@ popInt(min)
 		RunError(":An argument type should be integer", IAR);
 	v = l->v;
 	if (v <min)
-		RunError(":Integer argument is too small");
+		RunError(":Integer argument is too small", IAR);
 	popValue(NSPstore);
 	return v;
 }
@@ -181,9 +177,7 @@ popMtoC()
 	copy text referenced by top elt on stack
 	returns pointer to new marker
 */
-	static struct nessmark *
-copyTop(n)
-	long n;
+static struct nessmark * copyTop(long n)
 {
 	struct nessmark *m = ISMARK(n);
 	long len = nessmark_GetLength(m);
@@ -198,9 +192,7 @@ copyTop(n)
 pushInt(n)
 	push integer n to stack
 */
-	static void
-pushInt(n)
-	long n;
+static void pushInt(long n)
 {
 	struct longstkelt *l;
 	NSPstore=(union stackelement *)
@@ -213,9 +205,7 @@ pushInt(n)
 /* pushBool(b)
 	push boolean b to stack
 */
-	static void
-pushBool(bv)
-	boolean bv;
+static void pushBool(boolean bv)
 {
 	struct boolstkelt *b;
 	NSPstore=(union stackelement *)
@@ -240,10 +230,7 @@ pushBool(bv)
 	WARNING: 'pos' starts at zero, while rexx functions
 		start counting positions at one
 */
-	static void
-Xpad(pos, len, pre, post, c)
-	long pos, len, pre, post;
-	char *c;
+static void Xpad(long pos, long len, long pre, long post, char *c)
 {
 	boolean oldgliso;
 	struct text *t = text_New();
@@ -274,10 +261,7 @@ Xpad(pos, len, pre, post, c)
 	after its current end.	But do not use or exceed position maxpos
 	return position of new word
 */
-	static long
-NextWord(m, maxpos)
-	register struct nessmark *m;
-	long maxpos;
+static long NextWord(struct nessmark *m, long maxpos)
 {
 	struct simpletext *stxt = nessmark_GetText(m);
 	long pos = nessmark_GetPos(m) + nessmark_GetLength(m);
@@ -295,9 +279,7 @@ NextWord(m, maxpos)
 /* remove leading and trailing spaces and reduce multiple space to single
 	returns number of spaces remaining
 */
-	static long
-SqueezeSpaces(m)
-	struct nessmark *m;
+static long SqueezeSpaces(struct nessmark *m)
 {
 	boolean hadspace;
 	long t, slen, spaces;
@@ -328,9 +310,7 @@ SqueezeSpaces(m)
 	return spaces;
 }
 
-	static void
-InsertSpaces(stxt, pos, n)
-	struct simpletext *stxt;
+static void InsertSpaces(struct simpletext *stxt, int pos, int n)
 {
 	boolean oldgliso;
 	static char ten[11] = "          ";
@@ -341,10 +321,7 @@ InsertSpaces(stxt, pos, n)
 	nestedmark_SetGlobalIsolation(oldgliso);
 }
 
-	static void
-SpreadSpaces(m, desiredlen, actuallen, nsp)
-	struct nessmark *m;
-	long desiredlen, actuallen, nsp;
+static void SpreadSpaces(struct nessmark *m, long desiredlen, long actuallen, long nsp)
 {
 	long q, r, pos, n;
 	struct simpletext *stxt = nessmark_GetText(m);
@@ -379,9 +356,7 @@ SpreadSpaces(m, desiredlen, actuallen, nsp)
   Main routine
 */
 
-	void
-DoRex(op)
-	unsigned char op;
+void DoRex(unsigned char op)
 {
 	register long len, slen, pos, t;
 	unsigned char c;

@@ -1424,11 +1424,11 @@ Mice:
 
 			G L1 E D C")
 
-\italic{play_tone}(freq, duration)  - Duration is the number of 128th's of 
-a second.
+\italic{play_tone}(freq, duration)  - Freq is in Hz (a real, such as 
+440.0); duration is in milliseconds.
 
-\italic{play_volume}(vol)  - Scale of 0 to 9, although only three levels 
-are implemented.
+\italic{play_volume}(vol)  - Scale of 0 to 9: 0 is silent, and each step 
+is 3 dB louder.
 
 \italic{play_retard}(slowness)  -  Modify playing speed; zero is normal. 
  -30 <= slowness <= 40

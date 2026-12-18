@@ -42,6 +42,10 @@ A source file which imports call.h should also import nodeclass.h
 #include "ness.ih"
 #include "envt.h"	/* for TSysMarkRef */
 
+struct varnode;
+struct exprnode;
+struct funcnode;
+
 enum callvariety {callC, callPE, callSym, callNess, 
 		callMethod, callClProc, callGet, callSet, };
 extern char *callvarietyname[];
@@ -81,23 +85,21 @@ nodeclass libusenode {
 };
 
 
-void   callInit(/* nesssym_scopetype Gscope, int idtok, struct nesssym *proto */);  /* initialize for generating calls */
-struct exprnode *  callFunc(/* struct varnode *varnode, struct exprnode *argtypes */);
-void   callUnknown(/* struct nesssym *sym */);	/* make undefined function */
-void   callPredefId(/* struct nesssym *var */);	/* generate code for predefined id */
-struct errornode *callInitAll(/* struct ness *ness */);  /* call init() for ness and libraries */
-void   callCheck(/* struct callnode *call, unsigned char *iar */);
+void   callInit(nesssym_scopeType Gscope, int idtok, struct nesssym *proto);  /* initialize for generating calls */
+struct exprnode *  callFunc(struct varnode *varnode, struct exprnode *argtypes);
+void   callUnknown(struct nesssym *sym);	/* make undefined function */
+void   callPredefId(struct nesssym *var);	/* generate code for predefined id */
+struct errornode *callInitAll(struct ness *ness);  /* call init() for ness and libraries */
+void   callCheck(struct callnode *call, unsigned char *iar, struct ness *ness);
 			/* resolve reference and do a call at run-time */
-void callCfunc(/* struct callnode *call, unsigned char *iar,
-			struct textview *textview */); 
-void callCheat(/* unsigned char op, unsigned char *iar, struct ness *ness */);
+void callCfunc(struct callnode *call, unsigned char *iar, struct ness *ness); 
+void callCheat(unsigned char op, unsigned char *iar, struct ness *ness);
 
-enum libstate   callCheckLib(/* char *fun, struct funcnode **fnode */);
+enum libstate   callCheckLib(unsigned char *fun, struct funcnode **fnode);
 				/* load library and find function 'fun` */
-void callCompLib(/* struct libnode *lnode; */);
+void callCompLib(struct libnode *lnode);
 		/* compile ness from library and set libnode->status */
-long ReadTextFileStream(/* struct text *text, 
-		unsigned char *name, FILE *f, boolean objok */);
+long ReadTextFileStream(struct text *text, unsigned char *name, FILE *f, boolean objok);
 	/* checks filetype and whatnot 
 	returns dataobject_NOREADERROR or a dataobject error */
 

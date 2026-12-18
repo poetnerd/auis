@@ -192,7 +192,7 @@ tokenclass setSTRINGCON
 	if (styled) {
 		/* short styled string */
 		char buf[50];
-		sprintf(buf, "~%d", GenNum++);
+		sprintf(buf, "~%ld", GenNum++);
 		t = toksym_TLocate(buf, CURCOMP->proto, 
 			curComp->ness->constScope, &new);
 		t->info.str = NULL;
@@ -302,9 +302,9 @@ seq	"//"
 	if (tlex_GetTokEnd(tlex)-tlex_GetTokPos(tlex) < 1)
 		t = EmptyStringToken;
 	else {
-		char buf[15];
+		char buf[24];
 		boolean new;
-		sprintf(buf, "/%d", GenNum++);
+		sprintf(buf, "/%ld", GenNum++);
 		t = toksym_TLocate(buf, CURCOMP->proto, 
 			CURCOMP->scopes[CURCOMP->scopex], &new);
 		t->info.str = NULL;

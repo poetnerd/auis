@@ -172,25 +172,18 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <nevent.h>
 
 
-	static void
-printstaddr(f, a, NSP)
-	FILE *f;
-	union stackelement *a;
-	union stackelement *NSP;
+static void printstaddr(FILE *f, union stackelement *a, union stackelement *NSP)
 {
 	long v = (unsigned long)a-(unsigned long)NSP;
 	if (a == NULL)
 		fprintf(f, "NULL    ");
 	else if (v < -100  || v > 1000)
-		fprintf(f, "0x%lx", a);
+		fprintf(f, "%p", (void *)a);
 	else 
 		fprintf (f, "NSP%-+5ld", v);
 }
 
-	void
-dumpStack(f, NSP) 
-	FILE *f;
-	union stackelement *NSP;
+void dumpStack(FILE *f, union stackelement *NSP)
 {
 	union stackelement *tsp, *newtsp;
 	struct basicobject *bo;
@@ -200,8 +193,8 @@ dumpStack(f, NSP)
 	struct simpletext *t;
 	long size;
 
-	fprintf(f, "Stack bounds: 0x%lx ... 0x%lx    NSP: 0x%lx\n",
-		NSLowEnd, NSHiEnd, NSP);
+	fprintf(f, "Stack bounds: %p ... %p    NSP: %p\n",
+		(void *)NSLowEnd, (void *)NSHiEnd, (void *)NSP);
 	fprintf(f, "FramePtr: ");
 	printstaddr(f, (union stackelement *)FramePtr, NSP);
 	fputc('\n', f);
@@ -209,11 +202,11 @@ dumpStack(f, NSP)
 		printstaddr(f, tsp, NSP);  
 		switch (tsp->l.hdr) {
 		    case (longHdr):
-			fprintf(f, ":  long   0x%lx  %d\n", tsp->l.v, tsp->l.v);
+			fprintf(f, ":  long   0x%lx  %ld\n", (long)tsp->l.v, (long)tsp->l.v);
 			size = sizeof(struct longstkelt);
 			break;
 		    case (boolHdr):
-			fprintf(f, ":  bool   0x%lx  %d\n", tsp->b.v, tsp->b.v);
+			fprintf(f, ":  bool   0x%lx  %ld\n", (long)tsp->b.v, (long)tsp->b.v);
 			size = sizeof(struct boolstkelt);
 			break;
 		    case (dblHdr):
@@ -221,7 +214,7 @@ dumpStack(f, NSP)
 			size = sizeof(struct dblstkelt);
 			break;
 		    case (ptrHdr):
-			fprintf(f, ":  ptr    0x%lx  %d", tsp->p.v);
+			fprintf(f, ":  ptr    %p", (void *)tsp->p.v);
 			bo = tsp->p.v;
 			if (bo && (bom=bo->methods)
 					&& bom->info
@@ -231,7 +224,7 @@ dumpStack(f, NSP)
 			size = sizeof(struct ptrstkelt);
 			break;
 		    case (frameHdr):
-			fprintf(f, ":  frame  ret %d   prev ", tsp->f.returnaddress);
+			fprintf(f, ":  frame  ret %p   prev ", (void *)tsp->f.returnaddress);
 			printstaddr(f, (union stackelement *)tsp->f.prevframe, NSP);
 			fputc('\n', f);
 			size = sizeof(struct frameelt);
@@ -246,19 +239,19 @@ dumpStack(f, NSP)
 					NSP);
 				pos = nessmark_GetPos(m);
 				len = nessmark_GetLength(m);
-				fprintf(f, "  0x%lx[%d,%d]  ", t, pos, len);
+				fprintf(f, "  %p[%ld,%ld]  ", (void *)t, pos, len);
 				if (tsp >= NSP) {
 					fprintf(f, "\"");
 					for (i = 0; i < 20 && i < len; i++)
 						fputc(simpletext_GetUnsignedChar(t, pos+i), f);
 					fprintf(f, "%s", (i < len) ? "...\"\n" : "\"\n");
 				}
-				else fprintf(f, "(%d,%d)\n", pos, len);
+				else fprintf(f, "(%ld,%ld)\n", pos, len);
 				size = sizeof(struct nessmark);
 			}
 			else {
 				/* UNKNOWN stack element */
-				fprintf(f, ":  other  0x%lx  %d\n", tsp->l.hdr, tsp->l.hdr);
+				fprintf(f, ":  other  0x%lx  %ld\n", (long)tsp->l.hdr, (long)tsp->l.hdr);
 				size = sizeof(long);
 			}
 			break;
@@ -520,12 +513,7 @@ cheatTbl[] = {
 	{'\0', "*Unknown \"cheat\" Code*"}
 };
 
-	static void 
-PrintFromTbl(file, text, i, Tbl)
-	FILE *file;
-	register struct simpletext *text;
-	register long i;
-	struct srchtblelt *Tbl;
+static void PrintFromTbl(FILE *file, struct simpletext *text, long i, struct srchtblelt *Tbl)
 {
 	register unsigned char c = simpletext_GetUnsignedChar(text, i);
 	register struct srchtblelt *e;
@@ -537,16 +525,12 @@ PrintFromTbl(file, text, i, Tbl)
 	print the j'th character of 'text' to 'file'
 	print non-ASCII characters with care
 */
-	static void
-PrintChar(text, j, f)
-	struct simpletext *text;
-	long j;
-	FILE *f;
+static void PrintChar(struct simpletext *text, long j, FILE *f)
 {
 	register long ic = simpletext_GetUnsignedChar(text, j);
 	if (ic < ' ') putc('^', f),  putc(ic+'@', f);
 	else if (ic < '\177') putc (ic, f);
-	else fprintf (f, "\\%03o", ic);
+	else fprintf (f, "\\%03lo", ic);
 }
 
 
@@ -554,10 +538,7 @@ PrintChar(text, j, f)
 	print to 'file' a representation of the function represented by the 
 	nessmark at location 'offset' in SysMark
 */
-	void
-dumpObjectCode(file, offset)
-	FILE *file;
-	long offset;
+void dumpObjectCode(FILE *file, long offset)
 {
 	register long i, end;
 	long start;
@@ -575,7 +556,7 @@ dumpObjectCode(file, offset)
 		enum addrtype randcode;
 
 		if (sylcnt > 6)	/* newline after 10 syllables */
-			fprintf(file, "\n     %d:", i), sylcnt = 0;
+			fprintf(file, "\n     %ld:", i), sylcnt = 0;
 
 		op = simpletext_GetUnsignedChar(text, i);
 		i++;
@@ -588,7 +569,7 @@ dumpObjectCode(file, offset)
 			randcode = none;
 		}
 		else {
-			fprintf(file, "   ERR'\\%o'", op);
+			fprintf(file, "   ERR'\\%o'", (int)op);
 			randcode = none;
 		}
 		sylcnt++;
@@ -602,20 +583,20 @@ dumpObjectCode(file, offset)
 				(simpletext_GetUnsignedChar(text, i) << 8)
 				 + simpletext_GetUnsignedChar(text, i+1)
 			);
-			fprintf(file, "->%d", (i-1) + offset);
+			fprintf(file, "->%ld", (i-1) + offset);
 			i += 2;
 			sylcnt = 100;	/* put newline */
 		}	break;
 		case call:  {
 			long index = (simpletext_GetUnsignedChar(text, i)<<8)
 					+simpletext_GetUnsignedChar(text, i+1);
-			fprintf(file, "->%d(@%d)", index,
+			fprintf(file, "->%d(@%ld)", (int)index,
 				nessmark_GetPos(&SysMarkLowEnd[index]));
 			i += 2;
 			sylcnt++;
 		}	break;
 		case stack:
-			fprintf(file, " %d", simpletext_GetUnsignedChar(text, i));
+			fprintf(file, " %ld", (long)simpletext_GetUnsignedChar(text, i));
 			i++;
 			sylcnt++;
 			break;
@@ -647,14 +628,12 @@ dumpObjectCode(file, offset)
 			sylcnt++;
 		    }	break;
 		case callnode:{
-			unsigned char c0, c1, c2, c3;
+			unsigned long addr = 0;
+			int ai;
 			struct callnode *cnode;
-			c0 = simpletext_GetUnsignedChar(text, i);
-			c1 = simpletext_GetUnsignedChar(text, i+1);
-			c2 = simpletext_GetUnsignedChar(text, i+2);
-			c3 = simpletext_GetUnsignedChar(text, i+3);
-			cnode = (struct callnode *)
-				((c0<<24) | (c1 << 16) | (c2 << 8) | c3);
+			for (ai = 0; ai < ADDRBYTES; ai++)
+				addr = (addr << 8) | simpletext_GetUnsignedChar(text, i+ai);
+			cnode = (struct callnode *)addr;
 			if (cnode != NULL) {
 				fprintf(file, "%s", callvarietyname[(long)cnode->variety]);
 				switch (cnode->variety) {
@@ -663,19 +642,19 @@ dumpObjectCode(file, offset)
 						nesssym_NGetName(cnode->where.Sym));
 					break;
 				case callNess:
-					fprintf(file, "[%s]", cnode->where.Nproc);
+					fprintf(file, "[%d]", (int)cnode->where.Nproc);
 					break;
 				case callPE:
 					fprintf(file, "(%s)", cnode->where.pe->name);
 					break;
 				case callC:
-					fprintf(file, "0x%lx", cnode->where.Cproc);
+					fprintf(file, "%p", (void *)cnode->where.Cproc);
 					break;
 				}
 			}
 			else 
 				fprintf(file, "callnode(NULL)");
-			i += 4;
+			i += ADDRBYTES;
 			sylcnt += 3;
 		}	break;
 		case search:
@@ -687,7 +666,7 @@ dumpObjectCode(file, offset)
 		case cheatcall:
 			PrintFromTbl(file, text, i++, cheatcallTbl); 
 			/* print number of args */
-			fprintf(file, "%d", simpletext_GetUnsignedChar(text, i));
+			fprintf(file, "%ld", (long)simpletext_GetUnsignedChar(text, i));
 			i ++;
 			sylcnt++;
 			break;
@@ -702,38 +681,29 @@ dumpObjectCode(file, offset)
 	fprintf(file, "\n");
 }
 
-	void
-dumpFuncDef(file, f)
-	FILE *file;
-	struct nesssym *f;
+void dumpFuncDef(FILE *file, struct nesssym *f)
 {
 	long offset = nesssym_NGetINode(f, funcnode)->SysMarkOffset;
 
-	fprintf(file, "%d:  Function %s", offset, nesssym_NGetName(f));
+	fprintf(file, "%ld:  Function %s", offset, nesssym_NGetName(f));
 	dumpObjectCode(file, offset);
 }
 
-	void
-dumpEventDef(file, f)
-	FILE *file;
-	struct nesssym *f;
+void dumpEventDef(FILE *file, struct nesssym *f)
 {
 	struct eventnode *enode = nesssym_NGetINode(f, eventnode);
 	long offset = enode->SysMarkOffset;
 	if (enode->enabled) {
-		fprintf(file, "%d:  %s Event (%s)", offset, 
+		fprintf(file, "%ld:  %s Event (%s)", offset, 
 			nesssym_NGetName(enode->varsym), enode->spec);
 		dumpObjectCode(file, offset);
 	}
 	else
-		fprintf(file, "%d:  disabled Event (%s)", offset, enode->spec);
+		fprintf(file, "%ld:  disabled Event (%s)", offset, enode->spec);
 }
 
 
-	void
-dumpAttrList(file, symlist)
-	FILE *file;
-	struct nesssym *symlist;
+void dumpAttrList(FILE *file, struct nesssym *symlist)
 {
 	char buf[256];
 	for ( ; symlist;  symlist = symlist->next)
@@ -743,7 +713,7 @@ dumpAttrList(file, symlist)
 			dumpFuncDef(file, symlist);
 			break;
 		case flag_var | flag_globalvar:
-			fprintf(file, "%d: %s %s\n", nesssym_NGetInfo(symlist, long),
+			fprintf(file, "%ld: %s %s\n", nesssym_NGetInfo(symlist, long),
 					TypeName[symlist->type],
 					nesssym_NGetName(symlist));
 			break;
@@ -770,25 +740,19 @@ dumpAttrList(file, symlist)
 
 /* functions for calling from the debugger */
 
-	void 
-ds(NSP) 
-	union stackelement *NSP;
+void ds(union stackelement *NSP)
 {
 	dumpStack(stdout, NSP);
 	fflush(stdout);
 }
 
-	void
-da(ness)
-	struct ness *ness;
+void da(struct ness *ness)
 {
 	dumpAttrList(stdout, *ness->AttrDest);
 	fflush(stdout);
 }
 
-	void
-dna(n)
-	struct nesssym *n;
+void dna(struct nesssym *n)
 {
 	dumpAttrList(stdout, n);
 	fflush(stdout);

@@ -130,7 +130,14 @@ static struct tlex *lex;
 static struct parse *parser;	
 
 struct text *textBuf;
-char *GetLineNumber();
+char * GetLineNumber(struct text *text, int pos);
+
+/* used by the actions in parse.gra, defined further down */
+int type_GetDeclaration_(struct type *self, long opsPos, long depth);
+int table_setClass(struct type *class);
+int table_flush(void);
+int table_addMethod(struct type *method, boolean overrideFlag);
+int initTypeScope(void);
 
 sym_ScopeType grammarScope = sym_GLOBAL;  /* reserved words  */
 sym_ScopeType garbageScope = sym_GLOBAL;  /* most ids and symbols */
@@ -188,9 +195,7 @@ static long decl_bufPos;
 
 /* append a string to the declaration buffer */
 
-void
-appendbuf(str)
-char * str;
+void appendbuf(char *str)
 {
     while(*str && decl_bufPos < decl_size)
 	decl_buf[decl_bufPos++] = *(str++);
@@ -201,9 +206,7 @@ char * str;
 /* given a field in a property list, append the definition of that and all subsequent fields.
  */
 
-appendfields(self, depth)
-struct type * self;
-long depth;
+int appendfields(struct type *self, long depth)
 {
     int i;
 
@@ -221,9 +224,7 @@ long depth;
 /* given the structure associated with an object, append the fields except for the header.
  */
 
-appenddata(self, depth)
-struct type * self;
-long depth;
+int appenddata(struct type *self, long depth)
 {
     int i;
 
@@ -240,9 +241,7 @@ long depth;
 
 /* same as above, but use comma separated enum format */
 
-appendconsts(self, depth)
-struct type * self;
-long depth;
+int appendconsts(struct type *self, long depth)
 {
     int i;
 
@@ -266,9 +265,7 @@ long depth;
 
 /* same as above, but use comma separated parameter format */
 
-appendparams(self, depth)
-struct type * self;
-long depth;
+int appendparams(struct type *self, long depth)
 {
     if (self == NULL)
 	return;
@@ -284,10 +281,7 @@ long depth;
 
 /* recursively construct the declaration */
 
-type_GetDeclaration_(self, opsPos, depth)
-struct type * self;
-long opsPos;
-long depth;
+int type_GetDeclaration_(struct type *self, long opsPos, long depth)
 {
     long i;
     char buf[1000];
@@ -517,7 +511,7 @@ long depth;
 struct classInfo *tables;
 struct type *currentClass;
 
-table_init()
+int table_init(void)
 {
     tables = (struct classInfo*) malloc(sizeof(struct classInfo));
 
@@ -529,9 +523,7 @@ table_init()
     currentClass = NULL;
 }
 
-copyTable(from, to, size)
-struct type **from, **to;
-long size;
+int copyTable(struct type **from, struct type **to, long size)
 {
     int i;
 
@@ -539,8 +531,7 @@ long size;
 	to[i] = from[i];
 }
 
-table_setClass(class)
-struct type *class;
+int table_setClass(struct type *class)
 {
     struct classInfo *classInfo = class->info.classInfo;
     currentClass = class;
@@ -565,7 +556,7 @@ struct type *class;
 #define resize(ptr, size) if (ptr != NULL) free(ptr); \
         ptr = (struct type **) malloc(sizeof(struct type*)*size);
 
-table_flush()
+int table_flush(void)
 {
     struct classInfo *classInfo = currentClass->info.classInfo;
 
@@ -592,9 +583,7 @@ table_flush()
     classInfo->data = tables->data;
 }
 
-table_addMethod(method, overrideFlag)
-struct type * method;
-boolean overrideFlag;
+int table_addMethod(struct type *method, boolean overrideFlag)
 {
     type_SetScope(method, tables->scope);
 
@@ -666,10 +655,7 @@ getClasspath()
 
 /* return a string telling the line number (and possibly file) where pos came from */
 
-	char *
-GetLineNumber(text, pos)
-	register struct text *text;
-	register int pos;
+char * GetLineNumber(struct text *text, int pos)
 {
     static char buf[2000];
     char filename[1000];
@@ -697,11 +683,7 @@ GetLineNumber(text, pos)
 
 /* called by parser when an error occurs */
 
-	void
-parseerror(parser, sev, str)
-	struct parse *parser;
-	int sev;
-	char *str;
+void parseerror(struct parse *parser, int sev, char *str)
 {
     char buf[80], *bufpos = buf;
     long pos, len, i;
@@ -725,9 +707,7 @@ parseerror(parser, sev, str)
 
 /* APPEND FIELDS TO HEADER STRUCTURE OF CLASS STRUCTURE */
 
-appendSuperClasses(self, header)
-struct type *self;
-struct type *header;
+int appendSuperClasses(struct type *self, struct type *header)
 {
     struct type *super, *data;
     char * name;
@@ -758,9 +738,7 @@ struct type *header;
 
 static toksym_scopeType fnmIndex = toksym_GLOBAL;
 
-	static void 
-StoreIndex(f)
-	FILE *f;
+static void StoreIndex(FILE *f)
 {
 	char *cx, *fnm, line[500];
 	struct toksym *tok;
@@ -782,7 +760,7 @@ StoreIndex(f)
 	}	
 }
 
-initializeIndex()
+int initializeIndex(void)
 {
     char * path = environ_Get("CLASSPATH");
     char buf[2500];
@@ -826,9 +804,7 @@ initializeIndex()
    NOTE: if no symbol entry is found, the routine returns the 'classname'
 	argument.
 */
-    char*
-lookupFileName(classname)
-    char *classname;
+char* lookupFileName(char *classname)
 {
     struct toksym *tok = toksym_TFind(classname, fnmIndex);
     if (tok)
@@ -843,28 +819,20 @@ lookupFileName(classname)
  *
 \*******************************************************************************/
 
-struct type_ctypes*
-type__GetCtypes(ClassID)
-struct classhdr *ClassID;
+struct type_ctypes* type__GetCtypes(struct classheader *ClassID)
 {
     return &ctypes;
 }
 
 
-void
-type__Reset(ClassID)
-struct classhdr *ClassID;
+void type__Reset(struct classheader *ClassID)
 {
 	sym_DestroyScope(typeScope);
 	initTypeScope();
 }
 
 
-	char *
-type__Declare(ClassID, text, loc, len)
-	struct classhdr *ClassID;
-	struct text *text;
-	long loc, len;
+char* type__Declare(struct classheader *ClassID, struct text *text, long loc, long len)
 {
     static char buf[500];
     FILE *file;
@@ -971,10 +939,7 @@ type__Declare(ClassID, text, loc, len)
 }
 
 
-char*
-type__DeclareFromString(ClassID, definition)
-struct classhdr *ClassID;
-char *definition;
+char* type__DeclareFromString(struct classheader *ClassID, char *definition)
 {
     struct text * text = text_New();
     char *error;
@@ -989,10 +954,7 @@ char *definition;
 }
 
 
-char*
-type__DeclareFromFile(ClassID, filename)
-struct classhdr *ClassID;
-char *filename;
+char* type__DeclareFromFile(struct classheader *ClassID, char *filename)
 {
     static char buf[500];
     FILE *file;
@@ -1027,10 +989,7 @@ char *filename;
 
 
 
-char*
-type__DeclareClass(ClassID, classname)
-struct classhdr *ClassID;
-char *classname;
+char* type__DeclareClass(struct classheader *ClassID, char *classname)
 {
     char static buf[200];
     char  pathBuf[5000];
@@ -1088,11 +1047,7 @@ char *classname;
 /* INITIALIZATION CLASS METHODS */
 
 
-	static void
-EnterReservedWord(rock, w, i)
-	void *rock;
-	char *w;
-	int i;
+static void EnterReservedWord(void *rock, char *w, int i)
 {
 	struct toksym *s;
 	boolean new;
@@ -1100,9 +1055,7 @@ EnterReservedWord(rock, w, i)
 	s->toknum = i;
 }
 
-boolean
-type__InitializeClass(ClassID)
-struct classhdr *ClassID;
+boolean type__InitializeClass(struct classheader *ClassID)
 {   
     proto = type_New();
     toksymproto = toksym_New();
@@ -1131,7 +1084,7 @@ struct classhdr *ClassID;
     return TRUE;
 }
 
-initTypeScope()
+int initTypeScope(void)
 {
     char buf[2000];
     struct type *temp;
@@ -1225,10 +1178,7 @@ initTypeScope()
     type_DeclareFromString("typedef struct _iobuf FILE;");
 }
 
-boolean
-type__InitializeObject(ClassID, self)
-struct classhdr *ClassID;
-register struct type  *self;
+boolean type__InitializeObject(struct classheader *ClassID, struct type *self)
 {
     /* create a void object */
 
@@ -1249,10 +1199,7 @@ register struct type  *self;
     return TRUE;
 }
 
-void 
-type__FinalizeObject(ClassID, self)
-struct classhdr *ClassID;
-register struct type  *self;
+void type__FinalizeObject(struct classheader *ClassID, struct type *self)
 {
     switch(type_GetOps(self)[0]) {
 
@@ -1291,12 +1238,7 @@ register struct type  *self;
 \*******************************************************************************/
 
 
-struct type *
-type__Create(self, name, owner, op)
-struct type * self;
-char * name;
-struct type * owner;
-operation op;
+struct type * type__Create(struct type *self, char *name, struct type *owner, operation op)
 {
     char buf[80];
     struct type * new;
@@ -1452,10 +1394,7 @@ operation op;
     return new;
 }
 
-struct type *
-type__Lookup(self, name)
-struct type * self;
-char * name;
+struct type * type__Lookup(struct type *self, char *name)
 {
     sym_ScopeType scope;
     struct type * loc;
@@ -1481,10 +1420,7 @@ char * name;
     return loc;
 }
 
-void
-type__ApplyOp(self, op)
-struct type * self;
-operation op;
+void type__ApplyOp(struct type *self, operation op)
 {
     int	size;
     int oldSize, oldAlign;
@@ -1691,9 +1627,7 @@ operation op;
 }
 
 char *
-type__GetDeclaration(self, maxDepth)
-struct type * self;
-long maxDepth;
+type__GetDeclaration(struct type *self)
 {
     decl_bufPos = 0;
 
@@ -1703,11 +1637,9 @@ long maxDepth;
 }
 
 
-void
-type__Print(self)
-struct type *self;
+void type__Print(struct type *self)
 {
-    printf("struct type at 0x%lx:\n\n", self);
+    printf("struct type at %p:\n\n", (void *)self);
     printf("%s\n", type_GetDeclaration(self));
     printf("\n");
     printf("scope           = %ld\n", type_GetScope(self));
@@ -1758,10 +1690,7 @@ struct type *self;
 }
 
 
-boolean
-type__IsValidAddress(self, addr)
-struct type *self;
-void *addr;
+boolean type__IsValidAddress(struct type *self, void *addr)
 {
     if (addr == NULL)
 	return FALSE;
@@ -1783,10 +1712,7 @@ void *addr;
     return TRUE;
 }
 
-void
-type__SetValue(self, obj, newVal)
-struct type *self;
-void *obj, *newVal;
+void type__SetValue(struct type *self, void *obj, void *newVal)
 {
     register char *objPos = (char *)obj;
     register char *valPos = (char *)newVal;

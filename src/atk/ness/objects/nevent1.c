@@ -49,6 +49,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 
 #include <ness.ih>
 #include <envt.h>
+#include <nevent.h>
 
 static struct classinfo *scrollClass = NULL;
 static struct classinfo *matteClass = NULL;
@@ -61,10 +62,7 @@ static struct classinfo *arbiterviewClass = NULL;
 	If ptr is celview, the neighborhood includes child and TrueChild
 	If ptr is view, the neighborhood includes its data object.  If the ptr is a view and nothing is found in the neighborhood, the ancestors of the view are used.
 */
-	struct basicobject *
-ProperPtr(ptr, type)
-	struct basicobject *ptr;
-	struct classinfo *type;
+struct basicobject * ProperPtr(struct basicobject *ptr, struct classinfo *type)
 {
 	struct dataobject *dobj;
 	struct view *view;
@@ -164,13 +162,7 @@ ProperPtr(ptr, type)
 	return (struct basicobject *)view;
 }
 
-	struct text *
-FrameMark(ness, m, title, pgmnm, enablecommands, pPos, pLen)
-	struct ness *ness;
-	struct nessmark *m;
-	char *pgmnm, *title;
-	boolean enablecommands;
-	long *pPos, *pLen;
+struct text * FrameMark(struct ness *ness, struct nessmark *m, char *title, char *pgmnm, boolean enablecommands, long *pPos, long *pLen)
 {
 	struct text *text;
 	struct textview *textview;

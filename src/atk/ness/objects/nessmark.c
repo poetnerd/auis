@@ -200,6 +200,7 @@ XXX code in the basic operations here will be repeated in the interpreter
 */
 
 #include <class.h>
+#include <andrewos.h>
 #include <mark.ih>
 #include <text.ih>
 #include <smpltext.ih>
@@ -209,8 +210,8 @@ XXX code in the basic operations here will be repeated in the interpreter
 
 static char  debug = FALSE;
 #define DEBUG(s) {if (debug) {printf s ; fflush(stdout);}}
-#define ENTER(r) DEBUG(("Enter %s(0x%lx)\n", "r", self))
-#define LEAVE(r) DEBUG(("Leave %s(0x%lx)\n", "r", self))
+#define ENTER(r) DEBUG(("Enter %s(%p)\n", "r", (void *)self))
+#define LEAVE(r) DEBUG(("Leave %s(%p)\n", "r", (void *)self))
 
 
 /* the following booleans are side arguments 
@@ -228,9 +229,7 @@ static boolean ReplacingNonEmpty = FALSE;
 static struct simpletext *nessmark_EmptyText;
 
 
-	boolean
-nessmark__InitializeClass(ClassID)
-	struct classhdr *ClassID;
+boolean nessmark__InitializeClass(struct classheader *ClassID)
 {
 	nessmark_EmptyText = simpletext_New();
 	simpletext_SetReadOnly(nessmark_EmptyText, TRUE);
@@ -240,10 +239,7 @@ nessmark__InitializeClass(ClassID)
 	return TRUE;
 }
 
-	boolean
-nessmark__InitializeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct nessmark  *self;
+boolean nessmark__InitializeObject(struct classheader *ClassID, struct nessmark *self)
 {
 	nessmark_SetLength(self, 0);
 	nessmark_SetPos(self, 0);
@@ -252,10 +248,7 @@ nessmark__InitializeObject(ClassID, self)
 	return TRUE;
 }
 
-	void 
-nessmark__FinalizeObject(ClassID, self)
-	struct classhdr *ClassID;
-	register struct nessmark  *self;
+void nessmark__FinalizeObject(struct classheader *ClassID, struct nessmark *self)
 {
 	struct simpletext *text = nessmark_GetText(self);
 	if(text) {
@@ -265,11 +258,7 @@ nessmark__FinalizeObject(ClassID, self)
 	}
 }
 	 
-	void 
-nessmark__UpdateMarks(self, pos, size)
-	struct nessmark *self;
-	register long pos;
-	register long size;
+void nessmark__UpdateMarks(struct nessmark *self, long pos, long size)
 {
 	register struct nessmark *mark;
 	register long endPos;
@@ -351,10 +340,7 @@ nessmark__UpdateMarks(self, pos, size)
 }
 
 
-	void 
-nessmark__SetText(self, text)
-	register struct nessmark *self;
-	register struct simpletext *text;
+void nessmark__SetText(struct nessmark *self, struct simpletext *text)
 {
 	register long tl = simpletext_GetLength(text),
 		pos = nessmark_GetPos(self);
@@ -373,17 +359,16 @@ ENTER(nessmark__SetText);
 					&& oldtext->fence->next == NULL) 
 				simpletext_Destroy(oldtext);
 		}
-		nessmark_AttachToText(self,  (text != NULL) ? text : nessmark_EmptyText);
+		{	/* the macro does not parenthesize its argument, so use a variable */
+			struct simpletext *newtext = (text != NULL) ? text : nessmark_EmptyText;
+			nessmark_AttachToText(self, newtext);
+		}
 		nessmark_SetObjectFree(self, FALSE);
 	}
 LEAVE(nessmark__SetText);
 }
 
-	void 
-nessmark__Set(self, text, pos, len)
-	register struct nessmark *self;
-	register struct simpletext *text;
-	register long pos, len;
+void nessmark__Set(struct nessmark *self, struct simpletext *text, long pos, long len)
 {
 ENTER(nessmark__Set);
 	if (len < 0)  {pos = pos + len;  len = -len;}
@@ -395,10 +380,7 @@ LEAVE(nessmark__Set);
 }
 
 
-	void 
-nessmark__MakeConst(self, cx)
-	register struct nessmark *self;
-	register char *cx;
+void nessmark__MakeConst(struct nessmark *self, char *cx)
 {
 	register long len = strlen(cx);
 
@@ -414,9 +396,7 @@ nessmark__MakeConst(self, cx)
 
 /* XXX code in these routines is duplicated in the ness interpreter */
 
-	void 
-nessmark__Next(self)
-	register struct nessmark *self;
+void nessmark__Next(struct nessmark *self)
 {
 	register struct simpletext *t = nessmark_GetText(self);
 	register long pos;
@@ -427,32 +407,25 @@ nessmark__Next(self)
 			(pos < simpletext_GetLength(t)) ? 1 : 0);
 }
 
-	void 
-nessmark__Start(self)
-	register struct nessmark *self;
+void nessmark__Start(struct nessmark *self)
 {
 	nessmark_SetLength(self, 0);
 }
 
-	void 
-nessmark__Base(self)
-	register struct nessmark *self;
+void nessmark__Base(struct nessmark *self)
 {
 	nessmark_SetPos(self, 0);
 	nessmark_SetLength(self, simpletext_GetLength(nessmark_GetText(self)));
 }
 
-	void 
-nessmark__Extent(self, tail)
-	register struct nessmark *self;
-	register struct nessmark *tail;
+void nessmark__Extent(struct nessmark *self, struct nessmark *tail)
 {
 ENTER(nessmark__Extent);
 	if (nessmark_GetText(self) != nessmark_GetText(tail))
 		nessmark_Set(self, nessmark_EmptyText, 0, 0);
 	else {
-		register start = nessmark_GetPos(self);
-		register end = nessmark_GetPos(tail) 
+		register long start = nessmark_GetPos(self);
+		register long end = nessmark_GetPos(tail) 
 				+ nessmark_GetLength(tail);
 		if (end < start)
 			start = end;
@@ -462,10 +435,7 @@ LEAVE(nessmark__Extent);
 	}
 }
 
-	void 
-nessmark__Replace(self, replacement)
-	register struct nessmark *self;
-	register struct nessmark *replacement;
+void nessmark__Replace(struct nessmark *self, struct nessmark *replacement)
 {
 	struct text *text = (struct text *)nessmark_GetText(self);
 	register long destpos = nessmark_GetPos(self);
@@ -474,7 +444,7 @@ nessmark__Replace(self, replacement)
 	register long srclen = nessmark_GetLength(replacement);
 	boolean oldgliso;
 ENTER(nessmark__Replace);
-	DEBUG(("dest(%d,%d)   src(%d,%d)  destbaselen %d\n", 
+	DEBUG(("dest(%ld,%ld)   src(%ld,%ld)  destbaselen %ld\n", 
 		destpos, destlen, srcpos, srclen, text_GetLength(text)));
 
 	/* arrange so that styles that end at the beginning of the point of replacement, 
@@ -499,17 +469,15 @@ ENTER(nessmark__Replace);
 	nessmark_SetLength(self, srclen);
 	text_NotifyObservers(text, 0);
 
-	DEBUG(("dest(%d,%d)   src(%d,%d)  finallen %d  destbaselen %d\n", 
+	DEBUG(("dest(%ld,%ld)   src(%ld,%ld)  finallen %ld  destbaselen %ld\n", 
 		destpos,  destlen,  srcpos,  srclen,  
 		nessmark_GetLength(self), 
 		text_GetLength(text)));
 }
 
-	boolean
-nessmark__Equal(self, comparand)
-	register struct nessmark *self, *comparand;
+boolean nessmark__Equal(struct nessmark *self, struct nessmark *comparand)
 {
-	register i, iend, j;
+	register long i, iend, j;
 	register struct simpletext *itext, *jtext;
 
 	if (nessmark_GetLength(self) 
@@ -528,24 +496,17 @@ nessmark__Equal(self, comparand)
 	return TRUE;
 }
 
-	boolean
-nessmark__IsEmpty(self)
-	register struct nessmark *self;
+boolean nessmark__IsEmpty(struct nessmark *self)
 {
 	return (nessmark_GetLength(self) == 0);
 }
 
-	long
-nessmark__Length(self)
-	register struct nessmark *self;
+long nessmark__Length(struct nessmark *self)
 {
 	return nessmark_GetLength(self);
 }
 
-	void
-nessmark__NextN(self, n)
-	register struct nessmark *self;
-	long n;
+void nessmark__NextN(struct nessmark *self, long n)
 {
 	register struct simpletext *t = nessmark_GetText(self);
 	long tlen = simpletext_GetLength(t);
@@ -564,18 +525,14 @@ nessmark__NextN(self, n)
 }
 
 
-	void
-nessmark__SetFrom(self, src)
-	register struct nessmark *self, *src;
+void nessmark__SetFrom(struct nessmark *self, struct nessmark *src)
 {
 	nessmark_Set(self, nessmark_GetText(src), 
 			nessmark_GetPos(src), 
 			nessmark_GetLength(src));
 }
 
-	unsigned char *
-nessmark__ToC(self)
-	struct nessmark *self;
+unsigned char * nessmark__ToC(struct nessmark *self)
 {
 	register struct simpletext *t ;
 	register long loc, len;

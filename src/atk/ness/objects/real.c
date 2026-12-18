@@ -87,10 +87,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 
 /* single argument real functions */
 
-	void
-realUnary(op, iar)
-	char op;
-	unsigned char *iar;
+void realUnary(char op, unsigned char *iar)
 {
 	union stackelement *NSP = NSPstore;
 	if (NSP->d.hdr != dblHdr) 
@@ -134,10 +131,7 @@ realUnary(op, iar)
 	}
 }
 
-	void
-realOther(op, iar)
-	char op;
-	unsigned char *iar;
+void realOther(char op, unsigned char *iar)
 {
 	union stackelement *NSP = NSPstore;
 	double x;

@@ -63,8 +63,13 @@ struct frameelt {			/* stack frame */
 };
 
 
-void initializeEnvt();		/*  initialize the run-time environment */
-struct errornode *interpretNess(/*func, ness*/);	/*  interpret a call on func with the current stack  */
+boolean RunError(char *msg, unsigned char *iar);	/* report a run-time error; does not return */
+void DoRex(unsigned char op);			/* in rexf.c */
+void SearchOp(unsigned char op, unsigned char *opiar);	/* in search.c */
+void realUnary(char op, unsigned char *iar);	/* in real.c */
+void realOther(char op, unsigned char *iar);	/* in real.c */
+void initializeEnvt(void);		/*  initialize the run-time environment */
+struct errornode *interpretNess(short func, struct nessmark *arg, struct ness *ness);	/*  interpret a call on func with the current stack  */
 
 #endif /* _ness_interp_h_ */
 

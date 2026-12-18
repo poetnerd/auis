@@ -252,10 +252,12 @@ extern char *TypeName[];  /* see gen.c */
 extern struct compilation *curComp;
 extern int ntEXTEND, ntON, ntFUNCTION, ntWHILE, ntIF, 
 	ntEVENT, ntMENU, ntMOUSE, ntKEYS;
-extern struct errornode *compile();
-extern boolean compileForLocation();
-extern void compileStmtStart();
-extern void compileLocate();
+struct ness;
+struct errornode;
+extern struct errornode *compile(struct ness *ness, long pos, long len);
+extern boolean compileForLocation(struct ness *ness, long pos, long len, unsigned long objloc, boolean LocateInInitFunc, unsigned long *Ploc, unsigned long *Plen);
+extern void compileStmtStart(long tokeninx);
+extern void compileLocate(long bytes);
 nesssym_scopeType compNewScope(/* */);	
 		/* save current scope and make a new one */
 void compPopScope(/* */);	/* restore prior scope */

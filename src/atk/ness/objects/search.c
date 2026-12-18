@@ -243,6 +243,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 
 #include <andrewos.h>	/* for bzero() bcmp() */
 #include <ctype.h>
+#include <math.h>
 #include <dataobj.ih>
 #include <text.ih>
 #include <smpltext.ih>
@@ -304,9 +305,7 @@ static boolean CharTable[256];	/* assumed initially zero */
 /* SetCharTable(pat)
 	Set to TRUE each element of CharTable that is in pat.
 */
-	static void
-SetCharTable(pat)
-	struct nessmark *pat;
+static void SetCharTable(struct nessmark *pat)
 {
 	register struct simpletext *ptext;
 	register long pos, end;
@@ -321,9 +320,7 @@ SetCharTable(pat)
 	Set to FALSE each element of CharTable.
 	As an optimization, the 'pat' arg must list all elts of table which are TRUE.
 */
-	static void
-ClearCharTable(pat)
-	struct nessmark *pat;
+static void ClearCharTable(struct nessmark *pat)
 {
 	register struct simpletext *ptext;
 	register long pos, end, len;
@@ -341,9 +338,7 @@ ClearCharTable(pat)
 
 #ifdef nodef
 /* old search algorithm.  slow, but sure */
-	void
-search(subject, pat)
-	struct nessmark *subject, *pat;
+void search(struct nessmark *subject, struct nessmark *pat)
 {
 	register unsigned char first;
 	register struct simpletext *stext, *ptext;
@@ -395,9 +390,7 @@ static long patlen, bufAlen, bufBlen;
 	at 'offset'
 	return TRUE for a match and FALSE otherwise
  */
-	static boolean
-BufMatch(offset)
-	register long offset;
+static boolean BufMatch(long offset)
 {
 	register long Apart;	/* how much is in A */
 	if (offset >= bufAlen) 
@@ -593,9 +586,7 @@ DeltaSearch()
 	return -1;
 }
 
-	void
-search(subject, pat)
-	struct nessmark *subject, *pat;
+void search(struct nessmark *subject, struct nessmark *pat)
 {
 	struct simpletext *stext, *ptext;
 	long patpos, spos, slen, failpos; /* (patlen is global) */
@@ -671,9 +662,7 @@ search(subject, pat)
 	The match will fail unless the subject is of length zero or some 
 		length longer than the pattern.
 */
-	void
-match(subject, pat)
-	struct nessmark *subject, *pat;
+void match(struct nessmark *subject, struct nessmark *pat)
 {
 	register struct simpletext *stext, *ptext;
 	register long pos, end, patpos, patend;
@@ -704,9 +693,7 @@ match(subject, pat)
 	}
 }
 
-	void
-anyof(subject, pat)
-	struct nessmark *subject, *pat;
+void anyof(struct nessmark *subject, struct nessmark *pat)
 {
 	register struct simpletext *stext;
 	register long pos, end;
@@ -736,9 +723,7 @@ anyof(subject, pat)
 	ClearCharTable(pat);
 }
 
-	void
-span(subject, pat)
-	struct nessmark *subject, *pat;
+void span(struct nessmark *subject, struct nessmark *pat)
 {
 	register struct simpletext *stext;
 	register long pos, end;
@@ -765,9 +750,7 @@ span(subject, pat)
 	ClearCharTable(pat);
 }
 
-	void
-token(subject, pat)
-	register struct nessmark *subject, *pat;
+void token(struct nessmark *subject, struct nessmark *pat)
 {
 	register struct simpletext *stext;
 	long slen, spos;
@@ -795,11 +778,7 @@ token(subject, pat)
 /* AddOneStyle(text, pos, len, style)
 	Adds to text at pos for length len teh given style.
 */
-	static void
-AddOneStyle(text, pos, len, style)
-	struct text *text;
-	long pos, len;
-	struct style *style;
+static void AddOneStyle(struct text *text, long pos, long len, struct style *style)
 {
 	struct style *newstyle;
 	if (style == NULL) return;
@@ -819,11 +798,7 @@ AddOneStyle(text, pos, len, style)
 	Adds to text at pos for length len all the styles had by env,
 	except not those from environments that are already shared by both.
 */
-	static void
-AddStyles(text, pos, len, env)
-	struct text *text;
-	long pos, len;
-	struct environment *env;
+static void AddStyles(struct text *text, long pos, long len, struct environment *env)
 {
 	struct environment *subjenv, *tenv;
 	boolean notify = FALSE;
@@ -847,9 +822,7 @@ AddStyles(text, pos, len, env)
 	checks to see if env or any of its parents has the style penv 
 	Returns TRUE if so and FALSE if not
 */
-	static boolean
-HasStyle(env, penv)
-	struct environment *env, *penv;
+static boolean HasStyle(struct environment *env, struct environment *penv)
 {
 	char *pname, *name;
 	enum nametype {None, Name, Menu} nt = None;
@@ -883,9 +856,7 @@ HasStyle(env, penv)
 	return bolean value
 	return TRUE unless we find a style on penv that is not on env
 */
-	static boolean
-HasAllStyles(env, penv)
-	struct environment *env, *penv;
+static boolean HasAllStyles(struct environment *env, struct environment *penv)
 {
 	for ( ; penv != NULL;  penv = environment_GetParent(penv)) 
 		if (penv->type == environment_Style && ! HasStyle(env, penv)) 
@@ -908,9 +879,7 @@ HasAllStyles(env, penv)
 	It would be preferable to do this is a cleaner fashion, 
 	but there is no good way to add Operands if Units differ.
 */
-AdjustOperandValue(s, p, isConst)
-	struct marginstyle *s, *p;
-	boolean isConst;
+int AdjustOperandValue(struct marginstyle *s, struct marginstyle *p, boolean isConst)
 {
 	if (isConst) {
 		/* just change to the size set by p */
@@ -939,10 +908,7 @@ AdjustOperandValue(s, p, isConst)
 			Line Spacing, Paragraph Spacing, tabs, and color
 		are treated as new values.
 */
-	static struct style *
-MergeStyles(style, env)
-	struct style *style;
-	struct environment *env;
+static struct style * MergeStyles(struct style *style, struct environment *env)
 {  
 	struct environment *penv;
 	struct style *patstyle;
@@ -1046,10 +1012,7 @@ MergeStyles(style, env)
 	return style;
 }
 
-	static boolean 
-DeleteNonTemplateStyles(style, ss)
-	struct style *style;
-	struct stylesheet *ss;
+static boolean DeleteNonTemplateStyles(struct style *style, struct stylesheet *ss)
 {
 	if ( ! style->template) 
 		/* not in template, delete it */
@@ -1063,10 +1026,7 @@ DeleteNonTemplateStyles(style, ss)
 		result of searching for the second.
 	Other operations parse strings, handle objects, and process styles.
 */
-	void
-SearchOp(op, opiar)
-	unsigned char op;
-	unsigned char *opiar;	/* iar of the opcode */
+void SearchOp(unsigned char op, unsigned char *opiar)
 {
 	register union stackelement *NSP = NSPstore; 
 
@@ -1679,7 +1639,7 @@ for (pos = 0; pos <= text_GetLength(text); pos ++) {
 			/* We have removed all style invocations from entire document.  
 				Remove also all non-template style definitions. */
 			stylesheet_EnumerateStyles(text->styleSheet,
-					 (procedure) DeleteNonTemplateStyles, text->styleSheet);
+					 (procedure) DeleteNonTemplateStyles, (long)text->styleSheet);
 #endif
 		break;
 

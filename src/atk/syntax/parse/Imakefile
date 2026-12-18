@@ -37,7 +37,7 @@
 /* M3 ANSI sweep: typed .eh export prototypes (revival/doc/roadmap.md, M3) */
 CLASSFLAGS = $(CLASSINCLUDES) -pe
 
-OBJS = parse.o
+OBJS = parse.o lexan.o
 DOBJS = parse.do lexan.do
 IHFILES = parse.ih lexan.ih
 HFILES = parsedesc.h  parsepre.h  parsepost.h

@@ -124,7 +124,7 @@ log removed Nov, 1992 -wjh
 	ness_codeUV	/* no warningNotice and no dialog box */
 };
 #endif
-#define ness_access unsigned long
+#define ness_access long
 #define ness_codeInfrared		-1
 #define ness_codeRed		0
 #define ness_codeOrange		3

@@ -103,10 +103,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <compdefs.h>	/* for Tunk */
 #include <nevent.h>
 
-	boolean
-nesssym__InitializeObject(ClassID, self)
-	struct classhdr *ClassID;
-	struct nesssym *self;
+boolean nesssym__InitializeObject(struct classheader *ClassID, struct nesssym *self)
 {
 	self->next = NULL;
 	self->parent.ness = NULL;
@@ -115,10 +112,7 @@ nesssym__InitializeObject(ClassID, self)
 	return TRUE;
 }
 
-	void
-nesssym__FinalizeObject(ClassID, self)
-	struct classhdr *ClassID;
-	struct nesssym *self;
+void nesssym__FinalizeObject(struct classheader *ClassID, struct nesssym *self)
 {
 	struct mark *m;
 	switch(self->type) {

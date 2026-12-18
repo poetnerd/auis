@@ -16,6 +16,8 @@ ProgramTarget(gentlex, ${OBJECTS},   		${LIBS} ${BASELIBS}, \
 					${SYSLIBS} ${BSDLIB})
 
 InstallClassFiles($(DOBJS),$(IHFILES))
+LibraryTarget(libtlex.a, tlex.o)
+InstallLibrary(libtlex.a, ${DESTDIR}/lib/atk)
 InstallProgram(gentlex, ${DESTDIR}/bin)
 InstallFile(gentlex.h, $(INSTINCFLAGS), $(DESTDIR)/include/atk)
 InstallDocs(tlex.doc, ${DESTDIR}/doc/syntax)

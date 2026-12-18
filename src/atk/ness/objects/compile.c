@@ -128,9 +128,7 @@ static long FoundLoc, FoundLen;	/* where we found it */
 	Test to see if we have found the offset we wanted. 
 	Update the notion of what the current offset is.
 */
-	void
-compileLocate(bytes)
-	long bytes;
+void compileLocate(long bytes)
 {
 	if ( ! curComp->LocationAdvancing)
 		return;
@@ -148,20 +146,14 @@ compileLocate(bytes)
 /* compileStmtStart(tokeninx)
 	save location of statment start in source for errors 
 */
-	void
-compileStmtStart(tokeninx)
-	long tokeninx;
+void compileStmtStart(long tokeninx)
 {
 	if (curComp->Locating) 
 		curComp->StmtStart = tlex_RecentPosition(curComp->tlex, tokeninx, 0); 
 }
 
 
-	static void
-EnterReservedWord(rock, w, i)
-	void *rock;
-	char *w;
-	int i;
+static void EnterReservedWord(void *rock, char *w, int i)
 {
 	struct nesssym *s;
 	boolean new;
@@ -169,10 +161,7 @@ EnterReservedWord(rock, w, i)
 	s->header.toksym.toknum = i;
 }
 
-	static void
-parsepragmat(self, prag)
-	struct ness * self;
-	char *prag;
+static void parsepragmat(struct ness *self, char *prag)
 {
 	char *enable = "enable class access";
 	char *Ness = "Ness";
@@ -193,7 +182,7 @@ parsepragmat(self, prag)
 	}
 }
 
-compileInit()
+int compileInit(void)
 {
 	if (Idle == NULL) {
 		/* create a new compilaton record */
@@ -246,11 +235,7 @@ compileInit()
 	}
 }
 
-	static void
-doCompile(ness, pos, len, locating)
-	struct ness *ness;
-	long pos, len;
-	boolean locating;
+static void doCompile(struct ness *ness, long pos, long len, boolean locating)
 {
 	curComp->ness = ness;
 	tlex_SetRock(curComp->tlex, (void *)curComp);
@@ -278,10 +263,7 @@ doCompile(ness, pos, len, locating)
 }
 
 
-	struct errornode *
-compile(ness, pos, len)
-	struct ness *ness;
-	long pos, len;
+struct errornode * compile(struct ness *ness, long pos, long len)
 {
 	struct compilation *saveComp = curComp;  /* save to restore below */
 	compileInit();
@@ -311,13 +293,7 @@ compile(ness, pos, len)
 		Otherwise not.  Initially curComp->LocationAdvancing 
 		is True iff the location we want is within the InitFunc.
 */
-	boolean
-compileForLocation(ness, pos, len, objloc, LocateInInitFunc, Ploc, Plen)
-	struct ness *ness;
-	long pos, len;
-	unsigned long objloc;
-	boolean LocateInInitFunc;
-	unsigned long *Ploc, *Plen;
+boolean compileForLocation(struct ness *ness, long pos, long len, unsigned long objloc, boolean LocateInInitFunc, unsigned long *Ploc, unsigned long *Plen)
 {
 	struct compilation *saveComp = curComp;  /* save to restore below */
 
@@ -383,9 +359,7 @@ compPopScope()
 	enter a scope 
 	(used for the global initialization function)
 */
-	void
-compPushScope(scope)
-	nesssym_scopeType scope;
+void compPushScope(nesssym_scopeType scope)
 {
 	if (curComp->scopex+1 >= 
 			(sizeof(curComp->scopes)/sizeof(curComp->scopes[0]))) {

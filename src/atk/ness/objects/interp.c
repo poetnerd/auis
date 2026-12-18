@@ -109,6 +109,8 @@ static char *rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/nes
 #include <sys/param.h> /* for MAXPATHLEN */
 #include <stdio.h>
 #include <signal.h>
+#include <math.h>
+#include <sys/time.h>
 #include <setjmp.h>
 
 #include <dataobj.ih>
@@ -174,6 +176,17 @@ static struct errornode *SavedMsg;
 
 /* XXX the iar is no longer needed as an argument since it is saved in memory on every cycle */
 
+/* GetTimes(t)
+	store the current time of day in 't'
+*/
+static void GetTimes(struct osi_Times *t)
+{
+	struct timeval tv;
+	gettimeofday(&tv, NULL);
+	t->Secs = tv.tv_sec;
+	t->USecs = tv.tv_usec;
+}
+
 /*RunError(msg, iar)
 	execution errors call this routine, which passes the error along.
 	'msg' describes the error.  If 'msg' begins with ':' it is a constant;
@@ -181,10 +194,7 @@ static struct errornode *SavedMsg;
 	will be freed when the error is discarded.
 	'iar' is the index of the opcode that failed (it has been adjusted backward).
 */
-	boolean	/* type is to fool the conditional expr in PTSTOMARK */
-RunError(msg, iar) 
-	char *msg;
-	unsigned char *iar;
+boolean /* type is to fool the conditional expr in PTSTOMARK */ RunError(char *msg, unsigned char *iar)
 {
 /* printf("RunError @ %d: %s\n", iar, msg); */
 	ErrorMsg = msg;
@@ -193,7 +203,7 @@ RunError(msg, iar)
 }
 
 	void
-SigHandler()
+SigHandler(int sig)
 {
 	RunError(":! ! !   Disastrous Ness error in this function.   Quit soon.   !!!!!!!!!!", 0); 
 }
@@ -203,7 +213,7 @@ SigHandler()
 	initialize all facets of the Ness environment
 */
 	void
-initializeEnvt()
+initializeEnvt(void)
 {
 	short i;
 	static boolean Initialized = FALSE;
@@ -264,9 +274,7 @@ initializeEnvt()
 	removes topmost value from stack
 	unlinks marks and frames
 */
-	union stackelement *
-popValue(NSP)
-	union stackelement *NSP;
+union stackelement * popValue(union stackelement *NSP)
 {
 	switch (NSP->l.hdr) {
 	      case (longHdr):
@@ -319,10 +327,7 @@ union  argType {
 /* stackArg(arg, type)
 	 puts the argument onto NSP and keeps track of the number of arguments supplied
 */
-	boolean
-stackArg(arg, type)
-	union  argType *arg;
-	TType type;
+boolean stackArg(union argType *arg, TType type)
 {
 	register union stackelement *NSP = NSPstore;
 	if (NSP-1 <= NSLowEnd) {
@@ -362,9 +367,7 @@ stackArg(arg, type)
 }
 #endif
 
-	static void
-InterruptNess(ness)
-	struct ness *ness;
+static void InterruptNess(struct ness *ness)
 {
 	message_DisplayString(im_GetLastUsed(), 0, "Interrupted !");
 	im_ForceUpdate();
@@ -372,12 +375,7 @@ InterruptNess(ness)
 	longjmp(ExecutionExit, 1);	/* normal exit */
 }
 
-	static void
-QueryReadOnly(ness, s, msg, iar)
-	struct ness *ness;
-	struct simpletext *s;
-	char *msg;
-	unsigned char *iar;
+static void QueryReadOnly(struct ness *ness, struct simpletext *s, char *msg, unsigned char *iar)
 {
 	if (s == (struct simpletext *)ness_GetDefaultText(ness)) {
 		/* see if user wants to make defaulttext read/write */
@@ -415,11 +413,7 @@ QueryReadOnly(ness, s, msg, iar)
 
 	'ness' is used for GetArbiter,  GetDefaultText,  and GetCelScope
 */
-	struct errornode *
-interpretNess(func, arg, ness)
-	short func;
-	struct nessmark *arg;
-	struct ness *ness;
+struct errornode * interpretNess(short func, struct nessmark *arg, struct ness *ness)
 {
 	register union stackelement *NSP;	/* stack pointer */
 	register unsigned char *iar;	/* next opcode to execute */
@@ -430,7 +424,7 @@ interpretNess(func, arg, ness)
 	long lengthgotten;
 	long CondCode;		/* set by compares; tested by branches
 					0: EQ    1:GT   -1:LT   -2:error */
-	int (*oldBus)(), (*oldSeg)(); 	/* save signal handlers */
+	void (*oldBus)(int), (*oldSeg)(int); 	/* save signal handlers */
 	boolean Success;
 	long gocount;
 	struct osi_Times starttime;
@@ -470,7 +464,7 @@ interpretNess(func, arg, ness)
 		return LocateErrorFunc(iar, iarzero, 
 			":Object code management failure !!  Quit soon!", ness);
 	gocount = 0;
-	osi_GetTimes(&starttime);
+	GetTimes(&starttime);
 
 	if ((exitcode=setjmp(ExecutionExit)) != 0) {
 		struct errornode *msg;
@@ -529,9 +523,9 @@ interpretNess(func, arg, ness)
 
 	/* catch disasterous errors */
 #ifdef SIGBUS
-	oldBus = (int (*)())signal(SIGBUS, SigHandler);
+	oldBus = signal(SIGBUS, SigHandler);
 #endif
-	oldSeg = (int (*)())signal(SIGSEGV, SigHandler);
+	oldSeg = signal(SIGSEGV, SigHandler);
 
 while (TRUE)  {
     iarStore = iar;
@@ -619,7 +613,7 @@ brancher: {
 				InterruptNess(ness);
 			if (! Gmessaged) {
 				struct osi_Times now;
-				osi_GetTimes(&now);
+				GetTimes(&now);
 				if (now.Secs > starttime.Secs + 7) {
 					message_DisplayString(im_GetLastUsed(), 0, 
 	"You can use control-G if your script is stuck in a loop");
@@ -879,8 +873,8 @@ brancher: {
 		if (nessmark_GetText(left) != nessmark_GetText(right))
 			nessmark_Set(left, EmptyText, 0, 0);
 		else {
-			register start = nessmark_GetPos(left);
-			register end = nessmark_GetPos(right) 
+			register long start = nessmark_GetPos(left);
+			register long end = nessmark_GetPos(right) 
 				+ nessmark_GetLength(right);
 			if (end < start)
 				start = end;
@@ -1051,19 +1045,17 @@ brancher: {
 			struct callnode *call;
 			unsigned long symloc;
 		} pcall;
-		unsigned char c0, c1, c2, c3;
-		c0 = *iar++;	/* hi end */
-		c1 = *iar++;
-		c2 = *iar++;
-		c3 = *iar++;	/* lo end */
-		pcall.symloc = (c0 << 24) | (c1 << 16) | (c2 << 8) | c3;
+		int ai;
+		pcall.symloc = 0;
+		for (ai = 0; ai < ADDRBYTES; ai++)	/* hi end first */
+			pcall.symloc = (pcall.symloc << 8) | *iar++;
 
 		NSPstore = NSP;
 		PrevAddr = iar;
 		if (pcall.call->variety == callSym)
 			/* go find out what is being called and check arg types
 				This will CHANGE pcall.call->variety */
-			callCheck(pcall.call, iar-5, ness);
+			callCheck(pcall.call, iar-(1+ADDRBYTES), ness);
 
 		/* now execute function as C code or Ness code */
 		if (pcall.call->variety == callNess) {
@@ -1075,7 +1067,7 @@ brancher: {
 		else {
 			/* callC, callPE, callGet, callSet, 
 				callMethod, callClProc */
-			callCfunc(pcall.call, iar-5, ness);
+			callCfunc(pcall.call, iar-(1+ADDRBYTES), ness);
 			NSP= NSPstore;
 		}
 	}	break;
@@ -1215,7 +1207,7 @@ brancher: {
 		if (NSP->p.hdr == ptrHdr)  {
 			if (NSP->p.v == NULL)
 				sprintf(buf, "NULL");
-			else  sprintf(buf, "0x%lx", NSP->p.v);
+			else  sprintf(buf, "%p", (void *)NSP->p.v);
 		}
 		else if (NSP->b.hdr == boolHdr) {
 			if (NSP->b.v == TRUE) strcpy(buf, "TRUE");
@@ -1223,7 +1215,7 @@ brancher: {
 			else sprintf(buf, "0x%lx", NSP->b.v);
 		}
 		else if (NSP->l.hdr == longHdr)
-			sprintf(buf, "%d", NSP->l.v);
+			sprintf(buf, "%ld", (long)NSP->l.v);
 		else if (NSP->d.hdr == dblHdr) {
 			char *bx;			
 #if !defined(VAX_ENV) && !defined(PMAX_ENV)

@@ -40,6 +40,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 */
 
 
+#include <andrewos.h>
 #include <stdio.h>
 
 #include <ness.ih>
@@ -64,9 +65,10 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 
 
 
-main(argc, argv)
-	register int argc;
-	register char **argv;
+extern char *AndrewDir(char *);
+extern int printdata();
+
+int main(int argc, char **argv)
 {
 	register struct ness *dobj;
 	boolean debug = TRUE;
@@ -129,15 +131,14 @@ main(argc, argv)
 	printf("reading t1\n");  fflush(stdout);
 	f = fopen("/tmp/t1", "r");
 	fscanf(f, "\\begindata{ness,%ld} ", &id);
-	printf("read: %d\n",ness_Read(dobj, f, id));
+	printf("read: %ld\n",(long)ness_Read(dobj, f, id));
 	fclose(f);
 	printdata(dobj);
 	printf("writing t2\n");  fflush(stdout);
 	ness_Write(dobj, f=fopen("/tmp/t2", "w"), 12, 0);
 }
 
-printdata(dobj)
-	register struct ness *dobj;
+int printdata(struct ness *dobj)
 {
 	printf("Origin: %s\n", dobj->Origin);
 	printf("OriginalModValue: %ld\n", dobj->OriginalModValue);
@@ -147,8 +148,8 @@ printdata(dobj)
 	printf("ScanButtonLoc: %ld\n", dobj->ScanButtonLoc);
 	printf("CompileButtonLoc: %ld\n", dobj->CompileButtonLoc);
 	printf("accesslevel: %ld\n", dobj->accesslevel);
-	printf("DisplayDialogBox: %ld\n", dobj->DisplayDialogBox);
-	printf("hasWarningText: %ld\n", dobj->hasWarningText);
+	printf("DisplayDialogBox: %ld\n", (long)dobj->DisplayDialogBox);
+	printf("hasWarningText: %ld\n", (long)dobj->hasWarningText);
 	fflush(stdout);
 }
 

@@ -45,6 +45,13 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <stylesht.ih>
 #include <style.ih>
 #include <nessm.eh>
+static void DoConv(struct view *self, long rock);
+static void DumpActions(struct action *a);
+static long InsertKey(struct ness *n, struct mark *m, long pos, char key);
+static int InsertProcCall(struct ness *n, long pos, struct proctable_Entry *proc, long rock);
+static struct action * QueueAnswers(struct ness *n, struct action *look, struct mark *m);
+static void RegionToPrintable(struct ness *n, long pos, long len);
+static char * mousehits(enum view_MouseAction act);
 
 static char keytmpl[]="DoKeys(currentinputfocus, \"%\")\n";
 static char menutmpl[]="(currentinputfocus, %)\n";
@@ -53,8 +60,7 @@ static char canceltmpl[]="QueueCancellation()\n";
 static char menu[]="menu";
 static char keys[]="keys";
 
-static char *mousehits(act)
-enum view_MouseAction act;
+static char * mousehits(enum view_MouseAction act)
 {
     switch(act) {
 	case view_LeftDown:
@@ -76,11 +82,7 @@ enum view_MouseAction act;
 
 static long lastpos=(-1);
 static enum im_EventType lasttype=im_NoEvent;
-static long InsertKey(n, m, pos, key)
-struct ness *n;
-struct mark *m;
-long pos;
-char key;
+static long InsertKey(struct ness *n, struct mark *m, long pos, char key)
 {
     if(lasttype!=im_KeyboardEvent) {
 	lastpos=pos=mark_GetPos(m)-1;
@@ -93,11 +95,7 @@ char key;
     return pos+1;
 }
 
-static int InsertProcCall(n, pos, proc, rock)
-struct ness *n;
-long pos;
-struct proctable_Entry *proc;
-long rock;
+static int InsertProcCall(struct ness *n, long pos, struct proctable_Entry *proc, long rock)
 {
     char buf[32];
     char procbuf[256], *p;
@@ -116,39 +114,38 @@ long rock;
     pos+=strlen(procbuf);
     pos=ness_Index(n, pos, '%', ness_GetLength(n)-pos);
     if(rock>255) {
-	ness_AlwaysReplaceCharacters(n, pos, 1, rock, strlen(rock));
-	ness_AlwaysInsertCharacters(n, pos+strlen(rock), "\"", 1);
+	ness_AlwaysReplaceCharacters(n, pos, 1, (char *)rock, strlen((char *)rock));
+	ness_AlwaysInsertCharacters(n, pos+strlen((char *)rock), "\"", 1);
 	ness_AlwaysInsertCharacters(n, pos, "\"", 1);
     } else {
-	sprintf(buf, "%d", rock);
+	sprintf(buf, "%ld", rock);
 	ness_AlwaysReplaceCharacters(n, pos, 1, buf, strlen(buf));
     }
     return 0;
 }
 
 
-static void DumpActions(a)
-struct action *a;
+static void DumpActions(struct action *a)
 {
     while(a) {
-	printf("a:%x\n",a);
+	printf("a:%p\n",(void *)a);
 	switch(a->type) {
 	    case im_KeyboardEvent:
-		printf("key:'%c'\n",a->v.key);
+		printf("key:'%c'\n",(int)a->v.key);
 		break;
 	    case im_ProcEvent:
 		printf("proc %s\n",proctable_GetName(a->v.proc.procTableEntry));
-		printf("rock %d '%c'\n",a->v.proc.rock, a->v.proc.rock);
+		printf("rock %ld '%c'\n",(long)a->v.proc.rock, (int)a->v.proc.rock);
 		break;
 	    case im_MenuEvent:
 		printf("menu proc %s\n",proctable_GetName(a->v.proc.procTableEntry));
-		printf("rock %d '%c'\n",a->v.proc.rock, a->v.proc.rock);
+		printf("rock %ld '%c'\n",(long)a->v.proc.rock, (int)a->v.proc.rock);
 		break;
 	    case im_MouseEvent:
 		printf("mouse event!!\n");
 		break;
 	    case im_AnswerEvent:
-		printf("answer:%x\n",a->v.answer);
+		printf("answer:%p\n",(void *)a->v.answer);
 		printf("answer:'%s'\n",a->v.answer);
 		break;
 	    case im_SuspendEvent:
@@ -166,9 +163,7 @@ struct action *a;
 
 #define CNTRL(c) ((c)-'@')
 
-static void RegionToPrintable(n, pos, len)
-struct ness *n;
-long pos, len;
+static void RegionToPrintable(struct ness *n, long pos, long len)
 {
     struct mark *m=ness_CreateMark(n, pos, len);
     long cpos=pos;
@@ -215,10 +210,7 @@ long pos, len;
 }
 
 
-static struct action *QueueAnswers(n, look, m)
-struct ness *n;
-struct action *look;
-struct mark *m;
+static struct action * QueueAnswers(struct ness *n, struct action *look, struct mark *m)
 {
     struct action *a=look->next;
     int susplevel=1;
@@ -260,9 +252,7 @@ static char *choices[]={
 };
 
 
-static void DoConv(self, rock)
-struct view *self;
-long rock;
+static void DoConv(struct view *self, long rock)
 {
     struct action *look=im_GetMacro();
     struct ness *n;
@@ -402,7 +392,7 @@ long rock;
 	    case im_MouseEvent:
 		nlook=QueueAnswers(n, look, m);
 		lasttype=look->type;
-		sprintf(nbuf, "DoHit(currentwindow, %s, %d, %d)\n",mousehits(look->v.mouse.action), look->v.mouse.x, look->v.mouse.y);
+		sprintf(nbuf, "DoHit(currentwindow, %s, %ld, %ld)\n",mousehits(look->v.mouse.action), (long)look->v.mouse.x, (long)look->v.mouse.y);
 		lastpos=mark_GetPos(m)-1;
 		ness_AlwaysInsertCharacters(n, lastpos, nbuf, strlen(nbuf));
 		look=nlook;
@@ -501,10 +491,9 @@ long rock;
     mark_Destroy(mke);
 }
     
-boolean nessm__InitializeClass(classID)
-struct classheader *classID;
+boolean nessm__InitializeClass(struct classheader *classID)
 {
-    proctable_DefineProc("nessm-make-macro", DoConv, class_Load("view"), "nessm", "Converts a keyboard macro to ness code.");
+    proctable_DefineProc("nessm-make-macro", (procedure)DoConv, class_Load("view"), "nessm", "Converts a keyboard macro to ness code.");
     return TRUE;
 }
 

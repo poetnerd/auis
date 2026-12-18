@@ -27,6 +27,10 @@
    pcontrol, which plays through play; see play-sound-design.md. */
 #define MK_CONTROLLERS 1
 
+/* ness (atk/ness): the Ness scripting language; its grammars go through
+   bison-split (overhead/mkparser). */
+#define MK_NESS 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

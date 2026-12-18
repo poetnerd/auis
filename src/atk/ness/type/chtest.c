@@ -80,9 +80,7 @@ char *chtest_rcsid = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/nes
 
 struct type_ctypes *Ctypes;
 
-	void
-DoDumps(dumpclass, dumpitem)
-	char *dumpclass, *dumpitem;
+void DoDumps(char *dumpclass, char *dumpitem)
 {
 	struct type *classtype, *ttt, *elt;
 	classtype = type_Lookup(Ctypes->basicobject, dumpclass);
@@ -107,9 +105,10 @@ DoDumps(dumpclass, dumpitem)
 	}
 }
 
-main(argc, argv)
-	register int argc;
-	register char **argv;
+extern char *AndrewDir(char *);
+int initClass(void);
+
+int main(int argc, char **argv)
 {
 	char *result;
 
@@ -156,7 +155,7 @@ main(argc, argv)
 	}
 }
 
-initClass()
+int initClass(void)
 {
 	char *classPath;
     

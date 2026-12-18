@@ -73,28 +73,25 @@ nodeclass eventnode {
 };
 
 /* one-time initialization */
-void neventInit(/* */);
+void neventInit(void);
 
 /* code generation routines - compile time 
 	these do initial and final processing for the EXTEND ... END
 	and ON ... END constructs  */
-struct nesssym *neventStartExtend(/* struct nesssym *currobj, struct nesssym *name */);
-struct nesssym *neventFinishExtend(/* struct nesssym *obj, struct nesssym *attrs */);
-struct nesssym *neventStartEvent(/* struct nesssym *currobj, enum eventvariety e, struct nesssym *name */);
-struct nesssym *neventFinishEvent(/* struct nesssym *event, 
-		struct nesssym *locals, enum eventvariety e */);
+struct nesssym *neventStartExtend(struct nesssym *currobj, struct nesssym *name);
+struct nesssym *neventFinishExtend(struct nesssym *obj);
+struct nesssym *neventStartEvent(struct nesssym *currobj, struct nesssym *e, struct nesssym *spec);
+struct nesssym *neventFinishEvent(struct nesssym *event, struct nesssym *locals, struct nesssym *e);
 
 /* post-time routines 
 	these remove and post event handling to celviews */
-void neventPost (/* struct ness *ness, boolean debug */);
-void neventUnpost (/* struct ness *ness, boolean debug */);
+void neventPost(struct ness *ness, boolean debug);
+void neventUnpost(struct ness *ness, boolean debug);
 
 /* run time routines */
 void DestroyEventNode(/* struct eventnode * */); /* cleanly destroys an eventnode and removes it from the list of all eventnodes. */
-struct basicobject *ProperPtr(/* struct basicobject *ptr, 
-	struct classinfo *type */);  /* finds "nearby" ptr of desired type */
-void neventInfo(/* char op, union stackelement *NSP, 
-	char *iar*/);  /* dispatches for many event related routines */
+struct basicobject *ProperPtr(struct basicobject *ptr, struct classinfo *type);  /* finds "nearby" ptr of desired type */
+void neventInfo(unsigned char op, unsigned char *iar, struct ness *ness);  /* dispatches for many event related routines */
 
 #endif
 

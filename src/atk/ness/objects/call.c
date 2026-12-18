@@ -59,6 +59,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ness
 #include <error.h>
 #include <compdefs.h>	/* for flag_xxx */
 #include <envt.h>
+#include <interp.h>
+#include <gen.h>
 #include <nevent.h>	/* for ProperPtr */
 
 #include <type.ih>
@@ -81,8 +83,6 @@ char *callvarietyname[] = {
 static struct libnode *LibList = NULL;
 nesssym_scopeType LibScope = nesssym_GLOBAL;
 
-extern struct nessmark *getcurfuncmark();	/* in gen.c */
-extern ness_access MapAccess();		/* in ness.c */
 extern ness_access DefaultLibraryAccess;	/* in ness.c */
 
 static struct type_ctypes *Ctypes = NULL;
@@ -323,11 +323,7 @@ struct builtindef  predefinedTable[] = {
 	'proto' is a struct nesssym value
 	defines the LibScope for storing names of ness library functions
 */
-	void
-callInit(Gscope, idtok, proto)
-	nesssym_scopeType Gscope;
-	int idtok;
-	struct nesssym *proto;
+void callInit(nesssym_scopeType Gscope, int idtok, struct nesssym *proto)
 {
 	struct builtindef *b;
 	struct nesssym *sym;
@@ -353,9 +349,7 @@ callInit(Gscope, idtok, proto)
 /* callPredefId(var)
 	generate code for predefined identifier
 */
-	void
-callPredefId(var)
-	struct nesssym *var;
+void callPredefId(struct nesssym *var)
 {
 	struct builtindef *b = nesssym_NGetINode(var, builtindef);
 	unsigned char *defn;
@@ -368,25 +362,19 @@ callPredefId(var)
 static char *toomanyargs = "*function call has %d extra argument%s";
 static char *toofewargs = "*function call needs %d more argument%s";
 
-	static char *
-argcounterror(format, n)
-	char *format;
-	long n;
+static char * argcounterror(char *format, long n)
 {
 	char *msg = malloc(50);
 	sprintf(msg, format, n, (n>1) ? "s" : "");
 	return msg;
 }
-	static char *
-argtypeerror(n, formal, actual)
-	long n;
-	Texpr formal, actual;
+static char * argtypeerror(long n, Texpr formal, Texpr actual)
 {
 	char *msg = malloc(60);
 	if (formal == Tend) formal = Tunk;
 	if (actual == Tend) actual = Tunk;
 	sprintf(msg, "*argument %d should have type %s, but is type %s", 
-			n, TypeName[formal], TypeName[actual]);
+			(int)n, TypeName[formal], TypeName[actual]);
 	return msg;
 }
 
@@ -395,10 +383,7 @@ argtypeerror(n, formal, actual)
 	generate a call on builtin function referenced by sym
 	check types
 */
-	static Texpr
-builtincall(fnode, argtypes)
-	struct varnode *fnode;
-	struct exprnode *argtypes;
+static Texpr builtincall(struct varnode *fnode, struct exprnode *argtypes)
 {
 	struct builtindef *b = nesssym_NGetINode(fnode->sym, builtindef);
 	unsigned char *defn;
@@ -498,12 +483,7 @@ builtincall(fnode, argtypes)
 }
 
 
-	void
-checkargtypes(func, fexpr, formal, actual)
-	struct nesssym *func;	/* the function symbol */
-	struct exprnode *fexpr;	/* the function expr */
-	struct nesssym *formal;
-	struct exprnode *actual;
+void checkargtypes(struct nesssym *func, struct exprnode *fexpr, struct nesssym *formal, struct exprnode *actual)
 {
 	struct nesssym *tformal;
 	struct exprnode *tactual;
@@ -552,11 +532,7 @@ checkargtypes(func, fexpr, formal, actual)
 	expect 'firstop' as the first operator
 	return the corresponding Ctype in *Pctype
 */
-	static Texpr 
-MapType(type, firstop, Pctype)
-	struct type *type;
-	operation firstop;
-	Texpr *Pctype;
+static Texpr MapType(struct type *type, operation firstop, Texpr *Pctype)
 {
 	struct type *super;
 	operation *ops;
@@ -607,10 +583,7 @@ MapType(type, firstop, Pctype)
 		and callnode->rettype is the type Ness will use
 		(callnode->arg[1] is Tunk to indicate one arg)
 */
-	static boolean
-callCheckClass(var, types)
-	struct varnode *var;
-	struct exprnode *types;
+static boolean callCheckClass(struct varnode *var, struct exprnode *types)
 {	
 	char classname[BUFLEN];
 	char *dash;
@@ -778,10 +751,7 @@ static struct hack {
 	if found, attach a callnode to var
 	return TRUE if succeed and FALSE otherwise
 */
-	static boolean
-callCheckProcTable(varnode, argtypes)
-	struct varnode *varnode;
-	struct exprnode *argtypes;
+static boolean callCheckProcTable(struct varnode *varnode, struct exprnode *argtypes)
 {
 	struct nesssym *func;
 	struct proctable_Entry *pe;
@@ -883,10 +853,7 @@ callCheckProcTable(varnode, argtypes)
 	flag_function | flag_proctable  	proctable function
 	flag_function | flag_classdefn  	method, class procedure, Get, or Set
 */
-	struct exprnode *
-callFunc(varnode, argtypes)
-	struct varnode* varnode;
-	struct exprnode *argtypes;
+struct exprnode * callFunc(struct varnode *varnode, struct exprnode *argtypes)
 {
 	struct nesssym *var = varnode->sym;
 	struct exprnode *val;	/* return value */
@@ -1018,9 +985,7 @@ callFunc(varnode, argtypes)
 	the node value will later point to a callnode
 	(called from varIsFunction)
 */
-	void
-callUnknown(sym)
-	struct nesssym *sym;
+void callUnknown(struct nesssym *sym)
 {
 	sym->flags = flag_function | flag_undef;
 	nesssym_NSetINode(sym, callnode, NULL);
@@ -1057,11 +1022,7 @@ at compile time.  Forward references should be done with fixups at the end of th
 XXX this function does not test the types of the values on the stack
 
 */
-	void
-callCheck (call, iar, ness)
-	struct callnode *call;
-	unsigned char *iar;
-	struct ness *ness;
+void callCheck(struct callnode *call, unsigned char *iar, struct ness *ness)
 {
 	struct nesssym *func = call->where.Sym;	/* the nesssym for desired function */
 	register struct nesssym *formals;
@@ -1110,10 +1071,7 @@ union anytype {
 	get the value of type 'call->argtype[2]' 
 		and store in 'hold'
 */
-	static long   /* actually, union anytype */
-getProc(object, call)
-	struct basicobject *object;
-	struct callnode *call;
+static long /* actually, union anytype */ getProc(struct basicobject *object, struct callnode *call)
 {
 	union anytype ret;
 	long p;		/* XXX KLUDGE.   Assume a long holds a pointer */
@@ -1137,11 +1095,7 @@ getProc(object, call)
 	the value 'val', which is of type 'call->argtype[1]' (a Ness type)
 	no need to pop the stack
 */
-	static long
-setProc(object, val, call)
-	struct basicobject *object;
-	long val;	/* really any single word type */
-	struct callnode *call;
+static long setProc(struct basicobject *object, long val, struct callnode *call)
 {
 	union anytype v;
 	long p;		/* XXX KLUDGE.   Assume a long holds a pointer */
@@ -1166,12 +1120,7 @@ setProc(object, val, call)
 	return 0;
 }
 
-	static union stackelement *
-startPush(NSP, size, hdr, v)
-	register union stackelement *NSP;
-	long size;
-	TType hdr;
-	long v;
+static union stackelement * startPush(union stackelement *NSP, long size, TType hdr, long v)
 {
 	NSP = (union stackelement *)(((unsigned long)NSP) - size);
 	NSP->l.hdr = hdr;
@@ -1214,16 +1163,15 @@ startPush(NSP, size, hdr, v)
 		5. free allocated values
 		6. push return value onto stack
 */
-	void
-callCfunc(call, iar, ness)
-	struct callnode *call;
-	unsigned char *iar;
-	struct ness *ness;
+void callCfunc(struct callnode *call, unsigned char *iar, struct ness *ness)
 {
 	register union stackelement *NSP = NSPstore;
 	union anytype arg[10];	/* arguments (from stack) */
 	union anytype retval;	/* returned value (push to stack) */
 	boolean malloced[10];	/* T if arg[i] pts to malloced space */
+	boolean isdbl[10];	/* T if arg[i] is a real, held in dval[i] */
+	double dval[10];	/* real argument values */
+	long ndbl = 0;		/* number of real arguments */
 	long n;		/* local var */
 	long nargs;	/* actual number of arg words in array */
 	long (*proc)();		/* the function to call */
@@ -1275,6 +1223,8 @@ callCfunc(call, iar, ness)
 			we must be careful that popping the stack
 			does not delete the text pointed at by a nessmark
 	*/
+	for (n = 0; n < 10; n++)
+		isdbl[n] = FALSE;
 	for (n = nargs-1+FirstIndex; n >= FirstIndex; n--)  {
 		malloced[n] = FALSE;
 		lasttype = NSP->l.hdr;
@@ -1290,31 +1240,15 @@ callCfunc(call, iar, ness)
 			arg[n].l = NSP->l.v;
 			NSPopSpace(longstkelt);
 			break;
-#ifdef notdef
-		case dblHdr:  {
-			/* KLUDGE ALERT:  We move the args to the right
-				to make space for a double value */
-			long i;
-			union { double d;
-				struct {long l1, l2;} l;
-			} kludge;
+		case dblHdr:
+			/* A real goes in a floating-point register, not
+			   in the run of integer arguments: see step 4. */
+			isdbl[n] = TRUE;
+			dval[n] = NSP->d.v;
+			arg[n].l = 0;
 			ndbl++;
-			for (i = 8; i > n; i--) {
-				arg[i+1] = arg[i];
-				malloced[i+1] = malloced[i];
-			}
-			kludge.d = NSP->d.v;
-#ifndef VAX_ENV 
-			arg[n].l = kludge.l.l1;
-			arg[n+1].l = kludge.l.l2;
-#else  /* VAX_ENV */
-	/* XXX does this word swapping work for vax??? */
-			arg[n+1].l = kludge.l.l1;
-			arg[n].l = kludge.l.l2;
-#endif  /* VAX_ENV */
 			NSPopSpace(dblstkelt);
-		}	break;
-#endif /* notdef */
+			break;
 		default:
 	      		if (NSP->l.hdr == nessmarkHdr) {
 				arg[n].s = nessmark_ToC(&NSP->m);
@@ -1396,7 +1330,40 @@ callCfunc(call, iar, ness)
 		proc = arg[0].v->header.view_methods->routines[call->where.offset];
 
 	/* 4. call the function */
-	switch (argmax) {
+	if (ndbl > 0) {
+		/* With real arguments, call through a prototype of eight
+		   longs then eight doubles.  On a register-passing ABI
+		   that assigns integer and floating-point registers
+		   independently (arm64, x86-64), the k-th integer argument
+		   then lands in the k-th integer register and the k-th
+		   real in the k-th floating-point register: exactly where
+		   a non-variadic callee taking any mix of up to eight of
+		   each looks for them.  A callee taking float, not
+		   double, would still be wrong. */
+		long iv[8];
+		double dv[8];
+		long ni = 0, nd = 0;
+		for (n = 0; n < argmax; n++) {
+			if (isdbl[n]) {
+				if (nd < 8) dv[nd] = dval[n];
+				nd++;
+			}
+			else {
+				if (ni < 8) iv[ni] = arg[n].l;
+				ni++;
+			}
+		}
+		if (ni > 8 || nd > 8)
+			RunError(":too many arguments for a call with real values", iar);
+		for ( ; ni < 8; ni++) iv[ni] = 0;
+		for ( ; nd < 8; nd++) dv[nd] = 0.0;
+		retval.l = ((long (*)(long, long, long, long, long, long, long, long,
+				double, double, double, double,
+				double, double, double, double)) proc)
+			(iv[0], iv[1], iv[2], iv[3], iv[4], iv[5], iv[6], iv[7],
+			 dv[0], dv[1], dv[2], dv[3], dv[4], dv[5], dv[6], dv[7]);
+	}
+	else switch (argmax) {
 		case  0: retval.l = proc();   break;
 		case  1: retval.l = proc(arg[0].l);   break;
 		case  2: retval.l = proc(arg[0].l, arg[1].l);   break;
@@ -1462,11 +1429,7 @@ FreeTheMallocs:
 /* callCheat(op, iar, ness)
 	implement the  cheat_  functions
 */
-	void
-callCheat(op, iar, ness)
-	unsigned char op;
-	unsigned char *iar;
-	struct ness *ness;
+void callCheat(unsigned char op, unsigned char *iar, struct ness *ness)
 {
 	register union stackelement *NSP = NSPstore;
 	switch (op) {
@@ -1545,10 +1508,7 @@ callCheat(op, iar, ness)
 /* recordFiles(path, end)
 	make a libnode for each .n file in the directory 'dir'
 */
-	static void
-recordFiles(dir, proto)
-	unsigned char *dir;
-	struct nesssym *proto;
+static void recordFiles(unsigned char *dir, struct nesssym *proto)
 {
 	unsigned char *dirname;
 	long len;
@@ -1651,9 +1611,7 @@ for callCheckClass  */
 	compile the file referenced by 'lnode'
 	set the status field in 'lnode' appropriately
 */
-	void
-callCompLib(lnode)
-	struct libnode *lnode;
+void callCompLib(struct libnode *lnode)
 {
 	unsigned char fullname[MAXPATHLEN+1];
 
@@ -1708,10 +1666,7 @@ callCompLib(lnode)
 	If the file has a function named filename_Init, that function
 	is called after a successful compile.
 */
-	enum libstate
-callCheckLib(fun, fnode)
-	unsigned char *fun;
-	struct funcnode **fnode;
+enum libstate callCheckLib(unsigned char *fun, struct funcnode **fnode)
 {
 	unsigned char fname[MAXNAMLEN+1];
 	unsigned char *under;
@@ -1776,9 +1731,7 @@ static long InitId;	/* which initialization cycle are we doing */
 	calls init() in subtree headed by ness
 	does not call it if its compilationid is InitId, to avoid circular call graphs
 */
-	struct errornode *
-callInitSubTree(ness)
-	struct ness *ness;
+struct errornode * callInitSubTree(struct ness *ness)
 {
 	struct libusenode *t;
 	struct errornode *err;
@@ -1845,9 +1798,7 @@ callInitSubTree(ness)
 /* callInitAll(ness)
 	call init() for 'ness' and all libraries it calls
 */
-	struct errornode *
-callInitAll(ness)
-	struct ness *ness;
+struct errornode * callInitAll(struct ness *ness)
 {
 	InitId = im_GetWriteID();
 	return callInitSubTree(ness);
@@ -1864,12 +1815,7 @@ callInitAll(ness)
 	if the file is a non-text object and objok is TRUE,
 		the object is returned as the only element in the text
 */
-	long
-ReadTextFileStream(text, name, f, objok)
-	struct text *text;
-	unsigned char *name;
-	FILE *f;
-	boolean objok;
+long ReadTextFileStream(struct text *text, unsigned char *name, FILE *f, boolean objok)
 {
 	long objectID;
 	long val;

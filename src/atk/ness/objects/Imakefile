@@ -53,7 +53,9 @@ WMLIB = 	${BASEDIR}/lib/libwm.a
 
 
 ATKLIBS=	${BASEDIR}/lib/atk/libframe.a  \
-		${BASEDIR}/lib/atk/libsyntax.a  \
+		${BASEDIR}/lib/atk/libparse.a  \
+		${BASEDIR}/lib/atk/libtlex.a  \
+		${BASEDIR}/lib/atk/libsym.a  \
 		${BASEDIR}/lib/atk/libtext.a  \
 		${BASEDIR}/lib/atk/libsupport.a  \
 		${BASEDIR}/lib/atk/libsupviews.a \
