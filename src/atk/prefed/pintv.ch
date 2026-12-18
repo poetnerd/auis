@@ -28,8 +28,8 @@
 class pintv : lpair {
 classprocedures:
     InitializeClass() returns boolean;
-    InitializeObject(struct pvaltv *self) returns boolean;
-    FinalizeObject(struct pvaltv *self);
+    InitializeObject(struct pintv *self) returns boolean;
+    FinalizeObject(struct pintv *self);
 methods:
 overrides:
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long height);

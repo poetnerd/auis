@@ -31,6 +31,10 @@
    bison-split (overhead/mkparser). */
 #define MK_NESS 1
 
+/* prefed and datacat (atk/prefed, atk/datacat): the preferences editor and
+   the tool that builds prefs.def from the .pr files. */
+#define MK_PREFS 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

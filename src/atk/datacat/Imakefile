@@ -5,6 +5,9 @@
 DOBJS = datacata.do
 IHFILES = datacata.ih
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 NormalObjectRule()
 NormalATKRule()
 

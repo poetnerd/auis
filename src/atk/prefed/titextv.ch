@@ -6,8 +6,8 @@
 
 class titextv : textview [textv] {
 classprocedures:
-    InitializeObject(struct textintv *self) returns boolean;
-    FinalizeObject(struct textintv *self);
+    InitializeObject(struct titextv *self) returns boolean;
+    FinalizeObject(struct titextv *self);
 overrides:
     Update();
 macromethods:

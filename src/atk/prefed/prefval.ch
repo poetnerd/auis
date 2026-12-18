@@ -69,7 +69,7 @@ methods:
     SetAppName(char *name);
     SetPrefName(char *name);
     SetSeparator(char *sep);
-    SetChoices(int nchoices, char **choices, struct prefvalue *cvalues);
+    SetChoices(int nchoices, char **choices, struct prefval_value *cvalues);
     SetValues(int nvalues, struct prefval_value *tvalues);
     SetIndexValue(int which, struct prefval_value *tvalue);
     SetValue(struct prefval_value *tvalue);
@@ -84,7 +84,7 @@ methods:
     ClearChoices();
     FreeValue(struct prefval_value *v);
     InitValue(struct prefval_value *v);
-    CopyValue(strcccct prefval_value *v1, struct  prefval_value *v2);
+    CopyValue(struct prefval_value *v1, struct  prefval_value *v2);
     SortChoices();
     SetCondition(char *str);
     SetDefault();

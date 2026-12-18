@@ -28,8 +28,8 @@
 class prefsv : textview [textv] {
 classprocedures:
     InitializeClass() returns boolean;
-    InitializeObject(struct prefval *self) returns boolean;
-    FinalizeObject(struct prefval *self);
+    InitializeObject(struct prefsv *self) returns boolean;
+    FinalizeObject(struct prefsv *self);
 methods:
 overrides:
     PostMenus(struct menulist *ml);

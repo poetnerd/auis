@@ -64,16 +64,15 @@ boolean cleanmode = FALSE;
 
 #define MAXIMUM_DEPTH (20)
 
-void datacatapp__ReadInitFile(self)
-struct datacatapp *self;
+int doinsert(struct text *text, long size, long endskip, boolean followlinks, long depth);
+void usage(void);
+
+void datacatapp__ReadInitFile(struct datacatapp *self)
 {
 }
 
 /* assumes that we want to insert before the last character */
-clean_insert(tx, fp, ipros, followlinks)
-struct text *tx;
-FILE *fp;
-boolean ipros, followlinks;
+int clean_insert(struct text *tx, FILE *fp, boolean ipros, boolean followlinks)
 {
 #define BUFSIZE (85)
 
@@ -120,7 +119,7 @@ boolean ipros, followlinks;
 			    }
 			    len = text_GetLength((struct text *)o);
 			    if (verbose)
-				fprintf(stderr, "Copying text object\n", len);
+				fprintf(stderr, "Copying text object (%ld characters)\n", len);
 			    text_AlwaysCopyText(tx, pos, (struct text *)o, 0, len);
 			    if (ipros) doinsert(tx, pos, 0, followlinks, 0);
 			    tpos = text_GetLength(tx);
@@ -149,11 +148,7 @@ boolean ipros, followlinks;
 
 }
 
-doinsert(text, size, endskip, followlinks, depth)
-struct text * text;
-long size, endskip;
-boolean followlinks;
-long depth;
+int doinsert(struct text *text, long size, long endskip, boolean followlinks, long depth)
 {
     long i,j,len;
     char name[MAXPATHLEN+1],cname[MAXPATHLEN+1],wdname[MAXPATHLEN+1];
@@ -163,7 +158,7 @@ long depth;
     int charflag ;
 
     if (depth >= MAXIMUM_DEPTH) {
-	fprintf(stderr, "halting -- there appears to be a recursion of @include lines (depth %d reached)\n", depth);
+	fprintf(stderr, "halting -- there appears to be a recursion of @include lines (depth %ld reached)\n", depth);
 	return;
     }
 
@@ -404,19 +399,14 @@ char **argv;
     text_Write(tx,ofile,1,0);
     return TRUE;
     }
-datacatapp__Run(self)
-struct datacatapp *self;
+int datacatapp__Run(struct datacatapp *self)
 {   /* we are already done */
     exit(0);
 }
-void datacatapp__FinalizeObject(classID,self)
-struct classheader *classID;
-struct datacatapp *self;
+void datacatapp__FinalizeObject(struct classheader *classID, struct datacatapp *self)
 {
 }
-boolean datacatapp__InitializeObject(classID,self)
-struct classheader *classID;
-struct datacatapp *self;
+boolean datacatapp__InitializeObject(struct classheader *classID, struct datacatapp *self)
 {
     datacatapp_SetMajorVersion(self,1);
     datacatapp_SetMinorVersion(self,1);
@@ -424,7 +414,8 @@ struct datacatapp *self;
     return TRUE;
 
 }
-usage(){
+void usage(void)
+{
 	fprintf(stderr,"usage: %s  <-quiet> <-verbose> <-cleanup> < -o OutputFileName> [ - ] [files] \n",progname);
 	fflush(stderr);
 	exit(2);

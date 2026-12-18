@@ -102,12 +102,12 @@ enum prefs_SortType {
 
 class prefs : text {
 classprocedures:
-    InitializeObject(struct prefval *self) returns boolean;
-    FinalizeObject(struct prefval *self);
+    InitializeObject(struct prefs *self) returns boolean;
+    FinalizeObject(struct prefs *self);
     TranslateViewName(char *name) returns char *;
 methods:
     ReadDataPart() returns long;
-    Sort(enum pref_SortType sortby, boolean perm);
+    Sort(enum prefs_SortType sortby, boolean perm);
     DuplicatePref(struct prefdesc *pd, char *newapp, char *newcond) returns struct prefdesc *;
     DeletePref(struct prefdesc *pd);
     WritePlain(FILE *fp, long id, long level) returns long;

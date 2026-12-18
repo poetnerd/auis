@@ -23,6 +23,9 @@
 IHFILES = prefeda.ih prefs.ih pintv.ih prefval.ih textintv.ih pvaltv.ih pvaltvl.ih pvaltvc.ih wrapv.ih pvalsbv.ih prefsbv.ih pvalbv.ih pvalcv.ih pvalfv.ih pvaltvf.ih pvaltvfc.ih titextv.ih  ssliderv.ih pvalslv.ih prefs.ih prefsv.ih pintv.ih phelpv.ih
 DOBJS = prefeda.do prefs.do pintv.do prefval.do textintv.do pvaltv.do pvaltvl.do pvaltvc.do wrapv.do pvalsbv.do prefsbv.do pvalbv.do pvalcv.do pvalfv.do pvaltvf.do pvaltvfc.do titextv.do ssliderv.do pvalslv.do prefsv.do phelpv.do
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 MkdirTarget($(DESTDIR)/doc/atk/prefed)
 NormalObjectRule()
 NormalATKRule()

@@ -25,8 +25,8 @@
 class phelpv : textview [textv] {
 classprocedures:
     InitializeClass() returns boolean;
-    InitializeObject(struct prefval *self) returns boolean;
-    FinalizeObject(struct prefval *self);
+    InitializeObject(struct phelpv *self) returns boolean;
+    FinalizeObject(struct phelpv *self);
 overrides:
     SetDotPosition(long pos);
     Hit(enum view_MouseAction action, long x, long y, long clicks) returns struct view *;

@@ -6,8 +6,8 @@
 
 class prefsbv: sbuttonv {
   classprocedures:
-    InitializeObject(struct sbutton *self) returns boolean;
-    FinalizeObject(struct sbutton *self);
+    InitializeObject(struct prefsbv *self) returns boolean;
+    FinalizeObject(struct prefsbv *self);
   overrides:
     Touch(int ind, enum view_MouseAction act) returns boolean;
  };

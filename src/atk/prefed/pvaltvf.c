@@ -51,6 +51,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/pref
 #include <message.ih>
 #include <complete.ih>
 #include <filetype.ih>
+struct helprock;
+static void helpfunc(struct helprock *rock, enum message_HelpItem type, char *item, long null);
+static void pvaltvfComplete(struct pvaltvf *self, long rock);
+static void pvaltvfHelp(struct pvaltvf *self, long rock);
+static void pvaltvfNop(struct pvaltvf *self, long rock);
 
 #define DATA(self) ((struct prefval *)pvaltvf_GetDataObject(self))
 #define TEXT(self) (pvaltvf_GetText(self))
@@ -65,11 +70,7 @@ static struct helprock {
     long ind;
 } thelprock;
 
-static void helpfunc(rock, type, item, null)
-struct helprock *rock;
-enum message_HelpItem type;
-char *item;
-long null;
+static void helpfunc(struct helprock *rock, enum message_HelpItem type, char *item, long null)
 {
     char buf[1024];
     struct pvaltvf *self=rock->self;
@@ -91,9 +92,7 @@ long null;
     rock->ind++;
 }
 
-static void pvaltvfHelp(self, rock)
-struct pvaltvf *self;
-long rock;
+static void pvaltvfHelp(struct pvaltvf *self, long rock)
 {
     char buf[1024], buf2[1024];
     boolean good=TRUE;
@@ -118,21 +117,17 @@ long rock;
     thelprock.self=self;
     thelprock.ind=0;
     thelprock.path=buf2;
-    completion_FileHelp(buf2, NULL, helpfunc, &thelprock);
+    completion_FileHelp(buf2, 0, (int (*)())helpfunc, (long)&thelprock);
     prefval_SortChoices(DATA(self));
     prefval_NotifyObservers(DATA(self), prefval_ChoicesChanged);
 }
 
 
-static void pvaltvfNop(self, rock)
-struct pvaltvf *self;
-long rock;
+static void pvaltvfNop(struct pvaltvf *self, long rock)
 {
 }
 
-static void pvaltvfComplete(self, rock)
-struct pvaltvf *self;
-long rock;
+static void pvaltvfComplete(struct pvaltvf *self, long rock)
 {
     char buf[1024], buf2[1024];
     boolean good=TRUE;
@@ -222,8 +217,7 @@ static struct bind_Description pvaltvfBindings[]={
 };
     
     
-boolean pvaltvf__InitializeClass(classID)
-struct classheader *classID;
+boolean pvaltvf__InitializeClass(struct classheader *classID)
 {
     pvaltvfMenus=menulist_New();
     pvaltvfKeymap=keymap_New();
@@ -238,9 +232,7 @@ struct classheader *classID;
     return TRUE;
 }
 
-boolean pvaltvf__InitializeObject(classID, self)
-struct classheader *classID;
-struct pvaltvf *self;
+boolean pvaltvf__InitializeObject(struct classheader *classID, struct pvaltvf *self)
 {
     self->ks=keystate_Create(self, pvaltvfKeymap);
     if(self->ks==NULL) return FALSE;
@@ -255,17 +247,14 @@ struct pvaltvf *self;
     return TRUE;
 }
 
-void pvaltvf__FinalizeObject(classID, self)
-struct classheader *classID;
-struct pvaltvf *self;
+void pvaltvf__FinalizeObject(struct classheader *classID, struct pvaltvf *self)
 {
     if(self->ks) keystate_Destroy(self->ks);
     if(self->menulist) menulist_Destroy(self->menulist);
 }
 
 
-struct keystate *pvaltvf__Keys(self)
-struct pvaltvf *self;
+struct keystate * pvaltvf__Keys(struct pvaltvf *self)
 {
     return self->ks;
 }

@@ -26,8 +26,8 @@
 
 class prefedapp[prefeda] : ezapp[eza] {
 classprocedures:
-      InitializeObject(struct thisobject *self) returns boolean;
-      FinalizeObject(struct thisobject *self);
+      InitializeObject(struct prefedapp *self) returns boolean;
+      FinalizeObject(struct prefedapp *self);
 overrides:
       ParseArgs(int argc, char **argv) returns boolean;
       Start() returns boolean;
