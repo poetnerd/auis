@@ -1,0 +1,319 @@
+#!/usr/bin/env python3
+"""play-tests -- regression suite for the `play` class (src/atk/music)
+and its CoreAudio backend; see revival/doc/play-sound-design.md.
+
+Usage:
+    revival/tests/play-tests                  all cases
+    revival/tests/play-tests --no-device      skip the CoreAudio case
+    revival/tests/play-tests --write-score F  write the piano score
+                                              fixture to F and exit
+
+No sound is made. play.o is linked with playback_file.c (samples to
+files, not speakers) into a play.do in a temp directory, put ahead of
+the installed one on CLASSPATH, and driven by playtest (src/atk/music's
+class test program, built as `play`). The suite reads the samples back
+and checks:
+
+  - exact lengths in frames: articulation (MN/ML/MS), dots, tempo,
+    rests, release tails, both voices, a final M, N0 and V0;
+  - pitch (440 Hz and middle C, both voices), level (no clipping,
+    peaks in range) and that every sound ends at zero;
+  - the tuning table (NoteFreq) for all four temperaments;
+  - a piano score in pcontrol's format, through Sequence, and struck
+    chords through Strike (the overlay path);
+
+and, unless --no-device, drives the real CoreAudio backend with all-
+zero samples (playbacktest.c) and checks its timings: queueing,
+overlapping, cut-off and Stop. That case needs an audio output device
+but makes no sound.
+
+The piano score fixture is generated fresh on each run, like every
+fixture in this directory; --write-score writes it out for the manual
+check in the piano document (Read, then Replay).
+
+Not covered: the GUI. pcontrol's key presses and Replay are checked by
+hand in build/lib/arbiters/piano.txt and the AMS demo's piano message;
+playtest -s repeats pcontrol's score conversions rather than calling
+pcontrol itself.
+"""
+
+import math
+import os
+import platform
+import struct
+import subprocess
+import sys
+import tempfile
+
+REPO_ROOT = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+MUSIC = os.path.join(REPO_ROOT, "src", "atk", "music")
+BUILD = os.path.join(REPO_ROOT, "build")
+PLAYTEST = os.path.join(MUSIC, "play")
+
+RATE = 44100
+PIANO_TAIL = 3528        # 0.08 s
+ORGAN_TAIL = 1764        # 0.04 s
+QUARTER = 22050          # L4 at T120: 500 ms
+
+# pcontrol score format: volume (0-3), length (1/128 s), frequency, name.
+# The first four lines are the score saved in piano.txt.
+SCORE = """1,16,698.442261 F
+1,16,659.241394 E
+1,16,587.316711 D
+2,16,698.442261 F
+0,16,0.0 rest
+3,32,1046.502261 C
+"""
+# five 125 ms lines (5512 frames each), then 250 ms (11025) and a tail
+SCORE_FRAMES = 5 * 5512 + 11025 + PIANO_TAIL
+
+PASS = []
+FAIL = []
+
+
+def note(msg):
+    print(msg, flush=True)
+
+
+def result(name, ok, detail=""):
+    if ok:
+        PASS.append(name)
+        note(f"PASS: {name}")
+    else:
+        FAIL.append(name)
+        note(f"FAIL: {name}" + (f" -- {detail}" if detail else ""))
+
+
+def run(cmd, cwd=None, env=None):
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True)
+
+
+def build(tmp):
+    """Build play.o, playtest and the file-backend play.do in tmp."""
+    if not os.path.exists(os.path.join(MUSIC, "Makefile")):
+        sys.exit("play-tests: no Makefile in src/atk/music; build the tree first "
+                 "(MK_MUSIC must be on)")
+    r = run(["make", "play.o", "play"], cwd=MUSIC)
+    if r.returncode != 0:
+        sys.exit("play-tests: 'make play.o play' failed in src/atk/music:\n" + r.stderr)
+    obj = os.path.join(tmp, "playback_file.o")
+    r = run(["cc", "-c", "-I" + MUSIC, "-o", obj, os.path.join(MUSIC, "playback_file.c")])
+    if r.returncode != 0:
+        sys.exit("play-tests: compiling playback_file.c failed:\n" + r.stderr)
+    # the same link line build/bin/makedo uses
+    r = run(["cc", "-dynamiclib", "-flat_namespace", "-undefined", "dynamic_lookup",
+             "-o", os.path.join(tmp, "play.do"), os.path.join(MUSIC, "play.o"), obj,
+             "-L" + os.path.join(BUILD, "lib"), "-lclass"])
+    if r.returncode != 0:
+        sys.exit("play-tests: linking the test play.do failed:\n" + r.stderr)
+    # doindex wants a bare file name in the current directory
+    r = run([os.path.join(BUILD, "bin", "doindex"), "play.do"], cwd=tmp)
+    if r.returncode != 0:
+        sys.exit("play-tests: doindex failed:\n" + r.stdout + r.stderr)
+
+
+class Player:
+    def __init__(self, tmp):
+        self.tmp = tmp
+        self.n = 0
+
+    def play(self, args):
+        """Run playtest; return (samples, overlay samples, stdout)."""
+        self.n += 1
+        raw = os.path.join(self.tmp, f"case{self.n}.raw")
+        env = dict(os.environ)
+        env["ANDREWDIR"] = BUILD
+        env["CLASSPATH"] = self.tmp + ":" + os.path.join(BUILD, "dlib", "atk")
+        env["PLAYRAW"] = raw
+        r = run([PLAYTEST] + args, env=env)
+        if r.returncode != 0:
+            raise RuntimeError(f"playtest {' '.join(args)} exited {r.returncode}: {r.stderr.strip()}")
+        return load(raw), load(raw + ".ovl"), r.stdout
+
+
+def load(path):
+    if not os.path.exists(path):
+        return []
+    with open(path, "rb") as f:
+        b = f.read()
+    return list(struct.unpack(f"={len(b) // 2}h", b))
+
+
+def peak(x):
+    return max((abs(v) for v in x), default=0)
+
+
+def pitch(x, lo=100, hi=2000):
+    """Autocorrelation pitch of a 4096-sample window, refined."""
+    seg = x[2000:2000 + 4096]
+
+    def c(lag):
+        return sum(seg[i] * seg[i + lag] for i in range(0, len(seg) - lag, 2))
+    best = max(range(RATE // hi, RATE // lo), key=c)
+    a, b, d = c(best - 1), c(best), c(best + 1)
+    den = a - 2 * b + d
+    off = (a - d) / (2 * den) if den else 0
+    return RATE / (best + off)
+
+
+def check_length(p, name, args, frames):
+    x, _, _ = p.play(args)
+    ok = len(x) == frames and (not x or x[-1] == 0)
+    result(name, ok, f"{len(x)} frames, last sample {x[-1] if x else '-'}; expected {frames}, ending at 0")
+
+
+def check_silent(p, name, args, frames):
+    x, _, _ = p.play(args)
+    result(name, len(x) == frames and peak(x) == 0, f"{len(x)} frames, peak {peak(x)}; expected {frames} of silence")
+
+
+def length_cases(p):
+    mn = QUARTER * 7 // 8
+    ms = QUARTER * 6 // 8
+    check_length(p, "notes: MN (default) sounds 7/8, then the tail", ["-n", "T120 L4 C"], mn + PIANO_TAIL)
+    check_length(p, "notes: ML sounds the full length", ["-n", "T120 ML L4 C"], QUARTER + PIANO_TAIL)
+    # 3/4 plus the tail is shorter than the note, so the sound runs to the
+    # note's full length, ending in silence
+    check_length(p, "notes: MS sounds 3/4, then silence to the note's end", ["-n", "T120 MS L4 C"],
+                 max(ms + PIANO_TAIL, QUARTER))
+    check_length(p, "notes: a dot adds half", ["-n", "T120 ML L4 C."], QUARTER * 3 // 2 + PIANO_TAIL)
+    check_length(p, "notes: T60 doubles the length", ["-n", "T60 ML L4 C"], 2 * QUARTER + PIANO_TAIL)
+    check_length(p, "notes: a final rest extends the sound", ["-n", "T120 L4 C P4"], 2 * QUARTER)
+    check_length(p, "notes: three notes back to back", ["-n", "T120 L4 CDE"], 2 * QUARTER + mn + PIANO_TAIL)
+    check_length(p, "notes: organ tail is 40 ms", ["-o", "-n", "T120 ML L4 C"], QUARTER + ORGAN_TAIL)
+    check_length(p, "notes: a final M is skipped safely", ["-n", "T120 L4 C M"], mn + PIANO_TAIL)
+    check_silent(p, "notes: N0 is a rest", ["-n", "T120 L4 N0"], QUARTER)
+    check_silent(p, "notes: V0 is silent", ["-n", "T120 V0 L4 C"], QUARTER)
+
+
+def tone_cases(p, tmp):
+    for voice, tail in (("-p", PIANO_TAIL), ("-o", ORGAN_TAIL)):
+        vname = "piano" if voice == "-p" else "organ"
+        for hz in (440.0, 261.626):
+            f = os.path.join(tmp, "tone.txt")
+            with open(f, "w") as fh:
+                fh.write(f"{hz} 1000 9\n")
+            x, _, _ = p.play([voice, "-t", f])
+            got = pitch(x) if x else 0
+            ok = len(x) == RATE + tail and abs(got - hz) < 0.5 and x[-1] == 0
+            result(f"tone: {vname} {hz} Hz", ok,
+                   f"{len(x)} frames, {got:.2f} Hz, last {x[-1] if x else '-'}")
+            pk = peak(x) / 32767
+            result(f"level: {vname} {hz} Hz at full volume peaks below full scale",
+                   0.3 < pk < 1.0, f"peak {pk:.3f} of full scale")
+
+
+def chord_cases(p):
+    per = 35280 + PIANO_TAIL     # 800 ms and a tail
+    x, ovl, _ = p.play(["-c"])
+    clipped = sum(1 for v in x if abs(v) >= 32767)
+    result("chords: four Chords queue back to back, unclipped",
+           len(x) == 4 * per and clipped == 0 and not ovl and x[-1] == 0,
+           f"{len(x)} frames (expected {4 * per}), {clipped} clipped, {len(ovl)} overlay frames")
+    x, ovl, _ = p.play(["-k"])
+    result("chords: Strike goes to the overlay path",
+           not x and len(ovl) == 4 * per and ovl[-1] == 0,
+           f"{len(x)} queued frames, {len(ovl)} overlay frames (expected 0 and {4 * per})")
+
+
+def score_cases(p, tmp):
+    f = os.path.join(tmp, "score.txt")
+    with open(f, "w") as fh:
+        fh.write(SCORE)
+    x, ovl, _ = p.play(["-s", f])
+    ok = len(x) == SCORE_FRAMES and not ovl and x[-1] == 0
+    result("score: pcontrol score through Sequence", ok,
+           f"{len(x)} frames (expected {SCORE_FRAMES}), last {x[-1] if x else '-'}")
+    # the four saved notes at 5512 frames each: F, E, D, F
+    got = [pitch(x[i * 5512:(i + 1) * 5512] + [0] * 6000, lo=300, hi=1500) for i in range(4)]
+    want = [698.44, 659.24, 587.32, 698.44]
+    ok = all(abs(g - w) < 3.0 for g, w in zip(got, want))
+    result("score: the saved notes sound at their pitches", ok,
+           " ".join(f"{g:.1f}" for g in got))
+
+
+def tuning_cases(p):
+    tables = {}
+    for t in "EJMP":
+        _, _, out = p.play(["-f", "-" + t])
+        tables[t] = {int(a): float(b) for a, b in (l.split() for l in out.split("\n") if l.strip())}
+    eq = tables["E"]
+    result("tuning: A (note 46) is 440 Hz in every temperament",
+           all(abs(tb[46] - 440.0) < 1e-6 for tb in tables.values()))
+    result("tuning: equal temperament matches 440 * 2^((n-46)/12)",
+           all(abs(eq[n] - 440.0 * 2 ** ((n - 46) / 12)) < 1e-6 * eq[n] for n in range(1, 85)))
+    result("tuning: middle C (note 37) is 261.626 Hz", abs(eq[37] - 261.6256) < 0.001, f"{eq[37]:.4f}")
+    for t, cents in (("E", 1200), ("J", 1200), ("P", 1200), ("M", 1199)):
+        tb = tables[t]
+        # the table is printed to 6 decimals, so compare in cents
+        got = [1200 * math.log2(tb[n + 12] / tb[n]) for n in range(1, 73)]
+        result(f"tuning: {t} octaves are {cents} cents",
+               all(abs(g - cents) < 0.001 for g in got),
+               f"{min(got):.5f} to {max(got):.5f} cents")
+    result("tuning: Just C differs from equal C", abs(tables["J"][37] - eq[37]) > 0.5,
+           f"{tables['J'][37]:.3f} vs {eq[37]:.3f}")
+    result("tuning: note 0 and note 85 give 0", all(tb[0] == 0 and tb[85] == 0 for tb in tables.values()))
+
+
+def device_case(tmp):
+    if platform.system() != "Darwin":
+        note("SKIP: coreaudio (not macOS)")
+        return
+    r = run(["make", "playback_ca.o"], cwd=MUSIC)
+    if r.returncode != 0:
+        result("coreaudio: build", False, r.stderr.strip())
+        return
+    exe = os.path.join(tmp, "playbacktest")
+    r = run(["cc", "-I" + MUSIC, "-o", exe, os.path.join(MUSIC, "playbacktest.c"),
+             os.path.join(MUSIC, "playback_ca.o"), "-framework", "AudioToolbox"])
+    if r.returncode != 0:
+        result("coreaudio: build", False, r.stderr.strip())
+        return
+    r = run([exe])
+    got = dict(l.split() for l in r.stdout.split("\n") if l.strip())
+    if got.get("open") != "1":
+        result("coreaudio: open an output device", False, "no device (run with --no-device to skip)")
+        return
+
+    def within(name, lo, hi, what):
+        v = float(got.get(name, "nan"))
+        result(f"coreaudio: {what}", lo <= v <= hi, f"{name} {v:.3f}s, expected {lo}-{hi}s")
+    within("submit-2s-wait", 1.9, 2.8, "Submit plays its whole sound")
+    within("submit-20x0.1s-wait", 1.9, 2.8, "back to back Submits play in turn")
+    within("overlay-2x1s-wait", 0.9, 1.6, "two Overlays ring together")
+    within("overlay-12-slowest-call", 0.0, 0.25, "an Overlay call returns quickly")
+    within("overlay-12-wait", 0.9, 1.6, "a full overlay pool cuts off the oldest")
+    within("submit-overlay-wait", 0.9, 1.6, "Submit and Overlay play together")
+    within("stop-wait", 0.0, 0.1, "Stop discards everything")
+    result("coreaudio: a second Stop is harmless", "double-stop" in got)
+
+
+def main():
+    args = sys.argv[1:]
+    if args[:1] == ["--write-score"] and len(args) == 2:
+        with open(args[1], "w") as fh:
+            fh.write(SCORE)
+        note(f"wrote {args[1]}")
+        return
+    no_device = "--no-device" in args
+    with tempfile.TemporaryDirectory(prefix="play-tests-") as tmp:
+        build(tmp)
+        p = Player(tmp)
+        try:
+            length_cases(p)
+            tone_cases(p, tmp)
+            chord_cases(p)
+            score_cases(p, tmp)
+            tuning_cases(p)
+        except RuntimeError as e:
+            result("playtest ran", False, str(e))
+        if no_device:
+            note("SKIP: coreaudio (--no-device)")
+        else:
+            device_case(tmp)
+    note(f"{len(PASS)} passed, {len(FAIL)} failed")
+    sys.exit(1 if FAIL else 0)
+
+
+if __name__ == "__main__":
+    main()

@@ -623,3 +623,40 @@ covered; open the fixtures in `htmlprv` to see each rule drawn.
 ```
 revival/tests/html-render-tests
 ```
+
+## play-tests
+
+`play-tests` -- regression suite for the `play` class
+(`src/atk/music`), which the piano controller and Ness scripts play
+through (see `revival/doc/play-sound-design.md`). It makes no sound:
+`play.o` is linked with `playback_file.c`, which writes samples to
+files, into a `play.do` of the suite's own, put ahead of the installed
+one on `CLASSPATH`, and driven by `playtest` (built as `src/atk/music/play`).
+
+1. **Lengths**, exact in frames: articulation (`MN`, `ML`, `MS`), a
+   dot, tempo, a final rest, three notes in a row, both voices' release
+   tails, a final `M`, and `N0`/`V0` as silence.
+2. **Tones**: 440 Hz and middle C in both voices, checked for pitch,
+   length, peak level, and ending at zero.
+3. **Chords**: `Chord` queues and does not clip; `Strike` goes to the
+   overlay path.
+4. **Piano score**: a score in `pcontrol`'s format (the four notes
+   saved in `piano.txt`, a rest, and a louder, longer C), through
+   `Sequence`, checked for length and the saved notes' pitches.
+5. **Tuning**: the `NoteFreq` table for all four temperaments: A is
+   440 Hz, equal temperament is exact, octaves are 1200 cents (1199 in
+   meantone), Just C differs from equal C.
+6. **CoreAudio** (macOS): `playbacktest.c` drives the real backend with
+   all-zero samples and the suite checks its timings: queueing,
+   overlapping, the full overlay pool, Stop. It needs an output device
+   but makes no sound; `--no-device` skips it.
+
+```
+revival/tests/play-tests
+revival/tests/play-tests --no-device
+```
+
+The GUI is checked by hand: open `build/lib/arbiters/piano.txt` in `ez`
+(and the AMS demo's piano message in `messages`), click Go, set Volume
+to low, click Replay, and play some keys. `play-tests --write-score
+FILE` writes the suite's score fixture, for the piano's Read button.
