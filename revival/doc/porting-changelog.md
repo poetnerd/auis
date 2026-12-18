@@ -3068,3 +3068,14 @@ separately.
   longer dereferences a NULL arbiterview when none is found.
 - Checked in `messages` (Go, Replay and keys in the demo message) and in
   `ez` with `piano.txt`.
+
+### 2026-12-17 — `play-tests` suite; sound project complete
+
+- Step 5 of `play-sound-design.md`. New `revival/tests/play-tests` (40
+  cases, no sound): lengths, pitch, level, tuning tables, a piano score
+  through `Sequence`, `Strike`, and the CoreAudio backend driven with
+  silence. New test helpers in `src/atk/music`, not built by the
+  Imakefile: `playback_file.c` (samples to files) and `playbacktest.c`
+  (backend timing harness). `playtest` gains `-n` (codes on the command
+  line), `-s` (a `pcontrol` score), `-k` (struck chords) and `-f` (the
+  tuning table).

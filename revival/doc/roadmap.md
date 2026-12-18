@@ -41,6 +41,7 @@ solid versus still rough. Active work is listed under Projects.
 | Core embedded insets — `eq`, `table`, `fad`, `fnote`, `bp`, `srctext`, `figure`, `value`/slider/button, `pushbutton`/`link`, `lset`, `org`, `apt`/`cel`/`arbiter` | Fully working | `figure` has one open cosmetic bug: italic-text sizing is non-monotonic (10pt renders bigger than 12pt). `eq` has one open bug: deleting a multi-line equation's lines only reduces each to a single "zilch" placeholder rather than merging down to one line — a long-standing bug, not new to this port (see `porting-assessment.md` §23). `arbiter`: a complex arb demo (an embedded piano keyboard) had a 35-year `short`-overflow (fixed 2026-08-21) plus an empty-spacer sizing bug and an architectural mismatch between old 1988 layout data and the corrected 2026-08-18 stacked-split summing behavior, both fixed 2026-09-01/03 — renders correctly now, no known open issues (see `revival.md` → "Old bugs never found till now") |
 | `calc`, `zip` (contrib) | Fully working | |
 | `clock` | Fully working | |
+| `play` and the piano controller (`pcontrol`) | Fully working | Sound through CoreAudio (2026-12-17); see Projects → Sound. Ness scripts that call `play_notes` wait on Ness |
 | `raster` (as an embedded inset) | Fully working | |
 | `contentv` (Table of Contents) | Fully working | An earlier report of it ignoring enumerated headings was a false alarm — root cause was input focus being inside an embedded inset rather than the document itself when the ToC view was opened |
 | `convertraster` (standalone CLI) | Fully working | Fully tested 2026-08-08; three bugs found and fixed (see `porting-changelog.md`) |
@@ -1536,12 +1537,13 @@ being front-loaded here.
   buffer behind a small backend seam, with CoreAudio first (ALSA, OSS
   and Windows recorded as later fits), and rewires `pcontrol` to call
   `play` so chords sound together and saved scores still replay.
-- **Status (2026-12-17):** steps 1-4 done: `play` plays through
-  CoreAudio with `piano` and `organ` voices, and the piano document
-  plays, records and replays, with chords and notes that keep ringing.
-- **Next step:** step 5, fixtures: a saved piano score and a `playtest`
-  input. Then this project can close; Ness's `play_notes` callers wait
-  on Ness itself (see the `ness` row above).
+- **Status (2026-12-17): complete.** `play` plays through CoreAudio
+  with `piano` and `organ` voices; the piano plays, records and
+  replays, in `ez` and in the AMS demo's piano message in `messages`.
+  Regression suite: `revival/tests/play-tests`. Ness's `play_notes`
+  callers wait on Ness itself (see the `ness` row above); other
+  platforms' backends (ALSA, OSS, Windows) are designed but not
+  written.
 - **Design doc:** `play-sound-design.md`.
 
 ### Binary distribution
@@ -1821,6 +1823,10 @@ Smaller items that don't fit the tables above.
 
 ## Major milestones
 
+- **2026-12-17** — The piano plays again. `play`, IBM RT-only since
+  1988, renders notes through a CoreAudio backend with FM piano and
+  organ voices, and the piano controller plays chords and notes that
+  keep ringing, in `ez` and in a `messages` demo message.
 - **2026-12-13** — Mail prints again, as PDF. `messages` Print and
   Print All make one job in order; new Preview and Preview All open it
   on screen instead; sendmessage previews a draft "as it will look".
