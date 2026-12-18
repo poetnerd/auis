@@ -46,12 +46,15 @@ LIBS = ${BASEDIR}/lib/atk/libparse.a  \
 		${BASEDIR}/lib/liberrors.a  \
 		${UTILLIB} 
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 NormalObjectRule()
 NormalATKRule()
 
 type.o: parse.gra.tab.c type.tlc
-parse.gra.tab.c: parse.gra
-	ExecuteFromDESTDIR (bison -n -d -r parse.gra)
+parse.gra.tab.c parse.gra.tab.h: parse.gra
+	ExecuteFromDESTDIR (bison-split -i parse.gra)
 type.tlc: type.tlx parse.gra.tab.c
 	ExecuteFromDESTDIR (gentlex type.tlx parse.gra.tab.c)
 CleanTarget(*.tlc *.tab.[ch] *.act)

@@ -242,6 +242,21 @@ CharAndThongTokens()
 }
 
 
+/* SkipSpace(f)
+	skip whitespace (newlines included, as newer bison puts the
+	brace of yytname on a line of its own);
+	return the first non-space character
+*/
+	static int
+SkipSpace(FILE *f)
+{
+	int c;
+	do {
+		c = getc(f);
+	} while (isspace(UNSIGN(c)));
+	return c;
+}
+
 /* ReadTabc(f)
 	Read filename.tab.c file from f.
 	Find YYNTOKENS and set numtokens
@@ -266,8 +281,13 @@ void ReadTabc(FILE *f)
 		else if (c == 'Y') {
 			char *tok = GetToken(f);
 			if (strcmp(tok,  "YNTOKENS") == 0 
-					|| strcmp(tok, "YNTBASE") == 0)
-				numtokens = atoi(GetToken(f));
+					|| strcmp(tok, "YNTBASE") == 0) {
+				/* newer bison also mentions YYNTOKENS in
+				   comments; only a number counts */
+				int nt = atoi(GetToken(f));
+				if (nt > 0)
+					numtokens = nt;
+			}
 		}
 		else if (c == 'y' && strcmp(GetToken(f), "ytname") == 0)
 			break;
@@ -283,9 +303,8 @@ void ReadTabc(FILE *f)
 		numtokens = 0;
 	}
 	else if (	/* getc(f) != '[' ||     (discarded by GetToken) */ 
-			getc(f) != ']' || getc(f) != ' '
-			|| getc(f) != '=' || getc(f) != ' '
-			|| getc(f) != '{') {
+			getc(f) != ']' || SkipSpace(f) != '='
+			|| SkipSpace(f) != '{') {
 		Error(ERROR, 
 			"Missing \"[] = {\" after 'yytname' in .tab.c file\n");
 		numtokens = 0;

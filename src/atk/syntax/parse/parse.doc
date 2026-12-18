@@ -28,8 +28,8 @@ parser is in static code, so there are no name conflicts and multiple parsers
 can be employed with impunity.  (However, only one parser can be used from
 any given .c file.)
 
-Tables are generated with a version of the bison package from the Free 
-Software Foundation.  The parser is newly written code specific to the 
+Tables are generated with the bison package from the Free 
+Software Foundation, split into tables and actions by the bison-split script.  The parser is newly written code specific to the 
 Andrew User Interface System.
 
 
@@ -37,7 +37,8 @@ Source Code
 
 An application which wants to use a grammar prepares the grammar in a 
 file with extension .y using all the conventions of yacc with a few extensions
-noted below.  Suppose the input file is sample.y.  Processing by bison (utilizing the -n and -d options) will 
+noted below.  Suppose the input file is sample.y.  Processing by bison-split (with its -d option, if the token
+numbers are needed) will 
 yield two files of interest:  sample.tab.c and sample.act.
 
 The application utilizing the parser is a .c file, say sample.c.
@@ -135,7 +136,7 @@ Compilation
 In the Imakefile, the bison processing is done via a rule like
 
 	sample.tab.c: sample.gra
-		ExecuteFromDESTDIR(bison -n sample.gra)
+		ExecuteFromDESTDIR(bison-split sample.gra)
 
 If sample.c is an object itself, the Imakefile might be as simple as:
 
@@ -146,7 +147,7 @@ NormalObjectRule()
 NormalATKRule()
 
 sample.tab.c: sample.gra
-	ExecuteFromDESTDIR(bison -n sample.gra)
+	ExecuteFromDESTDIR(bison-split sample.gra)
 
 InstallClassFiles($(DOBJS), $(IHFILES))
 

@@ -99,14 +99,14 @@ boolean overrideFlag;
 %type <type> struct_declaration_list
 %type <type> init_declarator declarator declarator_ 
 %type <type> direct_declarator direct_declarator_paren
-%type <type> struct_or_union struct_or_union_specifier
+%type <type> struct_or_union
 %type <type> specifier_qualifier_list
 %type <num> pointer
 
 %type <type> init_declarator_list
 
 /* types for constant expression evaluation productions */
-%type <num> constant_expression conditional_expression constant_expression
+%type <num> constant_expression conditional_expression
 %type <num> logical_OR_expression logical_AND_expression inclusive_OR_expression
 %type <num> exclusive_OR_expression equality_expression relational_expression shift_expression
 %type <num> additive_expression multiplicitive_expression cast_expression unary_expression

@@ -9,6 +9,7 @@ OBJS=cparser.o
 LibraryTarget(libcparser.a, $(OBJS))
 InstallLibrary(libcparser.a, $(DESTDIR)/lib)
 InstallShScript(mkparser, $(DESTDIR)/bin)
+InstallShScript(bison-split, $(DESTDIR)/bin)
 InstallFile(cparser.h, $(INSTINCFLAGS), $(DESTDIR)/include)
 
 /* Building and executing 'testparse' gives a rudimentary sanity check */

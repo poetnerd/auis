@@ -1,0 +1,239 @@
+#! /bin/sh
+# usage:  bison-split [-d] [-i] grammar-file
+#
+# Runs the system bison on a grammar and splits its output into the
+# pieces the 'parse' class (atk/syntax/parse) and the 'tlex' scanner
+# generator (gentlex) consume.  The original Andrew bison produced these
+# pieces itself (its -n option); system bison has no such option (it
+# accepts -n and ignores it, writing a complete parser), so the split is
+# done here on the complete parser bison writes.
+#
+# For a grammar named  X.gra  (or  X.y, in which case the suffix is
+# dropped:  foo.y gives foo.tab.c) the files written in the current
+# directory are
+#
+#   X.gra.tab.c   what the including program needs ahead of the action
+#		  code: the grammar's prologue (the %{ ... %} text), the
+#		  parse tables, and the grammar's epilogue (the text after
+#		  the second %%).  The parse engine (parse.c) and gentlex
+#		  read these tables through parsedesc.h and readtabc.c:
+#		  YYNTOKENS YYNNTS YYMAXUTOK YYNRULES YYNSTATES YYFINAL
+#		  YYLAST YYPACT_NINF YYTABLE_NINF, and the arrays yytname
+#		  yytranslate yyr1 yyr2 yyprhs yyrhs yytable yycheck
+#		  yydefact yypact yydefgoto yypgoto.  Everything is
+#		  emitted whether or not YYDEBUG is defined, because the
+#		  engine always reads yyprhs, yyrhs and yytname.
+#		  The parse engine reads every table through a short
+#		  pointer (yytranslate through an unsigned char pointer),
+#		  but bison narrows each table to 8 or 16 bits according
+#		  to its range; the tables are therefore declared short
+#		  here whatever bison chose.  yyparse itself and bison's
+#		  own YYSTYPE typedef are left out so the including file can
+#		  define YYSTYPE (a %union in the grammar is passed
+#		  through).  The token enumeration is left out too, so token
+#		  names do not clash with the includer; see -d.
+#
+#   X.gra.act     the bodies of the grammar's actions as 'case N:'
+#		  entries, to be wrapped by parsepre.h and parsepost.h into
+#		  the function reduceActions().  References such as
+#		  $1 and $$ appear as yyvsp[(1) - (3)] and yyval, which the
+#		  wrapper's definitions fit.
+#
+# Options:
+#   -d    also write X.gra.tab.h (X.tab.h for X.y), a list of
+#         '#define NAME number' lines for the grammar's named tokens,
+#         using the numbers bison gives the lexical analyzer.
+#   -i    like -d, but number the tokens as the engine does: by position
+#         in yytname.  Scanner specifications processed by gentlex
+#         ('case tokNULL:' in a .tlx file) compare against that
+#         numbering, so a grammar that uses them needs -i, not -d.
+#
+# The bison used is /usr/bin/bison unless $BISON names another.
+
+dflag=0
+iflag=0
+while getopts di opt
+do
+	case $opt in
+	d)	dflag=1;;
+	i)	dflag=1; iflag=1;;
+	*)	echo "usage: bison-split [-d] [-i] grammar-file" >&2; exit 2;;
+	esac
+done
+shift `expr $OPTIND - 1`
+if test $# -ne 1; then
+	echo "usage: bison-split [-d] [-i] grammar-file" >&2
+	exit 2
+fi
+gra=$1
+if test \! -r "$gra"; then echo "bison-split: cannot read $gra" >&2; exit 3; fi
+
+# output names:  name.y -> name.tab.c;  anything else -> name.tab.c appended
+case $gra in
+*.y)	base=`basename "$gra" .y`;;
+*)	base=`basename "$gra"`;;
+esac
+outc=$base.tab.c
+outact=$base.act
+outh=$base.tab.h
+# bison itself writes to a scratch file; its text is then taken apart
+tmpc=bison-split.$$.c
+trap "rm -f $tmpc" 0 1 2 15
+
+${BISON-/usr/bin/bison} -t -k -o $tmpc "$gra" || exit 1
+
+awk -v gra="$gra" -v tmpc=$tmpc -v outc=$outc -v outact=$outact \
+	-v outh=$outh -v dflag=$dflag -v iflag=$iflag '
+{ L[NR] = $0 }
+
+END {
+	n = NR
+
+	# ---- locate the pieces of bison output
+	for (i = 1; i <= n; i++) {
+		s = L[i]
+		if (s ~ /Copy the first part of user declarations/ && !pro_s)
+			pro_s = i
+		else if (s ~ /^\/\* Enabling traces/ && pro_s && !pro_e)
+			pro_e = i
+		else if (s ~ /^\/\* Tokens\. +\*\//)
+			tok_s = i
+		else if (s ~ /^#if ! defined YYSTYPE/ && !sty_s)
+			sty_s = i
+		else if (s ~ /Copy the second part of user declarations/)
+			pro2_s = i
+		else if (s ~ /^\/\* YYFINAL -- State number/)
+			tab_s = i
+		else if (s ~ /^#define yyerrok/ && !tab_e)
+			tab_e = i
+		else if (s ~ /^yyreduce:/ && !red_s)
+			red_s = i
+		else if (s ~ /^yyreturn:/)
+			ret_s = i
+	}
+	if (!pro_s || !pro_e || !tab_s || !tab_e || !red_s || !ret_s) {
+		print "bison-split: unrecognized bison output (no " \
+			"prologue, tables or yyparse found)" > "/dev/stderr"
+		exit 1
+	}
+
+	# ---- X.tab.c
+	print "/* " outc ": parse tables and C text from " gra ", written by bison-split." > outc
+	print "   Include this file ahead of parsedesc.h, parsepre.h and " outact "." > outc
+	print "   Do not edit. */" > outc
+	print "" > outc
+	for (i = pro_s + 1; i < pro_e; i++)
+		print L[i] > outc
+
+	# bison YYSTYPE definition, only if the grammar has a %union
+	if (sty_s) {
+		for (e = sty_s; e <= n && L[e] !~ /^#endif/; e++) ;
+		isint = 0
+		for (i = sty_s; i <= e; i++)
+			if (L[i] ~ /typedef int YYSTYPE/) isint = 1
+		if (!isint)
+			for (i = sty_s; i <= e; i++)
+				print L[i] > outc
+	}
+	if (pro2_s)
+		for (i = pro2_s + 1; i < n && L[i] !~ /^\/\* Line [0-9]+ of yacc.c/; i++)
+			print L[i] > outc
+
+	guard = 0; skipping = 0; dropping = 0
+	for (i = tab_s; i < tab_e; i++) {
+		s = L[i]
+		if (dropping) {		# inside a table nobody here reads
+			if (s ~ /^};/) dropping = 0
+			continue
+		}
+		# the engine always reads yyprhs, yyrhs and yytname:
+		# remove the preprocessor tests bison puts around them
+		if (s ~ /^#if YYDEBUG/) { guard++; continue }
+		if (s ~ /^# *ifdef YYPRINT/) { skipping = 1; continue }
+		if (s ~ /^# *endif/) {
+			if (skipping) { skipping = 0; continue }
+			if (guard > 0) { guard--; continue }
+		}
+		if (skipping) continue
+		if (match(s, /^static const yytype_u?int(8|16) yy[a-z0-9]+\[\] =/)) {
+			name = s
+			sub(/^static const yytype_u?int(8|16) /, "", name)
+			sub(/\[\] =.*/, "", name)
+			if (name == "yytranslate") {
+				if (s !~ /yytype_uint8/) {
+					print "bison-split: yytranslate is " \
+						"not an unsigned 8-bit table" > "/dev/stderr"
+					exit 1
+				}
+				print "static unsigned char yytranslate[] =" > outc
+			} else if (name == "yyrline" || name == "yystos" || name == "yytoknum") {
+				dropping = 1
+			} else
+				print "static short " name "[] =" > outc
+			continue
+		}
+		if (s ~ /^static const char \*const yytname\[\] =/) {
+			# one line, "[] = {", which is what gentlex reads
+			print "static char *yytname[] = {" > outc
+			i++			# bison puts the { on the next line
+			continue
+		}
+		print s > outc
+	}
+
+	# epilogue: the first #line after yyparse
+	for (i = ret_s + 1; i <= n; i++)
+		if (L[i] ~ /^#line [0-9]+ "/) {
+			for (; i <= n; i++) print L[i] > outc
+			break
+		}
+	close(outc)
+
+	# ---- X.act: the case entries of the action switch
+	for (i = red_s; i < n && L[i] !~ /^[ \t]*switch \(yyn\)/; i++) ;
+	i += 2		# past "switch (yyn)" and its "{"
+	ncase = 0
+	for (; i <= n && L[i] !~ /default: *break;/; i++) {
+		s = L[i]
+		if (s ~ /^\/\* Line [0-9]+ of yacc.c/) continue
+		if (index(s, "#line") == 1 && index(s, "\"" tmpc "\"") > 0) continue
+		if (s ~ /^[ \t]*case [0-9]+:/) ncase++
+		print s > outact
+	}
+	close(outact)
+
+	# ---- X.tab.h
+	if (dflag) {
+		if (iflag) {
+			# yytoknum[i] is the lexer number of symbol i
+			for (i = tab_s; i < tab_e && L[i] !~ /yytoknum\[\] =/; i++) ;
+			sym = 0
+			for (i += 2; i < tab_e && L[i] !~ /^};/; i++) {
+				m = split(L[i], f, /[ ,\t]+/)
+				for (j = 1; j <= m; j++)
+					if (f[j] != "") { num[f[j] + 0] = sym; sym++ }
+			}
+		}
+		print "/* " outh ": token numbers from " gra ", written by bison-split" > outh
+		if (iflag)
+			print "   (numbered by position in yytname, as the parse engine and" > outh
+		else
+			print "   (numbered as bison gives them to a lexical analyzer" > outh
+		print "   expects). */" > outh
+		for (i = tok_s + 1; i < pro_s; i++)
+			if (match(L[i], /^#define [A-Za-z_][A-Za-z_0-9]* [0-9]+$/)) {
+				split(L[i], f, " ")
+				if (iflag) {
+					if (!(f[3] + 0 in num)) {
+						print "bison-split: no symbol number for " f[2] > "/dev/stderr"
+						exit 1
+					}
+					print "#define " f[2] " " num[f[3] + 0] > outh
+				} else
+					print L[i] > outh
+			}
+		close(outh)
+	}
+	printf "bison-split: %s: %d action cases\n", gra, ncase
+}
+' $tmpc || exit 1

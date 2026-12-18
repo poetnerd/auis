@@ -71,6 +71,9 @@ LIBS =	${ATKLIBS} \
 	$(RM) $*.h
 	./nodeclass $*.hn
 
+/* typed .eh export prototypes, as for the other converted class directories */
+CLASSFLAGS = $(CLASSINCLUDES) -pe
+
 NormalObjectRule()
 NormalATKRule()
 
@@ -87,7 +90,7 @@ DynamicMultiObject(nessv.do, nessv.o, ${BASEDIR}/lib/atk/libbasics.a, ${SYSLIBS}
 
 compile.o: ness.gra.tab.c ness.tlc
 ness.gra.tab.c: ness.gra
-	ExecuteFromDESTDIR (bison -n ness.gra)
+	ExecuteFromDESTDIR (bison-split ness.gra)
 ness.tlc: ness.tlx ness.gra.tab.c
 	ExecuteFromDESTDIR (gentlex ness.tlx ness.gra.tab.c)
 

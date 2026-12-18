@@ -55,7 +55,8 @@ static struct parse_tables parse_description = {
 	YYNRULES,	/* num_rules */
 	YYNSTATES,	/* num_states */
 	YYFINAL,	/* final_state */
-	YYFLAG,		/* defflag */
+	YYPACT_NINF,	/* defflag */
+	YYTABLE_NINF,	/* tblflag */
 	YYLAST,		/* table_max */
 
 	yytname,	/* name */

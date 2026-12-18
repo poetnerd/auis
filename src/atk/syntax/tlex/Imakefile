@@ -29,9 +29,9 @@ DependTarget()
 
 /* bogus: use ness.tab.c for both */
 /* dammit, why don't .SUFFIXES work the way I think it says it does */
-ness.tab.c: ness.y ../bison/bison
+ness.tab.c: ness.y
 	${RM} ness.tab.c
-	../bison/bison -n ness.y
+	ExecuteFromDESTDIR(bison-split ness.y)
 test.tlc: test.tlx ness.tab.c gentlex
 	./gentlex test.tlx ness.tab.c
 ness.tlc: ness.tlx ness.tab.c gentlex

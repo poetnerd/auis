@@ -57,13 +57,16 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/synt
 #include <parse.ih>
 #include <lexan.ih>
 
+#define YYSTYPE long
 #include <foo.tab.c>	
 #include <parsedesc.h>	/* declare parse_description */
 #include <parsepre.h>	/* begin function 'action' */
 #include <foo.act>	/* body of function 'action' */
 #include <parsepost.h>	/* end of function 'action' */
 
-main()
+extern char *AndrewDir(char *);	/* from libutil.a */
+
+int main(void)
 {
 	struct parse *p;
 
@@ -73,4 +76,5 @@ main()
 		lexan_New(),  reduceActions,  NULL, NULL);
 	parse_SetDebug(TRUE);
 	printf("parse_Run returns %d\n", parse_Run(p));
+	return 0;
 }

@@ -361,11 +361,13 @@ int parse__Run(struct parse *self)
 					pendtok = NOTOK; /* absorb the token */
 					continue;
 				}
-				/* tact is 0, -(rule#), or defflag for error*/
-				if (tact == 0)
-					/* get action from default table */
-					tact = desc->defred[tstate];
-				else if (tact != desc->defflag)
+				/* tact <= 0: 0 or tblflag (YYTABLE_NINF) means
+				   syntax error; anything else is -(rule#).
+				   (0 is NOT "use default reduction": bison's
+				   own yyparse() treats it as an error too.) */
+				if (tact == 0 || tact == desc->tblflag)
+					tact = 0;
+				else
 					tact = -tact;
 			}
 		}
@@ -418,16 +420,15 @@ int parse__Run(struct parse *self)
 			/* new tstate is from nextx/defnext 
 				based on top state after popping */
 			lhs = desc->lhs[tact] - desc->num_tokens;
-			x = desc->nextx[lhs];	/* index from nextx */
-			if (x == desc->defflag)
-				tstate = desc->defnext[lhs];
-			else {
-				x += *ssp;	/* index by new top state */
-				if (x >= 0 && x <= desc->table_max
-						&& desc->valid[x] == *ssp)
-					tstate = desc->table[x];
-				else tstate = desc->defnext[lhs];
-			}
+			/* as in bison's own yyparse(): nextx[lhs] (yypgoto)
+				is not gated on defflag the way actx[state]
+				(yypact) is; it can equal defflag by chance,
+				so always index the table and check valid[] */
+			x = desc->nextx[lhs] + *ssp;  /* index by new top state */
+			if (x >= 0 && x <= desc->table_max
+					&& desc->valid[x] == *ssp)
+				tstate = desc->table[x];
+			else tstate = desc->defnext[lhs];
 			/* tval was set in call to action() */
 			if (DebugFlag)
 				debugreduce(desc, tact, *ssp, tstate);

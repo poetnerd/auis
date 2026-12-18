@@ -58,14 +58,13 @@ BASETESTLIBS = ${BASEDIR}/lib/atk/libbasics.a \
 	${BASEDIR}/lib/libclass.a \
 	${BASEDIR}/lib/liberrors.a \
 	${MALLOCLIB}  \
-	${RESOLVER_LIB}  \
 	${UTILLIB}
 
-SYSLIBS = 
+SYSLIBS = ${RESOLVER_LIB}
 
-testparse.o: foo.tab.c
-foo.tab.c: foo.y
-	bison -n foo.y
+testparse.o: foo.tab.c foo.act
+foo.tab.c foo.act: foo.y
+	ExecuteFromDESTDIR(bison-split foo.y)
 
 ClassTestProgramTarget(testparse, testparse.o,  ${TESTLIBS} ${BASETESTLIBS}, ${SYSLIBS} ${BSDLIB})
 LibraryTarget(libparse.a, ${OBJS})
@@ -74,6 +73,6 @@ InstallLibrary(libparse.a, ${DESTDIR}/lib/atk)
 InstallDocs(parse.doc, ${DESTDIR}/doc/syntax)
 InstallFiles(${HFILES}, ${INSTINCFLAGS}, ${DESTDIR}/include/atk)
 
-DependTargetFiles(foo.tab.c)
+DependTargetFiles(foo.tab.c foo.act)
 
 CleanTarget (*.act *.tab.* index)
