@@ -395,14 +395,17 @@ def parse_decl_block(lines, start):
 
 
 def parse_local_decls(decl_text):
-    """Parse a K&R declaration block into {name: woven_param} or None if
-    anything is unparseable (strict: bail, don't guess)."""
+    """Parse a K&R declaration block into ({name: woven_param}, None), or
+    (None, statement) naming the first statement it cannot parse
+    (strict: bail, don't guess)."""
     result = {}
     text = re.sub(r'/\*.*?\*/', '', decl_text, flags=re.DOTALL)
     for stmt in text.split(';'):
         stmt = stmt.strip()
         if not stmt:
             continue
+        # `struct varnode* v` -- a star glued to the type, not the name
+        stmt = re.sub(r'(\w)\*', r'\1 *', stmt)
         # function-pointer declarator: TYPE (*name)(...)
         fp = re.match(
             r'^(?:register\s+)?'
@@ -418,17 +421,17 @@ def parse_local_decls(decl_text):
             r'(?:struct\s+\w+|union\s+\w+|enum\s+\w+|\w+))'
             r'\s+(?P<rest>.+)$', stmt)
         if not m:
-            return None
+            return None, stmt
         base = re.sub(r'\s+', ' ', m.group('t'))
         for d in m.group('rest').split(','):
             d = d.strip()
             dm = re.match(r'^(?P<stars>\*+\s*)?(?P<n>\w+)\s*(?P<arr>\[[^\]]*\])?$', d)
             if not dm:
-                return None
+                return None, stmt
             stars = (dm.group('stars') or '').replace(' ', '')
             arr = dm.group('arr') or ''
             result[dm.group('n')] = f"{base} {stars}{dm.group('n')}{arr}"
-    return result
+    return result, None
 
 
 # ---------------------------------------------------------------- conversion
@@ -535,9 +538,11 @@ def convert_file(path, dbdir, do_helpers=True):
                         new_hdr = f"{tidy_type(dbret)} {fname}({', '.join(woven)})"
                         (rep.methods if kind == 'method' else rep.classprocs).append(fname)
         elif do_helpers:
-            local = parse_local_decls(decl_text)
+            local, bad = parse_local_decls(decl_text)
             if local is None:
-                rep.skipped.append((fname, 'unparseable K&R declarations'))
+                bad = re.sub(r'\s+', ' ', bad)
+                rep.skipped.append((fname, f'cannot parse K&R declaration "{bad};" '
+                                           f'-- convert this definition by hand'))
             else:
                 woven = [local.get(nm, f'int {nm}') for nm in params]
                 base_ret = ret or prev_type
@@ -579,15 +584,58 @@ def convert_file(path, dbdir, do_helpers=True):
 
 # ---------------------------------------------------------------- driver
 
+def build_gates(d):
+    """The #if conditions guarding the Imakefile assignments that name d
+    (or the nearest ancestor that is named), walking up from d toward
+    src/: e.g. ['MK_AUTHORING', 'MK_NESS'] for src/atk/ness/objects."""
+    top = os.path.join(ROOT, 'src')
+    d = os.path.abspath(d)
+    while d.startswith(top) and d != top:
+        parent = os.path.dirname(d)
+        name = os.path.basename(d)
+        im = os.path.join(parent, 'Imakefile')
+        gates = []
+        if os.path.isfile(im):
+            with open(im, errors='replace') as f:
+                lines = f.read().split('\n')
+            for k, line in enumerate(lines):
+                m = re.match(r'^\s*\w+\s*=\s*(.*)$', line)
+                if not m or name not in re.split(r'[\s\\]+', m.group(1)):
+                    continue
+                for j in range(k - 1, -1, -1):
+                    c = re.match(r'^\s*#\s*if(?:def|ndef)?\s+(.*)$', lines[j])
+                    if c:
+                        gates.extend(re.findall(r'\b(?:MK|[A-Z]+_ENV)\w*|\w+_ENV\b', c.group(1)))
+                        break
+                    if re.match(r'^\s*#\s*endif', lines[j]):
+                        break
+        if gates:
+            return sorted(set(gates))
+        d = parent
+    return []
+
+
 def prepare_dirs(dirs, dbdir, dry_run):
-    """Per target directory with class files: generate .eh/.ih (the
-    compile gate and the special-classproc lookup need them), and report
-    a missing -pe or a stale DB entry."""
+    """Per target directory: say so if it is not built yet (no Makefile);
+    otherwise, if it has class files, generate .eh/.ih (the compile gate
+    and the special-classproc lookup need them), and report a missing
+    -pe or a stale DB entry. Returns the directories that are not built."""
+    unbuilt = []
     for d in sorted(dirs):
-        chs = sorted(f for f in os.listdir(d) if f.endswith('.ch'))
-        if not chs or not os.path.isfile(os.path.join(d, 'Makefile')):
-            continue
         rel = os.path.relpath(d, ROOT)
+        if not os.path.isfile(os.path.join(d, 'Makefile')):
+            unbuilt.append(d)
+            gates = build_gates(d)
+            why = (f"gated by {' or '.join(gates)}; set in config/darwin/system.h "
+                   f"or config/site.h" if gates else "not in any Imakefile's SUBDIRS")
+            print(f"{rel}: WARNING no Makefile -- this directory is not built yet "
+                  f"({why}). Header generation, the -pe check and the compile "
+                  f"gate are skipped, so only --dry-run is meaningful here. To "
+                  f"activate it, see revival/doc/activating-new-subtree.md.")
+            continue
+        chs = sorted(f for f in os.listdir(d) if f.endswith('.ch'))
+        if not chs:
+            continue
         cf = makefile_value(d, 'CLASSFLAGS') or ''
         if '-pe' not in cf.split():
             print(f"{rel}: WARNING CLASSFLAGS lacks -pe -- add it to the Imakefile "
@@ -610,6 +658,7 @@ def prepare_dirs(dirs, dbdir, dry_run):
                 if r.returncode != 0:
                     print(f"{rel}: WARNING make {base}.eh {base}.ih failed: "
                           f"{(r.stderr or r.stdout).strip().splitlines()[-1:]}")
+    return unbuilt
 
 
 def run_fix_tools(path, dry_run):
@@ -800,18 +849,23 @@ def main():
     if not os.path.isdir(args.db):
         sys.exit(f"ansify: signature DB {args.db} missing -- run: ansify --build-db")
 
-    prepare_dirs({os.path.dirname(os.path.abspath(t)) for t in targets},
-                 args.db, args.dry_run)
+    unbuilt = prepare_dirs({os.path.dirname(os.path.abspath(t)) for t in targets},
+                           args.db, args.dry_run)
 
-    failures = drift_total = 0
+    failures = drift_total = skip_total = 0
     for path in targets:
         ok, rep = process(path, args.db, args)
         if not ok:
             failures += 1
         drift_total += len(rep.drift)
+        skip_total += len(rep.skipped)
 
     print(f"\n{len(targets)} file(s); {failures} compile failure(s); "
-          f"{drift_total} DRIFT finding(s)")
+          f"{drift_total} DRIFT finding(s); {skip_total} definition(s) skipped "
+          f"(convert by hand)")
+    if unbuilt:
+        print(f"{len(unbuilt)} director{'y' if len(unbuilt) == 1 else 'ies'} not built "
+              f"yet (see the warnings above): compile gate skipped there")
     sys.exit(1 if failures else 0)
 
 
