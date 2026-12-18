@@ -43,6 +43,13 @@
 #define  ExtendShortSign(x)  (((x) ^ 0x8000) - 0x8000)
 
 typedef unsigned char TStackRef;
+/* A stack-frame offset in the object code is one byte, counted in units
+   of STACKREFUNIT bytes.  The code counted bytes, which on LP64 (a
+   nessmark is 48 bytes) left room for only five string variables in a
+   function; every stack element's size is a multiple of 8. */
+#define STACKREFUNIT 8
+#define STACKREFMAX (0xFF * STACKREFUNIT)
+#define StackRefBytes(b) ((unsigned long)(b) * STACKREFUNIT)
 typedef unsigned short TSysMarkRef;
 typedef unsigned long TCodeRef;
 typedef long TType;

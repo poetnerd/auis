@@ -371,7 +371,7 @@ void addOp(struct nessmark *m, unsigned char op)
 
 	the case of rand>0xFF is tested for in finishfunc 
 */
-TCodeRef refStack(struct nessmark *m, unsigned char op, TStackRef rand)
+TCodeRef refStack(struct nessmark *m, unsigned char op, unsigned long rand)
 {
 	long pos, len;
 	unsigned char s[2];
@@ -379,17 +379,18 @@ TCodeRef refStack(struct nessmark *m, unsigned char op, TStackRef rand)
 	pos = nessmark_GetPos(m);
 	len = nessmark_GetLength(m);
 	s[0] = op;
-	s[1] = rand & 0xFF;
+	s[1] = (rand / STACKREFUNIT) & 0xFF;
 	simpletext_InsertCharacters(nessmark_GetText(m), pos+len, s, 2);
 	nessmark_SetLength(m, len+2);
 	return (len+1);
 }
 
-void fixRefStack(struct nessmark *m, TCodeRef loc, TStackRef val)
+void fixRefStack(struct nessmark *m, TCodeRef loc, unsigned long val)
 {
+	TStackRef b = (val / STACKREFUNIT) & 0xFF;
 	if (curComp->Locating)  {compileLocate(1); return;}
 	simpletext_ReplaceCharacters(nessmark_GetText(m), nessmark_GetPos(m)+loc,
-			sizeof(TStackRef), &val, sizeof(TStackRef));
+			sizeof(TStackRef), (char *)&b, sizeof(TStackRef));
 }
 
 /* refSysMark(m, op, rand)
@@ -536,7 +537,7 @@ void genreturn(boolean hasExpr)
 
 /* genExit(parmlist, locallist)
 	generates code at end of function and does fixups
-	returns TRUE if offsets are less than 255 and FALSE otherwise
+	returns TRUE if the offsets fit in a TStackRef and FALSE otherwise
 */
 boolean genExit(struct nesssym *parmlist, struct nesssym *locallist)
 {
@@ -546,7 +547,7 @@ boolean genExit(struct nesssym *parmlist, struct nesssym *locallist)
 	genreturn(FALSE);
 	totsize=allocate(parmlist, locsize);
 	DoFixups(totsize);
-	return (totsize <= 255);
+	return (totsize <= STACKREFMAX && totsize % STACKREFUNIT == 0);
 }
 
 void startfunc(struct nesssym *fname)
@@ -571,7 +572,7 @@ void finishfunc(struct nesssym *fname, struct nesssym *locallist)
 	mark_SetLength(func->where, srclen);
 	func->locallist = locallist;
 	if ( ! genExit(func->parmlist, locallist))
-		SaveError(":More than 10 arguments and locals", srcloc, srclen);
+		SaveError(":Too many arguments and locals", srcloc, srclen);
 	compPopScope();
 	genLocStore(fname);   genLinkGlobal(fname);
 }

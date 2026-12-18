@@ -707,7 +707,7 @@ brancher: {
 		register struct nessmark *m 
 			= (struct nessmark *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		PTSTOMARK(m, iar-2);
 		PUSHMARK(m);
 	}	break;
@@ -764,7 +764,7 @@ brancher: {
 		register struct nessmark *m		/* where to store */
 			= (struct nessmark *)((unsigned long)FramePtr 
 					+ sizeof(struct frameelt)
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		PTSTOMARK(&NSP->m, iar-2);
 
 		if ((TType)m->header.nessmark_methods != nessmarkHdr) {
@@ -1004,7 +1004,7 @@ brancher: {
 		case 'l':		/* load from stack */
 			src = (struct boolstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		Bload:
 			if (src->hdr != boolHdr)
 				RunError(":tried to load non-Boolean value", opiar);
@@ -1014,7 +1014,7 @@ brancher: {
 		case 's':		/* store to stack */
 			dest = (struct boolstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 			goto Bstore;
 		case 'v':		/* store to sysmark */
 			sysloc = (unsigned long)*iar++ << 8;
@@ -1116,7 +1116,7 @@ brancher: {
 		case 'l':		/* load from stack */
 			src = (struct longstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		Iload:
 			if (src->hdr != longHdr)
 				RunError(":tried to load non-integer value", opiar);
@@ -1126,7 +1126,7 @@ brancher: {
 		case 's':		/* store to stack */
 			dest = (struct longstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 			goto Istore;
 		case 'v':		/* store to sysmark */
 			sysloc = (unsigned long)*iar++ << 8;
@@ -1270,7 +1270,7 @@ brancher: {
 	}	break;
 	case 'P':	{	/* enter a function */
 			/* operand is number of bytes of locals */
-		register unsigned long NlocBytes = (unsigned long)*iar++;
+		register unsigned long NlocBytes = StackRefBytes(*iar++);
 		unsigned long *t = (unsigned long *)NSP;
 
 		NSP = (union stackelement *)((unsigned long)NSP - NlocBytes);
@@ -1297,7 +1297,7 @@ brancher: {
 		register union stackelement *tsp = NSP,
 			*targ = (union stackelement *)(((unsigned long)FramePtr) 
 					+ sizeof(struct frameelt)
-					+(unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		iar = FramePtr->returnaddress;
 		switch (tsp->l.hdr) {
 		      case (longHdr):
@@ -1368,7 +1368,7 @@ brancher: {
 		case 'l':		/* load from stack */
 			src = (struct dblstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 			goto Rload;
 		Rload:
 			if (src->hdr != dblHdr)
@@ -1379,7 +1379,7 @@ brancher: {
 		case 's':		/* store to stack */
 			dest = (struct dblstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 			goto Rstore;
 		case 'v':		/* store to sysmark */
 			sysloc = (unsigned long)*iar++ << 8;
@@ -1464,7 +1464,7 @@ brancher: {
 		case 'l':		/* load from stack */
 			src = (struct ptrstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 		Vload:
 			if (src->hdr != ptrHdr)
 				RunError(":tried to load non-pointer value", opiar);
@@ -1474,7 +1474,7 @@ brancher: {
 		case 's':		/* store to stack */
 			dest = (struct ptrstkelt *)((unsigned long)FramePtr
 					+ sizeof(struct frameelt) 
-					+ (unsigned long)*iar++);
+					+ StackRefBytes(*iar++));
 			goto Vstore;
 		case 'v':		/* store to sysmark */
 			sysloc = (unsigned long)*iar++ << 8;

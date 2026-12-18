@@ -116,9 +116,9 @@ TSysMarkRef makeGlobal(void);
 		/*  return index of marker for a global var  */
 void addOp(struct nessmark *m, unsigned char op);	
 		/* add operator to func def'n */
-TCodeRef refStack(struct nessmark *m, unsigned char op, TStackRef rand); 
+TCodeRef refStack(struct nessmark *m, unsigned char op, unsigned long rand); 
 		 /* add op w/ 1 byte rand */
-void fixRefStack(struct nessmark *m, TCodeRef loc, TStackRef val);  
+void fixRefStack(struct nessmark *m, TCodeRef loc, unsigned long val);  
 		/* fix a refStack */
 TCodeRef refSysMark(struct nessmark *m, unsigned char op, TSysMarkRef rand);  
 		/* op w/ 2 byte rand */

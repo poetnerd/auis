@@ -259,7 +259,7 @@ struct nesssym * neventFinishEvent(struct nesssym *event, struct nesssym *locals
 			loc + len - mark_GetPos(enode->where));
 
 	if ( ! genExit(NULL, locals))
-		SaveError(":More than 10 arguments and locals", 
+		SaveError(":Too many arguments and locals", 
 			mark_GetPos(enode->where),
 			mark_GetLength(enode->where));
 

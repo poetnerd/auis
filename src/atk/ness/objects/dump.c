@@ -596,7 +596,7 @@ void dumpObjectCode(FILE *file, long offset)
 			sylcnt++;
 		}	break;
 		case stack:
-			fprintf(file, " %ld", (long)simpletext_GetUnsignedChar(text, i));
+			fprintf(file, " %ld", (long)StackRefBytes(simpletext_GetUnsignedChar(text, i)));
 			i++;
 			sylcnt++;
 			break;
