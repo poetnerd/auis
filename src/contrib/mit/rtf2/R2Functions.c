@@ -388,7 +388,7 @@ int R2Begin(void)
       if(in != EOF)
 	ungetc(in, fin);
 
-      strcpy(tmp_instruction, GetInstruction());
+      GetInstruction(tmp_instruction, sizeof tmp_instruction);
       instruction[0] = '\0';
       sscanf(tmp_instruction, "%254[A-Za-z]", instruction);
       makelower(instruction);
@@ -612,7 +612,7 @@ int R2Par(char *command, int numdel, int tofind)
          ungetc(ch, fin);
          if(!isalpha((unsigned char) ch))
             break;
-         strcpy(input, GetInstruction());
+         GetInstruction(input, sizeof input);
          if(!strcmp(input, "par"))
          {
             counter++;
@@ -1590,7 +1590,7 @@ int R2Hidden(char *command, int numdel, int tofind)
      ch = (char) fgetc(fin);
      if(ch == '\\')
      {
-        strcpy(inst, GetInstruction());
+        GetInstruction(inst, sizeof inst);
         if(!strcmp(inst, "xe"))
         {
           R2Index(inst, 0, tofind);
@@ -1678,7 +1678,7 @@ int R2Index(char *command, int numdel, int tofind)
       tmp[n++] = ch = (char) fgetc(fin);
       if(ch == '\\')
       {
-         strcpy(entry, GetInstruction());
+         GetInstruction(entry, sizeof entry);
          tmp[n] = '\0';
          strcat(tmp, entry);
          n += strlen(entry);

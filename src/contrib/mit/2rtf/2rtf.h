@@ -230,7 +230,7 @@ void Newlines(void);
 void ParseMain(char *Filein, char *Fileout);
 long int ParseText(int tofind, int transform, int action);
 struct TableStruct *FindNode(int field, char *string);
-char *GetInstruction(void);
+char *GetInstruction(char *instruction, size_t size);
 int Execute(char *instruction, int transform);
 int ReplaceText(char *instruction, int mode, int transform, char tofind);
 

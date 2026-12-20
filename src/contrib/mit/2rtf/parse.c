@@ -228,7 +228,7 @@ long int ParseText(int tofind, int transform, int action)
 	 else
 	 {
 	    ungetc(ch, fin);
-	    strcpy(tmp_instruction, GetInstruction());
+	    GetInstruction(tmp_instruction, sizeof tmp_instruction);
 	    makelower(tmp_instruction);
 	    tmp = FindNode(EZCOLUMN, tmp_instruction);
 	    if(tmp == NULL && (!action))
@@ -394,17 +394,20 @@ struct TableStruct * FindNode(int field, char *string)
   exit(1);
 }
 
-char *GetInstruction()
 /*
  *
  *  Read in commands that occur after "\".
  *
  */
+/* The caller's buffer holds the command: allocating one per call leaked
+ * it at every command, and the old append had no length limit. */
+char *GetInstruction(char *instruction, size_t size)
 {
-  char character, *instruction;
-  int in, n;
+  char character;
+  int in;
+  size_t n = 0;
 
-  instruction = (char *) calloc (TMP_SIZE, sizeof(char));
+  instruction[0] = '\0';
 
   while((in = fgetc(fin)) != EOF)
     {
@@ -421,15 +424,21 @@ char *GetInstruction()
         Newlines();
 	return(instruction);
       }
-      else
-	sprintf(instruction + strlen(instruction), "%c", character);
+      else if(n < size - 1)
+	{
+	  instruction[n++] = character;
+	  instruction[n] = '\0';
+	}
     }
   
   fprintf(ferr, "* Error:\n* %s: %s\n%s  ", me,
 	  "Failure to find instruction after '@' character detected...",
 	  "End of file reached.");
-  
+
   CloseFiles();
+  /* The files are closed: stop here rather than return to a caller that
+   * would write to them (this used to fall off the end of the function). */
+  exit(1);
 }
 
 

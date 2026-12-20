@@ -219,7 +219,7 @@ void ParseMain(char *Filein, char *Fileout);
 long int ParseText(int tofind, int transform, int action);
 TABLE FindNode(int field, char *string);
 int ExecuteSpecial(char character);
-char *GetInstruction(void);
+char *GetInstruction(char *instruction, size_t size);
 int Execute(char *instruction);
 int ReplaceText(char *instruction, int mode, char tofind);
 

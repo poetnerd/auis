@@ -150,7 +150,7 @@ void ParseMain(char *Filein, char *Fileout)
       exit(1);
     }
 
-  strcpy(tmp_instruction, GetInstruction());
+  GetInstruction(tmp_instruction, sizeof tmp_instruction);
   makelower(tmp_instruction);
 
   if(strncmp(tmp_instruction, "rtf", 3))
@@ -191,7 +191,7 @@ void ParseMain(char *Filein, char *Fileout)
 
   /*  Looks for character set declaration */
 
-  strcpy(tmp_instruction, GetInstruction());
+  GetInstruction(tmp_instruction, sizeof tmp_instruction);
   makelower(tmp_instruction);
 
   if(!strcmp(tmp_instruction, "ansi"))
@@ -290,7 +290,7 @@ long int ParseText(int tofind, int transform, int action)
 	      /* rtf commands */
 
 	      ungetc(ch, fin);
-	      strcpy(tmp_instruction, GetInstruction());
+	      GetInstruction(tmp_instruction, sizeof tmp_instruction);
 	      instruction[0] = '\0';
 	      sscanf(tmp_instruction, "%254[A-Za-z]", instruction);
 	      makelower(instruction);
@@ -449,17 +449,20 @@ int ExecuteSpecial(char character)
 }
 
 
-char *GetInstruction()
 /*
  *
  *  Read command in from the input file.
  *
  */
+/* The caller's buffer holds the command: allocating one per call leaked
+ * it at every control word. */
+char *GetInstruction(char *instruction, size_t size)
 {
-  char character, *instruction;
-  int in, n = 0;
+  char character;
+  int in;
+  size_t n = 0;
 
-  instruction = (char *) calloc (TMP_SIZE, sizeof(char));
+  memset(instruction, 0, size);
 
   in = fgetc(fin);
   if(in == EOF)
@@ -485,7 +488,7 @@ char *GetInstruction()
    * is text, and stays in the input. */
   instruction[n++] = character;
   while((in = fgetc(fin)) != EOF && isalpha((unsigned char) in))
-    if(n < TMP_SIZE - 1)
+    if(n < size - 1)
       instruction[n++] = (char) in;
 
   if(in == '-')
@@ -494,7 +497,7 @@ char *GetInstruction()
 
       if(next != EOF && isdigit((unsigned char) next))
 	{
-	  if(n < TMP_SIZE - 1)
+	  if(n < size - 1)
 	    instruction[n++] = '-';
 	  in = next;
 	}
@@ -508,7 +511,7 @@ char *GetInstruction()
     }
   while(in != EOF && isdigit((unsigned char) in))
     {
-      if(n < TMP_SIZE - 1)
+      if(n < size - 1)
 	instruction[n++] = (char) in;
       in = fgetc(fin);
     }
