@@ -182,6 +182,10 @@ simple typos that the 1991 K&R compiler accepted because it never checked them.
    M1 header edits of 2026-06-24 (b28115fb2e); the K&R `.c` bodies always
    declared the right type, so only the `-pe` prototypes were wrong, and
    only these, never-built, ones would have failed to compile.)
+   (Second correction, 2026-12-20: not even that. `classpp` writes the
+   `Initialize`/`FinalizeObject` prototypes from the class name, so the
+   `.ch` text never reached the compiler; the `.ch` edits were
+   cosmetic. See `self-types-REPORT.md`.)
 4. `datacata.c:122` and `:161`: `fprintf` with an unused argument and `%d`
    with a `long`. Fixed (`%ld`, and the missing `%ld` for `len`).
 5. `prefval.c:403` (`ReadDataPart`): `FILE *` passed through a `long rock`

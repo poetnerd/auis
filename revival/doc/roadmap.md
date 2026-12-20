@@ -1719,12 +1719,6 @@ packages shipped help files for programs they didn't include (`champ`,
   live in their rows under Applications and insets: `2rtf`/`rtf2`
   (inset conversion, tab stops), `toez` (`-o` after the
   input file, man-page macros, `.ce`), `ness` (`calc.d` warning text).
-  One cleanup from the activations: several built `.ch` files still give
-  `InitializeObject`/`FinalizeObject` a placeholder or another class's
-  `self` type (`preview/previewa.ch`, `value/onoffv.ch`, `mbuttonv.ch`,
-  `fourwayv.ch`, `utils/strinput.ch`, `adew/arbiter.ch`,
-  `supportviews/sbttnav.ch`); harmless while their `.c` bodies are right
-  (see `activating-new-subtree.md` step 5.7), worth tidying.
 
 **Bring back:**
 

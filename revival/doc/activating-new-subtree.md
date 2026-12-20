@@ -172,10 +172,12 @@ ran was never `ansify`-converted.
    dot into a name and an extension (as for `ls.1`, `prefs.tutr`), looks
    up the name, and keeps only files with that extension
    (`helpdb.c` `ParseBaseName`, `Match`). Use `InstallFileToFile`.
-7. The compiler does not catch a `.ch` that gives `InitializeObject` or
-   `FinalizeObject` another class's `self` type in a class that has
-   never been built with `-pe`. Check each `.ch`'s `self` type against
-   its class name (the 2026-06-24 header edits copied some across).
+7. The `self` type written for `InitializeObject`/`FinalizeObject` in a
+   `.ch` is never used: `classpp` emits their prototypes from the class
+   name (`overhead/class/pp/class.c:1119`). A wrong one there is
+   cosmetic; what matters is the type the `.c` definition declares.
+   (All such header typos were tidied on 2026-12-20,
+   `claude-history/self-types-REPORT.md`.)
 
 ## Step 6: same rhythm and conventions throughout
 

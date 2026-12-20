@@ -3329,3 +3329,14 @@ separately.
   `rtf2.help` no longer lists margins and tab stops as supported and
   says why. `rtf-tests` 330 checks.
 
+### 2026-12-20 — wrong `self` types in `.ch` files tidied
+
+- 44 `.ch` files gave `InitializeObject`/`FinalizeObject` a placeholder
+  (`struct thisobject *`) or another class's struct (`buttview` across
+  the ATK book examples, `ezprintapp`, `im`, `orga`, `typetext`, the
+  typo `bdffong`). Each now names its own class. Cosmetic: `classpp`
+  emits these prototypes from the class name, every `.c` already
+  declared the right type, and the generated headers did not change.
+  Built directories recompiled cleanly. Delegated:
+  `claude-history/self-types-REPORT.md`.
+
