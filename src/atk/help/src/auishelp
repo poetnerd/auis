@@ -1,0 +1,14 @@
+#!/bin/sh
+# auishelp: run the AUIS help viewer under a name nothing else uses.
+# A plain "help" is often shadowed (bash has a builtin "help").
+# Runs the help installed beside this script, or else $ANDREWDIR/bin/help.
+
+dir=`dirname "$0"`
+if [ -x "$dir/help" ]; then
+    exec "$dir/help" "$@"
+elif [ -n "$ANDREWDIR" ] && [ -x "$ANDREWDIR/bin/help" ]; then
+    exec "$ANDREWDIR/bin/help" "$@"
+else
+    echo "auishelp: cannot find the AUIS help program; set ANDREWDIR" >&2
+    exit 1
+fi

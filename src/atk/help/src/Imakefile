@@ -48,5 +48,7 @@ DynamicObject(hlptextv, , )
 InstallClassFiles($(DOBJS),$(IHFILES))
 
 InstallLink(runapp, ${DESTDIR}/bin/help)
+/* auishelp runs help under a name bash's builtin "help" cannot shadow */
+InstallShScript(auishelp, $(DESTDIR)/bin)
 
 DependTarget()
