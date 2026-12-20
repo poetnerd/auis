@@ -3256,3 +3256,16 @@ separately.
   them). Rebuilt from scratch, byte-identical; `xmkfontd` runs after
   `atk` and regenerates `fonts.dir`. wdc checked `ams/demo/d10`: the
   icon draws. Delegated: `claude-history/console-fonts-REPORT.md`.
+
+### 2026-12-19 — `2rtf`/`rtf2`: small fixes
+
+- File names bounded (`CopyName`, a clear error at 255 characters; an
+  off-by-one NUL in `input.c`); the output backup uses `rename(2)`
+  instead of `system("mv ...")`; `2rtf`'s path join gets its `/` and
+  `trimroot` its name; the `.trans` comment loop stops at EOF.
+- `rtf2`: `\b0`, `\i0`, `\ul0` and the other toggles close only their
+  own style and reopen the rest (a stack of open styles in `misc.c`).
+- `2rtf`: embedded insets become italic placeholders and their data is
+  skipped, nested objects included.
+- `rtf-tests` 152 checks. Delegated:
+  `claude-history/rtf-fixes-REPORT.md`.
