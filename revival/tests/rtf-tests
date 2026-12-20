@@ -103,7 +103,7 @@ styles_defined() {
             bold italic bigger smaller leftindent rightindent typewriter sansserif
             underline center flushleft flushright heading majorheading subheading
             chapter section subsection paragraph display example quotation
-            description footnote symbol greek indent indexi index formatnote
+            caption verbatim description footnote symbol greek indent indexi index formatnote
             subscript superscript);
         $bad = 0;
         while (/\\(\w+)\{/g) {
@@ -612,6 +612,199 @@ check "2rtf: no datastream text in the output" test "$(grep -a -c 'begindata\|en
 check "2rtf: placeholders output is balanced" balanced "$TMP/insets.rtf"
 textutil -convert txt -stdout "$TMP/insets.rtf" >"$TMP/insets.txt" 2>/dev/null
 check "2rtf: textutil shows the placeholders" grep -q 'type table has no RTF representation.\].*After the table' "$TMP/insets.txt"
+
+#------------------------------------------------ template paragraph styles
+
+# Each paragraph-level style of ez's default template (chapter, section,
+# subsection, paragraph, caption, quotation, description, example, display,
+# verbatim) gets a style sheet entry under its own ez name, with an
+# {\*\atkstyle} note, and its paragraphs are paragraphs in that style.
+# Only the styles a document uses get an entry.
+{
+cat <<'EOF'
+\begindata{text,400}
+\textdsversion{12}
+\template{default}
+\chapter{Chapter Heading One}
+
+\section{Section Heading One}
+
+\subsection{Subsection Heading One}
+
+\paragraph{Paragraph Heading One}
+
+Plain body text with \bold{bold words} inside.
+
+\quotation{Quoted line one has words.
+
+Quoted line two continues here.
+
+}
+Body between regions.
+
+\description{Term one is described here.
+
+}\example{example line alpha
+
+example line beta
+
+}\display{Display text block.
+
+}\verbatim{verbatim text here}
+
+\caption{Caption of a figure}
+
+Final body words.
+\enddata{text,400}
+EOF
+} >"$TMP/tpl.ez"
+run_conv 2rtf "$TMP/tpl.ez" "$TMP/tpl.rtf"
+check "2rtf template styles: converts" test $RC -eq 0
+check "2rtf template styles: balanced braces" balanced "$TMP/tpl.rtf"
+n=250
+for name in chapter section subsection paragraph caption quotation description example display verbatim; do
+    check "2rtf template styles: $name entry has its number and note" \
+        has "$TMP/tpl.rtf" "{\\s$n{\\*\\atkstyle $name}"
+    check "2rtf template styles: $name entry is named $name" has "$TMP/tpl.rtf" "$name;}"
+    check "2rtf template styles: $name paragraph is in its style" has "$TMP/tpl.rtf" "{\\s$n\\"
+    n=$((n + 1))
+done
+check "2rtf template styles: chapter is outline level 0" has "$TMP/tpl.rtf" '\outlinelevel0 \sbasedon0\snext0 chapter;}'
+check "2rtf template styles: section is outline level 1" has "$TMP/tpl.rtf" '\outlinelevel1 \sbasedon0\snext0 section;}'
+check "2rtf template styles: subsection is outline level 2" has "$TMP/tpl.rtf" '\outlinelevel2 \sbasedon0\snext0 subsection;}'
+check "2rtf template styles: paragraph is outline level 3" has "$TMP/tpl.rtf" '\outlinelevel3 \sbasedon0\snext0 paragraph;}'
+check "2rtf template styles: the others have no outline level" \
+    sh -c "! grep -a -E 'outlinelevel[0-9]+ .*(caption|quotation|description|example|display|verbatim);' '$TMP/tpl.rtf'"
+check "2rtf template styles: style sheet precedes the text" \
+    perl -0777 -ne 'exit(!(index($_, "chapter;}") >= 0 && index($_, "chapter;}") < index($_, "\\pard")))' "$TMP/tpl.rtf"
+check "2rtf template styles: a second paragraph of a quotation repeats the style" \
+    has "$TMP/tpl.rtf" '\s255\i\li720\ri720 Quoted line two'
+check "2rtf template styles: no direct-only group left for a chapter" \
+    sh -c "! grep -a -F '{\\fs32\\b\\ql' '$TMP/tpl.rtf'"
+textutil -convert txt -stdout "$TMP/tpl.rtf" >"$TMP/tpl.txt" 2>/dev/null
+check "textutil template styles: the text is there" has "$TMP/tpl.txt" "Quoted line two continues here."
+check "textutil template styles: the text of every style is there" \
+    sh -c "grep -q 'Chapter Heading One' '$TMP/tpl.txt' && grep -q 'Caption of a figure' '$TMP/tpl.txt' && grep -q 'verbatim text here' '$TMP/tpl.txt'"
+for w in TEMPLATE STYLE STYLESHEET atkstyle atktemplate outlinelevel; do
+    check "textutil template styles: shows no $w" sh -c "! grep -a -q '$w' '$TMP/tpl.txt'"
+done
+
+# The same RTF as Word leaves it: every {\*\atk...} group gone.
+perl -0777 -pe 's/\{\\\*\\atk[a-z]*(?:[^{}]|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*\}//g' "$TMP/tpl.rtf" >"$TMP/tplw.rtf"
+check "template styles: the Word-style copy has no atk group" sh -c "! grep -a -q 'atk' '$TMP/tplw.rtf'"
+ez_words "$TMP/tpl.ez" >"$TMP/tpl.words"
+for v in tpl tplw; do
+    run_conv rtf2 "$TMP/$v.rtf" "$TMP/$v.back.ez"
+    check "$v round trip: converts" test $RC -eq 0
+    check "$v round trip: balanced" balanced "$TMP/$v.back.ez"
+    check "$v round trip: styles are built in or defined first" styles_defined "$TMP/$v.back.ez"
+    ez_words "$TMP/$v.back.ez" >"$TMP/$v.back.words"
+    check "$v round trip: same words in the same order" cmp -s "$TMP/tpl.words" "$TMP/$v.back.words"
+    for pair in 'chapter:Chapter Heading One' 'section:Section Heading One' \
+            'subsection:Subsection Heading One' 'paragraph:Paragraph Heading One' \
+            'caption:Caption of a figure' 'quotation:Quoted line one has words.' \
+            'quotation:Quoted line two continues here.' \
+            'description:Term one is described here.' 'example:example line alpha' \
+            'example:example line beta' 'display:Display text block.' \
+            'verbatim:verbatim text here'; do
+        check "$v round trip: ${pair%%:*} restored for \"${pair#*:}\"" has "$TMP/$v.back.ez" "\\${pair%%:*}{${pair#*:}}"
+    done
+    check "$v round trip: no direct formatting inside a chapter" \
+        sh -c "! grep -a -q '\\\\chapter{\\\\' '$TMP/$v.back.ez'"
+    for name in chapter section subsection paragraph caption quotation description example display verbatim majorheading heading subheading; do
+        check "$v round trip: no \\define of $name" sh -c "! grep -a -q '\\\\define{$name\$' '$TMP/$v.back.ez'"
+    done
+done
+
+# A document that defines the template styles itself, as ez saves them,
+# and uses only two of them: one style sheet entry per name, only for the
+# used ones, and the custom style as before.
+{
+cat <<'EOF'
+\begindata{text,410}
+\textdsversion{12}
+\template{default}
+\define{chapter
+menu:[Title~3,Chapter~20]
+attr:[FontFace Bold Int Set]}
+\define{quotation
+menu:[Region~4,Quotation~10]
+attr:[FontFace Italic Int Set]}
+\define{example
+menu:[Region~4,Example~12]
+attr:[FontFace FixedFace Int Set]}
+\define{custom
+menu:[Style,Custom]
+attr:[FontFace Italic Int Set]}
+\chapter{Defined Chapter}
+
+Words with \custom{custom styled words}.
+
+\quotation{A defined quotation.
+
+}
+\enddata{text,410}
+EOF
+} >"$TMP/tpldef.ez"
+run_conv 2rtf "$TMP/tpldef.ez" "$TMP/tpldef.rtf"
+check "2rtf defined template styles: converts" test $RC -eq 0
+check "2rtf defined template styles: balanced braces" balanced "$TMP/tpldef.rtf"
+check "2rtf defined template styles: one entry named chapter" \
+    test "$(grep -a -o 'chapter;}' "$TMP/tpldef.rtf" | wc -l | tr -d ' ')" -eq 1
+check "2rtf defined template styles: one entry named quotation" \
+    test "$(grep -a -o 'quotation;}' "$TMP/tpldef.rtf" | wc -l | tr -d ' ')" -eq 1
+check "2rtf defined template styles: no entry for a style defined but not used" \
+    sh -c "! grep -a -q 'example;}' '$TMP/tpldef.rtf'"
+check "2rtf defined template styles: no entry for a style the document does not use" \
+    sh -c "! grep -a -q 'caption;}\|verbatim;}\|display;}' '$TMP/tpldef.rtf'"
+check "2rtf defined template styles: the custom style keeps its entry" has "$TMP/tpldef.rtf" 'custom;}'
+check "2rtf defined template styles: chapter is a paragraph in its style" has "$TMP/tpldef.rtf" '{\s250\ql\b\fs32 Defined Chapter'
+run_conv rtf2 "$TMP/tpldef.rtf" "$TMP/tpldef.back.ez"
+check "defined template styles round trip: converts" test $RC -eq 0
+check "defined template styles round trip: chapter restored" has "$TMP/tpldef.back.ez" '\chapter{Defined Chapter}'
+check "defined template styles round trip: quotation restored" has "$TMP/tpldef.back.ez" '\quotation{A defined quotation.}'
+check "defined template styles round trip: custom restored" has "$TMP/tpldef.back.ez" '\custom{custom styled words}'
+check "defined template styles round trip: custom defined" has "$TMP/tpldef.back.ez" '\define{custom'
+check "defined template styles round trip: styles are built in or defined first" styles_defined "$TMP/tpldef.back.ez"
+# With the note, the document's own definitions are written back as they
+# were; without it (a save by Word) rtf2 must not write one for the names
+# the template has.
+perl -0777 -pe 's/\{\\\*\\atk[a-z]*(?:[^{}]|\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\})*\}//g' "$TMP/tpldef.rtf" >"$TMP/tpldefw.rtf"
+run_conv rtf2 "$TMP/tpldefw.rtf" "$TMP/tpldefw.back.ez"
+check "defined template styles, no notes: converts" test $RC -eq 0
+check "defined template styles, no notes: chapter restored" has "$TMP/tpldefw.back.ez" '\chapter{Defined Chapter}'
+check "defined template styles, no notes: quotation restored" has "$TMP/tpldefw.back.ez" '\quotation{A defined quotation.}'
+check "defined template styles, no notes: no \\define of chapter" \
+    sh -c "! grep -a -q '\\\\define{chapter\$' '$TMP/tpldefw.back.ez'"
+check "defined template styles, no notes: no \\define of quotation" \
+    sh -c "! grep -a -q '\\\\define{quotation\$' '$TMP/tpldefw.back.ez'"
+check "defined template styles, no notes: custom style defined from the RTF" has "$TMP/tpldefw.back.ez" '\define{custom'
+check "defined template styles, no notes: styles are built in or defined first" styles_defined "$TMP/tpldefw.back.ez"
+
+# Names as Word writes them: any case, no atk note, repeated direct
+# formatting in the paragraph.
+cat >"$TMP/wordtpl.rtf" <<'EOF'
+{\rtf1\ansi\deff0{\fonttbl{\f0\froman Times;}}
+{\stylesheet{\s0 Normal;}{\s20\b\fs32 Chapter;}{\s21\i\li720\ri720 QUOTATION;}{\s22\f0\b\fs28 Section;}{\s23 Caption;}}
+\pard\plain \s20\b\fs32 Word Chapter\par
+\pard\plain Normal text.\par
+\pard\plain \s21\i\li720\ri720 Word quotation with \b bold\b0  inside.\par
+\pard\plain \s22\f0\b\fs28 Word Section\par
+\pard\plain \s23 Word caption\par
+}
+EOF
+run_conv rtf2 "$TMP/wordtpl.rtf" "$TMP/wordtpl.ez"
+check "Word template names: converts" test $RC -eq 0
+check "Word template names: Chapter becomes chapter" has "$TMP/wordtpl.ez" '\chapter{Word Chapter}'
+check "Word template names: QUOTATION becomes quotation" has "$TMP/wordtpl.ez" '\quotation{'
+check "Word template names: Section becomes section" has "$TMP/wordtpl.ez" '\section{Word Section}'
+check "Word template names: Caption becomes caption" has "$TMP/wordtpl.ez" '\caption{Word caption}'
+check "Word template names: repeated formatting is dropped from a quotation" \
+    sh -c "! grep -a -q '\\\\quotation{\\\\italic' '$TMP/wordtpl.ez'"
+check "Word template names: real bold inside is kept" has "$TMP/wordtpl.ez" '\bold{bold}'
+check "Word template names: nothing is defined for them" \
+    sh -c "! grep -a -q '\\\\define{\(chapter\|quotation\|section\|caption\)' '$TMP/wordtpl.ez'"
+check "Word template names: balanced" balanced "$TMP/wordtpl.ez"
 
 # Word retention of whole installed documents is reported, not checked
 # (the contents of an inset such as a table do not come through), unless
