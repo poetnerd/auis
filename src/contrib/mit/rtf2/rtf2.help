@@ -156,6 +156,51 @@ The following special characters are fully supported:  \bold{\\~},\bold{
 
 }
 
+\section{Word styles, TextEdit and other modern readers
+
+}\leftindent{
+Since the 2026 revival, rtf2 reads the RTF that today's programs write 
+(TextEdit, Word, LibreOffice), and uses RTF's named paragraph styles, its 
+one semantic feature.
+
+
+\bold{Named paragraph styles} (\\stylesheet and \\s): a paragraph marked 
+with a style becomes that ez style.  Word's built-in names map to the ez 
+headings: \bold{Title} becomes \bold{majorheading}, \bold{heading 1} 
+becomes \bold{heading}, and \bold{heading 2} or deeper becomes 
+\bold{subheading}.  \bold{Normal} adds no style.  Any other name becomes an 
+ez style of the same name, in lower case with spaces and punctuation 
+removed (\italic{Block Quote} becomes \italic{blockquote}), and is defined 
+in the document.  Formatting inside a styled paragraph that only repeats 
+the style (Word writes the heading's bold and size again) is not added a 
+second time.
+
+
+\bold{Sizes without styles}: RTF that gives only a font size, as TextEdit 
+writes for a heading, keeps that size as \bold{bigger} or \bold{smaller} 
+steps of 2 points.  rtf2 does not guess that large text is a heading.
+
+
+\bold{Characters}: accented letters (\\'xx and \\u) become Latin-1; an 
+em dash becomes "--" and curly quotes become plain quotes.
+
+
+\bold{Unknown commands} are dropped, keeping their text, and each one is 
+reported once.  Colours, tables and pictures are dropped.  The output 
+always names the \italic{default} template, and is always a well-formed 
+ATK datastream, even from a damaged or truncated file.
+
+
+\bold{Files from 2rtf}: the notes 2rtf writes (\\*\\atkstyle, 
+\\*\\atktemplate, \\*\\atkstylesheet) restore the original ez style names 
+and template.  Files written by earlier versions of 2rtf, with the notes 
+as hidden text, still convert.
+
+
+rtf2 will not overwrite an existing \italic{outfile}.
+
+}
+
 \section{Program Authors}
 
 \leftindent{

@@ -100,6 +100,51 @@ extern struct StyleStackStruct *Style;
 
 /*
  *
+ *  Return 1 if the first command after the datastream header of the
+ *  input is \define.  The input is read ahead and put back.
+ *
+ */
+static int StartsWithDefine(void)
+{
+  static char *header[] = {"\\begindata{", "\\textdsversion{", "\\template{"};
+  char buf[8192];
+  char *p, *eol;
+  long pos = ftell(fin);
+  size_t n;
+  int i, again, found = 0;
+
+  if(pos < 0)
+    return 0;
+  n = fread(buf, 1, sizeof(buf) - 1, fin);
+  buf[n] = '\0';
+  fseek(fin, pos, SEEK_SET);
+
+  p = buf;
+  do
+    {
+      again = 0;
+      while(isspace((unsigned char) *p))
+	p++;
+      for(i = 0; i < 3; i++)
+	if(!strncmp(p, header[i], strlen(header[i])))
+	  {
+	    eol = strchr(p, '\n');
+	    if(eol != NULL)
+	      {
+		p = eol + 1;
+		again = 1;
+	      }
+	    break;
+	  }
+    }
+  while(again);
+  if(!strncmp(p, "\\define{", 8))
+    found = 1;
+  return found;
+}
+
+/*
+ *
  *  Handle standard beginning to all rtf files.  Make main
  *  call to ParseText(), Close files when done.  Print
  *  useful messages to users.
@@ -124,14 +169,23 @@ void ParseMain(char *Filein, char *Fileout)
 
   /* color table - may be omitted */
 
-  fputs("\\ftnbj\\sectd\n", fout);
-  fputs("\\linemod0\\linex0\\cols1\\endnhere ", fout);
-  fputs("\\pard\\plain ", fout);
+  /* The style sheet belongs in the header, before the text starts.  A
+   * document that defines styles gets it from them (RStyleMain);
+   * any other gets the standard entries now. */
+  BodyPending = 1;
+  if(!StartsWithDefine())
+    {
+      fputs("{\\stylesheet", fout);
+      StdStyleEntries();
+      fputs("}\n", fout);
+      StartBody();
+    }
 
   printf("* Processing manuscript file %s\n", Filein);
   printf("* Translating to %s\n\n", Fileout);
 
   ParseText(EOF, NORMAL, PRINTTOFILE);
+  StartBody();
   CloseFiles();
   printf("* Finished processing %ld lines of %s.\n", CurrLine, Filein);
 }
@@ -162,7 +216,7 @@ long int ParseText(int tofind, int transform, int action)
    while((in = fgetc(fin)) != tofind)
    {
       ch = (char) in;
-      if(paragraph && ch != '\\')
+      if(paragraph && ch != '\\' && ch != '\n' && ch != '\r')
          paragraph = 0;
       if(ch == '\\')
       {
@@ -198,7 +252,7 @@ long int ParseText(int tofind, int transform, int action)
 		 if(FirstWarning(tmp_instruction))
 		     fprintf(ferr, "* EZ command %s not recognized (reported once)\n",
 			     tmp_instruction);
-		 fprintf(fout, "{{\\v STYLE: %s}", tmp_instruction);
+		 fprintf(fout, "{{\\*\\atkstyle %s}", tmp_instruction);
 
 		 ch = ' ';
 		 while(ch == ' ' || ch == '\t' || ch == '\n' || ch == '\r')

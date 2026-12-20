@@ -117,6 +117,12 @@
 
 #define UNBOUND -2534
 
+/* Style sheet numbers of the entries for majorheading, heading and
+ * subheading. */
+#define TITLE_STYLE 240
+#define HEADING1_STYLE 241
+#define HEADING2_STYLE 242
+
 #define STATES 10
 
 struct TableStruct
@@ -228,6 +234,9 @@ int ReplaceText(char *instruction, int mode, int transform, char tofind);
 
 /* 2RFunctions.c */
 FP AssignFunc(char *rtfword);
+void StdStyleEntries(void);
+void StartBody(void);
+extern int StdStylesWritten, BodyPending;
 int RStyleApply(struct StyleStackStruct *tmp);
 
 extern int ULstrcmp(const char *a, const char *b);

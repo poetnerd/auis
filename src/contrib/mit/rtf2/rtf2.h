@@ -116,7 +116,7 @@
 #define NOFONT 255
 
 #define ATTRIB_SIZE 18
-#define FUNCTION_SIZE 25
+#define FUNCTION_SIZE 26
 
 typedef struct TableStruct
 {
@@ -165,6 +165,10 @@ extern char *me, *RTFchars;
 extern int Token, MasterToken, TextDSVersion;
 extern int RTFverceiling, CharSet, Levels, FontSize;
 extern int flag, left_indented, right_indented, fnote, tabs;
+/* Number of ParseText('}') frames now open that are writing output. */
+extern int GroupDepth;
+/* Set by Execute when it left a command out. */
+extern int Skipped;
 extern double LeftMargin, RightMargin;
 extern long int CurrLine;
 
@@ -207,5 +211,8 @@ int ReplaceText(char *instruction, int mode, char tofind);
 /* R2Functions.c */
 FP AssignFunc(char *ezword);
 int R2Begin(void);
+void ClosePStyle(void);
+void CloseGroupStyles(int depth);
+int R2Redundant(char *word, int hasnum, int num);
 
 extern int ULstrcmp(const char *a, const char *b);

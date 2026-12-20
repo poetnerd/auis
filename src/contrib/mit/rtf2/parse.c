@@ -245,6 +245,10 @@ long int ParseText(int tofind, int transform, int action)
   char ch, instruction[TMP_SIZE], tmp_instruction[TMP_SIZE];
   TABLE tmp;
   int in, braces=0;
+  int counted = (!action && tofind == '}');
+
+  if(counted)
+    GroupDepth++;
 
   while((in = fgetc(fin)) != tofind)
     {
@@ -312,6 +316,8 @@ long int ParseText(int tofind, int transform, int action)
 	  if(tofind == EOF)
 	    {
 	      printf("Closing brace found.  RTF File closed.\n");
+	      if(!action)
+		CloseGroupStyles(0);
 	      return(CurrLine++);
 	    }
 	  /* The brace closes an enclosing group; leave it for that group. */
@@ -337,10 +343,19 @@ long int ParseText(int tofind, int transform, int action)
 	    fputc(ch, fout);
 	}
     }
-   
-  
+
+  /* The group is over: the paragraph and group styles opened in it end
+   * with it. */
+  if(counted)
+    {
+      CloseGroupStyles(GroupDepth);
+      GroupDepth--;
+    }
+
   if(tofind == EOF)
     {
+      if(!action)
+	CloseGroupStyles(0);
       return(CurrLine);
     }
   else if(tofind < 256)
@@ -505,6 +520,13 @@ int Execute(char *instruction)
   if(tmp == NULL)
     return CONTINUE;
 
+  /* Formatting that only repeats the style of the paragraph is left out. */
+  if(R2Redundant(alphastring, numdelstring[0] != '\0', numdel))
+    {
+      Skipped = 1;
+      return CONTINUE;
+    }
+
   /* An environment word given an explicit zero, as in \b0, switches that
    * attribute off.  ez environments nest rather than toggle, so the best
    * available approximation is to close the open ones. */
@@ -512,6 +534,7 @@ int Execute(char *instruction)
      && numdelstring[1] == '\0')
     {
       CloseBraces();
+      Skipped = 1;
       return CONTINUE;
     }
 

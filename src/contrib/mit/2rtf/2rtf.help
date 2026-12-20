@@ -50,8 +50,11 @@ formatting information from being lost as your document cycles between
 Microsoft Word and EZ.
 
 
-\symbola{7}	Keep hidden text that begins: "STYLE" and "STYLESHEET" intact. 
- These text regions are necessary for the reconversion to be successful.  
+\symbola{7}	Keep the notes "atkstyle", "atktemplate" and "atkstylesheet" intact.
+ These notes are written as ignorable destinations, so no program shows
+ them, but a program that drops them when it saves the file loses the ez
+ style names; the reconversion then uses Word's names (Title, heading 1,
+ heading 2) and the names of the other styles.
 
 
 \symbola{7}	Use this subset of the availableMicrosoft Word formats:
@@ -177,6 +180,40 @@ supported.
 }
 \leftindent{The punctuation-character commands \bold{\\\\}, \bold{\\~}, 
 \bold{\\*}, and \bold{\\;} are not supported.  
+
+}
+
+\section{Word styles, TextEdit and other modern readers
+
+}\leftindent{
+Since the 2026 revival, 2rtf writes RTF that today's programs read 
+(Word, LibreOffice, TextEdit).
+
+
+\bold{Headings}: \bold{majorheading}, \bold{heading} and \bold{subheading} 
+are written as Word's built-in styles \bold{Title}, \bold{heading 1} and 
+\bold{heading 2}, so they appear in Word's navigation pane and 
+LibreOffice's Navigator.  Other ez styles are written under their own 
+names.
+
+
+\bold{Notes}: what RTF cannot say (the template, the ez style names, the 
+style definitions) is written as notes that every RTF reader skips 
+(\\*\\atktemplate, \\*\\atkstyle and \\*\\atkstylesheet), so no program 
+shows them.  rtf2 reads them to restore the ez document.  Earlier versions 
+wrote them as hidden text, which TextEdit shows.
+
+
+\bold{Characters}: the file is 7-bit, with accented letters written as 
+\\'xx escapes in the Windows (ANSI) character set.
+
+
+\bold{Insets}: embedded objects (tables, equations, rasters, buttons and 
+others) are not converted; their datastream comes out as text.
+
+
+Each style 2rtf does not recognize is reported once.  2rtf will not 
+overwrite an existing \italic{outfile}.
 
 }
 

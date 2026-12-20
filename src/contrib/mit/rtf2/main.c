@@ -70,6 +70,8 @@ char *me, *RTFchars;
 int Token, MasterToken, TextDSVersion;
 int RTFverceiling, CharSet, Levels, FontSize;
 int flag, left_indented, right_indented, fnote, tabs;
+int GroupDepth = 0;
+int Skipped = 0;
 long int CurrLine;
 FILE *fin, *fout, *ftrans, *ferr;
 

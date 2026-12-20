@@ -575,7 +575,7 @@ int RTemplate(char *command, int transform, int tofind)
    input_read_up_to(temp, TMP_SIZE, '}', fin);
    if(strcmp(temp, "default"))
        printf("Warning, template other than default: %s.\n", temp);
-   fprintf(fout, "{\\v TEMPLATE: %s}", temp);
+   fprintf(fout, "{\\*\\atktemplate %s}", temp);
    return CONTINUE;
 }
 
@@ -699,6 +699,82 @@ int RIndex(char *command, int transform, int tofind)
    return CONTINUE;
 }
 
+int StdStylesWritten = 0;
+int BodyPending = 0;
+
+/*
+ *
+ *  Write the style sheet entries every document gets: the header and
+ *  footer styles, Normal, and the three that ez's majorheading,
+ *  heading and subheading go by in Word's own names, Title, heading 1
+ *  and heading 2.  The {\*\atkstyle} note in each keeps the ez name
+ *  for rtf2.  The caller writes the \stylesheet group around them.
+ *
+ */
+void StdStyleEntries(void)
+{
+   StdStylesWritten = 1;
+   fputs("{\\s243\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext243 footer;}", fout);
+   fputs("{\\s244\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext244 header;}\n", fout);
+   fputs("{\\s245 \\fs18\\up6 \\sbasedon0\\snext0 footnote reference;}", fout);
+   fputs("{\\s246 \\fs20 \\sbasedon0\\snext246 footnote text;}\n", fout);
+   fputs("{\\sbasedon222\\snext0 Normal;}", fout);
+   fprintf(fout, "{\\s%d{\\*\\atkstyle majorheading}\\qc\\fs32 \\sbasedon0\\snext0 Title;}",
+	   TITLE_STYLE);
+   fprintf(fout, "{\\s%d{\\*\\atkstyle heading}\\ql\\fi-350\\b\\outlinelevel0 \\sbasedon0\\snext0 heading 1;}",
+	   HEADING1_STYLE);
+   fprintf(fout, "{\\s%d{\\*\\atkstyle subheading}\\ql\\b\\outlinelevel1 \\sbasedon0\\snext0 heading 2;}\n",
+	   HEADING2_STYLE);
+}
+
+/*
+ *
+ *  Write what ends the RTF header and starts the text, once the
+ *  style sheet is complete.
+ *
+ */
+void StartBody(void)
+{
+   if(!BodyPending)
+      return;
+   BodyPending = 0;
+   fputs("\\ftnbj\\sectd\n", fout);
+   fputs("\\linemod0\\linex0\\cols1\\endnhere ", fout);
+   fputs("\\pard\\plain ", fout);
+}
+
+/*
+ *
+ *  Write a heading as a paragraph in the style numbered STYLE, with
+ *  the formatting PROPS repeated directly, as Word does.  The
+ *  paragraph ends with the heading.
+ *
+ */
+static int RHeadingPara(int style, char *props, int transform, int tofind)
+{
+   int n, ch;
+
+   if(!paragraph)
+      fputs("\\par ", fout);
+   fprintf(fout, "{\\s%d%s ", style, props);
+   ParseText(tofind, transform, PRINTTOFILE);
+   fputs("\\par}\n", fout);
+
+   /* The paragraph mark above stands for the first line break after the
+    * heading; Newlines() would write one for each blank line. */
+   n = 0;
+   while((ch = fgetc(fin)) == '\n' || ch == '\r')
+   {
+      CurrLine++;
+      n++;
+   }
+   ungetc(ch, fin);
+   for(; n > 2; n--)
+      fputs("\\par\n", fout);
+   paragraph = 1;
+   return CONTINUE;
+}
+
 /*
  *
  *  Parse through the attributes of a style, and use
@@ -721,6 +797,7 @@ int RStyleDefine(char *style_sheet)
    fprintf(fout, "{\\s%d ", ++styleid);
    /* fscanf(fin, "%s", name); */
    input_read_up_to_whitespace(name, TMP_SIZE, fin);
+   fprintf(fout, "{\\*\\atkstyle %s}", name);
    sprintf(style_sheet + strlen(style_sheet), "%s\n", name);
 
    tmp->idnum = styleid;
@@ -825,11 +902,8 @@ int RStyleMain(char *command, int transform, int tofind)
       done = 1;
 
    fputs("{\\stylesheet", fout);
-   fputs("{\\s243\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext243 footer;}", fout);
-   fputs("{\\s244\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext244 header;}\n", fout);
-   fputs("{\\s245 \\fs18\\up6 \\sbasedon0\\snext0 footnote reference;}", fout);
-   fputs("{\\s246 \\fs20 \\sbasedon0\\snext246 footnote text;}\n", fout);
-   fputs("{\\sbasedon222\\snext0 Normal;}", fout);
+   if(!StdStylesWritten)
+      StdStyleEntries();
 
    sprintf(style_sheet, "%s", "|define(");
    RStyleDefine(style_sheet);
@@ -881,7 +955,8 @@ int RStyleMain(char *command, int transform, int tofind)
    }
 
    fputs("}\n", fout);
-   fprintf(fout, "{\\v STYLESHEET:\n%s}", style_sheet);
+   fprintf(fout, "{\\*\\atkstylesheet\n%s}", style_sheet);
+   StartBody();
    return CONTINUE;
 }
 
@@ -902,7 +977,7 @@ int RStyleApply(struct StyleStackStruct *tmp)
    long save2[STATES];
 
 /*   fprintf(fout, "{\\s%d%s ", tmp->idnum, tmp->string);*/
-   fprintf(fout, "{{\\v STYLE: %s}%s", tmp->name, tmp->string);
+   fprintf(fout, "{{\\*\\atkstyle %s}%s", tmp->name, tmp->string);
 
    space = 0;
    for(k=0; k<=tmp->state_count; k++)
@@ -1465,13 +1540,13 @@ int RSJustify(char *basis, char *unit, char *operand, struct StyleStackStruct *t
 int RMajorHeading(char *command, int transform, int tofind)
 {
    int oldsize;
+   char props[TMP_SIZE];
 
    oldsize = State.CurFontSize;
    State.CurFontSize += 8;
 
-   fprintf(fout, "{\\fs%ld\\qc ", State.CurFontSize);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
+   sprintf(props, "\\qc\\fs%ld", State.CurFontSize);
+   RHeadingPara(TITLE_STYLE, props, transform, tofind);
 
    State.CurFontSize = oldsize;
    return CONTINUE;
@@ -1484,10 +1559,7 @@ int RMajorHeading(char *command, int transform, int tofind)
  */
 int RHeading(char *command, int transform, int tofind)
 {
-   fputs("{\\b\\ql\\fi-350 ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RHeadingPara(HEADING1_STYLE, "\\b\\ql\\fi-350", transform, tofind);
 }
 
 /*
@@ -1497,10 +1569,7 @@ int RHeading(char *command, int transform, int tofind)
  */
 int RSubHeading(char *command, int transform, int tofind)
 {
-   fputs("{\\b\\ql ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RHeadingPara(HEADING2_STYLE, "\\b\\ql", transform, tofind);
 }
 
 /*
@@ -1535,7 +1604,7 @@ int RSection(char *command, int transform, int tofind)
    oldsize = State.CurFontSize;
    State.CurFontSize += 4;
 
-   fprintf(fout, "{{\\v STYLE: section}\\fs%ld\\b\\ql ", State.CurFontSize);
+   fprintf(fout, "{{\\*\\atkstyle section}\\fs%ld\\b\\ql ", State.CurFontSize);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}\n", fout);
 

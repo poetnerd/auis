@@ -25,9 +25,11 @@ support exactly the same formatting, you have to observe the
 following rules to prevent formatting information from being
 lost as your document cycles between Microsoft Word and EZ.
 .PP
-\(bu Keep hidden text that begins: "STYLE" and "STYLESHEET"
-intact.  These text regions are necessary for the reconversion
-to be successful.  
+\(bu Keep the notes "atkstyle", "atktemplate" and "atkstylesheet"
+intact.  These notes are written as ignorable destinations, so no
+program shows them, but a program that drops them when it saves the
+file loses the ez style names; the reconversion then uses Word's names
+(Title, heading 1, heading 2) and the names of the other styles.
 .PP
 \(bu Use this subset of the availableMicrosoft Word formats:
 \fBFootnote...\fR, \fBFooter...\fR, Left and Right Margins

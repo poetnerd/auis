@@ -14,7 +14,7 @@
 par			#par
 pard			#pard
 plain			#plain
-s	                #nop
+s	                #pstyle
 f			@font
 fs			@size
 

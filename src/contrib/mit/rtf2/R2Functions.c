@@ -95,6 +95,11 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include "rtf2.h"
 #include "input.h"
 static int hex_digit_value(int c);
+static int R2AtkNote(void);
+static void R2Template(char *name);
+static void R2StyleNote(void);
+static void R2ReadEntry(char *buf, int size);
+static void R2StyleEntry(char *e);
 
 int R2Delete(char *command, int numdel, int tofind);
 int R2Symbol(char *command, int numdel, int tofind);
@@ -111,6 +116,7 @@ int R2Margr(char *command, int numdel, int tofind);
 int R2Font(char *command, int numdel, int tofind);
 int R2StyleSheet(char *command, int numdel, int tofind);
 int R2Plain(char *command, int numdel, int tofind);
+int R2PStyle(char *command, int numdel, int tofind);
 int R2Size(char *command, int numdel, int tofind);
 int R2Index(char *command, int numdel, int tofind);
 int R2Hidden(char *command, int numdel, int tofind);
@@ -153,6 +159,7 @@ FP AssignFunc(char *ezword)
       {"par",                 R2Par},
       {"pard",                R2Pard},
       {"plain",               R2Plain},
+      {"pstyle",              R2PStyle},
       {"scaps",               R2SCaps},
       {"size",                R2Size},
       {"stylesheet",          R2StyleSheet},
@@ -341,6 +348,9 @@ int R2Begin(void)
       in = fgetc(fin);
       if(in == '*')
 	{
+	  /* The notes 2rtf writes for ez are read, not skipped. */
+	  if(R2AtkNote())
+	    return CONTINUE;
 	  /* Ignorable destination: skip the whole group. */
 	  ParseText('}', NORMAL, NOP);
 	  return CONTINUE;
@@ -362,10 +372,12 @@ int R2Begin(void)
 	}
       else 
 	{
+	  Skipped = 0;
 	  Execute(tmp_instruction) ;
 	  /* A command that takes no group of its own leaves the rest of this
 	   * group, up to its closing brace, to be read here. */
-	  if(tmp->mode & NAKED)
+	  /* So does one that Execute left out. */
+	  if((tmp->mode & NAKED) || Skipped)
 	    ParseText('}', NORMAL, PRINTTOFILE);
 	  return CONTINUE;
 	}
@@ -546,6 +558,7 @@ int R2Par(char *command, int numdel, int tofind)
    int index, counter;
    char ch, input[TMP_SIZE], tmp[TMP_SIZE * 5];
 
+   ClosePStyle();
    counter = 1;
    index = 0;
 
@@ -563,6 +576,12 @@ int R2Par(char *command, int numdel, int tofind)
          break;
       else
       {
+         /* A backslash before anything but a letter is an escaped
+          * character, not a command to look through. */
+         ch = (char) fgetc(fin);
+         ungetc(ch, fin);
+         if(!isalpha((unsigned char) ch))
+            break;
          strcpy(input, GetInstruction());
          if(!strcmp(input, "par"))
          {
@@ -715,6 +734,9 @@ int GetAttr(char *from, char *p1, char *p2, char *p3, char *p4)
 		 else
 		     tmpfont = tmpfont->next;
 	     }
+	     if(tmpfont == NULL)
+		 ret_val = 0;
+	     else
 	     switch(tmpfont->ind)
 	     {
 		 case ANDYSANS:
@@ -752,6 +774,626 @@ int GetAttr(char *from, char *p1, char *p2, char *p3, char *p4)
 }
 
 
+#define ENTRY_SIZE 2000
+#define MAXGROUPSTYLES 64
+#define MAXNAMES 256
+
+/*
+ *
+ *  A paragraph style of the RTF style sheet.  NUM is the number a
+ *  paragraph names with \s, EZNAME the ez style it is written in (NULL
+ *  for Normal).  The rest records the formatting the style carries
+ *  itself, so that the same formatting repeated directly in a paragraph
+ *  of that style can be left out.
+ *
+ */
+typedef struct PStyleStruct
+{
+  int num;
+  char *ezname;
+  int bold, italic, size, font, just, li, ri;
+  struct PStyleStruct *next;
+} *PSTYLE;
+
+static PSTYLE PStyles = NULL;
+static PSTYLE CurPStyle = NULL;
+static int PStyleOpen = 0;
+static int PStyleAt = 0;
+static int GroupStack[MAXGROUPSTYLES];
+static int GroupTop = 0;
+static char *UsedNames[MAXNAMES];
+static int NumUsed = 0;
+
+static PSTYLE FindPStyle(int num)
+{
+  PSTYLE p;
+
+  for(p = PStyles; p != NULL; p = p->next)
+    if(p->num == num)
+      return p;
+  return NULL;
+}
+
+static void AddPStyle(int num, char *ezname, int bold, int italic, int size,
+		      int font, int just, int li, int ri)
+{
+  PSTYLE p = (PSTYLE) malloc(sizeof(struct PStyleStruct));
+
+  if(p == NULL)
+    return;
+  p->num = num;
+  p->ezname = NULL;
+  if(ezname != NULL && (p->ezname = (char *) malloc(strlen(ezname) + 1)) != NULL)
+    strcpy(p->ezname, ezname);
+  p->bold = bold;
+  p->italic = italic;
+  p->size = size;
+  p->font = font;
+  p->just = just;
+  p->li = li;
+  p->ri = ri;
+  p->next = PStyles;
+  PStyles = p;
+}
+
+/*
+ *
+ *  Close the ez style of the paragraph being read, and any character
+ *  formatting still open inside it.
+ *
+ */
+void ClosePStyle(void)
+{
+  if(!PStyleOpen)
+    return;
+  CloseBraces();
+  fputc('}', fout);
+  PStyleOpen = 0;
+  CurPStyle = NULL;
+}
+
+/*
+ *
+ *  Close the paragraph style and the styles that notes from 2rtf opened
+ *  in the groups at depth DEPTH or deeper; called as each group ends.
+ *
+ */
+void CloseGroupStyles(int depth)
+{
+  if(PStyleOpen && PStyleAt >= depth)
+    ClosePStyle();
+  while(GroupTop > 0 && GroupStack[GroupTop - 1] >= depth)
+  {
+    GroupTop--;
+    fputc('}', fout);
+  }
+}
+
+/*
+ *
+ *  Handle \sN: the paragraph that follows is written in the ez style
+ *  the style sheet gave to N.
+ *
+ */
+int R2PStyle(char *command, int numdel, int tofind)
+{
+  PSTYLE p;
+
+  ClosePStyle();
+  if(fnote)
+    return CONTINUE;
+  p = FindPStyle(numdel);
+  if(p == NULL || p->ezname == NULL)
+    return CONTINUE;
+  CloseBraces();
+  fprintf(fout, "\\%s{", p->ezname);
+  PStyleOpen = 1;
+  PStyleAt = GroupDepth;
+  CurPStyle = p;
+  return CONTINUE;
+}
+
+/*
+ *
+ *  Return 1 when the formatting command WORD, with its number NUM if
+ *  HASNUM, only repeats what the style of the open paragraph already
+ *  says, so that writing it again would nest a second style inside
+ *  the first.
+ *
+ */
+int R2Redundant(char *word, int hasnum, int num)
+{
+  PSTYLE p = CurPStyle;
+
+  if(!PStyleOpen || p == NULL)
+    return 0;
+  if(!strcmp(word, "b"))
+    return p->bold && !(hasnum && num == 0);
+  if(!strcmp(word, "i"))
+    return p->italic && !(hasnum && num == 0);
+  if(!strcmp(word, "fs"))
+    return hasnum && p->size == num;
+  if(!strcmp(word, "f"))
+    return hasnum && p->font == num;
+  if(!strcmp(word, "li"))
+    return hasnum && p->li > 0 && p->li == num;
+  if(!strcmp(word, "ri"))
+    return hasnum && p->ri > 0 && p->ri == num;
+  if(!strcmp(word, "ql"))
+    return p->just == 'l';
+  if(!strcmp(word, "qc"))
+    return p->just == 'c';
+  if(!strcmp(word, "qr"))
+    return p->just == 'r';
+  if(!strcmp(word, "qj"))
+    return p->just == 'j';
+  return 0;
+}
+
+/*
+ *
+ *  The ez style for one of Word's built-in style names, or NULL.
+ *
+ */
+static char *WordStyleName(char *name)
+{
+  char low[TMP_SIZE];
+  char *p;
+  int n;
+
+  strncpy(low, name, TMP_SIZE - 1);
+  low[TMP_SIZE - 1] = '\0';
+  makelower(low);
+  if(!strcmp(low, "title"))
+    return "majorheading";
+  if(strncmp(low, "heading", 7))
+    return NULL;
+  p = low + 7;
+  while(*p == ' ')
+    p++;
+  if(!isdigit((unsigned char) *p))
+    return NULL;
+  n = atoi(p);
+  while(isdigit((unsigned char) *p))
+    p++;
+  if(*p != '\0')
+    return NULL;
+  return (n == 1) ? "heading" : "subheading";
+}
+
+/*
+ *
+ *  Turn the name of an RTF style into an ez style name: lowercase
+ *  letters and digits only, and different from every name given so
+ *  far.
+ *
+ */
+static void MakeEzName(char *name, int num, char *out)
+{
+  static char *reserved[] = {"begindata", "enddata", "define", "view",
+			     "template", "textdsversion"};
+  int i, n = 0, k = 1;
+  char base[TMP_SIZE];
+
+  for(i = 0; name[i] != '\0' && n < TMP_SIZE - 12; i++)
+    if(isalnum((unsigned char) name[i]))
+      base[n++] = (char) tolower((unsigned char) name[i]);
+  base[n] = '\0';
+  if(n == 0)
+    sprintf(base, "style%d", num);
+  else if(isdigit((unsigned char) base[0]))
+  {
+    memmove(base + 1, base, strlen(base) + 1);
+    base[0] = 's';
+  }
+  for(i = 0; i < (int) (sizeof(reserved) / sizeof(reserved[0])); i++)
+    if(!strcmp(base, reserved[i]))
+      strcat(base, "style");
+
+  strcpy(out, base);
+  for(;;)
+  {
+    for(i = 0; i < NumUsed; i++)
+      if(!strcmp(UsedNames[i], out))
+	break;
+    if(i == NumUsed)
+      break;
+    sprintf(out, "%s%d", base, ++k);
+  }
+  if(NumUsed < MAXNAMES && (UsedNames[NumUsed] = (char *) malloc(strlen(out) + 1)) != NULL)
+    strcpy(UsedNames[NumUsed++], out);
+}
+
+/*
+ *
+ *  Read the rest of a style sheet entry, up to the brace that closes
+ *  it, into BUF.
+ *
+ */
+static void R2ReadEntry(char *buf, int size)
+{
+  int c, n = 0, depth = 1;
+
+  while(depth > 0 && (c = fgetc(fin)) != EOF)
+  {
+    if(c == '{')
+      depth++;
+    else if(c == '}' && --depth == 0)
+      break;
+    if(n < size - 2)
+      buf[n++] = (char) c;
+    if(c == '\\' && (c = fgetc(fin)) != EOF && n < size - 2)
+      buf[n++] = (char) c;
+  }
+  buf[n] = '\0';
+}
+
+/*
+ *
+ *  Handle one style sheet entry: remember its number, the ez style it
+ *  stands for and the formatting it carries, and define it in the
+ *  output unless the template already has it.
+ *
+ */
+static void R2StyleEntry(char *e)
+{
+  char word[TMP_SIZE], name[TMP_SIZE], atk[TMP_SIZE], ezname[TMP_SIZE];
+  char attrs[ENTRY_SIZE], type[TMP_SIZE], basis[TMP_SIZE], unit[TMP_SIZE],
+       param[TMP_SIZE];
+  char *p = e, *q, *mapped_name;
+  int num = -1, hasnum, val, depth, n, skip = 0, builtin = 0;
+  int bold = 0, italic = 0, size = -1, font = -1, just = 0, li = -1, ri = -1;
+
+  name[0] = atk[0] = attrs[0] = '\0';
+  while(*p != '\0' && *p != ';')
+  {
+    if(isspace((unsigned char) *p))
+      p++;
+    else if(*p == '{')
+    {
+      /* A group of its own: the note 2rtf keeps the ez name in, or
+       * something to ignore. */
+      q = p + 1;
+      depth = 1;
+      while(*q != '\0' && depth > 0)
+      {
+	if(*q == '\\' && q[1] != '\0')
+	  q++;
+	else if(*q == '{')
+	  depth++;
+	else if(*q == '}')
+	  depth--;
+	q++;
+      }
+      if(!strncmp(p, "{\\*\\atkstyle", 12))
+      {
+	char *r = p + 12;
+
+	while(isspace((unsigned char) *r))
+	  r++;
+	n = 0;
+	while(r < q - 1 && n < TMP_SIZE - 1)
+	  atk[n++] = *r++;
+	atk[n] = '\0';
+      }
+      p = q;
+    }
+    else if(p[0] == '\\' && p[1] == '*')
+    {
+      /* A character or table style, or another ignorable entry. */
+      skip = 1;
+      p += 2;
+    }
+    else if(p[0] == '\\' && isalpha((unsigned char) p[1]))
+    {
+      p++;
+      n = 0;
+      while(isalpha((unsigned char) *p) && n < TMP_SIZE - 1)
+	word[n++] = *p++;
+      word[n] = '\0';
+      hasnum = 0;
+      val = 0;
+      if(*p == '-' || isdigit((unsigned char) *p))
+      {
+	hasnum = 1;
+	val = atoi(p);
+	if(*p == '-')
+	  p++;
+	while(isdigit((unsigned char) *p))
+	  p++;
+      }
+      if(*p == ' ')
+	p++;
+
+      if(!strcmp(word, "s"))
+	num = hasnum ? val : 0;
+      else if(!strcmp(word, "cs") || !strcmp(word, "ds") || !strcmp(word, "ts")
+	      || !strcmp(word, "additive"))
+	skip = 1;
+      else if(!strcmp(word, "b"))
+	bold = !hasnum || val != 0;
+      else if(!strcmp(word, "i"))
+	italic = !hasnum || val != 0;
+      else if(!strcmp(word, "fs") && hasnum)
+	size = val;
+      else if(!strcmp(word, "f") && hasnum)
+	font = val;
+      else if(!strcmp(word, "li") && hasnum)
+	li = val;
+      else if(!strcmp(word, "ri") && hasnum)
+	ri = val;
+      else if(!strcmp(word, "ql"))
+	just = 'l';
+      else if(!strcmp(word, "qc"))
+	just = 'c';
+      else if(!strcmp(word, "qr"))
+	just = 'r';
+      else if(!strcmp(word, "qj"))
+	just = 'j';
+
+      /* Only attributes GetAttr understands go into the \define. */
+      if(val >= 0 && strlen(attrs) < ENTRY_SIZE - 40 &&
+	 (!strcmp(word, "plain") || !strcmp(word, "ql") || !strcmp(word, "qr")
+	  || !strcmp(word, "qj") || !strcmp(word, "qc") || !strcmp(word, "b")
+	  || !strcmp(word, "i") || !strcmp(word, "li") || !strcmp(word, "ri")
+	  || !strcmp(word, "fi") || !strcmp(word, "sb") || !strcmp(word, "sa")
+	  || !strcmp(word, "sl") || !strcmp(word, "f") || !strcmp(word, "fs")
+	  || !strcmp(word, "up") || !strcmp(word, "dn") || !strcmp(word, "tx")))
+      {
+	if(hasnum)
+	  sprintf(attrs + strlen(attrs), "\\%s%d ", word, val);
+	else
+	  sprintf(attrs + strlen(attrs), "\\%s ", word);
+      }
+    }
+    else
+      break;
+  }
+
+  /* What is left, up to the semicolon, is the name. */
+  n = 0;
+  while(*p != '\0' && *p != ';' && n < TMP_SIZE - 1)
+    name[n++] = *p++;
+  while(n > 0 && isspace((unsigned char) name[n - 1]))
+    n--;
+  name[n] = '\0';
+
+  if(skip)
+    return;
+  if(num < 0 && !ULstrcmp(name, "Normal"))
+    num = 0;
+  if(num < 0)
+    return;
+  if(num == 0 || !ULstrcmp(name, "Normal"))
+  {
+    AddPStyle(num, NULL, 0, 0, -1, -1, 0, -1, -1);
+    return;
+  }
+
+  n = 0;
+  while(atk[n] != '\0')
+    n++;
+  while(n > 0 && isspace((unsigned char) atk[n - 1]))
+    atk[--n] = '\0';
+  for(n = 0, q = atk; *q != '\0'; q++)
+    if(isalnum((unsigned char) *q) || *q == '_' || *q == '-' || *q == '.')
+      atk[n++] = *q;
+  atk[n] = '\0';
+
+  if(atk[0] != '\0')
+  {
+    strcpy(ezname, atk);
+    builtin = !strcmp(atk, "majorheading") || !strcmp(atk, "heading")
+	      || !strcmp(atk, "subheading");
+  }
+  else if((mapped_name = WordStyleName(name)) != NULL)
+  {
+    strcpy(ezname, mapped_name);
+    builtin = 1;
+  }
+  else
+    MakeEzName(name, num, ezname);
+
+  AddPStyle(num, ezname, bold, italic, size, font, just, li, ri);
+
+  if(!builtin)
+  {
+    fprintf(fout, "\\define{%s\n", ezname);
+    fprintf(fout, "menu:[Style, %s]\n", ezname);
+    while(strcmp(attrs, ""))
+      if(GetAttr(attrs, type, basis, unit, param))
+	fprintf(fout, "attr:[%s %s %s %s]\n", type, basis, unit, param);
+    fputs("}\n", fout);
+  }
+}
+
+/*
+ *
+ *  Write the template named by a note from 2rtf, and the styles that
+ *  template carries.
+ *
+ */
+static void R2Template(char *name)
+{
+  if(strcmp(name, "default"))   /* default is written at the top */
+    fprintf(fout, "\\template{%s}\n", name);
+
+  fputs("\\define{itemize\n", fout);
+  fputs("menu:[Region, Itemize]\n", fout);
+  fputs("attr:[LeftMargin LeftMargin Cm 82074]\n", fout);
+  fputs("attr:[Indent LeftMargin Cm -10500]\n", fout);
+  fputs("attr:[RightMargin RightMargin Cm 82074]}\n", fout);
+
+  fputs("\\define{greek\n", fout);
+  fputs("menu:[Font, Greek]\n", fout);
+  fputs("attr:[FontFamily AndySymbol Int 0]}\n", fout);
+
+  fputs("\\define{symbol\n", fout);
+  fputs("menu:[Font, Symbol]\n", fout);
+  fputs("attr:[FontFamily AndySymbola Int 0]}\n", fout);
+
+  fputs("\\define{rightindent\n", fout);
+  fputs("menu:[Region, RightIndent]\n", fout);
+  fputs("attr:[RightMargin RightMargin Cm 82074]}\n", fout);
+}
+
+/*
+ *
+ *  Copy the style definitions of a note from 2rtf, up to the brace
+ *  that closes it.  2rtf writes | for a backslash and ( ) for braces
+ *  so the definitions are plain text in RTF.
+ *
+ */
+static void R2StyleNote(void)
+{
+  int c;
+
+  while((c = fgetc(fin)) != '}' && c != EOF)
+    switch(c)
+    {
+      case '|':
+	fputs("\\", fout);
+	break;
+      case '(':
+	fputs("{", fout);
+	break;
+      case ')':
+	fputs("}", fout);
+	break;
+      default:
+	fputc(c, fout);
+	break;
+    }
+}
+
+/*
+ *
+ *  Skip the formatting 2rtf writes after a style note: it only repeats
+ *  what the ez style does.
+ *
+ */
+static void R2SkipExpansion(void)
+{
+  static char *words[] = {"b", "i", "plain", "ql", "qr", "qj", "qc", "li",
+			  "ri", "fi", "sb", "sa", "sl", "f", "fs", "up", "dn",
+			  "tx", "tqr", "tqc", "tb"};
+  char buf[TMP_SIZE];
+  int c, n, i, ok;
+
+  for(;;)
+  {
+    c = fgetc(fin);
+    if(c != '\\')
+    {
+      ungetc(c, fin);
+      return;
+    }
+    n = 0;
+    buf[n++] = '\\';
+    while((c = fgetc(fin)) != EOF && n < TMP_SIZE - 3 &&
+	  (isalpha(c) || (n > 1 && (isdigit(c) || c == '-'))))
+      buf[n++] = (char) c;
+    ungetc(c, fin);
+    buf[n] = '\0';
+
+    /* The word proper is the letters; the rest is its number. */
+    for(i = 1; isalpha((unsigned char) buf[i]); i++)
+      ;
+    ok = 0;
+    {
+      char save = buf[i];
+      int k;
+
+      buf[i] = '\0';
+      for(k = 0; k < (int) (sizeof(words) / sizeof(words[0])); k++)
+	if(!strcmp(buf + 1, words[k]))
+	  ok = 1;
+      buf[i] = save;
+    }
+    if(!ok || i == 1)
+    {
+      for(i = n - 1; i >= 0; i--)
+	ungetc(buf[i], fin);
+      return;
+    }
+    c = fgetc(fin);
+    if(c != ' ')
+      ungetc(c, fin);
+  }
+}
+
+/*
+ *
+ *  Start the ez style NAME over the rest of the group the note was
+ *  in, which CloseGroupStyles ends with the group.  Only the letters,
+ *  digits and . _ - of NAME are used.
+ *
+ */
+static void R2OpenStyle(char *name)
+{
+  int i, n = 0;
+
+  for(i = 0; name[i] != '\0'; i++)
+    if(isalnum((unsigned char) name[i]) || name[i] == '_' || name[i] == '-'
+       || name[i] == '.')
+      name[n++] = name[i];
+  name[n] = '\0';
+  if(name[0] == '\0' || GroupTop >= MAXGROUPSTYLES)
+    return;
+  fprintf(fout, "\\%s{", name);
+  GroupStack[GroupTop++] = GroupDepth;
+  R2SkipExpansion();
+}
+
+/*
+ *
+ *  Handle a note 2rtf writes in an ignorable destination, {\*\atkstyle
+ *  name}, {\*\atktemplate name} or {\*\atkstylesheet ...}.  The \*\
+ *  has been read.  Return 1 if the group was one of these and has been
+ *  read to its end; 0 if it is some other group, which is left for the
+ *  caller to skip.
+ *
+ */
+static int R2AtkNote(void)
+{
+  char word[TMP_SIZE], name[TMP_SIZE];
+  int c, n = 0, i;
+
+  c = fgetc(fin);
+  if(c != '\\')
+  {
+    ungetc(c, fin);
+    return 0;
+  }
+  while(isalpha(c = fgetc(fin)) && n < TMP_SIZE - 1)
+    word[n++] = (char) c;
+  word[n] = '\0';
+  if(c != ' ')
+    ungetc(c, fin);
+
+  if(!strcmp(word, "atkstylesheet"))
+  {
+    R2StyleNote();
+    return 1;
+  }
+  if(strcmp(word, "atkstyle") && strcmp(word, "atktemplate"))
+    return 0;
+
+  input_read_up_to(name, TMP_SIZE, '}', fin);
+  for(n = 0, i = 0; name[i] != '\0'; i++)
+    if(isalnum((unsigned char) name[i]) || name[i] == '_' || name[i] == '-'
+       || name[i] == '.')
+      name[n++] = name[i];
+  name[n] = '\0';
+  if(!strcmp(word, "atktemplate"))
+  {
+    R2Template(name);
+    return 1;
+  }
+  R2OpenStyle(name);
+  return 1;
+}
+
 /*
  *
  *  Process the style sheet declaration in the input file by
@@ -762,47 +1404,30 @@ int GetAttr(char *from, char *p1, char *p2, char *p3, char *p4)
 int R2StyleSheet(char *command, int numdel, int tofind)
 {
    static int done = 0;
-   char ch,
-        tmpstring[TMP_SIZE],
-        name[TMP_SIZE],
-        type[TMP_SIZE],
-        basis[TMP_SIZE],
-        unit[TMP_SIZE],
-        param[TMP_SIZE];
-   int in, check, a, n;
+   char tmpstring[ENTRY_SIZE];
+   int in;
 
-   printf("Found stylesheet.\n");   
- 
+   printf("Found stylesheet.\n");
+
    if(done)
+   {
       printf("Error - Multiple Style Sheet declarations exist.");
+      ParseText('}', NORMAL, NOP);
+   }
    else
    {
-      while((in=fgetc(fin)) != '}')
+      while((in=fgetc(fin)) != '}' && in != EOF)
       {
-         while(in != '{')
+         while(in != '{' && in != '}' && in != EOF)
             in = fgetc(fin);
+         if(in != '{')
+            break;
 
 	 /* fscanf(fin, "%[^;];}", tmpstring); */
-	 input_read_up_to(tmpstring, TMP_SIZE, ';', fin);
-	 input_match("}", fin);
-
-         a = roffset(tmpstring, ' ');
-
-         strcpy(name, &tmpstring[a+1]);
-         tmpstring[a] = '\0';
-
-         if((strcmp(tmpstring, "")) && (ULstrcmp(name, "Normal")))
-         {
-           fprintf(fout, "\\define{%s\n", name);
-       	   fprintf(fout, "menu:[Style, %s]\n", name);
-           while(strcmp(tmpstring, ""))
-           { 
-              check = GetAttr(tmpstring, type, basis, unit, param);
-              if(check)
-                fprintf(fout, "attr:[%s %s %s %s]\n", type, basis, unit, param);
-	   }
-	   fputs("}\n", fout);  
-	 }
+	 /* The entry is read whole, up to its closing brace, because it
+	  * can hold groups of its own. */
+	 R2ReadEntry(tmpstring, ENTRY_SIZE);
+	 R2StyleEntry(tmpstring);
       }
    }
 
@@ -882,22 +1507,7 @@ int R2Hidden(char *command, int numdel, int tofind)
    string[index] = '\0';
    if(!strcmp(string, "STYLESHEET:"))
    {
-      while((ch = (char) fgetc(fin)) != '}')
-         switch(ch)
-         {
-	     case '|':
-		 fputs("\\", fout);
-		 break;
-	     case '(':
-		 fputs("{", fout);
-		 break;
-	     case ')':
-		 fputs("}", fout);
-		 break;
-	     default:
-		 fputc(ch, fout);
-		 break;
-	 }
+      R2StyleNote();
       return(tofind);
    }
    else
@@ -917,15 +1527,9 @@ int R2Hidden(char *command, int numdel, int tofind)
       /* fscanf(fin, "%[^}]}", string); */
       input_read_up_to(string, TMP_SIZE, '}', fin);
 
-      while((ch = (char) fgetc(fin)) == '\\')
-         while(!isspace(ch))
-            ch = (char) fgetc(fin);
-      ungetc(ch, fin);
-      fprintf(fout, "\\%s{", string);
-      ParseText(tofind, NORMAL, PRINTTOFILE);
-      fputs("}", fout);
-      ungetc('}', fin);
-      return(tofind);
+      /* The style covers the rest of the group that held the note. */
+      R2OpenStyle(string);
+      return(CONTINUE);
    }
    else
       for(index = 6; index >= 0; index--)
@@ -939,27 +1543,7 @@ int R2Hidden(char *command, int numdel, int tofind)
    if(!strcmp(string, "TEMPLATE: "))
    {
        input_read_up_to(string, TMP_SIZE, '}', fin);
-       if(strcmp(string, "default"))   /* default is written at the top */
-           fprintf(fout, "\\template{%s}\n", string);
-
-       fputs("\\define{itemize\n", fout);
-       fputs("menu:[Region, Itemize]\n", fout);
-       fputs("attr:[LeftMargin LeftMargin Cm 82074]\n", fout);
-       fputs("attr:[Indent LeftMargin Cm -10500]\n", fout);
-       fputs("attr:[RightMargin RightMargin Cm 82074]}\n", fout);
-
-       fputs("\\define{greek\n", fout);
-       fputs("menu:[Font, Greek]\n", fout);
-       fputs("attr:[FontFamily AndySymbol Int 0]}\n", fout);
-
-       fputs("\\define{symbol\n", fout);
-       fputs("menu:[Font, Symbol]\n", fout);
-       fputs("attr:[FontFamily AndySymbola Int 0]}\n", fout);
-
-       fputs("\\define{rightindent\n", fout);
-       fputs("menu:[Region, RightIndent]\n", fout);
-       fputs("attr:[RightMargin RightMargin Cm 82074]}\n", fout);
-
+       R2Template(string);
        return(tofind);
    }
 
@@ -1354,6 +1938,7 @@ int R2Indent(char *command, int numdel, int tofind)
  */
 int R2Pard(char *command, int numdel, int tofind)
 {
+   ClosePStyle();
    if(fnote)
       return CONTINUE;
 
