@@ -238,6 +238,15 @@ run_conv rtf2 "$TMP/trunc.rtf" "$TMP/trunc2.ez"
 check "rtf2 on a truncated file does not hang" test $RC -ne 142 -a $RC -lt 128
 check "rtf2 on a truncated file: balanced" balanced "$TMP/trunc2.ez"
 
+# Page margins and tab stops, as LibreOffice and Word write them, are
+# ignored: rtf2 used to turn the margins into troff formatnotes, which ez
+# showed on screen and no longer prints through troff.
+printf '{\\rtf1\\ansi\\paperw12240\\margl1440\\margr1440\\margt1440\\margb1440\n\\pard\\tx720\\tqr\\tx4320 one\\tab two\\par}\n' >"$TMP/margins.rtf"
+run_conv rtf2 "$TMP/margins.rtf" "$TMP/margins.ez"
+check "rtf2 with page margins and tab stops converts" test $RC -eq 0
+check "rtf2 writes no formatnote for margins or tabs" test "$(grep -a -c 'formatnote' "$TMP/margins.ez")" -eq 0
+check "rtf2 keeps the text around a tab" has "$TMP/margins.ez" "two"
+
 # GetInstruction fills the caller's buffer: a 300-character command word
 # is cut to fit (it used to overflow in 2rtf), and nothing is allocated.
 long=$(printf 'x%.0s' $(seq 300))
