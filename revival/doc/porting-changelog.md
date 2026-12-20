@@ -3269,3 +3269,22 @@ separately.
   skipped, nested objects included.
 - `rtf-tests` 152 checks. Delegated:
   `claude-history/rtf-fixes-REPORT.md`.
+
+### 2026-12-19 — `rtf2` groups; glued parameters
+
+- `rtf2`: a group saves the open styles and size at its `{` and
+  restores them at its `}` (`SaveStyles`/`RestoreStyles`, `misc.c`), so
+  `{\i x {\b y} z}` keeps `z` italic; it used to close every style at
+  the end of any group. A stale `Skipped` flag after `\b0` in a group
+  swallowed the next `}`; fixed. `GetInstruction` ends a parameter at
+  the first non-digit and consumes only a space (`\fs20void` keeps
+  `void`); `\u` skips its stand-in character; `\ulnone` is underline
+  off.
+- `2rtf`: a style's `\fs` is written with its delimiting space (was
+  glued to the text in 38+ places across the installed docs).
+- A file ending right after `{` no longer makes `rtf2` exit with
+  status 1 (`R2Begin`); it is handled like any other truncation.
+- `table.doc` round trip 94% → 99%. `rtf-tests` 183 checks; the
+  `.trans`-ending-in-a-comment check had silently tested nothing (the
+  copied table was read-only), fixed. Delegated:
+  `claude-history/rtf-groups-REPORT.md`.
