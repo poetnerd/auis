@@ -660,3 +660,38 @@ The GUI is checked by hand: open `build/lib/arbiters/piano.txt` in `ez`
 (and the AMS demo's piano message in `messages`), click Go, set Volume
 to low, click Replay, and play some keys. `play-tests --write-score
 FILE` writes the suite's score fixture, for the piano's Read button.
+
+## rtf-tests
+
+`rtf-tests` -- regression suite for `2rtf` (ez to RTF) and `rtf2` (RTF
+to ez), the converters in `src/contrib/mit/2rtf` and
+`src/contrib/mit/rtf2` (built with `RTF_ENV`). It runs both from
+`build/bin` on fixtures it writes itself, under `MallocScribble` and
+`MallocGuardEdges` and a 30 second alarm, and uses macOS's `textutil` as
+the independent RTF reader and writer. It skips with a message when
+`textutil` is missing, and starts no GUI program.
+
+1. **ez to RTF**: the output is balanced, 7-bit RTF; `textutil` reads
+   back the text, accents, bold, italic, bold italic, a bold heading, a
+   larger and a smaller size, underline and a left indent. A document
+   with an embedded inset, one with stray braces and a truncated one all
+   finish without a hang and with balanced braces.
+2. **RTF to ez**: TextEdit-style RTF made by `textutil` from an HTML
+   fixture (headings, bold, italic, a list, size changes, accents, an
+   em dash, curly quotes) becomes a datastream with one
+   `begindata`/`enddata` pair, balanced braces, every style built in or
+   defined first, and the text and its styles present. A truncated file
+   and a file that is not RTF end cleanly.
+3. **Round trip**: ez to RTF to ez keeps the words in order, and the
+   bold, italic and indent.
+
+```
+revival/tests/rtf-tests
+```
+
+Known losses the suite does not hide: an embedded inset's datastream
+comes out as plain text, `rtf2` turns on/off toggles such as `\b0` into
+"close everything", and Windows punctuation outside Latin-1 becomes
+ASCII (`--`, quotes). The GUI side (opening the `rtf2` output in `ez`,
+the `2rtf` output in TextEdit and Word) is checked by hand; see
+`revival/doc/claude-history/rtf-activation-REPORT.md`.

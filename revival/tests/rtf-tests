@@ -1,0 +1,240 @@
+#!/bin/bash
+# rtf-tests -- regression suite for 2rtf (ez to RTF) and rtf2 (RTF to ez),
+# the converters in src/contrib/mit/2rtf and src/contrib/mit/rtf2.
+#
+# Usage:
+#     revival/tests/rtf-tests
+#
+# Both programs are run from build/bin on fixtures the script writes into a
+# temporary directory, with MallocScribble and MallocGuardEdges set and every
+# run under a 30 second alarm (a hang is a failure). macOS's textutil is the
+# independent RTF reader and writer: it turns the 2rtf output back into text
+# and HTML, and it makes the RTF that rtf2 reads from an HTML fixture.
+#
+#   - 2rtf: the output is balanced, 7-bit RTF; the text, bold, italic, size,
+#     indent and accents survive a read by textutil; an embedded inset, a
+#     stray brace and a truncated input neither hang nor unbalance it.
+#   - rtf2: TextEdit-style RTF (headings, bold, italic, a list, size changes,
+#     accents and dashes) becomes a well-formed datastream: one
+#     begindata/enddata pair, balanced braces, every style either built in or
+#     defined first, the text and its styles present; a truncated file and a
+#     file that is not RTF end cleanly.
+#   - ez -> RTF -> ez keeps the words, in order, and the styles.
+#
+# The suite skips with a message when textutil is missing. It does not start
+# any GUI program; opening the converted files in ez, TextEdit and Word is a
+# check for a person (see revival/doc/claude-history/rtf-activation-REPORT.md).
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+BIN=$ROOT/build/bin
+
+if ! command -v textutil >/dev/null 2>&1; then
+    echo "SKIP: rtf-tests need textutil (macOS)"
+    exit 0
+fi
+for p in 2rtf rtf2; do
+    if [ ! -x "$BIN/$p" ]; then
+        echo "rtf-tests: $BIN/$p is missing; build src/contrib/mit/$p first (RTF_ENV must be on)" >&2
+        exit 2
+    fi
+done
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/rtf-tests.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+
+export ANDREWDIR=$ROOT/build
+export MallocScribble=1 MallocGuardEdges=1
+
+PASS=0
+FAIL=0
+
+check() {
+    # check NAME COMMAND...   passes when COMMAND succeeds
+    local name=$1
+    shift
+    if "$@" >/dev/null 2>&1; then
+        PASS=$((PASS + 1))
+        echo "PASS: $name"
+    else
+        FAIL=$((FAIL + 1))
+        echo "FAIL: $name"
+    fi
+}
+
+# run_conv PROGRAM IN OUT: runs a converter under an alarm; leaves its exit
+# status in RC (142 is the alarm) and its messages in OUT.log.
+run_conv() {
+    perl -e 'alarm 30; exec @ARGV' "$BIN/$1" "$2" "$3" </dev/null >"$3.log" 2>&1
+    RC=$?
+}
+
+# Balanced braces, not counting backslash-escaped ones.
+balanced() {
+    perl -0777 -ne '$d = 0; $bad = 0;
+        while (/\\.|[{}]/gs) { $d++ if $& eq "{"; $d-- if $& eq "}"; $bad = 1 if $d < 0 }
+        exit(($d == 0 && !$bad) ? 0 : 1)' "$1"
+}
+
+has() { grep -q -a -F -- "$2" "$1"; }
+
+# Every \name{ in an ez file is built in, or defined by an earlier \define.
+styles_defined() {
+    perl -0777 -ne '
+        %ok = map { $_ => 1 } qw(begindata enddata textdsversion template view define
+            bold italic bigger smaller leftindent rightindent typewriter sansserif
+            underline center flushleft flushright heading majorheading subheading
+            chapter section subsection paragraph display example quotation
+            description footnote symbol greek indent indexi index formatnote
+            subscript superscript);
+        $bad = 0;
+        while (/\\(\w+)\{/g) {
+            $n = $1;
+            if ($n eq "define") { /\G(\w+)/gc and $ok{$1} = 1; next }
+            $bad = 1 unless $ok{$n};
+        }
+        exit($bad)' "$1"
+}
+
+# The words of an ez file (commands, braces and datastream lines removed).
+ez_words() {
+    perl -0777 -ne '
+        s/^\\(?:begindata|enddata|textdsversion|template)\{[^}]*\}\s*$//mg;
+        s/\\define\{.*?\}\n(?=\\|\w)//sg;
+        s/\\[a-z]+\{//g; s/[{}]//g; s/\\\n//g;
+        print join("\n", /\w+/g), "\n"' "$1"
+}
+
+#-------------------------------------------------------------- fixtures
+
+# An ez document.  A lone newline is a soft wrap and a blank line a
+# paragraph break, as in a saved ez file.
+{
+    printf '\\begindata{text,300}\n\\textdsversion{12}\n\\template{default}\n'
+    printf '\\majorheading{Fixture Title}\n\n'
+    printf 'Plain words, \\bold{bold words}, \\italic{italic words} and \\bold{\\italic{both}}.\n\n'
+    printf '\\heading{Section One}\n\n'
+    printf '\\leftindent{An indented paragraph.}\n\n'
+    printf '\\bigger{Bigger text} and \\smaller{smaller text}.\n\n'
+    printf 'Accent: caf\351 and \\typewriter{fixed width}.\n\n'
+    printf '\\underline{Underlined} words.\n\n'
+    printf 'Final words.\n'
+    printf '\\enddata{text,300}\n'
+} >"$TMP/doc.ez"
+
+# The same with an inset in the middle.
+{
+    printf '\\begindata{text,300}\n\\textdsversion{12}\n\\template{default}\n'
+    printf 'Before the inset.\n\n'
+    printf '\\center{\\\n'
+    printf '\\begindata{pushbutton,400}\nDatastream version: 2\nButton Label\n5\nhelvetica14b\nblack\nwhite\n'
+    printf '\\enddata{pushbutton,400}\n'
+    printf '\\view{pushbuttonview,400,721,0,0}}\n'
+    printf 'After the inset.\n'
+    printf '\\enddata{text,300}\n'
+} >"$TMP/inset.ez"
+
+# Unmatched braces in the ez text.
+printf '\\begindata{text,300}\n\\textdsversion{12}\n\\template{default}\nOne} two {three \\bold{four}} five.\n\\enddata{text,300}\n' >"$TMP/stray.ez"
+
+# HTML for textutil to turn into TextEdit-style RTF.
+cat >"$TMP/in.html" <<'EOF'
+<html><head><meta charset="utf-8"><title>Sample</title></head><body>
+<h1>Main Heading</h1>
+<p>Plain text with <b>bold words</b>, <i>italic words</i> and <b><i>both</i></b>.</p>
+<h2>Second Heading</h2>
+<ul><li>First item</li><li>Second item</li></ul>
+<p>Normal size and <span style="font-size:24pt">large text</span> and <span style="font-size:8pt">small text</span>.</p>
+<p>Accents: caf&eacute; na&iuml;ve &mdash; dash and &ldquo;quotes&rdquo;.</p>
+<p style="margin-left:40px">An indented paragraph.</p>
+</body></html>
+EOF
+textutil -convert rtf "$TMP/in.html" -output "$TMP/in.rtf"
+
+#-------------------------------------------------------------- ez -> RTF
+
+run_conv 2rtf "$TMP/doc.ez" "$TMP/doc.rtf"
+check "2rtf converts the fixture" test $RC -eq 0
+check "2rtf output is RTF" sh -c "head -c 5 '$TMP/doc.rtf' | grep -q '{.rtf'"
+check "2rtf output has balanced braces" balanced "$TMP/doc.rtf"
+check "2rtf output is 7-bit" test "$(LC_ALL=C grep -c -a '[^ -~]' "$TMP/doc.rtf")" = 0
+
+textutil -convert txt -stdout "$TMP/doc.rtf" >"$TMP/doc.txt" 2>/dev/null
+textutil -convert html -stdout "$TMP/doc.rtf" >"$TMP/doc.html" 2>/dev/null
+check "textutil reads the 2rtf text" has "$TMP/doc.txt" "Fixture Title"
+for w in "bold words" "italic words" "An indented paragraph." "smaller text" \
+         "fixed width" "Underlined" "Final words."; do
+    check "text survives: $w" has "$TMP/doc.txt" "$w"
+done
+check "accent survives: e acute" has "$TMP/doc.txt" "caf$(printf '\303\251')"
+check "html: bold" has "$TMP/doc.html" "<b>bold words</b>"
+check "html: italic" has "$TMP/doc.html" "<i>italic words</i>"
+check "html: bold italic" has "$TMP/doc.html" "<b><i>both</i></b>"
+check "html: heading is bold" has "$TMP/doc.html" "<b>Section One</b>"
+check "html: bigger text is larger" \
+    perl -0777 -ne 'exit(!(/span\.(s\d+) \{font: (\d+)[^}]*\}.*?class="\1">Bigger text/s && $2 > 12))' "$TMP/doc.html"
+check "html: underline" has "$TMP/doc.html" "text-decoration: underline"
+check "html: left indent" has "$TMP/doc.html" "36.0px"
+
+run_conv 2rtf "$TMP/inset.ez" "$TMP/inset.rtf"
+check "2rtf finishes a document with an inset" test $RC -eq 0
+check "2rtf with an inset: balanced braces" balanced "$TMP/inset.rtf"
+textutil -convert txt -stdout "$TMP/inset.rtf" >"$TMP/inset.txt" 2>/dev/null
+check "2rtf with an inset: text after it survives" has "$TMP/inset.txt" "After the inset."
+
+run_conv 2rtf "$TMP/stray.ez" "$TMP/stray.rtf"
+check "2rtf with stray braces: balanced" balanced "$TMP/stray.rtf"
+check "2rtf with stray braces: text kept" has "$TMP/stray.rtf" "five."
+
+head -c 150 "$TMP/doc.ez" >"$TMP/trunc.ez"
+run_conv 2rtf "$TMP/trunc.ez" "$TMP/trunc.rtf"
+check "2rtf on a truncated file does not hang" test $RC -ne 142 -a $RC -lt 128
+
+#-------------------------------------------------------------- RTF -> ez
+
+run_conv rtf2 "$TMP/in.rtf" "$TMP/in.ez"
+check "rtf2 converts TextEdit RTF" test $RC -eq 0
+check "rtf2: one begindata and one enddata" \
+    test "$(grep -c -a '^\\begindata{text' "$TMP/in.ez")" = 1 -a "$(grep -c -a '^\\enddata{text' "$TMP/in.ez")" = 1
+check "rtf2: datastream starts with begindata" \
+    sh -c "head -1 '$TMP/in.ez' | grep -q '^.begindata{text'"
+check "rtf2: braces are balanced" balanced "$TMP/in.ez"
+check "rtf2: styles are built in or defined first" styles_defined "$TMP/in.ez"
+# ez defines bold, italic, bigger and the rest only through a template:
+# without this line it draws every style as plain text.
+check "rtf2: names the default template" has "$TMP/in.ez" '\template{default}'
+for w in "Main Heading" "Second Heading" "bold words" "italic words" "First item" \
+         "Second item" "large text" "small text" "An indented paragraph."; do
+    check "rtf2 text survives: $w" has "$TMP/in.ez" "$w"
+done
+check "rtf2: e acute is Latin-1" has "$TMP/in.ez" "caf$(printf '\351')"
+check "rtf2: em dash becomes --" has "$TMP/in.ez" " -- dash"
+check "rtf2: curly quotes become plain" has "$TMP/in.ez" '"quotes"'
+check "rtf2: bold" has "$TMP/in.ez" '\bold{bold words'
+check "rtf2: italic" has "$TMP/in.ez" '\italic{italic words'
+check "rtf2: size changes" has "$TMP/in.ez" '\bigger{'
+check "rtf2: smaller" has "$TMP/in.ez" '\smaller{'
+
+head -c 400 "$TMP/in.rtf" >"$TMP/trunc.rtf"
+run_conv rtf2 "$TMP/trunc.rtf" "$TMP/trunc2.ez"
+check "rtf2 on a truncated file does not hang" test $RC -ne 142 -a $RC -lt 128
+check "rtf2 on a truncated file: balanced" balanced "$TMP/trunc2.ez"
+
+printf 'This is not RTF.\n' >"$TMP/notrtf.rtf"
+run_conv rtf2 "$TMP/notrtf.rtf" "$TMP/notrtf.ez"
+check "rtf2 rejects a file that is not RTF" test $RC -ne 0 -a $RC -lt 128
+
+#-------------------------------------------------------------- round trip
+
+run_conv rtf2 "$TMP/doc.rtf" "$TMP/rt.ez"
+check "ez -> RTF -> ez converts" test $RC -eq 0
+check "round trip: braces are balanced" balanced "$TMP/rt.ez"
+check "round trip: styles are built in or defined first" styles_defined "$TMP/rt.ez"
+ez_words "$TMP/doc.ez" >"$TMP/doc.words"
+ez_words "$TMP/rt.ez" >"$TMP/rt.words"
+check "round trip: same words in the same order" cmp -s "$TMP/doc.words" "$TMP/rt.words"
+check "round trip: bold kept" has "$TMP/rt.ez" '\bold{bold words}'
+check "round trip: italic kept" has "$TMP/rt.ez" '\italic{italic words}'
+check "round trip: indent kept" has "$TMP/rt.ez" '\leftindent{'
+
+echo "$PASS passed, $FAIL failed"
+[ "$FAIL" -eq 0 ]
