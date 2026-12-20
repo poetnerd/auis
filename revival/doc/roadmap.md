@@ -1678,9 +1678,10 @@ packages shipped help files for programs they didn't include (`champ`,
 7. **Hand-written files to recreate.** A customer `README`/`INSTALL`,
    `sample.preferences`, and any `lib/global.*init` files still needed:
    `bushinit`, `helpinit` and `messagesinit` probably; `typescriptinit`
-   not, since typescript is out of scope. Also consider an `auishelp`
-   wrapper, in case `help` is shadowed by a shell builtin or another
-   command on the customer's path, and a pre-generated demo mail folder.
+   not, since typescript is out of scope. `bin/auishelp` is built
+   (2026-12-20, `atk/help/src/auishelp`): it runs `help` under a name
+   bash's builtin `help` cannot shadow. Also consider a pre-generated
+   demo mail folder.
 8. **Fonts.** The package must include `con10`/`con12`; the build
    installs them since 2026-12-19 (`atk/console` visits only `fonts`
    when console is off).
@@ -1715,16 +1716,13 @@ packages shipped help files for programs they didn't include (`champ`,
 - **Next step:** every program in the original "Bring back" list is
   built (`helpcon`, `play`, `ness`, `prefed`, `datacat`, `toez`,
   `launch`, `2rtf`, `rtf2` and the `con10`/`con12` fonts, 2026-12-17/19);
-  only the packaging item below remains. Follow-ups on the new programs
+  `auishelp` is in the build too (2026-12-20). Follow-ups on the new programs
   live in their rows under Applications and insets: `2rtf`/`rtf2`
   (inset conversion, tab stops), `toez` (`-o` after the
   input file, man-page macros, `.ce`), `ness` (`calc.d` warning text).
 
-**Bring back:**
-
-| Program | Directory, switch | Size | Work |
-|---|---|---|---|
-| `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
+**Bring back:** nothing left; every program on this list is built
+(2026-12-17/20).
 
 **Leave out:**
 

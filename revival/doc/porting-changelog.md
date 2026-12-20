@@ -3340,3 +3340,11 @@ separately.
   Built directories recompiled cleanly. Delegated:
   `claude-history/self-types-REPORT.md`.
 
+### 2026-12-20 — `auishelp`
+
+- New `src/atk/help/src/auishelp`, installed to `bin/auishelp`
+  (`InstallShScript`): runs the `help` beside it, or
+  `$ANDREWDIR/bin/help`, so the AUIS help viewer can be started by a
+  name bash's builtin `help` does not shadow. CMU's 6.3/7.5 binary
+  releases shipped the same one-liner.
+
