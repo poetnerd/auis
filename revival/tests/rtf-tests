@@ -37,8 +37,8 @@
 #     a name with no / works, and a translation table that ends inside a
 #     comment does not hang.
 #   - rtf2 turns off one style for \b0, \i0, \ul0 and leaves the others on;
-#     2rtf writes an italic placeholder such as [table] for an inset it
-#     cannot convert and skips its data, nested insets included.
+#     2rtf writes an italic placeholder sentence ("An ATK inset of type
+#     table has no RTF representation.") for an inset it cannot convert and skips its data, nested insets included.
 #
 # The suite skips with a message when textutil is missing. It does not start
 # any GUI program; opening the converted files in ez, TextEdit and Word is a
@@ -603,15 +603,15 @@ check "round trip: the sized word is kept" has "$TMP/fs.out.ez" 'void'
 } >"$TMP/insets.ez"
 run_conv 2rtf "$TMP/insets.ez" "$TMP/insets.rtf"
 check "2rtf: a document with table, equation and nested insets converts" test "$RC" -eq 0
-check "2rtf: table placeholder" has "$TMP/insets.rtf" '{\i [table]}'
-check "2rtf: equation placeholder" has "$TMP/insets.rtf" '{\i [equation]}'
-check "2rtf: generic placeholder" has "$TMP/insets.rtf" '{\i [weird thing inset]}'
-check "2rtf: the nested equation and raster add no placeholder" test "$(grep -a -o '\[[a-z ]*\]' "$TMP/insets.rtf" | wc -l | tr -d ' ')" -eq 3
+check "2rtf: table placeholder" has "$TMP/insets.rtf" '{\i [An ATK inset of type table has no RTF representation.]}'
+check "2rtf: equation placeholder" has "$TMP/insets.rtf" '{\i [An ATK inset of type eq (equation) has no RTF representation.]}'
+check "2rtf: generic placeholder" has "$TMP/insets.rtf" '{\i [An ATK inset of type weird thing has no RTF representation.]}'
+check "2rtf: the nested equation and raster add no placeholder" test "$(grep -a -o 'An ATK inset of type' "$TMP/insets.rtf" | wc -l | tr -d ' ')" -eq 3
 check "2rtf: text around the insets kept" has "$TMP/insets.rtf" 'End words.'
 check "2rtf: no datastream text in the output" test "$(grep -a -c 'begindata\|enddata\|\\view\|secret cell\|hidden words\|binary' "$TMP/insets.rtf")" -eq 0
 check "2rtf: placeholders output is balanced" balanced "$TMP/insets.rtf"
 textutil -convert txt -stdout "$TMP/insets.rtf" >"$TMP/insets.txt" 2>/dev/null
-check "2rtf: textutil shows the placeholders" grep -q '\[table\].*After the table' "$TMP/insets.txt"
+check "2rtf: textutil shows the placeholders" grep -q 'type table has no RTF representation.\].*After the table' "$TMP/insets.txt"
 
 # Word retention of whole installed documents is reported, not checked
 # (the contents of an inset such as a table do not come through), unless
