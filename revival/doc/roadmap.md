@@ -1681,7 +1681,9 @@ packages shipped help files for programs they didn't include (`champ`,
    not, since typescript is out of scope. Also consider an `auishelp`
    wrapper, in case `help` is shadowed by a shell builtin or another
    command on the customer's path, and a pre-generated demo mail folder.
-8. **Fonts.** The package must include `con10`/`con12` (see below).
+8. **Fonts.** The package must include `con10`/`con12`; the build
+   installs them since 2026-12-19 (`atk/console` visits only `fonts`
+   when console is off).
    Check whether a user still needs `xset fp+`: `xim.c` adds
    `$ANDREWDIR/X11fonts` to the server's font path at startup, but
    `quickstart.md` still says to run `xset` by hand.
@@ -1710,16 +1712,15 @@ packages shipped help files for programs they didn't include (`champ`,
   trunk: no Makefile, no object files, and no ANSI conversion. Each one
   is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
   directory at a time.
-- **Next step:** Install `con10`/`con12` from the build (below), then
-  the remaining small items in the `2rtf`/`rtf2` row above, if wanted.
-  (`helpcon`, `play`, `ness`, `prefed`, `datacat`, `toez`, `launch`,
-  `2rtf` and `rtf2` are built since 2026-12-17/19.)
+- **Next step:** only the packaging item below is left, plus the
+  small items in the `2rtf`/`rtf2` row above, if wanted. (`helpcon`,
+  `play`, `ness`, `prefed`, `datacat`, `toez`, `launch`, `2rtf`, `rtf2`
+  and the `con10`/`con12` fonts are built since 2026-12-17/19.)
 
 **Bring back:**
 
 | Program | Directory, switch | Size | Work |
 |---|---|---|---|
-| `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
 | `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
 
 **Leave out:**
@@ -1799,8 +1800,8 @@ Smaller items that don't fit the tables above.
   interprocess-communication layer would need its own rewrite; set
   aside rather than taken on alongside everything else, and other
   approaches are in place. Its two icon fonts (`con10`, `con12`) are
-  still needed by `fad` diagrams, so the build must install them
-  without building console — see Projects → Programs not yet built.
+  still needed by `fad` diagrams; since 2026-12-19 the build installs
+  them without building console (`atk/console/Imakefile`).
 - **`typescript` excluded.** *Why:* other approaches are in place; its
   launch crash (see the table above) is not worth fixing.
 - **`vui`/`tm` (curses terminal clients on the removed BSD `sgtty`

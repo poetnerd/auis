@@ -3246,3 +3246,13 @@ separately.
   `claude-history/rtf-styles-REPORT.md`).
 - Help pages `2rtf.help` and `rtf2.help` describe the new behaviour.
   `rtf-tests` 107 checks.
+
+### 2026-12-19 — `con10`/`con12` fonts built without console
+
+- `atk/Imakefile` always visits `console`; `console/Imakefile` lists
+  only `fonts` unless `MK_CONSOLE` or `MK_BASIC_UTILS` is set. A clean
+  build now installs the two icon fonts the `fad` inset uses (they had
+  been installed by hand since 2026-08-12, and a `make Clean` lost
+  them). Rebuilt from scratch, byte-identical; `xmkfontd` runs after
+  `atk` and regenerates `fonts.dir`. wdc checked `ams/demo/d10`: the
+  icon draws. Delegated: `claude-history/console-fonts-REPORT.md`.

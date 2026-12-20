@@ -3972,6 +3972,12 @@ World`.
 
 ### `MK_CONSOLE` being off silently breaks `con10`/`con12` icon fonts used outside `console`
 
+**Resolved 2026-12-19:** `atk/Imakefile` always visits `console`, and
+`console/Imakefile` lists only `fonts` when `MK_CONSOLE` and
+`MK_BASIC_UTILS` are off, so a clean build installs both fonts and
+nothing else of console (`claude-history/console-fonts-REPORT.md`). The
+history below is kept for the diagnosis.
+
 `atk/Imakefile:132` gates the *entire* `atk/console` subtree (including
 `console/fonts`, not just `console/lib`/`console/cmd`) behind
 `#ifdef MK_CONSOLE`, which is undefined in this revival (`console` is
