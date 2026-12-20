@@ -8,7 +8,7 @@ class stroffet : icon {
    SetChild(struct dataobject * child);
  methods:
  classprocedures:
-InitializeObject(struct thisobject *self) returns boolean;
+InitializeObject(struct stroffet *self) returns boolean;
 InitializeClass() returns boolean;
  data:
 };

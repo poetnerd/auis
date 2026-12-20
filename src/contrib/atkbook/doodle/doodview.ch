@@ -19,7 +19,7 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class doodview: view {
     classprocedures:
       InitializeObject(struct doodview *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct doodview *self) ;
     overrides:
       Hit(enum view_MouseAction action, long x, long y,
 	   long numberOfClicks) returns struct view *;

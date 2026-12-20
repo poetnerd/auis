@@ -19,6 +19,6 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class hgghview: lpair {
     classprocedures:
       InitializeObject(struct hgghview *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct hgghview *self) ;
 };
 

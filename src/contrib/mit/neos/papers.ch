@@ -44,8 +44,8 @@ enum papers_Toggles { papers_OLD, papers_NEW };
 class papers : view {
 classprocedures:
   InitializeClass() returns boolean;
-  InitializeObject(struct thisobject *self) returns boolean;
-  FinalizeObject(struct thisobject *self);
+  InitializeObject(struct papers *self) returns boolean;
+  FinalizeObject(struct papers *self);
 overrides:
   LinkTree(struct view *parent);
   FullUpdate(enum view_UpdateType type, long left, long top, long width, long height);

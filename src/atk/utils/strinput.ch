@@ -32,8 +32,8 @@
 
 class strinput : view {
 classprocedures:
-  InitializeObject(struct thisobject *self) returns boolean;
-  FinalizeObject(struct thisobject *self);
+  InitializeObject(struct strinput *self) returns boolean;
+  FinalizeObject(struct strinput *self);
   InitializeClass() returns boolean;
 overrides:
   FullUpdate(enum view_UpdateType type, long left, long top, long width, long height);

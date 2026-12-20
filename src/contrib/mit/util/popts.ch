@@ -81,8 +81,8 @@ overrides:
 classprocedures:
 
 	InitializeClass() returns boolean;
-	InitializeObject(struct thisobject *self) returns boolean;
-	FinalizeObject(struct thisobject *self);
+	InitializeObject(struct printopts *self) returns boolean;
+	FinalizeObject(struct printopts *self);
 
 data:
 

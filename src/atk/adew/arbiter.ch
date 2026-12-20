@@ -44,7 +44,7 @@ classprocedures:
 	GetMaster() returns struct arbiter *; 
 	SetMaster(struct thisobject *newmaster) returns struct arbiter *; 
 	InitializeClass() returns boolean;
-	InitializeObject(struct thisobject *self) returns boolean;
+	InitializeObject(struct arbiter *self) returns boolean;
 data:
 	struct cel *first;
 };

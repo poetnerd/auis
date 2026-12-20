@@ -2,6 +2,6 @@ class mbuttonv:buttonV[buttonv] {
 overrides:
   LookupParameters();
 classprocedures:
-InitializeObject(struct thisobject *self) returns boolean;
+InitializeObject(struct mbuttonv *self) returns boolean;
 InitializeClass() returns boolean;
 };

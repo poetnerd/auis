@@ -19,5 +19,5 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class fancier: fancy {
     classprocedures:
       InitializeObject(struct fancier *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct fancier *self) ;
 };

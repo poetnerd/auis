@@ -40,8 +40,8 @@ overrides:
     PostMenus(struct menulist *ml);
 classprocedures:
     InitializeClass() returns boolean;
-    InitializeObject(struct thisobject *self) returns boolean;
-    FinalizeObject(struct thisobject *self);
+    InitializeObject(struct sbttnav *self) returns boolean;
+    FinalizeObject(struct sbttnav *self);
 data:
     struct menulist *ml;
     struct groups *groups;

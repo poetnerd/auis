@@ -20,7 +20,7 @@ class hgghview: lpair {
     classprocedures:
       InitializeClass() returns boolean;
       InitializeObject(struct hgghview *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct hgghview *self) ;
     overrides:
       PostKeyState(struct keystate *keystate);
     data:

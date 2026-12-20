@@ -33,7 +33,7 @@ class fourwayV[fourwayv] : buttonV[buttonv]
 {
 classprocedures:
   InitializeClass() returns boolean;
-  InitializeObject(struct thisobject *self) returns boolean;
+  InitializeObject(struct fourwayV *self) returns boolean;
 overrides:
   LookupParameters();
 

@@ -19,5 +19,5 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class clocksec:clockob {
     classprocedures:
       InitializeObject(struct clocksec *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct clocksec *self) ;
 };

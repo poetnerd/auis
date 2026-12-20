@@ -55,9 +55,9 @@ class iconview : view
     SetChild(char *viewclass);
     GetChild() returns struct view *;
 classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
+    InitializeObject(struct iconview *self) returns boolean;
     InitializeClass() returns boolean;
-    FinalizeObject(struct thisobject *self);
+    FinalizeObject(struct iconview *self);
     CloseRelated(struct view *v);
     OpenRelated(struct view *v);
   data:

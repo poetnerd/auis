@@ -98,7 +98,7 @@ struct bdffont_fontchar
 
 class bdffont : dataobject[dataobj] {
     classprocedures:
-	InitializeObject(struct bdffong *self) returns boolean;
+	InitializeObject(struct bdffont *self) returns boolean;
 	FinalizeObject(struct bdffont *self);
 	CreateNewFont(long pts, long resx, long resy) returns struct bdffont *;
     overrides:

@@ -36,6 +36,6 @@
 
 class gradeapp : eosapp [eosapp] {
 classprocedures:
-  InitializeObject(struct thisobject *self) returns boolean;
+  InitializeObject(struct gradeapp *self) returns boolean;
 };
 

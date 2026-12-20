@@ -32,8 +32,8 @@
 class dpstextview[dpstextv] : view
 {
   classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
-    FinalizeObject(struct thisobject *self);
+    InitializeObject(struct dpstextview *self) returns boolean;
+    FinalizeObject(struct dpstextview *self);
     InitializeClass() returns boolean;
   overrides:
     Update();

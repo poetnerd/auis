@@ -68,7 +68,7 @@ END-SPECIFICATION  ************************************************************/
 class orgapp [orga] : application [app]
   {
   classprocedures:
-    InitializeObject( struct orga *)	    returns boolean;
+    InitializeObject( struct orgapp *)	    returns boolean;
     FinalizeObject();
 
   overrides:

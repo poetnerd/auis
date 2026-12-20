@@ -40,8 +40,8 @@
 class header: dataobject[dataobj] {
 classprocedures:
     Create(int type, char *left, char *center, char *right) returns struct thisobject *;
-    InitializeObject(struct thisobject *self) returns boolean;
-    FinalizeObject(struct thisobject *self);
+    InitializeObject(struct header *self) returns boolean;
+    FinalizeObject(struct header *self);
     InitializeClass() returns boolean;
 overrides:
 

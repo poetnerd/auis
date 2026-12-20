@@ -34,7 +34,7 @@
 
 class icon : dataobject[dataobj] {
 classprocedures:
-  InitializeObject(struct thisobject *self) returns boolean;
+  InitializeObject(struct icon *self) returns boolean;
   InitializeClass() returns boolean;
 overrides:
     Read (FILE *file, long id) returns long;

@@ -44,8 +44,8 @@ overrides:
   ReceiveInputFocus();
 classprocedures:
   InitializeClass() returns boolean;
-  InitializeObject(struct thisobject *self) returns boolean;
-  FinalizeObject(struct thisobject *self);
+  InitializeObject(struct turnin *self) returns boolean;
+  FinalizeObject(struct turnin *self);
 methods:
   SetTitle(char *string);
   GoForIt();

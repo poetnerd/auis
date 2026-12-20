@@ -43,7 +43,7 @@ overrides:
   ReadInitFile();
   Run() returns int;
 classprocedures:
-  InitializeObject(struct thisobject *self) returns boolean;
+  InitializeObject(struct eosapp *self) returns boolean;
 data:
   struct eosapp_fileList *files,**fileLink;
   struct buffer *errorBuffer;

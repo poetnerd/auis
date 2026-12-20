@@ -12,7 +12,7 @@ static char *rcsidpreviewapp_H = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis
 
 class previewapp[previewa] : application[app] {
     classprocedures:
-      InitializeObject(struct ezprintapp *self) returns boolean;
+      InitializeObject(struct previewapp *self) returns boolean;
     overrides:
 	ParseArgs(int argc,char **argv) returns boolean;
         Start() returns boolean;

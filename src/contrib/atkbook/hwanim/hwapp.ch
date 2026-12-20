@@ -25,7 +25,7 @@ class hwapp : application [app] {
       GetTextview() (self->tv)
     classprocedures:
       InitializeObject(struct hwapp *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct hwapp *self) ;
     data:
       struct text *t;
       struct textview *tv;

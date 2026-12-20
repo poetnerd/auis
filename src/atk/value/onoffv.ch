@@ -38,7 +38,7 @@ class onoffV[onoffv] : buttonV[buttonv]
   LookupParameters();
 classprocedures:
   InitializeClass() returns boolean;
-  InitializeObject(struct thisobject *self) returns boolean;
+  InitializeObject(struct onoffV *self) returns boolean;
 data:
 };
 

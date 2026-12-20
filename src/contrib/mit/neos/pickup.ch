@@ -44,8 +44,8 @@ overrides:
   PostMenus(struct menulist *ml);
 classprocedures:
   InitializeClass() returns boolean;
-  InitializeObject(struct thisobject *self) returns boolean;
-  FinalizeObject(struct thisobject *self);
+  InitializeObject(struct pickup *self) returns boolean;
+  FinalizeObject(struct pickup *self);
 methods:
   DoPickUp();
   SetTitle(char *string);

@@ -41,8 +41,8 @@ class psview : iconview
     PrintDevDoc(struct printdev *d, long pagew, long pageh);
  methods:
  classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
-    FinalizeObject(struct thisobject *self);
+    InitializeObject(struct psview *self) returns boolean;
+    FinalizeObject(struct psview *self);
     InitializeClass() returns boolean;
  data:
     struct menulist *menus;

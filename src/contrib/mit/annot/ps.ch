@@ -39,7 +39,7 @@ class ps: icon {
     SetPixelWidth(value)  ((self)->pwidth=(value))
     SetPixelHeight(value)  ((self)->pheight=(value))
  classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
+    InitializeObject(struct ps *self) returns boolean;
     InitializeClass() returns boolean;
  data:
     long pwidth;

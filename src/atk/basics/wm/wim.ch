@@ -64,8 +64,8 @@ overrides:
 
 classprocedures:
     InitializeClass() returns boolean;
-    InitializeObject(struct im *self) returns boolean;
-    FinalizeObject(struct im *self);
+    InitializeObject(struct wmim *self) returns boolean;
+    FinalizeObject(struct wmim *self);
     HandleFiles(long WaitTime, boolean beCheap) returns boolean;
     FlushAllWindows();
 

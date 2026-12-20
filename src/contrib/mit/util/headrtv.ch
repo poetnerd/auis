@@ -29,7 +29,7 @@
 #include <header.ih>
 class headrtv: view {
 classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
+    InitializeObject(struct headrtv *self) returns boolean;
     InitializeClass() returns boolean;
     
 overrides:

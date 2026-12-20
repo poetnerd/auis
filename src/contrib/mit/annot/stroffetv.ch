@@ -11,7 +11,7 @@ class stroffetview[stroffetv] : iconview
     GetDevPrintInterface(char *type) returns void *;
  methods:
  classprocedures:
-    InitializeObject(struct thisobject *self) returns boolean;
+    InitializeObject(struct stroffetview *self) returns boolean;
     InitializeClass() returns boolean;
  data:
 	struct menulist *menus;

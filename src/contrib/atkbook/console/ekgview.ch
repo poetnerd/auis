@@ -22,7 +22,7 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class ekgview:conview {
     classprocedures:
       InitializeObject(struct ekgview *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct ekgview *self) ;
     overrides:
       DrawMyself(struct rectangle *r, boolean IsFullUpdate);
     data:

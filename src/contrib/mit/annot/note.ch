@@ -8,7 +8,7 @@ class note : icon {
    SetChild(struct dataobject * child);
  methods:
  classprocedures:
-InitializeObject(struct thisobject *self) returns boolean;
+InitializeObject(struct note *self) returns boolean;
 InitializeClass() returns boolean;
  data:
 };

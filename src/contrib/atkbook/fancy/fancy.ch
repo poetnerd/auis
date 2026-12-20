@@ -19,7 +19,7 @@ OUT OF OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 class fancy : text {
     classprocedures:
       InitializeObject(struct fancy *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct fancy *self) ;
     overrides:
       ViewName() returns char *;
 };

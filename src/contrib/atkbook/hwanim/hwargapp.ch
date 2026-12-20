@@ -22,7 +22,7 @@ class hwargapp : hwapp {
       Start() returns boolean;
     classprocedures:
       InitializeObject(struct hwargapp *self) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct hwargapp *self) ;
     data:
       char *whattosay;
 };

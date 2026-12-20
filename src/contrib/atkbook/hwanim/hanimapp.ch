@@ -21,7 +21,7 @@ class hanimapp : hwargapp {
       Start() returns boolean;
     classprocedures:
       InitializeObject(struct hanimapp *) returns boolean;
-      FinalizeObject(struct buttview *self) ;
+      FinalizeObject(struct hanimapp *self) ;
     data:
       boolean GoingForward;
 };
