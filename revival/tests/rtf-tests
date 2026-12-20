@@ -32,6 +32,14 @@
 #     hidden-text notes still read. The word retention of installed
 #     documents is printed as INFO lines.
 #
+#   - Command line: names of 300 characters fail with a message, names
+#     with spaces, $ and ; work (the old output is renamed, no shell runs),
+#     a name with no / works, and a translation table that ends inside a
+#     comment does not hang.
+#   - rtf2 turns off one style for \b0, \i0, \ul0 and leaves the others on;
+#     2rtf writes an italic placeholder such as [table] for an inset it
+#     cannot convert and skips its data, nested insets included.
+#
 # The suite skips with a message when textutil is missing. It does not start
 # any GUI program; opening the converted files in ez, TextEdit and Word is a
 # check for a person (see revival/doc/claude-history/rtf-activation-REPORT.md).
@@ -384,6 +392,123 @@ check "styled round trip: subheading restored" has "$TMP/styled2.ez" '\subheadin
 check "styled round trip: custom style restored" has "$TMP/styled2.ez" '\custom{custom styled words}'
 check "styled round trip: second custom style restored" has "$TMP/styled2.ez" '\boxnote{'
 check "styled round trip: custom style defined" has "$TMP/styled2.ez" '\define{custom'
+
+#------------------------------------------------- command line and files
+
+# alarm_run PROGRAM ARGS...: one run under the alarm, with no input; leaves
+# the exit status in RC and everything it printed in $TMP/alarm.log.
+alarm_run() {
+    local prog=$1
+    shift
+    perl -e 'alarm 30; exec @ARGV' "$BIN/$prog" "$@" </dev/null >"$TMP/alarm.log" 2>&1
+    RC=$?
+}
+
+# A file name of 300 characters is refused with a message, not a crash
+# (a crash is 134 or 139; the alarm is 142).
+LONG=$(perl -e 'print "a" x 300')
+for prog in 2rtf rtf2; do
+    alarm_run $prog "$LONG" "$TMP/long.out"
+    check "$prog: 300-character input name fails cleanly" test "$RC" -eq 1
+    check "$prog: 300-character input name is reported" grep -q "too long" "$TMP/alarm.log"
+    alarm_run $prog "$TMP/doc.ez" "$LONG"
+    check "$prog: 300-character output name fails cleanly" test "$RC" -eq 1
+    alarm_run $prog "$TMP/doc.ez" "$TMP/long.out" -t "$LONG"
+    check "$prog: 300-character translation file name fails cleanly" test "$RC" -eq 1
+    alarm_run $prog "$TMP/doc.ez" "$TMP/long.out" -e "$LONG"
+    check "$prog: 300-character error file name fails cleanly" test "$RC" -eq 1
+done
+# an input name of 252 characters leaves no room for the extension
+NEAR=$(perl -e 'print "b" x 252')
+alarm_run 2rtf "$NEAR"
+check "2rtf: no room for the output extension fails cleanly" test "$RC" -eq 1
+check "2rtf: no long name left a file behind" test ! -e "$TMP/long.out"
+
+# The old output is moved aside with rename(2): a name with spaces and a $
+# works, and no shell sees it (the ; and the touch would run under system()).
+cd "$TMP"
+SP="my doc \$x;touch shell-ran"
+cp "$TMP/doc.ez" "$SP.ez"
+alarm_run 2rtf "$SP.ez"
+check "2rtf: input name with spaces, \$ and ; converts" test "$RC" -eq 0
+check "2rtf: output name derived from it exists" test -s "$SP.rtf"
+alarm_run 2rtf "$SP.ez"
+check "2rtf: second run replaces the output" test "$RC" -eq 0
+check "2rtf: old output kept under its name with a ~" test -s "$SP.rtf~"
+check "2rtf: no shell ran the name" test ! -e "$TMP/shell-ran"
+SP2="my rtf \$y;touch shell-ran2"
+cp "$TMP/in.rtf" "$SP2.rtf"
+alarm_run rtf2 "$SP2.rtf"
+check "rtf2: input name with spaces, \$ and ; converts" test "$RC" -eq 0
+check "rtf2: output name derived from it exists" test -s "$SP2.ez"
+alarm_run rtf2 "$SP2.rtf"
+check "rtf2: second run replaces the output" test "$RC" -eq 0
+check "rtf2: old output kept under its name with a ~" test -s "$SP2.ez~"
+check "rtf2: no shell ran the name" test ! -e "$TMP/shell-ran2"
+cd "$ROOT"
+
+# A name with no / in it, run from its own directory.
+cp "$TMP/doc.ez" "$TMP/plainname.ez"
+( cd "$TMP" && perl -e 'alarm 30; exec @ARGV' "$BIN/2rtf" plainname.ez plainname.rtf </dev/null >plainname.log 2>&1 )
+RC=$?
+check "2rtf: a file name with no / converts" test "$RC" -eq 0
+check "2rtf: ... and writes the output" test -s "$TMP/plainname.rtf"
+
+# A translation table that ends inside a comment (no newline) used to loop
+# forever.
+for prog in 2rtf rtf2; do
+    cp "$ROOT/build/lib/$prog.trans" "$TMP/$prog.cut.trans"
+    printf '# a comment that runs to the end of the file' >>"$TMP/$prog.cut.trans"
+    if [ "$prog" = 2rtf ]; then src=$TMP/doc.ez; else src=$TMP/doc.rtf; fi
+    alarm_run $prog "$src" "$TMP/$prog.cut.out" -t "$TMP/$prog.cut.trans"
+    check "$prog: translation table ending in a comment does not hang" test "$RC" -eq 0
+    check "$prog: ... and still converts" test -s "$TMP/$prog.cut.out"
+done
+
+#----------------------------------------------- toggles and insets
+
+# \b0 turns off the bold only: the italic around it stays.
+printf '{\\rtf1\\ansi{\\fonttbl\\f0\\fnil Helvetica;}\\f0 {\\i italic {\\b bold\\b0 still italic}}\\par}\n' >"$TMP/toggle.rtf"
+run_conv rtf2 "$TMP/toggle.rtf" "$TMP/toggle.ez"
+check "rtf2: \\b0 inside italic runs" test "$RC" -eq 0
+check "rtf2: \\b0 closes the bold and keeps the italic" has "$TMP/toggle.ez" '\italic{italic \bold{bold}still italic}'
+check "rtf2: \\b0 output is balanced" balanced "$TMP/toggle.ez"
+printf '{\\rtf1\\ansi{\\fonttbl\\f0\\fnil Helvetica;}\\f0 \\b B1 \\i BI\\b0 I only\\i0 plain\\ul U \\b B2\\ul0 B only\\b0 end\\par}\n' >"$TMP/toggle2.rtf"
+run_conv rtf2 "$TMP/toggle2.rtf" "$TMP/toggle2.ez"
+check "rtf2: \\b0 reopens the italic after it" has "$TMP/toggle2.ez" '\italic{I only}'
+check "rtf2: \\i0 and \\ul0 keep the others on" has "$TMP/toggle2.ez" '\bold{B only}'
+check "rtf2: a run of toggles is balanced" balanced "$TMP/toggle2.ez"
+check "rtf2: a run of toggles is well formed" styles_defined "$TMP/toggle2.ez"
+printf '{\\rtf1\\ansi{\\fonttbl\\f0\\fnil Helvetica;}\\f0 \\b0 plain \\i0 still plain\\par}\n' >"$TMP/toggle3.rtf"
+run_conv rtf2 "$TMP/toggle3.rtf" "$TMP/toggle3.ez"
+check "rtf2: \\b0 with nothing open leaves the text alone" has "$TMP/toggle3.ez" 'plain still plain'
+
+# An inset 2rtf cannot convert becomes a placeholder: a table with an
+# equation and a raster in it, an equation, and a type with a space.
+{
+    printf '\\begindata{text,300}\n\\textdsversion{12}\n\\template{default}\n'
+    printf 'Before the table.\n\n'
+    printf '\\begindata{table,500}\n'
+    printf '\\begindata{eq,501}\n\\begin{eq}{x \\over y}\n\\enddata{eq,501}\n\\view{eqview,501,1,0,0}\n'
+    printf 'secret cell words\n'
+    printf '\\begindata{raster,502}\nbinary\\\\ stuff\n\\enddata{raster,502}\n'
+    printf '\\enddata{table,500}\n\\view{tableview,500,2,0,0}\n'
+    printf 'After the table.\n\n'
+    printf '\\begindata{eq,600}\n\\begin{eq}{a}\n\\enddata{eq,600}\n\\view{eqview,600,3,0,0}\n'
+    printf 'and \\begindata{weird thing,700}\nhidden words\n\\enddata{weird thing,700}\n\\view{weirdview,700,4,0,0}\n'
+    printf 'End words.\n\\enddata{text,300}\n'
+} >"$TMP/insets.ez"
+run_conv 2rtf "$TMP/insets.ez" "$TMP/insets.rtf"
+check "2rtf: a document with table, equation and nested insets converts" test "$RC" -eq 0
+check "2rtf: table placeholder" has "$TMP/insets.rtf" '{\i [table]}'
+check "2rtf: equation placeholder" has "$TMP/insets.rtf" '{\i [equation]}'
+check "2rtf: generic placeholder" has "$TMP/insets.rtf" '{\i [weird thing inset]}'
+check "2rtf: the nested equation and raster add no placeholder" test "$(grep -a -o '\[[a-z ]*\]' "$TMP/insets.rtf" | wc -l | tr -d ' ')" -eq 3
+check "2rtf: text around the insets kept" has "$TMP/insets.rtf" 'End words.'
+check "2rtf: no datastream text in the output" test "$(grep -a -c 'begindata\|enddata\|\\view\|secret cell\|hidden words\|binary' "$TMP/insets.rtf")" -eq 0
+check "2rtf: placeholders output is balanced" balanced "$TMP/insets.rtf"
+textutil -convert txt -stdout "$TMP/insets.rtf" >"$TMP/insets.txt" 2>/dev/null
+check "2rtf: textutil shows the placeholders" grep -q '\[table\].*After the table' "$TMP/insets.txt"
 
 # Word retention of whole installed documents is reported, not checked
 # (the contents of an inset such as a table do not come through), unless
