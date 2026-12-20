@@ -1886,6 +1886,16 @@ upstream fix.
   child never exited: it carried on as a second copy of the launcher.
   Both fixed in `launchapp.c`; see `porting-changelog.md` (2026-12-18).
 
+- **RTF from 1994 (2026-12-19).** `2rtf` and `rtf2` were written by MIT
+  interns reporting to wdc, so that Andrew documents could reach
+  Microsoft Word, whose own format was then proprietary and
+  undocumented; RTF was the only common language. Built again here,
+  they aborted on their own sample file: about 28 places copied a
+  buffer onto itself, which 1994's C libraries tolerated and today's
+  checked `strcpy` does not. `rtf2` also compared a string with `==`,
+  so RTF's `\dn` (lowered text) never worked, and every parse loop ran
+  forever on a truncated file.
+
 ## Further reading
 
 - `porting-changelog.md` — the complete, dated history of every fix, in

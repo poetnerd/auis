@@ -144,7 +144,10 @@ ran was never `ansify`-converted.
    `.eh` (2026-12-17). When such a prototype names a struct the file
    defines further down, it adds `struct X;` before it (reported as
    `struct  X: declared ...`); without it the definition conflicts with
-   the declaration.
+   the declaration. Comments inside a K&R declaration block (between
+   the parameter declarations and the `{`, where some code documents
+   each function) are moved above the new header; before 2026-12-19
+   they were dropped (`2rtf`/`rtf2` lost about 590 comment lines).
    What it leaves by design, for the compiler to point at and a person
    to fix: `(procedure)` casts on callbacks and proctable entries, and
    `%d` with `long` arguments. Fix the format with care, not by rote:

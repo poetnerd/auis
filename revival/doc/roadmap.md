@@ -41,6 +41,7 @@ solid versus still rough. Active work is listed under Projects.
 | `prefed` (preferences editor), `datacat` | Fully working | Built since 2026-12-17 (`MK_PREFS`). Yes/no, slider and text values edit and save; the help catalogue `lib/prefs.def` is built by `datacat`. On its first save `prefed` rewrites the whole file in its own form (`#~PrefEdVersion 1`, catalogue spellings such as `Messages.`, `*.` for unqualified names, a space after the colon); lookups are unaffected. An unset text value's editor is an invisible empty line under its "Set … to" line: click there to type |
 | `toez` (troff/Scribe to ez) | Mostly working | Built since 2026-12-18 (`MK_TOEZ`). Scribe converts well; plain troff keeps fonts and indents. `.ce` was never implemented (only `.Ce 1`/`.Ce 0` centres). Man pages lose their macros: `rofftext` looks only in `/usr/lib/tmac`, which macOS lacks, and AUIS's own `tmac.an` is not installed. Options are read only before the input file, so `toez in.mss -o out.d` (the help's own example) ignores `-o` |
 | `launch` and the AtkTour | Mostly working | Built since 2026-12-18 (`MK_LAUNCHAPP`, without console). The tour's Dict chapter (Ness) works, and so does Exit. The console button says a window will appear, but console is not built, so none does; the failed launch no longer leaves a second launcher |
+| `2rtf`, `rtf2` (ez ↔ RTF) | Mostly working | Built since 2026-12-19 (`RTF_ENV`). Written in 1994 by MIT interns reporting to wdc, for basic interchange with Microsoft Word, whose own format was then proprietary and undocumented: RTF was the only common language, lossy by nature. `2rtf` keeps text, bold, italic, underline, headings, sizes, indents and centring; it stores what RTF cannot say (template, style names) as hidden text, which Word and LibreOffice hide and TextEdit shows. Embedded insets come out as raw datastream text, and table documents end early. `rtf2` reads TextEdit RTF (text, bold, italic, sizes as stacked `\bigger`, indents, lists, accents); colours, tables and pictures are dropped. Next: apply RTF named paragraph styles (`\sN`, Word's Heading 1–3) as ez styles, which `rtf2` defines but never applies, and write the hidden notes as ignorable destinations so TextEdit hides them too. Test: `revival/tests/rtf-tests` |
 | Core embedded insets — `eq`, `table`, `fad`, `fnote`, `bp`, `srctext`, `figure`, `value`/slider/button, `pushbutton`/`link`, `lset`, `org`, `apt`/`cel`/`arbiter` | Fully working | `figure` has one open cosmetic bug: italic-text sizing is non-monotonic (10pt renders bigger than 12pt). `eq` has one open bug: deleting a multi-line equation's lines only reduces each to a single "zilch" placeholder rather than merging down to one line — a long-standing bug, not new to this port (see `porting-assessment.md` §23). `arbiter`: a complex arb demo (an embedded piano keyboard) had a 35-year `short`-overflow (fixed 2026-08-21) plus an empty-spacer sizing bug and an architectural mismatch between old 1988 layout data and the corrected 2026-08-18 stacked-split summing behavior, both fixed 2026-09-01/03 — renders correctly now, no known open issues (see `revival.md` → "Old bugs never found till now") |
 | `calc`, `zip` (contrib) | Fully working | |
 | `clock` | Fully working | |
@@ -1710,15 +1711,15 @@ packages shipped help files for programs they didn't include (`champ`,
   is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
   directory at a time.
 - **Next step:** Install `con10`/`con12` from the build (below), then
-  `2rtf`/`rtf2`. (`helpcon`, `play`, `ness`, `prefed`, `datacat`,
-  `toez` and `launch` are built since 2026-12-17/18.)
+  the `rtf2` semantic-styles work (see the `2rtf`/`rtf2` row above).
+  (`helpcon`, `play`, `ness`, `prefed`, `datacat`, `toez`, `launch`,
+  `2rtf` and `rtf2` are built since 2026-12-17/19.)
 
 **Bring back:**
 
 | Program | Directory, switch | Size | Work |
 |---|---|---|---|
 | `con10`/`con12` fonts | `atk/console/fonts`, `MK_CONSOLE` | 2 fonts | Needed by `fad` diagrams (which show "M" in place of the icon without them) even though console stays out of scope. They are in `build/X11fonts` only because they were installed by hand on 2026-08-12, so a clean rebuild loses them. Build `console/fonts` whether or not `MK_CONSOLE` is set (an `atk/Imakefile` change), leaving the rest of console unbuilt |
-| `2rtf`/`rtf2` (and `lib/2rtf.trans`, `rtf2.trans`) | `contrib/mit/2rtf`, `rtf2`, `RTF_ENV` | 12 files, untouched since import | Medium. RTF exchange with Word/TextEdit may matter to a customer |
 | `auishelp` | none | 1 line | Packaging item, not a build item (see Binary distribution) |
 
 **Leave out:**

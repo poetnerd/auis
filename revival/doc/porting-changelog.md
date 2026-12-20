@@ -3204,3 +3204,26 @@ separately.
   (`interp.h` `STACKREFUNIT`; `gen.c`, `interp.c`, `dump.c`), raising
   the limit to 2040 bytes. Checked headless with an 8-variable function
   and the `play` script; wdc ran the Dict chapter.
+
+### 2026-12-19 — `2rtf` and `rtf2` built (`RTF_ENV`)
+
+- `config/darwin/system.h`: `RTF_ENV`. `contrib/mit/2rtf` and `rtf2`
+  ANSI-converted with `ansify --gate report` and fixed by hand
+  (delegated: `claude-history/rtf-activation-REPORT.md`).
+- Bugs: about 28 overlapping `strcpy`/`sprintf` copies (an immediate
+  abort on `test.ez`); a struct pointer through an `int`
+  (`RSIpSpacing`); 17 `%d` with `long`; `sscanf("%c")` into a `char`
+  passed by value (`R2Index`); `tmp=="dn"`, so `\dn` never worked;
+  variables defined in the headers; an unbounded instruction buffer;
+  signed-byte EOF confusion in `input.c`; every parse loop spinning
+  forever at EOF on truncated input.
+- `2rtf` writes `\ansi\ansicpg1252` with `\'xx` escapes (was `\mac`
+  with raw bytes) and drops unmatched braces. `rtf2` reads TextEdit RTF
+  (font and colour tables, `\*` destinations, `\u`, `\'xx`), drops
+  unknown commands, always writes `\template{default}` (without it ez
+  drew every style plain), and reports each unknown command once.
+- `ansify`: comments inside K&R declaration blocks are kept (moved
+  above the header); the conversion had dropped about 590 comment
+  lines here, restored from the original.
+- New test: `revival/tests/rtf-tests` (58 checks, `textutil` as the
+  independent RTF reader and writer).
