@@ -3288,3 +3288,16 @@ separately.
   `.trans`-ending-in-a-comment check had silently tested nothing (the
   copied table was read-only), fixed. Delegated:
   `claude-history/rtf-groups-REPORT.md`.
+
+### 2026-12-19 — `2rtf`/`rtf2`: `GetInstruction` takes the caller's buffer
+
+- `GetInstruction` allocated 255 bytes per control word and every caller
+  copied the result and dropped the pointer (a leak per word, in both
+  programs); `2rtf`'s also appended without a length limit, so a command
+  word over 254 characters overflowed. It now fills the caller's buffer
+  (`GetInstruction(buf, sizeof buf)`, 9 call sites), bounded.
+- `2rtf`: at end of file inside a command, `GetInstruction` closed the
+  files and fell off the end of the function; it now exits (status 1,
+  as before in practice).
+- `rtf-tests` 188 checks.
+
