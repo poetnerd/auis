@@ -3318,3 +3318,14 @@ separately.
   and `help/rtf2.trans`: `help` reads a dotted topic as name plus
   extension, so `2rtf.trans.help` was indexed but never found.
 
+### 2026-12-20 — `rtf2`: no troff formatnotes for page margins
+
+- `R2Margl`/`R2Margr` wrote RTF page margins as `\formatnote{.po ...}`
+  and `\formatnote{.ll ...}`, troff commands for 1994's troff printing.
+  ez no longer prints through troff (PostScript/PDF printing hides
+  `formatnote`), so they only showed on screen, in nearly every
+  LibreOffice or Word document (both always write margins). Dropped.
+  Tab stops were already ignored (disabled in the 1994 code).
+  `rtf2.help` no longer lists margins and tab stops as supported and
+  says why. `rtf-tests` 330 checks.
+
