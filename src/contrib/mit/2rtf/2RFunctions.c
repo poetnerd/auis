@@ -95,27 +95,67 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include "2rtf.h"
 #include "input.h"
 
-extern char *makelower();
-extern struct TableStruct *Table;
-extern struct IdStackStruct *IdStack;
-extern struct StyleStackStruct *Style;
-struct TableStruct *FindNode();
-void CloseFiles();
-long int ParseText();
-FP AssignFunc();
-char *GetInstruction();
-int RSLMargin(), RSRMargin(), RSTMargin(), RSBMargin(), RSIndent(), RSIpSpacing(), RSAbove(), RSBelow(), RSIlSpacing(), RSFontFamily(), RSFontSize(), RSFontScript(), RSTabChange(), RSFontFace(), RSJustify();
-int RNOP(), RDelete(), RError(), RBegin(), RDSVer(), REnd(), RText(), RAnnotation(), RFootnote(), RSkip(), RTitle(), RNewpage(), RTable(), RHeader(), RSize(), RFont(), RTemplate(), RIndent(), RIndex(), RStyleMain(), RScript(), RLeft(), RMajorHeading(), RHeading(), RSubHeading(), RChapter(), RSection(), RSubSection(), RParagraph(), RCaption(), RQuotation(), RDescription(), RExample(), RDisplay(), RVerbatim();
+int RStyleConvert(char *p1, char *p2, char *p3, char *p4, struct StyleStackStruct *tmp);
+int RSLMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSRMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSTMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSBMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSIndent(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSIpSpacing(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSAbove(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSBelow(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSIlSpacing(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSFontFamily(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSFontSize(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSFontScript(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSTabChange(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSFontFace(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int RSJustify(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp);
+int Delimeter(char *units, char *n);
+int RNOP(char *command, int transform, int tofind);
+int RDelete(char *command, int transform, int tofind);
+int RError(char *command, int transform, int tofind);
+int RBegin(char *command, int transform, int tofind);
+int RDSVer(char *command, int transform, int tofind);
+int REnd(char *command, int transform, int tofind);
+int RText(char *command, int transform, int tofind);
+int RAnnotation(char *command, int transform, int tofind);
+int RFootnote(char *command, int transform, int tofind);
+int RSkip(char *command, int transform, int tofind);
+int RTitle(char *command, int transform, int tofind);
+int RNewpage(char *command, int transform, int tofind);
+int RTable(char *command, int transform, int tofind);
+int RHeader(char *command, int transform, int tofind);
+int RSize(char *command, int transform, int tofind);
+int RFont(char *command, int transform, int tofind);
+int RTemplate(char *command, int transform, int tofind);
+int RIndent(char *command, int transform, int tofind);
+int RIndex(char *command, int transform, int tofind);
+int RStyleMain(char *command, int transform, int tofind);
+int RScript(char *command, int transform, int tofind);
+int RLeft(char *command, int transform, int tofind);
+int RMajorHeading(char *command, int transform, int tofind);
+int RHeading(char *command, int transform, int tofind);
+int RSubHeading(char *command, int transform, int tofind);
+int RChapter(char *command, int transform, int tofind);
+int RSection(char *command, int transform, int tofind);
+int RSubSection(char *command, int transform, int tofind);
+int RParagraph(char *command, int transform, int tofind);
+int RCaption(char *command, int transform, int tofind);
+int RQuotation(char *command, int transform, int tofind);
+int RDescription(char *command, int transform, int tofind);
+int RExample(char *command, int transform, int tofind);
+int RDisplay(char *command, int transform, int tofind);
+int RVerbatim(char *command, int transform, int tofind);
 
 
-FP AssignFunc(rtfword)
-     char *rtfword;
 /*
  *
  *  Function that returns a pointer to the function
  *  associated with RTFWORD.
  *
  */
+FP AssignFunc(char *rtfword)
 {
   static struct func_words fnlist[FUNCTION_SIZE] = {
       {"begin",		    RBegin},
@@ -156,48 +196,39 @@ FP AssignFunc(rtfword)
   return(RNOP);
 }
 
-int RDelete(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Function that parses all of the text associated with COMMAND
  *  without processing it or writing it to the output file.
  *
  */
+int RDelete(char *command, int transform, int tofind)
 {
    ParseText(tofind, NORMAL, NOP);
    return CONTINUE;
 }
 
   
-int RNOP(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  NOP function.
  *
  */
+int RNOP(char *command, int transform, int tofind)
 {
     return CONTINUE;
 }
 
-int RError(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Notification of errors.
  *
  */
+int RError(char *command, int transform, int tofind)
 {
   fprintf(ferr, "* Unknown error!\n* %s: unknown error in input file.\n", me);
 }
 
-int RBegin(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  On encountering a \begindata in the ez document, set up
@@ -208,6 +239,7 @@ int RBegin(command, transform, tofind)
  *  to handle it, if not, process the text normally.
  *
  */
+int RBegin(char *command, int transform, int tofind)
 {
    char type[TMP_SIZE];
    long int id = 0;
@@ -246,9 +278,6 @@ int RBegin(command, transform, tofind)
    return CONTINUE;
 }
 
-int REnd(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  On encountering an \enddata in the ez document, check to
@@ -261,6 +290,7 @@ int REnd(command, transform, tofind)
  *  consistency with rtf headers.
  *
  */
+int REnd(char *command, int transform, int tofind)
 {
    char type[TMP_SIZE];
    long int id;
@@ -289,14 +319,12 @@ int REnd(command, transform, tofind)
    return CONTINUE;
 }
 
-int RDSVer(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Check for correct TextDSVersion.
  *
  */
+int RDSVer(char *command, int transform, int tofind)
 {
    int version;
 
@@ -308,28 +336,24 @@ int RDSVer(command, transform, tofind)
    return CONTINUE;
 }
 
-int RText(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Process text normally for a text data object.
  *
  */
+int RText(char *command, int transform, int tofind)
 {
    ParseText(tofind, transform, PRINTTOFILE);
    return CONTINUE;
 }
 
-int RAnnotation(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Process text for an annotation object by converting it
  *  into hidden text in rtf.
  *
  */
+int RAnnotation(char *command, int transform, int tofind)
 {
    int a, b, c;
 
@@ -346,14 +370,12 @@ int RAnnotation(command, transform, tofind)
    return CONTINUE;
 }
 
-int RFootnote(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Process footnote data object.
  *
  */
+int RFootnote(char *command, int transform, int tofind)
 {
    fputs("{\\fs18\\up6 \\chftn {\\footnote \\pard\\plain\n", fout);
    fputs("\\s246 \\fs20 {\\fs18\\up6 \\chftn }", fout);
@@ -362,9 +384,6 @@ int RFootnote(command, transform, tofind)
    return CONTINUE;
 }
 
-int RSkip(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Used for unknown commands, or commands that do nothing
@@ -372,20 +391,19 @@ int RSkip(command, transform, tofind)
  *  as if the command weren't there.
  *
  */
+int RSkip(char *command, int transform, int tofind)
 {
    ParseText(tofind, transform, PRINTTOFILE);
    return CONTINUE;
 }
 
-int RTitle(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Used for the title in an annotation.  This is scripted
  *  into "Author: nnnnnn.  " in rtf.
  *
  */
+int RTitle(char *command, int transform, int tofind)
 {
    fputs("Author: ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -393,23 +411,18 @@ int RTitle(command, transform, tofind)
    return CONTINUE;
 }
 
-int RNewpage(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle page break data object.
  *
  */
+int RNewpage(char *command, int transform, int tofind)
 {
    fputs("\\page ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
    return CONTINUE;
 }
 
-int RHeader(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Headertext data objects - ParseText() with transform
@@ -418,6 +431,7 @@ int RHeader(command, transform, tofind)
  *  244 are rtf's default footer and header styles.
  *
  */
+int RHeader(char *command, int transform, int tofind)
 {
    char type[TMP_SIZE], ch;
    int header = 0;
@@ -447,21 +461,16 @@ int RHeader(command, transform, tofind)
    return CONTINUE;
 }
 
-int RTable(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle processing tables.
  *
  */
+int RTable(char *command, int transform, int tofind)
 {
     return CONTINUE;
 }
 
-int RSize(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle changes in font sizes.  Increase or decrease
@@ -469,6 +478,7 @@ int RSize(command, transform, tofind)
  *  to its value before the call.
  *
  */
+int RSize(char *command, int transform, int tofind)
 {
    long oldfont;
 
@@ -479,7 +489,7 @@ int RSize(command, transform, tofind)
    else
        State.CurFontSize -= 4;
 
-   fprintf(fout, "{\\fs%d ", State.CurFontSize);
+   fprintf(fout, "{\\fs%ld ", State.CurFontSize);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}", fout);
 
@@ -487,9 +497,6 @@ int RSize(command, transform, tofind)
    return CONTINUE;
 }
 
-int RScript(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle changes in script location.  Increase of decrease
@@ -497,6 +504,7 @@ int RScript(command, transform, tofind)
  *  script location to its value before the call.
  *
  */
+int RScript(char *command, int transform, int tofind)
 {
    int up = 0;
    long oldpos;
@@ -510,7 +518,7 @@ int RScript(command, transform, tofind)
    else
        State.CurScriptMovement -= 6;
 
-   fprintf(fout, "{\\%s%d ", up ? "up" : "dn", State.CurScriptMovement);
+   fprintf(fout, "{\\%s%ld ", up ? "up" : "dn", State.CurScriptMovement);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}", fout);
 
@@ -518,9 +526,6 @@ int RScript(command, transform, tofind)
    return CONTINUE;
 }
 
-int RFont(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle changes in fonts.  New York is the default
@@ -528,6 +533,7 @@ int RFont(command, transform, tofind)
  *  for their universal availability on the Mac.
  *
  */
+int RFont(char *command, int transform, int tofind)
 {
    static struct FontStruct fonts[FONT_SIZE] = {
        {"sansserif",	CHICAGO},
@@ -553,9 +559,6 @@ int RFont(command, transform, tofind)
    return CONTINUE;
 }
 
-int RTemplate(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Currently checks if the template is default.  If
@@ -564,6 +567,7 @@ int RTemplate(command, transform, tofind)
  *  sheet interpreter.
  *
  */
+int RTemplate(char *command, int transform, int tofind)
 {
    char temp[TMP_SIZE];
 
@@ -575,9 +579,6 @@ int RTemplate(command, transform, tofind)
    return CONTINUE;
 }
 
-int RLeft(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle changes in the left margin.
@@ -591,6 +592,7 @@ int RLeft(command, transform, tofind)
  *  in the middle of a paragraph.  This is the right thing!
  *
  */
+int RLeft(char *command, int transform, int tofind)
 {
    long oldmar;
    char ch;
@@ -600,7 +602,7 @@ int RLeft(command, transform, tofind)
    State.CurLeftIndentation += 720;
    if(!paragraph)
        fputs("\\par", fout);
-   fprintf(fout, "\\li%d ", State.CurLeftIndentation);
+   fprintf(fout, "\\li%ld ", State.CurLeftIndentation);
    ParseText(tofind, transform, PRINTTOFILE);
 
    ch = (char) fgetc(fin);
@@ -615,15 +617,12 @@ int RLeft(command, transform, tofind)
    }
    else
        ungetc(ch, fin);
-   fprintf(fout, "\\par\\li%d ", oldmar);
+   fprintf(fout, "\\par\\li%ld ", oldmar);
 
    State.CurLeftIndentation = oldmar;
    return CONTINUE;
 }
 
-int RIndent(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle calls to indent by checking with the left
@@ -638,6 +637,7 @@ int RIndent(command, transform, tofind)
  *  in the middle of a paragraph.  This is the right thing!
  *
  */
+int RIndent(char *command, int transform, int tofind)
 {
    long left, right;
    char ch;
@@ -650,7 +650,7 @@ int RIndent(command, transform, tofind)
 
    if(!paragraph)
       fputs("\\par", fout);
-   fprintf(fout, "\\li%d\\ri%d ", State.CurLeftIndentation, State.CurRightIndentation);
+   fprintf(fout, "\\li%ld\\ri%ld ", State.CurLeftIndentation, State.CurRightIndentation);
 
    ParseText(tofind, transform, PRINTTOFILE);
 
@@ -666,7 +666,7 @@ int RIndent(command, transform, tofind)
    }
    else
        ungetc(ch, fin);
-   fprintf(fout, "\\par\\li%d\\ri%d ", left, right);
+   fprintf(fout, "\\par\\li%ld\\ri%ld ", left, right);
 
    State.CurLeftIndentation = left;
    State.CurRightIndentation = right;
@@ -674,9 +674,6 @@ int RIndent(command, transform, tofind)
    return CONTINUE;
 }
 
-int RIndex(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle visible and invisible index entries.  For
@@ -685,6 +682,7 @@ int RIndex(command, transform, tofind)
  *  "\:".
  *
  */
+int RIndex(char *command, int transform, int tofind)
 {
    fputs("{\\v {\\xe\\pard\\plain ", fout);
    if(!strcmp(command, "indexi"))
@@ -701,8 +699,6 @@ int RIndex(command, transform, tofind)
    return CONTINUE;
 }
 
-int RStyleDefine(style_sheet)
-   char *style_sheet;
 /*
  *
  *  Parse through the attributes of a style, and use
@@ -711,6 +707,7 @@ int RStyleDefine(style_sheet)
  *  the styleid and its associated expansion string.
  *
  */
+int RStyleDefine(char *style_sheet)
 {
    char name[TMP_SIZE], type[TMP_SIZE],
         p1[TMP_SIZE], p2[TMP_SIZE], p3[TMP_SIZE], p4[TMP_SIZE],
@@ -724,7 +721,7 @@ int RStyleDefine(style_sheet)
    fprintf(fout, "{\\s%d ", ++styleid);
    /* fscanf(fin, "%s", name); */
    input_read_up_to_whitespace(name, TMP_SIZE, fin);
-   sprintf(style_sheet, "%s%s\n", style_sheet, name);
+   sprintf(style_sheet + strlen(style_sheet), "%s\n", name);
 
    tmp->idnum = styleid;
    strcpy(tmp->name, name);
@@ -747,18 +744,18 @@ int RStyleDefine(style_sheet)
 
       if(!strcmp(type, "menu"))
       {
-	 sprintf(style_sheet, "%smenu:", style_sheet);
+	 sprintf(style_sheet + strlen(style_sheet), "menu:");
          ch = ' ';
          while(ch != ']')
          {
             ch = (char) fgetc(fin);
-            sprintf(style_sheet, "%s%c", style_sheet, ch);
+            sprintf(style_sheet + strlen(style_sheet), "%c", ch);
 	 }
-         sprintf(style_sheet, "%s\n", style_sheet);
+         sprintf(style_sheet + strlen(style_sheet), "\n");
       }
       else if(!strcmp(type, "attr"))
       {
-	  sprintf(style_sheet, "%sattr:", style_sheet);
+	  sprintf(style_sheet + strlen(style_sheet), "attr:");
           /* fscanf(fin, "[%s %s %s ", p1, p2, p3); */
 	  input_match("[", fin);
 	  input_read_up_to_whitespace(p1, TMP_SIZE, fin);
@@ -773,7 +770,7 @@ int RStyleDefine(style_sheet)
              p4[i++] = ch;
           p4[i] = '\0';
 
-          sprintf(style_sheet, "%s[%s %s %s %s]\n", style_sheet, p1, p2, p3, p4);
+          sprintf(style_sheet + strlen(style_sheet), "[%s %s %s %s]\n", p1, p2, p3, p4);
 
           /* handle actual conversion to rtf... */
           RStyleConvert(p1, p2, p3, p4, Style);
@@ -793,7 +790,7 @@ int RStyleDefine(style_sheet)
          ungetc(ch, fin);
       else
       {
-	 sprintf(style_sheet, "%s)\n", style_sheet);
+	 sprintf(style_sheet + strlen(style_sheet), ")\n");
          break;
       }
    }
@@ -802,9 +799,6 @@ int RStyleDefine(style_sheet)
    return CONTINUE;
 }
 
-int RStyleMain(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Should only be called for the first occurence of
@@ -815,6 +809,7 @@ int RStyleMain(command, transform, tofind)
  *  encountered, RStyleDefine is called to handle them.
  *
  */
+int RStyleMain(char *command, int transform, int tofind)
 {
    char style_sheet[10000];
    char temp[TMP_SIZE], ch;
@@ -824,7 +819,7 @@ int RStyleMain(command, transform, tofind)
    if(done)
    {
       RDelete(command, transform, tofind);
-      return;
+      return CONTINUE;
    }
    else
       done = 1;
@@ -872,7 +867,7 @@ int RStyleMain(command, transform, tofind)
 
       if(!strcmp(temp, "define"))
       {
-	 sprintf(style_sheet, "%s|%s(", style_sheet, temp);
+	 sprintf(style_sheet + strlen(style_sheet), "|%s(", temp);
          RStyleDefine(style_sheet);
       }
       else
@@ -890,8 +885,6 @@ int RStyleMain(command, transform, tofind)
    return CONTINUE;
 }
 
-int RStyleApply(tmp)
-     struct StyleStackStruct *tmp;
 /*
  *
  *  Called when a style is encountered inside the document,
@@ -899,6 +892,7 @@ int RStyleApply(tmp)
  *  and expansion of style attributes.
  *
  */
+int RStyleApply(struct StyleStackStruct *tmp)
 {
    char ch;
    int k, space;
@@ -918,16 +912,16 @@ int RStyleApply(tmp)
 	   case style_FontSizeAttr:
 	       save[k] = State.CurFontSize;
 	       State.CurFontSize += tmp->modify[k];
-	       fprintf(fout, "\\fs%d", State.CurFontSize);
+	       fprintf(fout, "\\fs%ld", State.CurFontSize);
 	       space = 1;
 	       break;
 	   case style_ScriptAttr:
 	       save[k] = State.CurScriptMovement;
 	       State.CurScriptMovement -= tmp->modify[k];
 	       if(State.CurScriptMovement > 0)
-		  fprintf(fout, "\\up%d", State.CurScriptMovement);
+		  fprintf(fout, "\\up%ld", State.CurScriptMovement);
 	       else
-		  fprintf(fout, "\\dn%d", - State.CurScriptMovement);
+		  fprintf(fout, "\\dn%ld", - State.CurScriptMovement);
 	       space = 1;
 	       break;
 	   case style_LeftMarginAttr:
@@ -995,7 +989,7 @@ int RStyleApply(tmp)
 	       State.CurScriptMovement = save[k];
 	       break;
 	   case style_LeftMarginAttr:
-               fprintf(fout, "\\li%d", State.CurLeftMargin);
+               fprintf(fout, "\\li%ld", State.CurLeftMargin);
                State.CurLeftMargin = save[k];
                if(!done)
                {
@@ -1015,7 +1009,7 @@ int RStyleApply(tmp)
 	       }
                break;
 	   case style_RightMarginAttr:
-               fprintf(fout, "\\ri%d", State.CurRightMargin);
+               fprintf(fout, "\\ri%ld", State.CurRightMargin);
                State.CurRightMargin = save[k];
                if(!done)
                {
@@ -1035,7 +1029,7 @@ int RStyleApply(tmp)
 	       }
                break;
 	   case style_IndentAttr:
-               fprintf(fout, "\\li%d\\ri%d", State.CurLeftIndentation, State.CurRightIndentation);
+               fprintf(fout, "\\li%ld\\ri%ld", State.CurLeftIndentation, State.CurRightIndentation);
                State.CurLeftIndentation = save[k];
 	       State.CurRightIndentation = save2[k];
 	       ch = (char) fgetc(fin);
@@ -1050,7 +1044,7 @@ int RStyleApply(tmp)
 	       }
 	       else
 		   ungetc(ch, fin);
-	       fprintf(fout, "\\par\\li%d\\ri%d ", State.CurLeftIndentation, State.CurRightIndentation);
+	       fprintf(fout, "\\par\\li%ld\\ri%ld ", State.CurLeftIndentation, State.CurRightIndentation);
                break;
 	   case style_None:
 	   default:
@@ -1060,18 +1054,16 @@ int RStyleApply(tmp)
    if(do_new)
       Newlines();
    if(done)
-       fprintf(fout, "\\par\\pard\\li%d\\ri%d ", State.CurLeftMargin, State.CurRightMargin);
+       fprintf(fout, "\\par\\pard\\li%ld\\ri%ld ", State.CurLeftMargin, State.CurRightMargin);
 }
 
-int RStyleConvert(p1, p2, p3, p4, tmp)
-    char *p1, *p2, *p3, *p4;
-    struct StyleStackStruct *tmp;
 /*
  *
  *  Call the function that handles the particular type
  *  of style attribute.
  *
  */
+int RStyleConvert(char *p1, char *p2, char *p3, char *p4, struct StyleStackStruct *tmp)
 {
    static struct func_words Attribs[15] = {
       {"LeftMargin",		RSLMargin},
@@ -1100,8 +1092,6 @@ int RStyleConvert(p1, p2, p3, p4, tmp)
       }
 }
 
-int Delimeter(units, n)
-   char *units, *n;
 /*
  *
  *  Convert the delimeter from whatever it is into twips
@@ -1110,6 +1100,7 @@ int Delimeter(units, n)
  *  (A twip is 1/20th of a point)
  *
  */
+int Delimeter(char *units, char *n)
 {
    struct divider
    {
@@ -1124,7 +1115,7 @@ int Delimeter(units, n)
    };
    int i, numdel = UNBOUND;
 
-   strcpy(units, makelower(units));
+   makelower(units);
 
    for(i=0; i<UNITS; i++)
       if(!strcmp(units, types[i].name))
@@ -1139,9 +1130,6 @@ int Delimeter(units, n)
    return(numdel);
 }
 
-int RSLMargin(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
@@ -1151,15 +1139,16 @@ int RSLMargin(basis, unit, operand, tmp)
  *   RightEdge
  *
  */
+int RSLMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    fprintf(fout, "\\li%d ", numdel);
    if(!strcmp(basis, "ConstantMargin"))
-      sprintf(tmp->string, "%s\\li%d ", tmp->string, numdel);
+      sprintf(tmp->string + strlen(tmp->string), "\\li%d ", numdel);
    else if(!strcmp(basis, "LeftMargin"))
    {
        tmp->modify[tmp->state_count] = numdel;
@@ -1168,9 +1157,6 @@ int RSLMargin(basis, unit, operand, tmp)
    }
 }
 
-int RSRMargin(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
@@ -1180,15 +1166,16 @@ int RSRMargin(basis, unit, operand, tmp)
  *   RightEdge
  *
  */
+int RSRMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    fprintf(fout, "\\ri%d ", numdel);
    if(!strcmp(basis, "ConstantMargin"))
-      sprintf(tmp->string, "%s\\ri%d ", tmp->string, numdel);
+      sprintf(tmp->string + strlen(tmp->string), "\\ri%d ", numdel);
    else if(!strcmp(basis, "RightMargin"))
    {
        tmp->modify[tmp->state_count] = numdel;
@@ -1197,9 +1184,6 @@ int RSRMargin(basis, unit, operand, tmp)
    }
 }
 
-int RSTMargin(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
@@ -1209,17 +1193,15 @@ int RSTMargin(basis, unit, operand, tmp)
  *   BottomEdge
  *
  */
+int RSTMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
 }
 
-int RSBMargin(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
@@ -1229,33 +1211,32 @@ int RSBMargin(basis, unit, operand, tmp)
  *   BottomEdge
  *
  */
+int RSBMargin(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
 }
 
-int RSIndent(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
  *   PreviousIndentation
  *
  */
+int RSIndent(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    if(!strcmp(basis, "ConstantMargin"))
    {
        fprintf(fout, "\\li%d\\ri%d ", numdel, numdel);
-       sprintf(tmp->string, "%s\\li%d\\ri%d ", tmp->string, numdel, numdel);
+       sprintf(tmp->string + strlen(tmp->string), "\\li%d\\ri%d ", numdel, numdel);
    }
    else if(!strcmp(basis, "PreviousIndentation"))
    {
@@ -1265,76 +1246,67 @@ int RSIndent(basis, unit, operand, tmp)
    }
 }
 
-int RSIpSpacing(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
+int RSIpSpacing(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
 }
 
-int RSAbove(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
  *   AboveSpacing
  *
  */
+int RSAbove(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    fprintf(fout, "\\sb%d ", numdel);
-   sprintf(tmp->string, "%s\\sb%d ", tmp->string, numdel);
+   sprintf(tmp->string + strlen(tmp->string), "\\sb%d ", numdel);
 }
 
-int RSBelow(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
  *   BelowSpacing
  *
  */
+int RSBelow(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    fprintf(fout, "\\sa%d ", numdel);
-   sprintf(tmp->string, "%s\\sa%d ", tmp->string, numdel);
+   sprintf(tmp->string + strlen(tmp->string), "\\sa%d ", numdel);
 }
 
-int RSIlSpacing(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   ConstantMargin
  *   InterlineSpacing
  *
  */
+int RSIlSpacing(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    fprintf(fout, "\\sl%d ", numdel);
-   sprintf(tmp->string, "%s\\sl%d ", tmp->string, numdel);
+   sprintf(tmp->string + strlen(tmp->string), "\\sl%d ", numdel);
 }
 
-int RSFontFamily(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
+int RSFontFamily(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    static struct FontStruct type[FTSIZE] = {
        {"Andy",		    NEW_YORK},
@@ -1352,29 +1324,27 @@ int RSFontFamily(basis, unit, operand, tmp)
    if(i<FTSIZE)
    {
       fprintf(fout, "\\f%d ", type[i].num);
-      sprintf(tmp->string, "%s\\f%d ", tmp->string, type[i].num);
+      sprintf(tmp->string + strlen(tmp->string), "\\f%d ", type[i].num);
    }
 }
 
-int RSFontSize(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   PreviousFontSize
  *   ConstantFontSize
  *
  */
+int RSFontSize(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    numdel /= 10;
    fprintf(fout, "\\fs%d ", numdel);
    if(!strcmp(basis, "ConstantFontSize"))
-      sprintf(tmp->string, "%s\\fs%d", tmp->string, numdel);
+      sprintf(tmp->string + strlen(tmp->string), "\\fs%d", numdel);
    else if(!strcmp(basis, "PreviousFontSize"))
    {
       tmp->modify[tmp->state_count] = numdel;
@@ -1383,20 +1353,18 @@ int RSFontSize(basis, unit, operand, tmp)
    }
 }
 
-int RSFontScript(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
 /*
  *
  *   PreviousScriptMovement
  *   ConstantScriptMovement
  *
  */
+int RSFontScript(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    numdel /= 10;
    if(!strcmp(basis, "ConstantScriptMovement"))
@@ -1404,12 +1372,12 @@ int RSFontScript(basis, unit, operand, tmp)
       if(numdel<0)
       {
          fprintf(fout, "\\up%d ", - numdel);
-         sprintf(tmp->string, "%s\\up%d ", tmp->string, - numdel);
+         sprintf(tmp->string + strlen(tmp->string), "\\up%d ", - numdel);
       }
       else
       {
          fprintf(fout, "\\dn%d ", numdel);
-         sprintf(tmp->string, "%s\\dn%d ", tmp->string, numdel);
+         sprintf(tmp->string + strlen(tmp->string), "\\dn%d ", numdel);
       }
    }
    else if(!strcmp(basis, "PreviousScriptMovement"))
@@ -1421,9 +1389,7 @@ int RSFontScript(basis, unit, operand, tmp)
    }
 }
 
-int RSTabChange(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
+int RSTabChange(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    static struct style_words type[TSIZE] = {
        {"LeftAligned",		"tx"},
@@ -1436,7 +1402,7 @@ int RSTabChange(basis, unit, operand, tmp)
    int numdel;
 
    if((numdel = Delimeter(unit, operand)) == UNBOUND)
-      return;
+      return 0;
 
    for(i=0; i<TSIZE; i++)
       if(!strcmp(basis, type[i].ezword))
@@ -1445,13 +1411,11 @@ int RSTabChange(basis, unit, operand, tmp)
    if(i<TSIZE)
    {
       fprintf(fout, "\\%s%d ", type[i].rtfword, numdel);
-      sprintf(tmp->string, "%s\\%s%d ", tmp->string, type[i].rtfword, numdel);
+      sprintf(tmp->string + strlen(tmp->string), "\\%s%d ", type[i].rtfword, numdel);
    }
 }
 
-int RSFontFace(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
+int RSFontFace(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    static struct style_words type[FSIZE] = {
        {"Plain",	"plain"},
@@ -1467,13 +1431,11 @@ int RSFontFace(basis, unit, operand, tmp)
    if(i<FSIZE)
    {
       fprintf(fout, "\\%s ", type[i].rtfword);
-      sprintf(tmp->string, "%s\\%s ", tmp->string, type[i].rtfword);
+      sprintf(tmp->string + strlen(tmp->string), "\\%s ", type[i].rtfword);
    }
 }
 
-int RSJustify(basis, unit, operand, tmp)
-     char *basis, *unit, *operand;
-     struct StyleStackStruct *tmp;
+int RSJustify(char *basis, char *unit, char *operand, struct StyleStackStruct *tmp)
 {
    static struct style_words type[JSIZE] = {
        {"LeftJustified",		"ql"},
@@ -1491,25 +1453,23 @@ int RSJustify(basis, unit, operand, tmp)
    if(i<JSIZE)
    {
       fprintf(fout, "\\%s ", type[i].rtfword);
-      sprintf(tmp->string, "%s\\%s ", tmp->string, type[i].rtfword);
+      sprintf(tmp->string + strlen(tmp->string), "\\%s ", type[i].rtfword);
    }
 }
 
-int RMajorHeading(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle MajorHeading style.
  *
  */
+int RMajorHeading(char *command, int transform, int tofind)
 {
    int oldsize;
 
    oldsize = State.CurFontSize;
    State.CurFontSize += 8;
 
-   fprintf(fout, "{\\fs%d\\qc ", State.CurFontSize);
+   fprintf(fout, "{\\fs%ld\\qc ", State.CurFontSize);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}\n", fout);
 
@@ -1517,14 +1477,12 @@ int RMajorHeading(command, transform, tofind)
    return CONTINUE;
 }
 
-int RHeading(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Heading style.
  *
  */
+int RHeading(char *command, int transform, int tofind)
 {
    fputs("{\\b\\ql\\fi-350 ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1532,14 +1490,12 @@ int RHeading(command, transform, tofind)
    return CONTINUE;
 }
 
-int RSubHeading(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle SubHeading style.
  *
  */
+int RSubHeading(char *command, int transform, int tofind)
 {
    fputs("{\\b\\ql ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1547,21 +1503,19 @@ int RSubHeading(command, transform, tofind)
    return CONTINUE;
 }
 
-int RChapter(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Chapter style.
  *
  */
+int RChapter(char *command, int transform, int tofind)
 {
    int oldsize;
 
    oldsize = State.CurFontSize;
    State.CurFontSize += 8;
 
-   fprintf(fout, "{\\fs%d\\b\\ql ", State.CurFontSize);
+   fprintf(fout, "{\\fs%ld\\b\\ql ", State.CurFontSize);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}\n", fout);
 
@@ -1569,21 +1523,19 @@ int RChapter(command, transform, tofind)
    return CONTINUE;
 }
 
-int RSection(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Section style.
  *
  */
+int RSection(char *command, int transform, int tofind)
 {
    int oldsize;
 
    oldsize = State.CurFontSize;
    State.CurFontSize += 4;
 
-   fprintf(fout, "{{\\v STYLE: section}\\fs%d\\b\\ql ", State.CurFontSize);
+   fprintf(fout, "{{\\v STYLE: section}\\fs%ld\\b\\ql ", State.CurFontSize);
    ParseText(tofind, transform, PRINTTOFILE);
    fputs("}\n", fout);
 
@@ -1591,14 +1543,12 @@ int RSection(command, transform, tofind)
    return CONTINUE;
 }
 
-int RSubSection(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle SubSection style.
  *
  */
+int RSubSection(char *command, int transform, int tofind)
 {
    fputs("{\\b\\ql ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1606,14 +1556,12 @@ int RSubSection(command, transform, tofind)
    return CONTINUE;
 }
 
-int RParagraph(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Paragraph style.
  *
  */
+int RParagraph(char *command, int transform, int tofind)
 {
    fputs("{\\i\\ql ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1621,14 +1569,12 @@ int RParagraph(command, transform, tofind)
    return CONTINUE;
 }
 
-int RCaption(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Caption style.
  *
  */
+int RCaption(char *command, int transform, int tofind)
 {
    fputs("{\\b\\qc ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1636,14 +1582,12 @@ int RCaption(command, transform, tofind)
    return CONTINUE;
 }
 
-int RQuotation(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Quotation style.
  *
  */
+int RQuotation(char *command, int transform, int tofind)
 {
    fputs("{\\i\\li720\\ri720 ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1651,14 +1595,12 @@ int RQuotation(command, transform, tofind)
    return CONTINUE;
 }
 
-int RDescription(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Description style.
  *
  */
+int RDescription(char *command, int transform, int tofind)
 {
    fputs("{\\fi-720\\li720 ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1666,14 +1608,12 @@ int RDescription(command, transform, tofind)
    return CONTINUE;
 }
 
-int RExample(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Example style.
  *
  */
+int RExample(char *command, int transform, int tofind)
 {
    fprintf(fout, "{\\ql\\li720\\f%d ", MONACO);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1681,14 +1621,12 @@ int RExample(command, transform, tofind)
    return CONTINUE;
 }
 
-int RDisplay(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Display style.
  *
  */
+int RDisplay(char *command, int transform, int tofind)
 {
    fputs("{\\ql\\li720\\ri720 ", fout);
    ParseText(tofind, transform, PRINTTOFILE);
@@ -1696,14 +1634,12 @@ int RDisplay(command, transform, tofind)
    return CONTINUE;
 }
 
-int RVerbatim(command, transform, tofind)
-     char *command;
-     int transform, tofind;
 /*
  *
  *  Handle Verbatim style.
  *
  */
+int RVerbatim(char *command, int transform, int tofind)
 {
    fprintf(fout, "{\\ql\\f%d ", MONACO);
    ParseText(tofind, transform, PRINTTOFILE);

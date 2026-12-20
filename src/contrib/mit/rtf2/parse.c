@@ -97,20 +97,16 @@ extern TABLE Table;
 
 /*extern int R2UniqueID();*/
 
-void CloseFiles(), AbsorbSpace();
-long int ParseText();
-char *GetInstruction(), *makelower();
 
-void ParseMain(Filein, Fileout)
-     char *Filein, *Fileout;
 /*
  *
  *  Takes care of the beginning of the input and output files.
  *    adds needed styles
  *    detects character set
  */
+void ParseMain(char *Filein, char *Fileout)
 {
-  int in, token, foundver;
+  int in, token, foundver = 0;
   char ch, tmp_instruction[TMP_SIZE];
 
   CurrLine=1;
@@ -120,6 +116,10 @@ void ParseMain(Filein, Fileout)
 
   fprintf(fout, "\\begindata{text, %d}\n", MasterToken);
   fprintf(fout, "\\textdsversion{%d}\n", TextDSVersion);
+  /* Without a template ez knows no style names, and draws \bold,
+   * \italic and \bigger as plain text.  A TEMPLATE annotation from
+   * 2rtf (R2Hidden) can add another one; ez merges them. */
+  fputs("\\template{default}\n", fout);
 
   printf("* Processing file %s\n", Filein);
   printf("* Translating to %s\n\n", Fileout);
@@ -132,7 +132,7 @@ void ParseMain(Filein, Fileout)
     {
       printf("* %s: %s is not an RTF file.\n", me, Filein);
       CloseFiles();
-      exit(0);
+      exit(1);
     }
 
   while((in = getc(fin)) != EOF)
@@ -147,17 +147,17 @@ void ParseMain(Filein, Fileout)
       printf("* %s: %s is not an RTF file.\n",
 	     me, Filein);
       CloseFiles();
-      exit(0);
+      exit(1);
     }
 
   strcpy(tmp_instruction, GetInstruction());
-  strcpy(tmp_instruction, makelower(tmp_instruction));
+  makelower(tmp_instruction);
 
   if(strncmp(tmp_instruction, "rtf", 3))
      {
        printf("* %s: %s is not an RTF file.\n", me, Filein);
        CloseFiles();
-       exit(0);
+       exit(1);
      }
 
   sscanf(tmp_instruction, "rtf%d", &foundver);
@@ -169,7 +169,7 @@ void ParseMain(Filein, Fileout)
       printf("  File %s is written in RTF version %d.\n", Filein,
 	     foundver);
       CloseFiles();
-      exit(0);
+      exit(1);
     }
 
   printf("RTF version %d detected.\n", foundver);
@@ -186,13 +186,13 @@ void ParseMain(Filein, Fileout)
       printf("* %s: %s is not an RTF file.\n",
 	     me, Filein);
       CloseFiles();
-      exit(0);
+      exit(1);
     }
 
   /*  Looks for character set declaration */
 
   strcpy(tmp_instruction, GetInstruction());
-  strcpy(tmp_instruction, makelower(tmp_instruction));
+  makelower(tmp_instruction);
 
   if(!strcmp(tmp_instruction, "ansi"))
     {
@@ -212,7 +212,7 @@ void ParseMain(Filein, Fileout)
   else
     {
       printf("* %s: Character set not specified.\n", me);
-      exit(0);
+      exit(1);
     }
 
   ParseText(EOF, NORMAL, PRINTTOFILE);
@@ -221,8 +221,6 @@ void ParseMain(Filein, Fileout)
 }
 
 
-long int ParseText(tofind, transform, action)
-     int tofind, transform, action;
 /*
  *
  *  Actually goes through the input file, character by
@@ -242,42 +240,64 @@ long int ParseText(tofind, transform, action)
  *              it falls back.
  *
  */
+long int ParseText(int tofind, int transform, int action)
 {
   char ch, instruction[TMP_SIZE], tmp_instruction[TMP_SIZE];
-  TABLE tmp, FindNode();
-  int Execute(), ReplaceText(), in, braces=0;
+  TABLE tmp;
+  int in, braces=0;
 
   while((in = fgetc(fin)) != tofind)
     {
+      if(in == EOF)
+	break;
       ch = (char) in;
       if(ch == '\\')
 	{
 	  ch = (char) fgetc(fin);
-	  if((ch=='\\' || ch=='{' || ch=='}') && (!action))
+	  if(ch=='\\' || ch=='{' || ch=='}')
 	    {
 	      /* Backslash characters */
 
-	      sprintf(tmp_instruction, "\\%c", ch);
-	      fputs(tmp_instruction, fout);
+	      if(!action)
+		{
+		  sprintf(tmp_instruction, "\\%c", ch);
+		  fputs(tmp_instruction, fout);
+		}
 	    }
 	  else if(ch==':')
-	    fputs("++", fout);
-	  else if(index(RTFchars, ch))
-	    ExecuteSpecial(ch);
+	    {
+	      if(!action)
+		fputs("++", fout);
+	    }
+	  else if(ch == '\n' || ch == '\r')
+	    {
+	      /* A backslash before a line break is a paragraph break. */
+	      CurrLine++;
+	      if(!action)
+		Execute("par");
+	    }
+	  else if(ch != '\0' && index(RTFchars, ch))
+	    {
+	      if(!action)
+		ExecuteSpecial(ch);
+	    }
 	  else
 	    {
 	      /* rtf commands */
 
 	      ungetc(ch, fin);
 	      strcpy(tmp_instruction, GetInstruction());
-	      sscanf(tmp_instruction, "%[A-z]", instruction);
-	      strcpy(instruction, makelower(instruction));
+	      instruction[0] = '\0';
+	      sscanf(tmp_instruction, "%254[A-Za-z]", instruction);
+	      makelower(instruction);
 	      tmp = FindNode(RTFCOLUMN, instruction);
 	      if(tmp == NULL && (!action))
 		{
-		  fprintf(ferr, "* RTF command \\%s not recognized\n",
-			  instruction);
-		  fprintf(fout, "\\%s", tmp_instruction);
+		  /* Unknown control words have no ez equivalent; dropping
+		   * them keeps the datastream well formed. */
+		  if(FirstWarning(instruction))
+		      fprintf(ferr, "* RTF command \\%s not recognized (reported once)\n",
+			      instruction);
 		}
 	      else if((tmp != NULL) && (!action))
 		if(Execute(tmp_instruction) == tofind)
@@ -289,8 +309,14 @@ long int ParseText(tofind, transform, action)
 	CurrLine++;
       else if(ch=='}')
 	{
-	  printf("Closing brace found.  RTF File closed.\n");
-	  return(CurrLine++);
+	  if(tofind == EOF)
+	    {
+	      printf("Closing brace found.  RTF File closed.\n");
+	      return(CurrLine++);
+	    }
+	  /* The brace closes an enclosing group; leave it for that group. */
+	  ungetc(ch, fin);
+	  return(CurrLine);
 	}
       else if((ch=='{') && (!action))
 	   R2Begin();
@@ -329,14 +355,12 @@ long int ParseText(tofind, transform, action)
 }
 
 
-TABLE FindNode(field, string)
-     int field;
-     char *string;
 /*
  *
  *  Look up command in table created from the trans file.
  *
  */
+TABLE FindNode(int field, char *string)
 {
   TABLE tmp=Table;
 
@@ -365,17 +389,16 @@ TABLE FindNode(field, string)
     }
 
   printf("* Unknown error!\n* %s:debug  Invalid mode sent to FindNode().\n", me);
-  exit(0);
+  exit(1);
 }
 
 
-int ExecuteSpecial(character)
-     char character;
 /*
  *
  *  Handle special rtf characters.
  *
  */
+int ExecuteSpecial(char character)
 {
   TABLE tmp;
   char string[2];
@@ -391,7 +414,7 @@ int ExecuteSpecial(character)
 	      "  RTFchars entry promises meaning for \"", character, "\",",
 	      "  but there is no corresponding entry.",
 	      "  Program terminating.");
-      exit(0);
+      exit(1);
     }
   else
     return Execute(string);
@@ -406,7 +429,7 @@ char *GetInstruction()
  */
 {
   char character, *instruction;
-  int in;
+  int in, n = 0;
 
   instruction = (char *) calloc (TMP_SIZE, sizeof(char));
 
@@ -425,28 +448,24 @@ char *GetInstruction()
 	  CurrLine++;
 	  return(instruction);
 	}
-      else
-	sprintf(instruction, "%s%c", instruction, character);
+      else if(n < TMP_SIZE - 1)
+	instruction[n++] = character;
     }
   
-  fprintf(ferr, "* Error:\n* %s: %s\n%s  ", me,
-	  "Failure to find instruction after '\\' character detected...",
-	  "End of file reached.");
-  
-  CloseFiles();
+  /* A command that runs into the end of the file is used as it stands. */
+  return(instruction);
 }
 
 
 
-int Execute(instruction)
-     char *instruction;
 /*
  *
  *  Read in the delimiter associated with INSTRUCTION,
- *  if any, then call the associated function with the 
+ *  if any, then call the associated function with the
  *  appropriate parameters.
  *
  */
+int Execute(char *instruction)
 {
   TABLE tmp;
   char alphastring[TMP_SIZE], numdelstring[TMP_SIZE];
@@ -461,7 +480,7 @@ int Execute(instruction)
        {
 	 if(((isalpha(instruction[i])) || (index(RTFchars, instruction[i]) && instruction[i]!='-') || (!strcmp(instruction, "-"))) && lettersaintover)
 
-	      sprintf(alphastring, "%s%c", alphastring, instruction[i]);
+	      sprintf(alphastring + strlen(alphastring), "%c", instruction[i]);
       else if(instruction[i]=='-' && !unaryminusfound)
 	{
 	  unaryminusfound = 1;
@@ -471,22 +490,30 @@ int Execute(instruction)
       else if(isdigit(instruction[i]))
 	{
 	  lettersaintover = 0;
-	  sprintf(numdelstring, "%s%c", numdelstring, instruction[i]);
+	  sprintf(numdelstring + strlen(numdelstring), "%c", instruction[i]);
 	}
       else
 	{
-	  printf("* %s: Invalid character '%c' in RTF command %s\n", me,
-		 instruction[i], instruction);
-	  printf("%s", "                                          ");
-	  for(j=0; j<(strlen(me) + i); j++)
-	    putchar(' ');
-	  putchar('\n');
-	  exit(0);
+	  /* A delimiter such as the ';' ending a table entry: the command
+	   * proper is over. */
+	  break;
 	}
     }
 
   numdel = atoi(numdelstring);
   tmp = FindNode(RTFCOLUMN, alphastring);
+  if(tmp == NULL)
+    return CONTINUE;
+
+  /* An environment word given an explicit zero, as in \b0, switches that
+   * attribute off.  ez environments nest rather than toggle, so the best
+   * available approximation is to close the open ones. */
+  if(!(tmp->mode & (COMMAND | NAKED | QUOTEDCHAR)) && numdelstring[0] == '0'
+     && numdelstring[1] == '\0')
+    {
+      CloseBraces();
+      return CONTINUE;
+    }
 
   if(tmp->mode & QUOTEDCHAR)
     fputc(tmp->ez.quote, fout);
@@ -507,9 +534,6 @@ int Execute(instruction)
 }
 
 
-int ReplaceText(instruction, mode, tofind)
-     char *instruction, tofind;
-     int mode;
 /*
  *
  *  If the INSTRUCTION is naked, write the instruction to
@@ -518,6 +542,7 @@ int ReplaceText(instruction, mode, tofind)
  *  continue processing the file.
  *
  */
+int ReplaceText(char *instruction, int mode, char tofind)
 {
   int i;
 

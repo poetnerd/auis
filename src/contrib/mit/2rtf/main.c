@@ -64,7 +64,13 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include "2rtf.h"
 #include "input.h"
 
-char *AndrewDir();
+extern char *AndrewDir(char *);
+
+char *me;
+int paragraph, TextDSVersion, RTFVersion;
+long int CurrLine;
+FILE *fin, *fout, *ftrans, *ferr;
+struct text_statevector State;
 
 struct TableStruct *Table=NULL;
 struct ValuesStruct *Values=NULL;
@@ -74,9 +80,6 @@ struct StyleStackStruct *Style=NULL;
 
 char *Filein, *Fileout;
 
-main(argc, argv)
-     int argc;
-     char *argv[];
 /*
  *
  *  Handle command line arguments, and get pointers to the
@@ -85,14 +88,11 @@ main(argc, argv)
  *  arguments.
  *
  */
+int main(int argc, char *argv[])
 {
   char filein[TMP_SIZE], fileout[TMP_SIZE], filetrans[TMP_SIZE], 
-  fileerr[TMP_SIZE], *GetInstruction(), *getenv(), datestamp[TMP_SIZE];
-  FILE *FileProcess();
-  int ExecuteSpecial(), i, CommandErr=FALSE, OptionErr=FALSE;
-  long int ParseText();
-  void usage(), CloseFiles(), MakeTable(), TempPrintList(), ParseMain(),
-  SetupEnvironment(), InitStateVector();
+  fileerr[TMP_SIZE], datestamp[TMP_SIZE];
+  int i, CommandErr=FALSE, OptionErr=FALSE;
 
   /*  Get date and time into char *datestamp as quick as posssible */
 
@@ -124,7 +124,7 @@ main(argc, argv)
 	    strcpy(fileerr, argv[++i]);
 	  else
 	    {
-	      fprintf(stderr, "* Error:\n* Filename must follow -e option.\n", me);
+	      fprintf(stderr, "* Error:\n* %s: Filename must follow -e option.\n", me);
 	      OptionErr=TRUE;
 	    }
 	}
@@ -177,18 +177,14 @@ main(argc, argv)
 }
 
 
-FILE *FileProcess(prompt, filename, mode)
-     char *prompt;
-     char *filename;
-     char *mode;
 /*
  *
  *  Return a pointer to the file associated with filename,
  *  or ask for filename, if appropriate, using prompt, and
  *  return a pointer to that associated file.
- *  
+ *
  *  modes:
- * 
+ *
  *     e - error file
  *     t - trans file
  *     r - input file/all read files
@@ -211,10 +207,11 @@ FILE *FileProcess(prompt, filename, mode)
  *  ask for a filename.
  *
  */
+FILE * FileProcess(char *prompt, char *filename, char *mode)
 {
   int accessible, readable, len;
   FILE *fpt;
-  char *filename2, *fullspec, number[20], *getenv(),
+  char *filename2, *fullspec, number[20],
   instruction[TMP_SIZE];
 
   if(!strcmp(filename, "") && !strcmp(mode, "t"))
@@ -333,8 +330,7 @@ void MakeTable()
  */
 {
   struct TableStruct *tmp;
-  char ch, *ezword, rtfword[TMP_SIZE], *makelower();  
-  extern FP AssignFunc();
+  char ch, *ezword, rtfword[TMP_SIZE];
   int in, len, rv = 0, dsv=0;
 
   ezword = (char *) calloc(TMP_SIZE, sizeof(char));
@@ -441,7 +437,7 @@ void MakeTable()
 	      !rv ? "~RTFVersion" : "",
 	      !dsv ? "~TextDSVersion" : "", 
 	      "weren't found and are necessary for operation.");
-      exit(0);    
+      exit(1);    
     }
   fclose(ftrans);
 
@@ -449,14 +445,13 @@ void MakeTable()
 }
 
 
-void SetupEnvironment(rootfile)
-     char *rootfile;
 /*
  *
  *  This adds a bunch of values.  I'm not sure why, because
  *  they never get used.
  *
  */
+void SetupEnvironment(char *rootfile)
 {
   void AddValue();
   char *username, *wd, *trimroot, *fullman;
@@ -499,13 +494,12 @@ void SetupEnvironment(rootfile)
 
 }
 
-void AddValue(name, value)
-     char *name, *value;
 /*
  *
  *  This adds a value to Values.
  *
  */
+void AddValue(char *name, char *value)
 {
   struct ValuesStruct *tmp;
 

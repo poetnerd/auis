@@ -94,28 +94,45 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 #include <ctype.h>
 #include "rtf2.h"
 #include "input.h"
+static int hex_digit_value(int c);
 
-extern itoa();
-extern reverse();
-extern char *makelower();
-extern FONT Font;
-extern TABLE Table;
-TABLE FindNode();
-void CloseFiles();
-long int ParseText();
-extern int offset();
-FP AssignFunc();
-char *GetInstruction();
-int R2UniqueID(), R2Delete(), R2Symbol(), R2NOP(), R2Footnote(), R2Caps(), R2SCaps(), R2Newpage(), R2Par(), R2FontDefine(), R2Margl(), R2Margr(), R2Font(), R2StyleSheet(), R2Plain(), R2Size(), R2Index(), R2Hidden(), R2Header(), R2Field(), R2Tab(), R2Current(), R2Indent(), R2Pard(), R2TabChange();
+int R2Delete(char *command, int numdel, int tofind);
+int R2Symbol(char *command, int numdel, int tofind);
+int R2Unicode(char *command, int numdel, int tofind);
+int R2NOP(char *command, int numdel, int tofind);
+int R2Footnote(char *command, int numdel, int tofind);
+int R2Caps(char *command, int numdel, int tofind);
+int R2SCaps(char *command, int numdel, int tofind);
+int R2Newpage(char *command, int numdel, int tofind);
+int R2Par(char *command, int numdel, int tofind);
+int R2FontDefine(char *command, int numdel, int tofind);
+int R2Margl(char *command, int numdel, int tofind);
+int R2Margr(char *command, int numdel, int tofind);
+int R2Font(char *command, int numdel, int tofind);
+int R2StyleSheet(char *command, int numdel, int tofind);
+int R2Plain(char *command, int numdel, int tofind);
+int R2Size(char *command, int numdel, int tofind);
+int R2Index(char *command, int numdel, int tofind);
+int R2Hidden(char *command, int numdel, int tofind);
+int R2Header(char *command, int numdel, int tofind);
+int R2Field(char *command, int numdel, int tofind);
+int R2Tab(char *command, int numdel, int tofind);
+int R2Current(char *command, int numdel, int tofind);
+int R2Indent(char *command, int numdel, int tofind);
+int R2Pard(char *command, int numdel, int tofind);
+int R2TabChange(char *command, int numdel, int tofind);
+int R2Error(char *command, int numdel, int tofind);
+int R2UniqueID(void);
+int R2Begin(void);
+int GetAttr(char *from, char *p1, char *p2, char *p3, char *p4);
 
-FP AssignFunc(ezword)
-     char *ezword;
 /*
  *
  *  Function that returns a pointer to the function
  *  associated with EZWORD.
  *
  */
+FP AssignFunc(char *ezword)
 {
   static struct func_words fnlist[FUNCTION_SIZE] = {
       {"caps",                R2Caps},
@@ -141,7 +158,8 @@ FP AssignFunc(ezword)
       {"stylesheet",          R2StyleSheet},
       {"symbol",              R2Symbol},
       {"tab",                 R2Tab},
-      {"tabchange",           R2TabChange}
+      {"tabchange",           R2TabChange},
+      {"unicode",             R2Unicode}
   };
   int i;
 
@@ -152,7 +170,7 @@ FP AssignFunc(ezword)
   return(R2NOP);
 }
 
-int R2UniqueID()
+int R2UniqueID(void)
 /*
  *
  *  Function that returns a unique id number.
@@ -162,37 +180,30 @@ int R2UniqueID()
   return(++Token);
 }
 
-int R2Delete(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Function that parses all of the text associated with COMMAND
  *  without processing it or writing it to the output file.
  *
  */
+int R2Delete(char *command, int numdel, int tofind)
 {
   ParseText(tofind, NORMAL, NOP);
   return CONTINUE;
 }
 
   
-int R2NOP(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  NOP function.
  *
  */
+int R2NOP(char *command, int numdel, int tofind)
 {
     return CONTINUE;
 }
 
-static int hex_digit_value(c)
-    int c;
+static int hex_digit_value(int c)
 {
     if (c >= 'a' && c <= 'f')
 	return 10 + c - 'a';
@@ -202,16 +213,13 @@ static int hex_digit_value(c)
 	return c - '0';
 }
 
-int R2Symbol(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Reads a 2 digit hex number from the input, and writes
  *  its character equivelant to the output file.
  *
  */
+int R2Symbol(char *command, int numdel, int tofind)
 {
      int number;
 
@@ -219,38 +227,69 @@ int R2Symbol(command, numdel, tofind)
      number = hex_digit_value(getc(fin)) * 16;
      number += hex_digit_value(getc(fin));
 
-     printf("As number >%d< as char >%c<\n", number, number);
+     if(CharSet == ANSI && number >= 0x80 && number <= 0x9f)
+     {
+         /* Windows punctuation that has no ISO 8859-1 code. */
+         switch(number)
+         {
+             case 0x85: fputs("...", fout); break;
+             case 0x91: case 0x92: fputc('\'', fout); break;
+             case 0x93: case 0x94: fputc('"', fout); break;
+             case 0x95: fputc('*', fout); break;
+             case 0x96: fputc('-', fout); break;
+             case 0x97: fputs("--", fout); break;
+             case 0x99: fputs("(TM)", fout); break;
+             default: fputc('?', fout); break;
+         }
+         return CONTINUE;
+     }
      fputc((char) number, fout);
      return CONTINUE;
 }
 
      
 
-int R2Error(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
+/* \uN gives a character by its Unicode value.  Text is Latin-1 here, so
+ * anything outside it is approximated or replaced by '?'. */
+int R2Unicode(char *command, int numdel, int tofind)
+{
+     if(numdel < 0)
+         numdel += 65536;
+     if(numdel > 0 && numdel < 256)
+         fputc((char) numdel, fout);
+     else
+         switch(numdel)
+         {
+             case 8211: fputc('-', fout); break;
+             case 8212: fputs("--", fout); break;
+             case 8216: case 8217: fputc('\'', fout); break;
+             case 8220: case 8221: fputc('"', fout); break;
+             case 8226: fputc('*', fout); break;
+             case 8230: fputs("...", fout); break;
+             default: fputc('?', fout); break;
+         }
+     return CONTINUE;
+}
+
 /*
  *
  *  Notification of errors.
  *
  */
+int R2Error(char *command, int numdel, int tofind)
 {
   fprintf(ferr, "* Unknown error!\n* %s: unknown error in input file.\n", me);
   return CONTINUE;
 }
 
 
-int R2Footnote(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Processes footnotes.  Writes required info to output file,
  *  then parses the rest of the input for the footnote.
  *
  */
+int R2Footnote(char *command, int numdel, int tofind)
 {
   int token, i;
 
@@ -272,7 +311,7 @@ int R2Footnote(command, numdel, tofind)
 }
 
 
-int R2Begin()
+int R2Begin(void)
 /*
  *
  *  Handles the occurence of a { during parsing of text.  If an
@@ -281,7 +320,7 @@ int R2Begin()
  *
  */
 {
-  char ch, *makelower();
+  char ch;
   char tmp_instruction[TMP_SIZE], instruction[TMP_SIZE]; 
   int in;
   TABLE tmp;
@@ -293,38 +332,51 @@ int R2Begin()
     {
       fprintf(ferr, "* End of file reached after new group.\n");
       CloseFiles();
-      exit(0);
+      exit(1);
     }
   
   ch = (char) in;
   if(ch == '\\')
     {
+      in = fgetc(fin);
+      if(in == '*')
+	{
+	  /* Ignorable destination: skip the whole group. */
+	  ParseText('}', NORMAL, NOP);
+	  return CONTINUE;
+	}
+      if(in != EOF)
+	ungetc(in, fin);
+
       strcpy(tmp_instruction, GetInstruction());
-      sscanf(tmp_instruction, "%[A-z]", instruction);
-      strcpy(instruction, makelower(instruction));
+      instruction[0] = '\0';
+      sscanf(tmp_instruction, "%254[A-Za-z]", instruction);
+      makelower(instruction);
 
       tmp = FindNode(RTFCOLUMN, instruction);
       if(tmp == NULL)
 	{
-	  printf("* RTF command \\%s not recognized\n", instruction);
-	  fprintf(fout, "\\%s", tmp_instruction);
+	  /* No ez equivalent: drop the command, keep the group's text. */
+	  if(FirstWarning(instruction))
+	      fprintf(ferr, "* RTF command \\%s not recognized (reported once)\n", instruction);
 	}
       else 
 	{
 	  Execute(tmp_instruction) ;
-	  return;
+	  /* A command that takes no group of its own leaves the rest of this
+	   * group, up to its closing brace, to be read here. */
+	  if(tmp->mode & NAKED)
+	    ParseText('}', NORMAL, PRINTTOFILE);
+	  return CONTINUE;
 	}
     }
   else
     ungetc(ch, fin);
 
   ParseText('}', NORMAL, PRINTTOFILE);
+  return CONTINUE;
 }
 
-int R2FontDefine(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Reads in the font table from the input file, and stores
@@ -332,100 +384,116 @@ int R2FontDefine(command, numdel, tofind)
  *  number in the input file.
  *
  */
+int R2FontDefine(char *command, int numdel, int tofind)
 {
-  int in, numtmp;
-  char ch, facetmp[TMP_SIZE], qualitytmp[TMP_SIZE];
+  int in, numtmp = -1, depth = 0, ind = DEFAULT;
+  char word[TMP_SIZE];
+  int wordlen;
   FONT tmp;
 
   printf("Found font table.\n");
 
-  while ((in = fgetc(fin)) != '}')
+  /* A font table is a list of entries ending in ';'.  Older writers put each
+   * entry in its own group, {\f0\fswiss Chicago;}, while others list them
+   * bare, \f0\froman\fcharset0 Times-Roman;.  Control words other than the
+   * font number and family are ignored. */
+  while ((in = fgetc(fin)) != EOF)
     {
-      ch = (char) in;
-     
-      /* fscanf(fin, "\\f%d\\f%s %[^\;}];}", &numtmp, qualitytmp, facetmp); */
-      input_match("\\f", fin);
-      numtmp = input_number(fin);
-      input_match("\\f", fin);
-      input_read_up_to_whitespace(qualitytmp, TMP_SIZE, fin);
-      input_skip_whitespace(fin);
-      input_read_up_to_one_of(facetmp, TMP_SIZE, ";}", fin);
-      input_match(";}", fin);
-
-      tmp = (FONT) malloc(sizeof(struct FontStruct));
-      tmp->number = numtmp;
-      
-      if(!strcmp(qualitytmp, "swiss"))
-	tmp->ind = ANDYSANS;
-      else if(!strcmp(qualitytmp, "roman"))
-	tmp->ind = ANDY;
-      else if(!strcmp(qualitytmp, "nil"))
-	   tmp->ind = DEFAULT;
-      else if(!strcmp(qualitytmp, "modern"))
-	   tmp->ind = ANDYTYPE;
-      else if(!strcmp(qualitytmp, "script"))
-	   tmp->ind = DEFAULT;
-      else if(!strcmp(qualitytmp, "tech"))
-	   tmp->ind = ANDYSYMBOL;
-      else if(!strcmp(qualitytmp, "decor"))
-	tmp->ind = DEFAULT;
-     
-      if(Font == NULL)
+      if(in == '{')
+	depth++;
+      else if(in == '}')
 	{
-	  Font = tmp;
-	  Font->next = NULL;
+	  if(depth == 0)
+	    break;
+	  depth--;
 	}
-      else
+      else if(in == '\\')
 	{
-	  tmp->next = Font;
-	  Font = tmp;
+	  wordlen = 0;
+	  while((in = fgetc(fin)) != EOF && isalpha(in))
+	    if(wordlen < TMP_SIZE - 1)
+	      word[wordlen++] = (char) in;
+	  word[wordlen] = '\0';
+	  if(!strcmp(word, "f"))
+	    {
+	      numtmp = 0;
+	      while(in != EOF && isdigit(in))
+		{
+		  numtmp = numtmp * 10 + (in - '0');
+		  in = fgetc(fin);
+		}
+	      ind = DEFAULT;
+	    }
+	  else if(!strcmp(word, "swiss"))
+	    ind = ANDYSANS;
+	  else if(!strcmp(word, "roman"))
+	    ind = ANDY;
+	  else if(!strcmp(word, "modern"))
+	    ind = ANDYTYPE;
+	  else if(!strcmp(word, "tech"))
+	    ind = ANDYSYMBOL;
+	  else
+	    {
+	      /* Skip the numeric parameter of any other word. */
+	      while(in != EOF && (isdigit(in) || in == '-'))
+		in = fgetc(fin);
+	    }
+	  if(in == EOF)
+	    break;
+	  /* A space after a control word belongs to it. */
+	  if(in != ' ')
+	    ungetc(in, fin);
+	}
+      else if(in == ';')
+	{
+	  if(numtmp >= 0)
+	    {
+	      tmp = (FONT) malloc(sizeof(struct FontStruct));
+	      tmp->number = numtmp;
+	      tmp->ind = ind;
+	      tmp->next = Font;
+	      Font = tmp;
+	    }
+	  numtmp = -1;
+	  ind = DEFAULT;
 	}
     }
 
   return CONTINUE;
 }
 
-int R2Caps(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Converts input text to all capitals in the output file.
  *
  */
+int R2Caps(char *command, int numdel, int tofind)
 {
   ParseText(tofind, CAPS, PRINTTOFILE);
-  return CONTINUE;
+  return tofind;
 }
 
-int R2SCaps(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Converts input text to all small capitals in the output file.
  *
  */
+int R2SCaps(char *command, int numdel, int tofind)
 {
   fputs("\\smaller{", fout);
 
   ParseText(tofind, CAPS, PRINTTOFILE);
 
   fputc('}', fout);
-  return CONTINUE;
+  return tofind;
 }
 
-int R2Newpage(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handles page breaks.
  *
  */
+int R2Newpage(char *command, int numdel, int tofind)
 {
   int token;
 
@@ -436,15 +504,12 @@ int R2Newpage(command, numdel, tofind)
   return CONTINUE;
 }
 
-int R2Margl(command, numdel, tofind)
-   char *command;
-   int numdel;
-   int tofind;
 /*
  *
  *  Change left margin.
  *
  */
+int R2Margl(char *command, int numdel, int tofind)
 {
      extern double LeftMargin;
 
@@ -455,15 +520,12 @@ int R2Margl(command, numdel, tofind)
 }
 
 
-int R2Margr(command, numdel, tofind)
-   char *command;
-   int numdel;
-   int tofind;
 /*
  *
  *  Change right margin.
  *
  */
+int R2Margr(char *command, int numdel, int tofind)
 {
      extern double LeftMargin, RightMargin;
 
@@ -473,16 +535,13 @@ int R2Margr(command, numdel, tofind)
      return CONTINUE;
 }
 
-int R2Par(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle par command.  This function should be called for the
  *  first occurence of \par only.
  *
  */
+int R2Par(char *command, int numdel, int tofind)
 {
    int index, counter;
    char ch, input[TMP_SIZE], tmp[TMP_SIZE * 5];
@@ -527,16 +586,13 @@ int R2Par(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Font(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle font changes within the input file by using the
  *  font table to map the font number to the font.
  *
  */
+int R2Font(char *command, int numdel, int tofind)
 {
    FONT tmp = Font;
 
@@ -569,22 +625,21 @@ int R2Font(command, numdel, tofind)
 	  case ANDY:
 	  case DEFAULT:
               ParseText(tofind, NORMAL, PRINTTOFILE);
-              return;
+              return tofind;
        }
        ParseText(tofind, NORMAL, PRINTTOFILE);
        fputc('}', fout);
    }
-   return CONTINUE;
+   return tofind;
 }
 
-int GetAttr(from, p1, p2, p3, p4)
-     char *from, *p1, *p2, *p3, *p4;
 /*
  *
  *  Get the 4 attributes associated with the command in
  *  the style sheet.
  *
  */
+int GetAttr(char *from, char *p1, char *p2, char *p3, char *p4)
 {
    static char *Attribs[ATTRIB_SIZE][5] = {
        {"plain", "FontFace", "Plain", "Int", "Set"},
@@ -610,7 +665,7 @@ int GetAttr(from, p1, p2, p3, p4)
    int len = strlen(from);
    int del = -1;
    int ret_val = 0;
-   char tmp[TMP_SIZE], delstring[TMP_SIZE], *makelower();
+   char tmp[TMP_SIZE], delstring[TMP_SIZE];
    FONT tmpfont = Font;
 
    i = j = k = 0;
@@ -627,10 +682,10 @@ int GetAttr(from, p1, p2, p3, p4)
    }
    tmp[j] = '\0';
    delstring[k] = '\0';
-   strcpy(tmp, makelower(tmp));
+   makelower(tmp);
    if(k > 0)
      del = atoi(delstring);
-   strcpy(from, &from[i]);
+   memmove(from, &from[i], strlen(&from[i]) + 1);
 
    for(i=0;i<ATTRIB_SIZE;i++)
       if(!strcmp(tmp, Attribs[i][0]))
@@ -685,7 +740,7 @@ int GetAttr(from, p1, p2, p3, p4)
          else
          {
              del = del * 65536 / 1440;
-             if(tmp=="dn")
+             if(!strcmp(tmp, "dn"))
                del = -del;
              itoa(del, delstring);
              strcpy(p4, delstring);
@@ -697,10 +752,6 @@ int GetAttr(from, p1, p2, p3, p4)
 }
 
 
-int R2StyleSheet(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Process the style sheet declaration in the input file by
@@ -708,6 +759,7 @@ int R2StyleSheet(command, numdel, tofind)
  *  adding them to a menu.
  *
  */
+int R2StyleSheet(char *command, int numdel, int tofind)
 {
    static int done = 0;
    char ch,
@@ -758,10 +810,6 @@ int R2StyleSheet(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Plain(command, numdel, tofind)
-   char *command;
-   int numdel;
-   int tofind;
 /*
  *
  *  Process the plain command in the input file by closing
@@ -769,20 +817,18 @@ int R2Plain(command, numdel, tofind)
  *  file.
  *
  */
+int R2Plain(char *command, int numdel, int tofind)
 {
    CloseBraces();
    return CONTINUE;
 }
 
-int R2Size(command, numdel, tofind)
-   char *command;
-   int numdel;
-   int tofind;
 /*
  *
  *  Handle changes in the font size.
  *
  */
+int R2Size(char *command, int numdel, int tofind)
 {
    int change = numdel - FontSize;
    int n = change / 4;
@@ -809,10 +855,6 @@ int R2Size(command, numdel, tofind)
    return(tofind);
 }
 
-int R2Hidden(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handles hidden text for annotations.  Currently only
@@ -825,6 +867,7 @@ int R2Hidden(command, numdel, tofind)
  *  as an annotation.
  *
  */
+int R2Hidden(char *command, int numdel, int tofind)
 {
    int index;
    int token, token2;
@@ -896,7 +939,8 @@ int R2Hidden(command, numdel, tofind)
    if(!strcmp(string, "TEMPLATE: "))
    {
        input_read_up_to(string, TMP_SIZE, '}', fin);
-       fprintf(fout, "\\template{%s}\n", string);
+       if(strcmp(string, "default"))   /* default is written at the top */
+           fprintf(fout, "\\template{%s}\n", string);
 
        fputs("\\define{itemize\n", fout);
        fputs("menu:[Region, Itemize]\n", fout);
@@ -935,19 +979,15 @@ int R2Hidden(command, numdel, tofind)
      if(ch == '\\')
      {
         strcpy(inst, GetInstruction());
-        if(strcmp(inst, "xe"))
-          sscanf(inst, "%c%s", ch, inst);
         if(!strcmp(inst, "xe"))
         {
-          if(ch != '\\')
-            sprintf(inst, "%c%s", ch, inst);
           R2Index(inst, 0, tofind);
           ParseText('}', NORMAL, PRINTTOFILE);
           return CONTINUE;
 	}
         else
         {
-          sprintf(inst, "%c%s", ch, inst);
+          string[index++] = '{';
           string[index++] = '\\';
           string[index] = '\0';
           strcat(string, inst);
@@ -1000,10 +1040,6 @@ int R2Hidden(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Index(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handles index entries.  Due to the nature of rtf, it
@@ -1019,6 +1055,7 @@ int R2Index(command, numdel, tofind)
  *  visible entries, the formatted text is parsed over again.
  *
  */
+int R2Index(char *command, int numdel, int tofind)
 {
    int i, n;
    char tmp[TMP_SIZE], entry[TMP_SIZE], ch;
@@ -1130,16 +1167,13 @@ int R2Index(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Field(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle fields only by finding \fldrslt and copying
  *  that.
  *
  */
+int R2Field(char *command, int numdel, int tofind)
 {
    ParseText('}', NORMAL, PRINTTOFILE);
    if(!strcmp(command, "fldrslt"))
@@ -1147,10 +1181,6 @@ int R2Field(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Header(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle headers and footers.  Breaks up left, center,
@@ -1159,6 +1189,7 @@ int R2Header(command, numdel, tofind)
  *  handling a header/footer.
  *
  */
+int R2Header(char *command, int numdel, int tofind)
 {
    int token1, token2;
    int head = 0;
@@ -1221,16 +1252,13 @@ int R2Header(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Tab(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle tabs.  If flag is set, then we are dealing
  *  with a header/footer.
  *
  */
+int R2Tab(char *command, int numdel, int tofind)
 {
    if(flag)
    {
@@ -1242,15 +1270,12 @@ int R2Tab(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Current(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle current date & time, as well as pagenumber.
  *
  */
+int R2Current(char *command, int numdel, int tofind)
 {
    if(!strcmp(command, "chpgn"))
      fputs("  $page", fout);
@@ -1262,15 +1287,7 @@ int R2Current(command, numdel, tofind)
 }
 
 /*
-int R2Indent(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
- *
- *
- *  Handle local indentation.  Using formatnote.
- *
- *
+int R2Indent(char *command, int numdel, int tofind)
 {
    extern double LeftMargin, RightMargin;
    double m;
@@ -1289,10 +1306,6 @@ int R2Indent(command, numdel, tofind)
 }
 */
 
-int R2Indent(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle local indentation.  Rounding to LeftIndent and
@@ -1302,6 +1315,7 @@ int R2Indent(command, numdel, tofind)
 /* Note: This scheme is not sufficient to handle interleaved sequences of
  * left indents and right indents (.li 720, .ri 720, .li 0, .ri 0).  Perhaps
  * there is a better way of dealing with this case. --GBH */
+int R2Indent(char *command, int numdel, int tofind)
 {
    int is_left_indent;
    int i, target, *counter;
@@ -1333,18 +1347,15 @@ int R2Indent(command, numdel, tofind)
    return CONTINUE;
 }
 
-int R2Pard(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Reset default paragraph specifications.
  *
  */
+int R2Pard(char *command, int numdel, int tofind)
 {
    if(fnote)
-      return;
+      return CONTINUE;
 
 /*
    if(indented)
@@ -1370,15 +1381,12 @@ int R2Pard(command, numdel, tofind)
 }
 
 
-int R2TabChange(command, numdel, tofind)
-     char *command;
-     int numdel;
-     int tofind;
 /*
  *
  *  Handle local tab changes.
  *
  */
+int R2TabChange(char *command, int numdel, int tofind)
 {
 /*
    static char type = 'L';

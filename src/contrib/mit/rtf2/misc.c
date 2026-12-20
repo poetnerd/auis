@@ -96,15 +96,9 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 
 extern TABLE Table;
 extern FILESTACK FileStack;
-int offset(), roffset();
-void AbsorbSpace(), AbsorbWhiteSpace();
-char *makelower();
+extern char *Fileout;
 
-char *index();
-char *rindex();
-
-char *makelower(instruction)
-     char *instruction;
+char * makelower(char *instruction)
 {
   int i;
   
@@ -134,8 +128,7 @@ void TempPrintList()
 }
 
 
-int offset(string, character)
-     char *string, character;
+int offset(char *string, char character)
 {
   char *loc;
 
@@ -146,8 +139,7 @@ int offset(string, character)
 }
 
 
-int roffset(string, character)
-     char *string, character;
+int roffset(char *string, char character)
 {
   char *loc;
 
@@ -162,15 +154,88 @@ void usage()
 {
   fprintf(stderr, "\nUsage:  %s %s\n\n", me,
 	 "[rtffile [ezfile]] [-t transtable] [-e stderrfile]");
-  exit(0);
+  exit(1);
 }  
 
+
+/* The RTF input is not always grouped the way the translation expects (for
+ * instance, writers that switch attributes on and off instead of grouping
+ * them), so the output can end up with unmatched braces.  A stray brace would
+ * make ez misread the rest of the document, so the file is repaired: unmatched
+ * closing braces are dropped and missing ones are supplied before the final
+ * \enddata line. */
+static void RebalanceFile(char *path)
+{
+  FILE *fp;
+  char *buf, *out, *trailer;
+  long size, i, n = 0;
+  int depth = 0;
+
+  fp = fopen(path, "r");
+  if(fp == NULL)
+    return;
+  fseek(fp, 0L, SEEK_END);
+  size = ftell(fp);
+  rewind(fp);
+  buf = (char *) malloc(size + 1);
+  out = (char *) malloc(size + 1);
+  if(buf == NULL || out == NULL || fread(buf, 1, size, fp) != (size_t) size)
+    {
+      fclose(fp);
+      return;
+    }
+  fclose(fp);
+  buf[size] = '\0';
+
+  trailer = NULL;
+  for(i = 0; i < size; i++)
+    if(buf[i] == '\n' && !strncmp(buf + i, "\n\\enddata{text, ", 16))
+      trailer = buf + i;
+  if(trailer == NULL)
+    return;
+  size = trailer - buf;
+
+  for(i = 0; i < size; i++)
+    {
+      if(buf[i] == '\\' && i + 1 < size)
+	{
+	  out[n++] = buf[i++];
+	  out[n++] = buf[i];
+	}
+      else if(buf[i] == '{')
+	{
+	  depth++;
+	  out[n++] = buf[i];
+	}
+      else if(buf[i] == '}')
+	{
+	  if(depth > 0)
+	    {
+	      depth--;
+	      out[n++] = buf[i];
+	    }
+	}
+      else
+	out[n++] = buf[i];
+    }
+
+  fp = fopen(path, "w");
+  if(fp == NULL)
+    return;
+  fwrite(out, 1, n, fp);
+  for(; depth > 0; depth--)
+    fputc('}', fp);
+  fputs(trailer, fp);
+  fclose(fp);
+}
 
 void CloseFiles()
 {
   fprintf(fout, "\n\\enddata{text, %d}\n", MasterToken);
 
   fclose(fout);
+  if(Fileout != NULL)
+    RebalanceFile(Fileout);
   fclose(ftrans);
   if(ferr != NULL)
     fclose(ferr);
@@ -231,8 +296,7 @@ void AbsorbWhiteSpace()
     }
 }
 
-reverse(s)
-char s[];
+int reverse(char s[])
 {
     int c, i, j;
     for(i=0, j=strlen(s)-1; i<j; i++, j--)
@@ -241,11 +305,10 @@ char s[];
 	s[i]=s[j];
 	s[j]=c;
     }
+    return 0;
 }
 
-itoa(n, s)
-int n;
-char s[];
+int itoa(int n, char s[])
 {
     int i, sign;
     if ((sign=n) < 0)
@@ -258,6 +321,7 @@ char s[];
 	s[i++] = '-';
     s[i] = '\0';
     reverse(s);
+    return 0;
 }
 
 void CloseBraces()
@@ -265,4 +329,24 @@ void CloseBraces()
    for(; Levels>0; Levels--)
       fputc('}', fout);
    FontSize = 24;
+}
+
+/*
+ *
+ *  Return 1 the first time NAME is seen, 0 after: an unknown
+ *  command is reported once, not at every use.
+ *
+ */
+int FirstWarning(char *name)
+{
+   static char *seen[256];
+   static int nseen = 0;
+   int i;
+
+   for(i = 0; i < nseen; i++)
+      if(!strcmp(seen[i], name))
+         return 0;
+   if(nseen < 256 && (seen[nseen] = malloc(strlen(name) + 1)) != NULL)
+      strcpy(seen[nseen++], name);
+   return 1;
 }

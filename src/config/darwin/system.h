@@ -42,6 +42,9 @@
    AtkTour documents. */
 #define MK_LAUNCHAPP 1
 
+/* 2rtf and rtf2 (contrib/mit): ez to RTF and RTF to ez converters. */
+#define RTF_ENV 1
+
 #define HAVE_SHARED_LIBRARIES 1
 #define HAS_GETTIMEOFDAY 1
 

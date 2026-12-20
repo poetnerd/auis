@@ -96,15 +96,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 extern struct TableStruct *Table;
 /* extern struct FileStackStruct *FileStack; */
 
-int offset(), roffset();
-void AbsorbSpace();
-char *makelower();
 
-char *index();
-char *rindex();
-
-char *makelower(instruction)
-     char *instruction;
+char * makelower(char *instruction)
 {
   int i;
   
@@ -134,8 +127,7 @@ void TempPrintList()
 }
 */
 
-int offset(string, character)
-     char *string, character;
+int offset(char *string, char character)
 {
   char *loc;
 
@@ -146,8 +138,7 @@ int offset(string, character)
 }
 
 
-int roffset(string, character)
-     char *string, character;
+int roffset(char *string, char character)
 {
   char *loc;
 
@@ -162,7 +153,7 @@ void usage()
 {
   fprintf(stderr, "\nUsage:  %s %s\n\n", me,
 	 "[ezfile [rtffile]] [-t transtable] [-e stderrfile]");
-  exit(0);
+  exit(1);
 }  
 
 
@@ -236,4 +227,24 @@ void Newlines()
 
    for(; n>0; n--)
       fputs("\\par\n", fout);
+}
+
+/*
+ *
+ *  Return 1 the first time NAME is seen, 0 after: an unknown
+ *  command is reported once, not at every use.
+ *
+ */
+int FirstWarning(char *name)
+{
+   static char *seen[256];
+   static int nseen = 0;
+   int i;
+
+   for(i = 0; i < nseen; i++)
+      if(!strcmp(seen[i], name))
+         return 0;
+   if(nseen < 256 && (seen[nseen] = malloc(strlen(name) + 1)) != NULL)
+      strcpy(seen[nseen++], name);
+   return 1;
 }

@@ -49,6 +49,11 @@
  *  $
 */
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <errno.h>
 #include "stvec.h"
 
 /* PROGRAM DEFINITIONS */
@@ -181,9 +186,48 @@ struct style_words
 
 typedef int (*FP)();
 
-char *me;
+extern char *me;
 
-int errno, paragraph, TextDSVersion, RTFVersion;
-long int CurrLine;
+extern int paragraph, TextDSVersion, RTFVersion;
+extern long int CurrLine;
 
-FILE *fin, *fout, *ftrans, *ferr;
+extern FILE *fin, *fout, *ftrans, *ferr;
+
+extern struct TableStruct *Table;
+extern struct ValuesStruct *Values;
+extern struct IdStackStruct *IdStack;
+extern struct StyleStackStruct *Style;
+extern struct text_statevector State;
+
+/* main.c */
+FILE *FileProcess(char *prompt, char *filename, char *mode);
+void MakeTable(void);
+void SetupEnvironment(char *rootfile);
+void AddValue(char *name, char *value);
+void InitStateVector(void);
+
+/* misc.c */
+char *makelower(char *instruction);
+int FirstWarning(char *name);
+void TempPrintList(void);
+int offset(char *string, char character);
+int roffset(char *string, char character);
+void usage(void);
+void CloseFiles(void);
+void AbsorbSpace(void);
+void AbsorbNewlines(void);
+void Newlines(void);
+
+/* parse.c */
+void ParseMain(char *Filein, char *Fileout);
+long int ParseText(int tofind, int transform, int action);
+struct TableStruct *FindNode(int field, char *string);
+char *GetInstruction(void);
+int Execute(char *instruction, int transform);
+int ReplaceText(char *instruction, int mode, int transform, char tofind);
+
+/* 2RFunctions.c */
+FP AssignFunc(char *rtfword);
+int RStyleApply(struct StyleStackStruct *tmp);
+
+extern int ULstrcmp(const char *a, const char *b);

@@ -119,6 +119,8 @@ chpgn			#current
 # Special Characters (defined in ~RTFchars)
 '			#symbol
 *			#nop
+u			#unicode
+uc			#nop
 :			#nop
 |			#nop
 ~			^32

@@ -96,12 +96,8 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 extern struct TableStruct *Table;
 extern struct StyleStackStruct *Style;
 
-void CloseFiles(), AbsorbSpace();
-long int ParseText();
 
 
-void ParseMain(Filein, Fileout)
-     char *Filein, *Fileout;
 /*
  *
  *  Handle standard beginning to all rtf files.  Make main
@@ -109,10 +105,13 @@ void ParseMain(Filein, Fileout)
  *  useful messages to users.
  *
  */
+void ParseMain(char *Filein, char *Fileout)
 {
   CurrLine=1;
 
-  fprintf(fout, "{\\rtf%d\\mac\\deff%d ", RTFVersion, NEW_YORK);
+  /* ez text is ISO 8859-1; Windows ANSI agrees with it for accented letters,
+   * and the codes above 127 are written as \'xx so the file stays 7-bit. */
+  fprintf(fout, "{\\rtf%d\\ansi\\ansicpg1252\\deff%d ", RTFVersion, NEW_YORK);
 
   /* font table - standard */
 
@@ -138,8 +137,6 @@ void ParseMain(Filein, Fileout)
 }
 
 
-long int ParseText(tofind, transform, action)
-     int tofind, transform, action;
 /*
  *
  *  tofind:     used to tell when this recursion of
@@ -155,11 +152,12 @@ long int ParseText(tofind, transform, action)
  *              it falls back.
  *
  */
+long int ParseText(int tofind, int transform, int action)
 {
-   char ch, instruction[TMP_SIZE], tmp_instruction[TMP_SIZE], *GetInstruction(), *makelower();
-   struct TableStruct *tmp, *FindNode();
+   char ch, instruction[TMP_SIZE], tmp_instruction[TMP_SIZE];
+   struct TableStruct *tmp;
    struct StyleStackStruct *stytmp;
-   int Execute(), ReplaceText(), in;
+   int in;
 
    while((in = fgetc(fin)) != tofind)
    {
@@ -177,7 +175,7 @@ long int ParseText(tofind, transform, action)
 	 {
 	    ungetc(ch, fin);
 	    strcpy(tmp_instruction, GetInstruction());
-	    strcpy(tmp_instruction, makelower(tmp_instruction));
+	    makelower(tmp_instruction);
 	    tmp = FindNode(EZCOLUMN, tmp_instruction);
 	    if(tmp == NULL && (!action))
 	    {
@@ -197,8 +195,9 @@ long int ParseText(tofind, transform, action)
 		 /* Because we don't interpret templates, we may find one of
 		  * these.  Signal an error, and insert the command as a
 		  * style annotation. */
-       	         fprintf(ferr, "* EZ command %s not recognized\n",
-			 tmp_instruction);
+		 if(FirstWarning(tmp_instruction))
+		     fprintf(ferr, "* EZ command %s not recognized (reported once)\n",
+			     tmp_instruction);
 		 fprintf(fout, "{{\\v STYLE: %s}", tmp_instruction);
 
 		 ch = ' ';
@@ -229,10 +228,17 @@ long int ParseText(tofind, transform, action)
          Newlines();
       else if(ch == '\t')
          fputs("\\tab ", fout);
+      else if(ch == '{' || ch == '}')
+         ;	/* An unmatched brace would unbalance the RTF groups. */
       else if(!action)
       {
          if(!transform)
-            fputc(ch, fout);
+         {
+            if((unsigned char) ch >= 0x80)
+               fprintf(fout, "\\'%02x", (unsigned char) ch);
+            else
+               fputc(ch, fout);
+         }
          else if(transform == INDEX && ch == '+')
          {
             ch = (char) fgetc(fin);
@@ -254,11 +260,11 @@ long int ParseText(tofind, transform, action)
 		sprintf(tmp_instruction, "$");
 		while(isalpha(ch))
 		{
-		    sprintf(tmp_instruction, "%s%c", tmp_instruction, ch);
+		    sprintf(tmp_instruction + strlen(tmp_instruction), "%c", ch);
 		    ch = (char) fgetc(fin);
 		}
 		ungetc(ch, fin);
-                strcpy(tmp_instruction, makelower(tmp_instruction));
+                makelower(tmp_instruction);
 	        tmp = FindNode(EZCOLUMN, tmp_instruction);
                 if(tmp != NULL)
                 {
@@ -275,6 +281,8 @@ long int ParseText(tofind, transform, action)
 	    fputc(tolower(ch), fout);
 	 else if(transform == CAPS && islower(ch))
 	    fputc(toupper(ch), fout);
+	 else if((unsigned char) ch >= 0x80)
+	    fprintf(fout, "\\'%02x", (unsigned char) ch);
 	 else
 	    fputc(ch, fout);
       }	
@@ -295,14 +303,12 @@ long int ParseText(tofind, transform, action)
 }
 
 
-struct TableStruct *FindNode(field, string)
-     int field;
-     char *string;
 /*
  *
  *  Look up string in internal translation table.
  *
  */
+struct TableStruct * FindNode(int field, char *string)
 {
   struct TableStruct *tmp=Table;
 
@@ -331,7 +337,7 @@ struct TableStruct *FindNode(field, string)
     }
 
   printf("* Unknown error!\n* %s:debug  Invalid mode sent to FindNode().\n", me);
-  exit(0);
+  exit(1);
 }
 
 char *GetInstruction()
@@ -362,7 +368,7 @@ char *GetInstruction()
 	return(instruction);
       }
       else
-	sprintf(instruction, "%s%c", instruction, character);
+	sprintf(instruction + strlen(instruction), "%c", character);
     }
   
   fprintf(ferr, "* Error:\n* %s: %s\n%s  ", me,
@@ -373,14 +379,12 @@ char *GetInstruction()
 }
 
 
-int Execute(instruction, transform)
-     char *instruction;
-     int transform;
 /*
  *
  *  Handle instruction read by GetInstruction() accordingly.
  *
  */
+int Execute(char *instruction, int transform)
 {
   struct TableStruct *tmp;
   char ch, close;
@@ -415,22 +419,20 @@ int Execute(instruction, transform)
 	{
 	  fprintf(ferr, "* Fatal error:\n* %s: Lack of parameters for command %s\n%s", me,
 		  tmp->ezword, "Program terminating");
-	  exit(0);
+	  exit(1);
 	}
     }
   return CONTINUE;
 }
 
 
-int ReplaceText(instruction, mode, transform, tofind)
-     char *instruction, tofind;
-     int mode, transform;
 /*
  *
  *  Make simple replacement of text if ezword was not
  *  mapped to a command in the transtable.
  *
  */
+int ReplaceText(char *instruction, int mode, int transform, char tofind)
 {
   if(mode & NAKED)
      fprintf(fout, "\n\\%s ", instruction);

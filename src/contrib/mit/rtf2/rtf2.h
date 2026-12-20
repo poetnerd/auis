@@ -49,6 +49,12 @@
 */
 
 
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+#include <errno.h>
+
 /* PROGRAM DEFINITIONS */
 #define VERSION "1.1"
 
@@ -110,7 +116,7 @@
 #define NOFONT 255
 
 #define ATTRIB_SIZE 18
-#define FUNCTION_SIZE 24
+#define FUNCTION_SIZE 25
 
 typedef struct TableStruct
 {
@@ -154,15 +160,52 @@ struct func_words
 
 typedef int (*FP)();
 
-char *me, *RTFchars;
+extern char *me, *RTFchars;
 
-int Token, MasterToken, errno, TextDSVersion;
-int PopFile(), RTFverceiling, CharSet, Levels, FontSize;
-int flag, left_indented, right_indented, fnote, tabs;
+extern int Token, MasterToken, TextDSVersion;
+extern int RTFverceiling, CharSet, Levels, FontSize;
+extern int flag, left_indented, right_indented, fnote, tabs;
 extern double LeftMargin, RightMargin;
-long int CurrLine;
+extern long int CurrLine;
 
-FILE *fin, *fout, *ftrans, *ferr;
+extern FILE *fin, *fout, *ftrans, *ferr;
 
-void PushFile();
+extern TABLE Table;
+extern VALUES Values;
+extern FILESTACK FileStack;
+extern FONT Font;
 
+/* main.c */
+FILE *FileProcess(char *prompt, char *filename, char *mode);
+void MakeTable(void);
+void AddValue(char *name, char *value);
+
+/* misc.c */
+char *makelower(char *instruction);
+int FirstWarning(char *name);
+void TempPrintList(void);
+int offset(char *string, char character);
+int roffset(char *string, char character);
+void usage(void);
+void CloseFiles(void);
+void AbsorbSpace(void);
+void AbsorbNewlines(void);
+void AbsorbWhiteSpace(void);
+int reverse(char s[]);
+int itoa(int n, char s[]);
+void CloseBraces(void);
+
+/* parse.c */
+void ParseMain(char *Filein, char *Fileout);
+long int ParseText(int tofind, int transform, int action);
+TABLE FindNode(int field, char *string);
+int ExecuteSpecial(char character);
+char *GetInstruction(void);
+int Execute(char *instruction);
+int ReplaceText(char *instruction, int mode, char tofind);
+
+/* R2Functions.c */
+FP AssignFunc(char *ezword);
+int R2Begin(void);
+
+extern int ULstrcmp(const char *a, const char *b);
