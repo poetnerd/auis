@@ -232,7 +232,7 @@ int RError(char *command, int transform, int tofind)
 /*
  *
  *  The words a placeholder uses for an object of data stream type TYPE:
- *  a friendly name for the common ones, "TYPE inset" for the others.
+ *  a sentence naming the type, with a friendly name for the common ones.
  *
  */
 static char *InsetName(char *type)
@@ -251,18 +251,27 @@ static char *InsetName(char *type)
       {"layout", "layout"},
       {NULL, NULL}
    };
+   static char sentence[2 * TMP_SIZE + 64];
+   char *friendly = NULL;
    int i;
 
    for(i = 0; names[i].type != NULL; i++)
       if(!ULstrcmp(type, names[i].type))
-         return(names[i].name);
+         friendly = names[i].name;
 
-   /* the name goes into RTF text: keep it to plain characters */
-   sprintf(generic, "%.*s inset", TMP_SIZE - 1, type);
+   /* the type goes into RTF text: keep it to plain characters */
+   sprintf(generic, "%.*s", TMP_SIZE - 1, type);
    for(i = 0; generic[i] != '\0'; i++)
       if(!isalnum((unsigned char) generic[i]) && generic[i] != ' ' && generic[i] != '_')
          generic[i] = '?';
-   return(generic);
+
+   /* Say what was there, for a reader who has never seen an inset. */
+   if(friendly != NULL && ULstrcmp(friendly, generic))
+      sprintf(sentence, "An ATK inset of type %s (%s) has no RTF representation.",
+              generic, friendly);
+   else
+      sprintf(sentence, "An ATK inset of type %s has no RTF representation.", generic);
+   return(sentence);
 }
 
 /*

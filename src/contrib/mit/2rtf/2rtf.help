@@ -209,10 +209,11 @@ wrote them as hidden text, which TextEdit shows.
 
 
 \bold{Insets}: embedded objects (tables, equations, rasters, buttons and
-others) are not converted.  Each one comes out as a short placeholder in
-italic, such as [table], [equation], [raster image] or [drawing], or
-[\italic{name} inset] for any other kind, and its contents, including any
-objects inside it, are left out.
+others) are not converted.  Each one comes out as a placeholder sentence 
+in italic, such as [An ATK inset of type table has no RTF 
+representation.], with a plainer name added for the common ones 
+([An ATK inset of type eq (equation) has no RTF representation.]), and 
+its contents, including any objects inside it, are left out.
 
 
 \bold{File names}: a file name may be up to 254 characters; a longer one
