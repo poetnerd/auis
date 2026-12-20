@@ -469,6 +469,7 @@ class FileReport:
         self.skipped = []        # (funcname, reason)
         self.prototypes = []     # forward declarations given prototypes
         self.struct_tags = []    # `struct X;` added before them
+        self.moved_comments = 0  # comment lines moved out of K&R decl blocks
         self.typed = []          # (funcname, inferred return type)
 
 
@@ -587,6 +588,23 @@ def convert_file(path, dbdir, do_helpers=True):
 
         if prev_type:
             out.pop()           # the type-only line is folded into new_hdr
+        # Comments inside the K&R declaration block (some code documents
+        # each function between its parameter declarations and its brace,
+        # or after a declaration on the same line) would vanish with the
+        # block: move them above the new header, in order.
+        for k in range(i + 1, brace_idx + (0 if not needs_brace_split else 1)):
+            raw = lines[k]
+            st = raw.strip()
+            if not st:
+                continue
+            if st.startswith('/*') or st.startswith('*'):
+                out.append(raw.rstrip())
+            else:
+                for c in re.findall(r'/\*.*?\*/', raw):
+                    out.append(c)
+                    rep.moved_comments += 1
+                continue
+            rep.moved_comments += 1
         out.append(new_hdr)
         # A brace-glued decl block (last param and '{' on one physical
         # line) is only rewritten to a bare '{' now that this candidate is
@@ -788,6 +806,8 @@ def process(path, dbdir, args):
             print(f"    skipped {fn}: {why}")
         for t in rep.struct_tags:
             print(f"    struct  {t}: declared before a prototype that uses it")
+        if rep.moved_comments:
+            print(f"    moved   {rep.moved_comments} comment line(s) from K&R declaration blocks above their headers")
 
         total = len(rep.methods) + len(rep.classprocs) + len(rep.helpers)
 
