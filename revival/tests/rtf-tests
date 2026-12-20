@@ -238,6 +238,14 @@ run_conv rtf2 "$TMP/trunc.rtf" "$TMP/trunc2.ez"
 check "rtf2 on a truncated file does not hang" test $RC -ne 142 -a $RC -lt 128
 check "rtf2 on a truncated file: balanced" balanced "$TMP/trunc2.ez"
 
+# A file that ends right after a '{' used to exit with status 1; it is
+# now treated like any other truncation: status 0, text kept, balanced.
+printf '{\\rtf1\\ansi hello {' >"$TMP/endbrace.rtf"
+run_conv rtf2 "$TMP/endbrace.rtf" "$TMP/endbrace.ez"
+check "rtf2 on a file ending at '{': status 0" test $RC -eq 0
+check "rtf2 on a file ending at '{': text kept" has "$TMP/endbrace.ez" "hello"
+check "rtf2 on a file ending at '{': balanced" balanced "$TMP/endbrace.ez"
+
 printf 'This is not RTF.\n' >"$TMP/notrtf.rtf"
 run_conv rtf2 "$TMP/notrtf.rtf" "$TMP/notrtf.ez"
 check "rtf2 rejects a file that is not RTF" test $RC -ne 0 -a $RC -lt 128
@@ -458,6 +466,7 @@ check "2rtf: ... and writes the output" test -s "$TMP/plainname.rtf"
 # forever.
 for prog in 2rtf rtf2; do
     cp "$ROOT/build/lib/$prog.trans" "$TMP/$prog.cut.trans"
+    chmod u+w "$TMP/$prog.cut.trans"    # the installed table is read-only
     printf '# a comment that runs to the end of the file' >>"$TMP/$prog.cut.trans"
     if [ "$prog" = 2rtf ]; then src=$TMP/doc.ez; else src=$TMP/doc.rtf; fi
     alarm_run $prog "$src" "$TMP/$prog.cut.out" -t "$TMP/$prog.cut.trans"
@@ -482,6 +491,84 @@ check "rtf2: a run of toggles is well formed" styles_defined "$TMP/toggle2.ez"
 printf '{\\rtf1\\ansi{\\fonttbl\\f0\\fnil Helvetica;}\\f0 \\b0 plain \\i0 still plain\\par}\n' >"$TMP/toggle3.rtf"
 run_conv rtf2 "$TMP/toggle3.rtf" "$TMP/toggle3.ez"
 check "rtf2: \\b0 with nothing open leaves the text alone" has "$TMP/toggle3.ez" 'plain still plain'
+
+# A group ends with the formatting it began with: the styles of the
+# enclosing groups stay on.
+rtf_body() {
+    # rtf_body NAME BODY: writes $TMP/NAME.rtf around BODY and converts it
+    perl -e 'print "{\\rtf1\\ansi{\\fonttbl\\f0\\fnil Helvetica;}\\f0 $ARGV[0]}\n"' "$2" >"$TMP/$1.rtf"
+    run_conv rtf2 "$TMP/$1.rtf" "$TMP/$1.ez"
+}
+rtf_body nest1 '{\i x {\b y} z}\par'
+check "rtf2: a nested group keeps the italic after it" has "$TMP/nest1.ez" '\italic{x \bold{y} z}'
+check "rtf2: nested group output is balanced" balanced "$TMP/nest1.ez"
+rtf_body nest2 '{\i a {\b b {\ul c} d} e} f\par'
+check "rtf2: three levels of nesting" has "$TMP/nest2.ez" '\italic{a \bold{b \underline{c} d} e} f'
+check "rtf2: three levels are balanced" balanced "$TMP/nest2.ez"
+rtf_body nest3 '{\i x {\plain y} z}\par'
+check "rtf2: \\plain in a nested group ends with the group" has "$TMP/nest3.ez" '\italic{x }y\italic{ z}'
+check "rtf2: \\plain in a nested group is balanced" balanced "$TMP/nest3.ez"
+rtf_body nest4 '{\b x {\i y \b0 z} w}\par'
+check "rtf2: \\b0 in a nested group does not reach the outer bold" has "$TMP/nest4.ez" '\italic{z}\bold{ w}'
+check "rtf2: \\b0 in a nested group is balanced" balanced "$TMP/nest4.ez"
+rtf_body nest5 '{\i a {\b b {\ul c'
+check "rtf2: truncated nested groups run" test "$RC" -eq 0
+check "rtf2: truncated nested groups are balanced" balanced "$TMP/nest5.ez"
+rtf_body nest6 '{\i a {{\b b} c} {\fs40 big {\plain pl} bg} d} e\par'
+check "rtf2: groups inside groups and a size are balanced" balanced "$TMP/nest6.ez"
+check "rtf2: the italic comes back after the groups" has "$TMP/nest6.ez" ' d} e'
+cat >"$TMP/nestps.rtf" <<'EOF'
+{\rtf1\ansi\deff0{\fonttbl{\f0\froman Times New Roman;}}
+{\stylesheet{\widctlpar \fs20 \snext0 Normal;}
+{\s1\keepn\widctlpar \b\fs32 \sbasedon0\snext0 heading 1;}}
+\pard\plain \s1 Head {\i x {\ul y} z} after\par
+\pard\plain \widctlpar \fs20 Body {\i one {\plain two} three} four\par
+}
+EOF
+run_conv rtf2 "$TMP/nestps.rtf" "$TMP/nestps.ez"
+check "rtf2: a group closing inside a paragraph style" has "$TMP/nestps.ez" '\heading{Head \italic{x \underline{y} z} after}'
+check "rtf2: groups in paragraph styles are balanced" balanced "$TMP/nestps.ez"
+check "rtf2: groups in paragraph styles are well formed" styles_defined "$TMP/nestps.ez"
+
+# A parameter ends at the first character that is not a digit.
+rtf_body glue1 'a \fs20void b \b bold\b0text c\par'
+check "rtf2: \\fs20void keeps void" has "$TMP/glue1.ez" 'void'
+check "rtf2: \\b0text keeps text" has "$TMP/glue1.ez" 'bold}text'
+rtf_body glue2 'x\fs-20y \i it\i0 1990 z\par'
+check "rtf2: \\fs-20y keeps y" has "$TMP/glue2.ez" 'y'
+check "rtf2: a number after \\i0 and a space is text" has "$TMP/glue2.ez" '1990 z'
+rtf_body glue3 'caf\u233?x \u233 ?y\par'
+check "rtf2: \\u233? keeps the next letter, drops the stand-in" \
+    has "$TMP/glue3.ez" "$(printf 'caf\351x \351y')"
+rtf_body ulnone '\ul U \ulnone plain\par'
+check "rtf2: \\ulnone ends the underline" has "$TMP/ulnone.ez" '\underline{U }plain'
+check "rtf2: \\ulnone is balanced" balanced "$TMP/ulnone.ez"
+
+# 2rtf puts a space after a parameter, so a size and the text after it
+# are not one word, and a leading space of the text stays.
+cat >"$TMP/fs.ez" <<'EOF'
+\begindata{text,1}
+\textdsversion{12}
+\template{default}
+\define{small
+menu:[Font,Small]
+attr:[FontSize ConstantFontSize Point 20]}
+Word \small{void}, then \small{ 1990 and more} done.
+\enddata{text,1}
+EOF
+run_conv 2rtf "$TMP/fs.ez" "$TMP/fs.rtf"
+check "2rtf: a size style converts" test "$RC" -eq 0
+check "2rtf: the size is followed by a space" has "$TMP/fs.rtf" '\fs40 void'
+check "2rtf: a space of the text is kept after the delimiter" has "$TMP/fs.rtf" '\fs40  1990'
+check "2rtf: no control word is glued to a letter" \
+    test "$(grep -a -c -E '\\[a-z]+-?[0-9]+[a-z]' "$TMP/fs.rtf")" -eq 0
+if [ -f "$ROOT/build/doc/atk/table.doc" ]; then
+    run_conv 2rtf "$ROOT/build/doc/atk/table.doc" "$TMP/tabledoc.rtf"
+    check "2rtf: table.doc has no control word glued to a letter" \
+        test "$(grep -a -c -E '\\[a-z]+-?[0-9]+[a-z]' "$TMP/tabledoc.rtf")" -eq 0
+fi
+run_conv rtf2 "$TMP/fs.rtf" "$TMP/fs.out.ez"
+check "round trip: the sized word is kept" has "$TMP/fs.out.ez" 'void'
 
 # An inset 2rtf cannot convert becomes a placeholder: a table with an
 # equation and a raster in it, an equation, and a type with a space.
