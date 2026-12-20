@@ -238,6 +238,22 @@ run_conv rtf2 "$TMP/trunc.rtf" "$TMP/trunc2.ez"
 check "rtf2 on a truncated file does not hang" test $RC -ne 142 -a $RC -lt 128
 check "rtf2 on a truncated file: balanced" balanced "$TMP/trunc2.ez"
 
+# GetInstruction fills the caller's buffer: a 300-character command word
+# is cut to fit (it used to overflow in 2rtf), and nothing is allocated.
+long=$(printf 'x%.0s' $(seq 300))
+printf '\\begindata{text,1}\n\\textdsversion{12}\n\\template{default}\nbefore \\%s{inside} after\n\\enddata{text,1}\n' "$long" >"$TMP/longcmd.ez"
+run_conv 2rtf "$TMP/longcmd.ez" "$TMP/longcmd.rtf"
+check "2rtf on a 300-character command word: no crash" test $RC -eq 0
+check "2rtf on a 300-character command word: text kept" has "$TMP/longcmd.rtf" "after"
+printf '{\\rtf1\\ansi before \\%s after\\par}\n' "$long" >"$TMP/longcmd2.rtf"
+run_conv rtf2 "$TMP/longcmd2.rtf" "$TMP/longcmd2.ez"
+check "rtf2 on a 300-character control word: no crash" test $RC -eq 0
+check "rtf2 on a 300-character control word: balanced" balanced "$TMP/longcmd2.ez"
+# An ez file ending in a lone backslash: an error, but a clean one.
+printf '\\begindata{text,1}\n\\textdsversion{12}\n\\template{default}\nhello \\' >"$TMP/bs.ez"
+run_conv 2rtf "$TMP/bs.ez" "$TMP/bs.rtf"
+check "2rtf on a file ending in a backslash: exits 1, no crash" test $RC -eq 1
+
 # A file that ends right after a '{' used to exit with status 1; it is
 # now treated like any other truncation: status 0, text kept, balanced.
 printf '{\\rtf1\\ansi hello {' >"$TMP/endbrace.rtf"
