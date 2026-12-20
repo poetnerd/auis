@@ -167,6 +167,11 @@ ran was never `ansify`-converted.
    `src/helpindex`. Only that step (normally the end of `make World`)
    reindexes `build/help` and rewrites `help.aliases`, so until it runs
    `help` cannot find the new pages.
+   A topic with a dot in it (`2rtf.trans`) must be installed as
+   `<base>.<ext>`, not `<topic>.help`: `help` splits a topic at its last
+   dot into a name and an extension (as for `ls.1`, `prefs.tutr`), looks
+   up the name, and keeps only files with that extension
+   (`helpdb.c` `ParseBaseName`, `Match`). Use `InstallFileToFile`.
 7. The compiler does not catch a `.ch` that gives `InitializeObject` or
    `FinalizeObject` another class's `self` type in a class that has
    never been built with `-pe`. Check each `.ch`'s `self` type against

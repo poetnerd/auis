@@ -3301,3 +3301,20 @@ separately.
   as before in practice).
 - `rtf-tests` 188 checks.
 
+### 2026-12-19 — `2rtf`/`rtf2`: template styles as named RTF styles; `.trans` help
+
+- `2rtf` writes ez's paragraph-level template styles (`chapter`,
+  `section`, `subsection`, `paragraph`, `quotation`, `example`,
+  `display`, `description`, `verbatim`, `caption`) as named RTF
+  paragraph styles under their ez names, only those a document uses;
+  `chapter`..`paragraph` get outline levels 0-3. A document's own
+  `\define` of a template name no longer adds a duplicate entry.
+  `rtf2` maps those names back, with or without the `atk` notes, and
+  writes no `\define` for them. Style names restored after a Word-style
+  save (notes removed): `FAQ.ez` 12 → 16 of 20. `rtf-tests` 327
+  checks. Delegated: `claude-history/rtf-template-styles-REPORT.md`.
+- New help pages `2rtf.trans` and `rtf2.trans` (the translation-table
+  formats; referenced since 1994, never written), installed as `help/2rtf.trans`
+  and `help/rtf2.trans`: `help` reads a dotted topic as name plus
+  extension, so `2rtf.trans.help` was indexed but never found.
+
