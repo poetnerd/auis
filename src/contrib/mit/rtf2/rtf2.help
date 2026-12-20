@@ -43,17 +43,12 @@ The following Microsoft Word formats are fully supported:
 
 \bold{Footer...} (\\footer)
 
-Left and Right Margins from \bold{Document...} menu (\\margl and \\margr)
-
 Changes in the Left and Right Indentations using the Ruler - not First 
 \leftindent{line indentation (\\li and \\ri)
 
 }\bold{Index Entry} - only normal entries (\\xe)
 
-Tab Changes from \bold{Paragraph...} menu - only regular tabs, right 
-\leftindent{justified and centered tabs (\\tx, \\tqr and \\tqc)
-
-}\bold{Bold} (\\b)
+\bold{Bold} (\\b)
 
 \bold{Italic} (\\i)
 
@@ -104,9 +99,8 @@ in that each family maps to one font  in that family.
 
 }\leftindent{
 The following Rtf environments are fully supported by Rtf2: 
- \bold{\\footnote}, \bold{\\footer}, \bold{\\xe}, \bold{\\margl},\bold{ 
-\\margr}, \bold{\\pard},\bold{ \\li},\bold{ \\ri},\bold{ \\tx},\bold{ 
-\\tqr},\bold{ \\tqc}, \bold{\\plain}, \bold{\\b},\bold{ \\i},\bold{ 
+ \bold{\\footnote}, \bold{\\footer}, \bold{\\xe}, 
+\bold{\\pard},\bold{ \\li},\bold{ \\ri}, \bold{\\plain}, \bold{\\b},\bold{ \\i},\bold{ 
 \\scaps}, \bold{\\caps},\bold{ \\f},\bold{ \\fs}, \bold{\\ul}, 
 \bold{\\up},\bold{ \\dn}, \bold{\\chdate},\bold{ \\chtime},\bold{ 
 \\chpgn},\bold{ \\par},\bold{ \\page},\bold{ \\line}, and \bold{\\tab}.
@@ -179,6 +173,15 @@ removed (\italic{Block Quote} becomes \italic{blockquote}), and is defined
 in the document.  Formatting inside a styled paragraph that only repeats 
 the style (Word writes the heading's bold and size again) is not added a 
 second time.
+
+
+\bold{Page margins and tab stops} (\\margl, \\margr, \\tx, \\tqr, 
+\\tqc) are ignored.  An ez document has no page margins of its own: they 
+come from the printing preferences.  rtf2 used to write the margins as 
+troff commands in a \bold{formatnote} (\italic{.po} and \italic{.ll}), 
+for the troff printing of 1994; ez no longer prints through troff, so the 
+commands only showed on the screen.  Tab characters are kept, and fall at 
+ez's own tab stops.  Paragraph indents (\\li, \\ri) are still converted.
 
 
 \bold{Sizes without styles}: RTF that gives only a font size, as TextEdit 

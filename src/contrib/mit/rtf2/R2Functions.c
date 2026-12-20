@@ -557,7 +557,10 @@ int R2Margl(char *command, int numdel, int tofind)
 
      LeftMargin = (double) numdel/1440.0 - .5;
 
-     fprintf(fout, "\n\\formatnote{.po %fi}\n", LeftMargin);
+     /* This wrote \formatnote{.po ...}, a troff command for the printer
+      * of 1994.  ez no longer prints through troff (its PostScript and
+      * PDF printing hide formatnote text), so the note did nothing but
+      * show on screen; an ez document has no page margins of its own. */
      return CONTINUE;
 }
 
@@ -573,7 +576,7 @@ int R2Margr(char *command, int numdel, int tofind)
 
      RightMargin = 8.5 - LeftMargin - (double) numdel/1440.0;
 
-     fprintf(fout, "\n\\formatnote{.ll %fi}\n", RightMargin);
+     /* No \formatnote{.ll ...}: see R2Margl. */
      return CONTINUE;
 }
 
