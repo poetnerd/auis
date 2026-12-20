@@ -279,7 +279,7 @@ ul				supported
 ulw				acts like ul
 uld				acts like ul
 uldb				acts like ul
-ulnone				unsupported
+ulnone				acts like ul0
 up				supported
 dn				supported
 revised				unsupported

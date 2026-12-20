@@ -29,6 +29,7 @@ ul			underline
 ulw			underline
 uld			underline
 uldb			underline
+ulnone			underline
 
 caps			@caps
 scaps			@scaps

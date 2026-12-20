@@ -463,6 +463,51 @@ void CloseStyle(char *name)
 
 /*
  *
+ *  RTF groups save the character formatting when they open and restore it
+ *  when they close.  SaveStyles copies the names of the open styles and
+ *  the font size into S, for RestoreStyles.
+ *
+ */
+void SaveStyles(STYLESAVE *s)
+{
+   int i;
+
+   s->names = (char **) malloc((Levels + 1) * sizeof(char *));
+   if(s->names == NULL)
+   {
+      fprintf(stderr, "%s: out of memory\n", me);
+      exit(1);
+   }
+   for(i = 0; i < Levels; i++)
+      s->names[i] = OpenNames[i];
+   s->n = Levels;
+   s->fontsize = FontSize;
+}
+
+/*
+ *
+ *  Make the open styles the ones SaveStyles recorded: close back to the
+ *  last style the two have in common, then open the recorded ones that
+ *  are missing, as when a \plain or \b0 inside the group turned off a
+ *  style of the enclosing group.  Frees the copy in S.
+ *
+ */
+void RestoreStyles(STYLESAVE *s)
+{
+   int i;
+
+   for(i = 0; i < s->n && i < Levels; i++)
+      if(strcmp(s->names[i], OpenNames[i]))
+	 break;
+   CloseTo(i);
+   for(; i < s->n; i++)
+      OpenStyle(s->names[i]);
+   FontSize = s->fontsize;
+   free(s->names);
+}
+
+/*
+ *
  *  Return 1 the first time NAME is seen, 0 after: an unknown
  *  command is reported once, not at every use.
  *

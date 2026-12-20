@@ -1513,7 +1513,7 @@ int RSFontSize(char *basis, char *unit, char *operand, struct StyleStackStruct *
    numdel /= 10;
    fprintf(fout, "\\fs%d ", numdel);
    if(!strcmp(basis, "ConstantFontSize"))
-      sprintf(tmp->string + strlen(tmp->string), "\\fs%d", numdel);
+      sprintf(tmp->string + strlen(tmp->string), "\\fs%d ", numdel);
    else if(!strcmp(basis, "PreviousFontSize"))
    {
       tmp->modify[tmp->state_count] = numdel;

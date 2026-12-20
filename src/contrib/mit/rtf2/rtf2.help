@@ -199,7 +199,18 @@ as hidden text, still convert.
 
 \bold{Turning styles off}: \\b0, \\i0, \\ul0 and the like end only that
 style.  Bold inside italic, then \\b0, leaves the text italic.  A \\b0 with
-no bold open does nothing.
+no bold open does nothing.  \\ulnone is the same as \\ul0.
+
+
+\bold{Groups}: RTF groups, as Word writes them, save the formatting when
+they open and restore it when they close.  In \{\\i x \{\\b y\} z\} the z is
+still italic; a \\plain inside a group ends with the group.  A group left
+open at the end of the file is closed.
+
+
+\bold{Parameters}: a control word's number ends at the first character that
+is not a digit, so \\fs20void is the size 20 and the word void.  Only one
+space after a control word belongs to it; any other character is text.
 
 
 \bold{File names}: a file name may be up to 254 characters; a longer one

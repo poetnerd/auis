@@ -317,7 +317,10 @@ long int ParseText(int tofind, int transform, int action)
 	    {
 	      printf("Closing brace found.  RTF File closed.\n");
 	      if(!action)
-		CloseGroupStyles(0);
+		{
+		  CloseGroupStyles(0);
+		  CloseBraces();
+		}
 	      return(CurrLine++);
 	    }
 	  /* The brace closes an enclosing group; leave it for that group. */
@@ -325,7 +328,14 @@ long int ParseText(int tofind, int transform, int action)
 	  return(CurrLine);
 	}
       else if((ch=='{') && (!action))
-	   R2Begin();
+	{
+	  /* A group ends with the character formatting it began with. */
+	  STYLESAVE saved;
+
+	  SaveStyles(&saved);
+	  R2Begin();
+	  RestoreStyles(&saved);
+	}
       else if((ch=='{') && (action))
 	   ParseText('}', NORMAL, action);
    
@@ -355,7 +365,10 @@ long int ParseText(int tofind, int transform, int action)
   if(tofind == EOF)
     {
       if(!action)
-	CloseGroupStyles(0);
+	{
+	  CloseGroupStyles(0);
+	  CloseBraces();
+	}
       return(CurrLine);
     }
   else if(tofind < 256)
@@ -448,26 +461,60 @@ char *GetInstruction()
 
   instruction = (char *) calloc (TMP_SIZE, sizeof(char));
 
-  while((in = fgetc(fin)) != EOF)
+  in = fgetc(fin);
+  if(in == EOF)
+    return(instruction);
+  character = (char) in;
+  if(character == '\\' || character == '{' || character == '}')
     {
-      character = (char) in;
-      if(character == '\\' || character == '{' || character == '}')
-	{
-	  ungetc(character, fin);
-	  return(instruction);
-	}
-      else if(character==' ' || character=='\t')
-	return(instruction);
-      else if(character=='\n' || character=='\r')
-	{ 
-	  CurrLine++;
-	  return(instruction);
-	}
-      else if(n < TMP_SIZE - 1)
-	instruction[n++] = character;
+      ungetc(character, fin);
+      return(instruction);
     }
-  
-  /* A command that runs into the end of the file is used as it stands. */
+  if(!isalpha((unsigned char) character))
+    {
+      /* A control symbol is one character long, with no delimiter. */
+      instruction[0] = character;
+      if(character == '\n' || character == '\r')
+	CurrLine++;
+      return(instruction);
+    }
+
+  /* A control word is its letters and then an optional parameter, a
+   * minus sign and digits; the first other character ends it.  Only a
+   * space after it belongs to it and is used up; any other character
+   * is text, and stays in the input. */
+  instruction[n++] = character;
+  while((in = fgetc(fin)) != EOF && isalpha((unsigned char) in))
+    if(n < TMP_SIZE - 1)
+      instruction[n++] = (char) in;
+
+  if(in == '-')
+    {
+      int next = fgetc(fin);
+
+      if(next != EOF && isdigit((unsigned char) next))
+	{
+	  if(n < TMP_SIZE - 1)
+	    instruction[n++] = '-';
+	  in = next;
+	}
+      else
+	{
+	  if(next != EOF)
+	    ungetc(next, fin);
+	  ungetc(in, fin);
+	  return(instruction);
+	}
+    }
+  while(in != EOF && isdigit((unsigned char) in))
+    {
+      if(n < TMP_SIZE - 1)
+	instruction[n++] = (char) in;
+      in = fgetc(fin);
+    }
+
+  if(in != EOF && in != ' ')
+    ungetc(in, fin);
   return(instruction);
 }
 
@@ -527,6 +574,13 @@ int Execute(char *instruction)
       return CONTINUE;
     }
 
+  /* \ulnone is \ul0 under another name. */
+  if(!strcmp(alphastring, "ulnone"))
+    {
+      strcpy(numdelstring, "0");
+      numdel = 0;
+    }
+
   /* An environment word given an explicit zero, as in \b0, switches that
    * attribute off.  ez environments nest rather than toggle, so that one
    * style is closed, and the ones opened inside it are opened again. */
@@ -539,7 +593,10 @@ int Execute(char *instruction)
     }
 
   if(tmp->mode & QUOTEDCHAR)
-    fputc(tmp->ez.quote, fout);
+    {
+      fputc(tmp->ez.quote, fout);
+      return CONTINUE;
+    }
   else if(tmp->mode & NAKED)
     {
       if(!(tmp->mode & COMMAND))
@@ -549,10 +606,16 @@ int Execute(char *instruction)
     }
   else
     {
+      int result;
+
       if(!(tmp->mode & COMMAND))
-	return(ReplaceText(tmp->ez.word, tmp->mode, '}'));
+	result = ReplaceText(tmp->ez.word, tmp->mode, '}');
       else
-	return(tmp->ez.fun(alphastring, numdel, '}'));
+	result = tmp->ez.fun(alphastring, numdel, '}');
+      /* The command read the rest of its group, and a word inside it may
+       * have left Skipped set; R2Begin must not read on for this one. */
+      Skipped = 0;
+      return(result);
     }
 }
 
@@ -580,11 +643,16 @@ int ReplaceText(char *instruction, int mode, char tofind)
     }
   else
     {
+      /* Only this style, and what was opened inside it, ends here: the
+       * styles of the enclosing groups stay open. */
+      STYLESAVE saved;
+
+      SaveStyles(&saved);
       OpenStyle(instruction);
 
       ParseText(tofind, NORMAL, PRINTTOFILE);
-      
-      CloseBraces();
+
+      RestoreStyles(&saved);
       return tofind;
     }
 }

@@ -275,6 +275,35 @@ int R2Unicode(char *command, int numdel, int tofind)
              case 8230: fputs("...", fout); break;
              default: fputc('?', fout); break;
          }
+
+     /* One character, the plain-text stand-in for the Unicode one, follows
+      * the number; it is not text of the document. */
+     {
+         int c = fgetc(fin);
+
+         if(c == '\\')
+         {
+             int d = fgetc(fin);
+
+             if(d == '\'')
+             {
+                 fgetc(fin);
+                 fgetc(fin);
+             }
+             else
+             {
+                 if(d != EOF)
+                     ungetc(d, fin);
+                 ungetc(c, fin);
+             }
+         }
+         else if(c == '{' || c == '}')
+             ungetc(c, fin);
+         else if(c == '\n' || c == '\r')
+         {
+             ungetc(c, fin);
+         }
+     }
      return CONTINUE;
 }
 
@@ -337,9 +366,10 @@ int R2Begin(void)
   in = fgetc(fin);
   if(in==EOF)
     {
+      /* A truncated file: warn, and let the caller's end-of-file path
+       * close the open styles, as for a file cut off anywhere else. */
       fprintf(ferr, "* End of file reached after new group.\n");
-      CloseFiles();
-      exit(1);
+      return CONTINUE;
     }
   
   ch = (char) in;
@@ -1457,12 +1487,13 @@ int R2Size(char *command, int numdel, int tofind)
 {
    int change = numdel - FontSize;
    int n = change / 4;
-   int i, save;
+   int i;
+   STYLESAVE saved;
 
    if(n<0)
      n = -n;
+   SaveStyles(&saved);
    FontSize = numdel;
-   save = Levels;
 
    for(i=0; i<n; i++)
    {
@@ -1471,9 +1502,8 @@ int R2Size(char *command, int numdel, int tofind)
 
    ParseText('}', NORMAL, PRINTTOFILE);
 
-   if(Levels>save)
-      FontSize -= change;
-   CloseTo(save);
+   /* The size, and the styles around it, come back as they were. */
+   RestoreStyles(&saved);
 
    return(tofind);
 }

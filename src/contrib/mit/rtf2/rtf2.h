@@ -160,6 +160,14 @@ struct func_words
 
 typedef int (*FP)();
 
+/* The open character styles and font size at the start of an RTF group. */
+typedef struct StyleSaveStruct
+{
+  char **names;
+  int n;
+  int fontsize;
+} STYLESAVE;
+
 extern char *me, *RTFchars;
 
 extern int Token, MasterToken, TextDSVersion;
@@ -202,6 +210,8 @@ int itoa(int n, char s[]);
 void CloseBraces(void);
 void OpenStyle(char *name);
 void CloseTo(int level);
+void SaveStyles(STYLESAVE *s);
+void RestoreStyles(STYLESAVE *s);
 void CloseStyle(char *name);
 
 /* parse.c */
