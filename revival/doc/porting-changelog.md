@@ -3227,3 +3227,22 @@ separately.
   lines here, restored from the original.
 - New test: `revival/tests/rtf-tests` (58 checks, `textutil` as the
   independent RTF reader and writer).
+
+### 2026-12-19 — `2rtf`/`rtf2`: named styles and ignorable notes
+
+- `rtf2` applies RTF named paragraph styles (`\stylesheet`, `\sN`):
+  Title → `majorheading`, heading 1 → `heading`, heading 2+ →
+  `subheading`, other names → sanitized ez styles, defined; direct
+  formatting that repeats the style is dropped. Size-only RTF keeps
+  stacked `\bigger`.
+- `2rtf` writes ez's headings as Word's Title/heading 1/heading 2 (with
+  outline levels), its notes as ignorable destinations
+  (`{\*\atktemplate}`, `{\*\atkstyle}`, `{\*\atkstylesheet}`)
+  instead of `\v` text; `rtf2` reads both forms.
+- `rtf2` round-trip text loss fixed (three bugs: `\par` before `\}`
+  left a bare brace; the `\v STYLE` reader skipped past `{\b`; the
+  stylesheet reader overran on whitespace before its brace). `FAQ.ez`
+  71% → 98%, `table.doc` 7% → 94% (delegated:
+  `claude-history/rtf-styles-REPORT.md`).
+- Help pages `2rtf.help` and `rtf2.help` describe the new behaviour.
+  `rtf-tests` 107 checks.
