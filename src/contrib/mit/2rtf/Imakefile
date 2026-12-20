@@ -12,5 +12,7 @@ ProgramTarget(2rtf, main.o parse.o misc.o 2RFunctions.o input.o, ${UTILLIB}, )
 InstallProgram(2rtf, $(DESTDIR)/bin)
 InstallFile(2rtf.trans, $(INSTINCFLAGS), $(DESTDIR)/lib)
 InstallDocs(2rtf.help, $(DESTDIR)/help)
+/* help looks up "2rtf.trans" as topic 2rtf, extension .trans */
+InstallFileToFile(2rtf.trans.help, $(INSTINCFLAGS), $(DESTDIR)/help/2rtf.trans)
 
 DependTarget()

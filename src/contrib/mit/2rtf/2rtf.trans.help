@@ -1,0 +1,106 @@
+\begindata{text,17216961}
+\textdsversion{12}
+\template{help}
+\chapter{2rtf.trans: The 2rtf Translation Table
+
+}
+\section{What 2rtf.trans is
+
+}\leftindent{
+2rtf.trans tells \helptopic{2rtf} how to translate each command of an ATK 
+(ez) document into RTF.  2rtf reads it every time it runs.  The standard 
+table is \italic{$ANDREWDIR/lib/2rtf.trans}; the -t option names another 
+one:
+
+
+\leftindent{2rtf -t mytable.trans paper.ez paper.rtf}
+
+
+The easiest way to make your own is to copy the standard table and change 
+it.
+
+}
+\section{Format
+
+}\leftindent{
+Each line holds one entry: an ez command name, then white space, then what 
+it becomes.  For example:
+
+
+\leftindent{\typewriter{bold		b}
+
+\typewriter{majorheading	@majorheading}}
+
+
+A line that begins with #, a space or a tab is a comment, as is an empty 
+line.  The ez command name is matched without regard to case.  If a name 
+appears twice, the later entry is the one used.
+
+}
+\section{What a command can become
+
+}\leftindent{
+\bold{An RTF control word} (a plain word): the region becomes an RTF group 
+with that control word.  The entry \typewriter{bold b} turns 
+\typewriter{\\bold\{text\}} into \typewriter{\{\\b text\}}.
+
+
+\bold{@}\italic{function}: one of 2rtf's own functions handles the command 
+and the text inside its braces.  The functions are: begin, caption, 
+chapter, delete, description, display, dsver, end, example, font, heading, 
+indent, index, left, majorheading, nop, paragraph, quotation, script, 
+section, size, skip, style, subheading, subsection, template, title and 
+verbatim.  \bold{@delete} drops the command and its text; \bold{@skip}
+keeps the text and ignores the command.
+
+
+\bold{#}\italic{function}: the same, for a command that has no braced text 
+of its own.
+
+
+\bold{^}\italic{number}: the command becomes the single character with 
+that character code.
+
+
+\bold{Settings}: a line whose second word begins with ~ sets a value, 
+given first.  The table must contain both of these:
+
+
+\leftindent{\typewriter{1		~RTFVersion}		(the RTF version written)
+
+\typewriter{12		~TextDSVersion}		(the ez text version read)}
+
+}
+\section{Commands the table does not list
+
+}\leftindent{
+A command that is neither in the table nor defined in the document's own 
+style sheet is reported once.  Its text is kept, and its name is written 
+as a note that RTF readers do not show, so that \helptopic{rtf2} can 
+restore it.
+
+}
+\section{An example
+
+}\leftindent{
+The standard table has no entry for ez's \bold{strikethrough} style.  To 
+have it written as RTF's struck-through text, add:
+
+
+\leftindent{\typewriter{strikethrough	strike}}
+
+}
+\section{Related tools}
+
+
+Select (highlight) one of the italicized names and choose "Show Help on 
+Selected Word" from the pop-up menu to see the help file for:
+
+
+\italic{\leftindent{\helptopic{2rtf}
+
+\helptopic{rtf2}
+
+\helptopic{rtf2.trans}
+
+}}\enddata{text,17216961}

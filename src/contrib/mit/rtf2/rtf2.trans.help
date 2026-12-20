@@ -1,0 +1,111 @@
+\begindata{text,17542941}
+\textdsversion{12}
+\template{help}
+\chapter{rtf2.trans: The rtf2 Translation Table
+
+}
+\section{What rtf2.trans is
+
+}\leftindent{
+rtf2.trans tells \helptopic{rtf2} how to translate each RTF control word 
+into an ATK (ez) document.  rtf2 reads it every time it runs.  The 
+standard table is \italic{$ANDREWDIR/lib/rtf2.trans}; the -t option names 
+another one:
+
+
+\leftindent{rtf2 -t mytable.trans paper.rtf paper.ez}
+
+
+The easiest way to make your own is to copy the standard table and change 
+it.
+
+}
+\section{Format
+
+}\leftindent{
+Each line holds one entry: an RTF control word (without its backslash), 
+then white space, then what it becomes.  This is the opposite order from 
+\helptopic{2rtf.trans}.  For example:
+
+
+\leftindent{\typewriter{b		bold}
+
+\typewriter{fs		@size}
+
+\typewriter{par		#par}}
+
+
+A line that begins with #, a space or a tab is a comment, as is an empty 
+line.  The control word is matched without regard to case, and without 
+its number: \typewriter{\\fs24} is found under \typewriter{fs}.  If a word 
+appears twice, the later entry is the one used.
+
+}
+\section{What a control word can become
+
+}\leftindent{
+\bold{An ez style} (a plain word): the text the control word governs is 
+put in that style.  The entry \typewriter{b bold} turns 
+\typewriter{\{\\b text\}} into \typewriter{\\bold\{text\}}.  The same word 
+with the number 0 (\typewriter{\\b0}, \typewriter{\\i0}) ends that style 
+only.
+
+
+\bold{@}\italic{function}: one of rtf2's own functions handles the control 
+word and the text it governs.  \bold{#}\italic{function}: the same, for a 
+control word that stands on its own, such as \typewriter{\\par}.  The 
+functions are: caps, current, delete, field, font, fontdefine, footnote, 
+header, hidden, index, indent, margl, margr, newpage, nop, par, pard, 
+plain, pstyle, scaps, size, stylesheet, symbol, tab, tabchange and 
+unicode.  \bold{@delete} drops the control word and its text; 
+\bold{#nop} ignores the control word and keeps the text.
+
+
+\bold{^}\italic{number}: the control word becomes the single character 
+with that character code.  The standard table turns \typewriter{\\cell} 
+into a tab (^9) and \typewriter{\\line} into a new line (^10).
+
+
+\bold{Settings}: a line whose second word begins with ~ sets a value, 
+given first.  The table must contain all three of these:
+
+
+\leftindent{\typewriter{*:'|~_-		~RTFchars}	(the one-character control 
+symbols)
+
+\typewriter{1		~RTFverceiling}		(the highest RTF version read)
+
+\typewriter{12		~TextDSVersion}		(the ez text version written)}
+
+}
+\section{Control words the table does not list
+
+}\leftindent{
+A control word that is not in the table is dropped, its text is kept, and 
+it is reported once.  Colours, tables and pictures are dropped this way.
+
+}
+\section{An example
+
+}\leftindent{
+The standard table has no entry for RTF's struck-through text.  To have 
+it come into ez as the \bold{strikethrough} style, add:
+
+
+\leftindent{\typewriter{strike		strikethrough}}
+
+}
+\section{Related tools}
+
+
+Select (highlight) one of the italicized names and choose "Show Help on 
+Selected Word" from the pop-up menu to see the help file for:
+
+
+\italic{\leftindent{\helptopic{rtf2}
+
+\helptopic{2rtf}
+
+\helptopic{2rtf.trans}
+
+}}\enddata{text,17542941}

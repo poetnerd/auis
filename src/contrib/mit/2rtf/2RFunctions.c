@@ -805,6 +805,153 @@ int RIndex(char *command, int transform, int tofind)
 int StdStylesWritten = 0;
 int BodyPending = 0;
 
+/* The paragraph style and formatting (\sN and the rest) that a new
+ * paragraph inside the style being written starts with; empty outside
+ * a paragraph style. */
+char ParaStart[TMP_SIZE] = "";
+
+/*
+ *
+ *  The paragraph styles of ez's default template that have a style
+ *  sheet entry of their own, under the ez name.  JUST is the RTF
+ *  alignment word, BUMP the increase of the font size over the
+ *  document's (0 for none), LI, RI and FI the indents, MONO a
+ *  fixed-width font, OUTLINE the outline level (-1 for none) that
+ *  puts the style in the navigators of Word and LibreOffice.  The
+ *  style's number is TPL_STYLE_BASE plus its index.  The handlers
+ *  (RChapter, ...) write the same formatting directly in each
+ *  paragraph, as Word does.
+ *
+ *  The outline levels continue those of the headings (heading 1 is
+ *  level 0, heading 2 level 1): chapter, section, subsection and
+ *  paragraph are a document's own four-level hierarchy, and a
+ *  document uses that or the two headings, not both.
+ *
+ */
+struct TplStyle
+{
+   char *name;
+   char *just;
+   int bump, bold, italic, fi, li, ri, mono, outline;
+};
+
+static struct TplStyle TplStyles[] = {
+   {"chapter",		"\\ql",	8, 1, 0, 0,    0,   0,   0, 0},
+   {"section",		"\\ql",	4, 1, 0, 0,    0,   0,   0, 1},
+   {"subsection",	"\\ql",	0, 1, 0, 0,    0,   0,   0, 2},
+   {"paragraph",	"\\ql",	0, 0, 1, 0,    0,   0,   0, 3},
+   {"caption",		"\\qc",	0, 1, 0, 0,    0,   0,   0, -1},
+   {"quotation",	"",	0, 0, 1, 0,    720, 720, 0, -1},
+   {"description",	"",	0, 0, 0, -720, 720, 0,   0, -1},
+   {"example",		"\\ql",	0, 0, 0, 0,    720, 0,   1, -1},
+   {"display",		"\\ql",	0, 0, 0, 0,    720, 720, 0, -1},
+   {"verbatim",		"\\ql",	0, 0, 0, 0,    0,   0,   1, -1}
+};
+#define TPL_COUNT ((int) (sizeof(TplStyles) / sizeof(TplStyles[0])))
+
+/* Bit I is set when the document uses TplStyles[I]; only those get a
+ * style sheet entry, to keep the style list in Word short. */
+static unsigned long TplUsed = 0;
+
+/*
+ *
+ *  Write into BUF the paragraph formatting of TplStyles[I], the font
+ *  size being SIZE plus the style's increase.
+ *
+ */
+static void TplProps(int i, long size, char *buf)
+{
+   struct TplStyle *t = &TplStyles[i];
+
+   sprintf(buf, "%s%s%s", t->just, t->bold ? "\\b" : "", t->italic ? "\\i" : "");
+   if(t->bump)
+      sprintf(buf + strlen(buf), "\\fs%ld", size + t->bump);
+   if(t->fi)
+      sprintf(buf + strlen(buf), "\\fi%d", t->fi);
+   if(t->li)
+      sprintf(buf + strlen(buf), "\\li%d", t->li);
+   if(t->ri)
+      sprintf(buf + strlen(buf), "\\ri%d", t->ri);
+   if(t->mono)
+      sprintf(buf + strlen(buf), "\\f%d", MONACO);
+}
+
+/*
+ *
+ *  Find out which of the template paragraph styles the input uses,
+ *  by looking for \name in all of it, which also takes in the odd
+ *  match inside text.  The style sheet comes before the text, so
+ *  this has to be known first.  When the input cannot be read
+ *  twice, all of them count as used.  The input is put back.
+ *
+ */
+void ScanTemplateStyles(void)
+{
+   long pos = ftell(fin);
+   char *buf = NULL, *p;
+   size_t n = 0, cap = 0, got, len;
+   int i;
+
+   if(pos < 0)
+   {
+      TplUsed = ~0UL;
+      return;
+   }
+   for(;;)
+   {
+      if(cap - n < 4096)
+      {
+	 cap = cap ? cap * 2 : 65536;
+	 if((p = (char *) realloc(buf, cap)) == NULL)
+	 {
+	    free(buf);
+	    fseek(fin, pos, SEEK_SET);
+	    TplUsed = ~0UL;
+	    return;
+	 }
+	 buf = p;
+      }
+      got = fread(buf + n, 1, cap - n - 1, fin);
+      if(got == 0)
+	 break;
+      n += got;
+   }
+   buf[n] = '\0';
+   fseek(fin, pos, SEEK_SET);
+
+   for(p = buf; (p = (char *) memchr(p, '\\', n - (size_t) (p - buf))) != NULL; p++)
+      for(i = 0; i < TPL_COUNT; i++)
+      {
+	 len = strlen(TplStyles[i].name);
+	 if(!strncasecmp(p + 1, TplStyles[i].name, len)
+	    && !isalnum((unsigned char) p[1 + len]))
+	    TplUsed |= 1UL << i;
+      }
+   free(buf);
+}
+
+/*
+ *
+ *  Return the index of the template paragraph style (or heading
+ *  style) called NAME, or -1.  Used to leave out the style sheet
+ *  entry of a \define for a name the standard entries already
+ *  cover.
+ *
+ */
+static int TemplateName(char *name)
+{
+   static char *headings[] = {"majorheading", "heading", "subheading"};
+   int i;
+
+   for(i = 0; i < TPL_COUNT; i++)
+      if(!ULstrcmp(name, TplStyles[i].name))
+	 return i;
+   for(i = 0; i < 3; i++)
+      if(!ULstrcmp(name, headings[i]))
+	 return TPL_COUNT + i;
+   return -1;
+}
+
 /*
  *
  *  Write the style sheet entries every document gets: the header and
@@ -816,6 +963,9 @@ int BodyPending = 0;
  */
 void StdStyleEntries(void)
 {
+   char props[TMP_SIZE];
+   int i;
+
    StdStylesWritten = 1;
    fputs("{\\s243\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext243 footer;}", fout);
    fputs("{\\s244\\tqc\\tx4320\\tqr\\tx8640 \\sbasedon0\\snext244 header;}\n", fout);
@@ -828,6 +978,19 @@ void StdStyleEntries(void)
 	   HEADING1_STYLE);
    fprintf(fout, "{\\s%d{\\*\\atkstyle subheading}\\ql\\b\\outlinelevel1 \\sbasedon0\\snext0 heading 2;}\n",
 	   HEADING2_STYLE);
+
+   /* The template's other paragraph styles that the document uses, under
+    * their ez names, so that Word's own save still has the names. */
+   for(i = 0; i < TPL_COUNT; i++)
+      if(TplUsed & (1UL << i))
+      {
+	 TplProps(i, State.CurFontSize, props);
+	 fprintf(fout, "{\\s%d{\\*\\atkstyle %s}%s", TPL_STYLE_BASE + i,
+		 TplStyles[i].name, props);
+	 if(TplStyles[i].outline >= 0)
+	    fprintf(fout, "\\outlinelevel%d", TplStyles[i].outline);
+	 fprintf(fout, " \\sbasedon0\\snext0 %s;}\n", TplStyles[i].name);
+      }
 }
 
 /*
@@ -856,11 +1019,23 @@ void StartBody(void)
 static int RHeadingPara(int style, char *props, int transform, int tofind)
 {
    int n, ch;
+   char outer[TMP_SIZE];
 
    if(!paragraph)
       fputs("\\par ", fout);
    fprintf(fout, "{\\s%d%s ", style, props);
+   paragraph = 0;
+   strcpy(outer, ParaStart);
+   sprintf(ParaStart, "\\s%d%s ", style, props);
    ParseText(tofind, transform, PRINTTOFILE);
+   strcpy(ParaStart, outer);
+   if(paragraph)
+   {
+      /* The text of a region such as a quotation ended its last paragraph
+       * itself; the line breaks after it are written as usual. */
+      fputs("}\n", fout);
+      return CONTINUE;
+   }
    fputs("\\par}\n", fout);
 
    /* The paragraph mark above stands for the first line break after the
@@ -880,6 +1055,25 @@ static int RHeadingPara(int style, char *props, int transform, int tofind)
 
 /*
  *
+ *  Write a paragraph of the template style TplStyles[I]: a paragraph in
+ *  the style sheet's style of that name, with its formatting repeated
+ *  directly.
+ *
+ */
+static int RTplPara(int i, int transform, int tofind)
+{
+   long oldsize = State.CurFontSize;
+   char props[TMP_SIZE];
+
+   TplProps(i, oldsize, props);
+   State.CurFontSize += TplStyles[i].bump;
+   RHeadingPara(TPL_STYLE_BASE + i, props, transform, tofind);
+   State.CurFontSize = oldsize;
+   return CONTINUE;
+}
+
+/*
+ *
  *  Parse through the attributes of a style, and use
  *  RStyleConvert() to actually convert each attribute.
  *  Set up a new entry on the StyleStack that contains
@@ -894,12 +1088,21 @@ int RStyleDefine(char *style_sheet)
    int i, n;
    struct StyleStackStruct *tmp;
    static int styleid = 0;
+   FILE *realout, *scratch = NULL;
 
    tmp = (struct StyleStackStruct *) malloc(sizeof(struct StyleStackStruct));
 
-   fprintf(fout, "{\\s%d ", ++styleid);
    /* fscanf(fin, "%s", name); */
    input_read_up_to_whitespace(name, TMP_SIZE, fin);
+
+   /* A name the standard entries cover (the template's own definition)
+    * is read as usual, but its entry is written to a scratch file, so the
+    * style sheet has one entry under that name. */
+   realout = fout;
+   if(TemplateName(name) >= 0 && (scratch = tmpfile()) != NULL)
+      fout = scratch;
+
+   fprintf(fout, "{\\s%d ", ++styleid);
    fprintf(fout, "{\\*\\atkstyle %s}", name);
    sprintf(style_sheet + strlen(style_sheet), "%s\n", name);
 
@@ -976,6 +1179,11 @@ int RStyleDefine(char *style_sheet)
    }
 
    fprintf(fout, "\\sbasedon0\\snext%d %s;}", styleid, name);
+   if(scratch != NULL)
+   {
+      fclose(scratch);
+      fout = realout;
+   }
    return CONTINUE;
 }
 
@@ -1682,17 +1890,7 @@ int RSubHeading(char *command, int transform, int tofind)
  */
 int RChapter(char *command, int transform, int tofind)
 {
-   int oldsize;
-
-   oldsize = State.CurFontSize;
-   State.CurFontSize += 8;
-
-   fprintf(fout, "{\\fs%ld\\b\\ql ", State.CurFontSize);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-
-   State.CurFontSize = oldsize;
-   return CONTINUE;
+   return RTplPara(0, transform, tofind);
 }
 
 /*
@@ -1702,17 +1900,7 @@ int RChapter(char *command, int transform, int tofind)
  */
 int RSection(char *command, int transform, int tofind)
 {
-   int oldsize;
-
-   oldsize = State.CurFontSize;
-   State.CurFontSize += 4;
-
-   fprintf(fout, "{{\\*\\atkstyle section}\\fs%ld\\b\\ql ", State.CurFontSize);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-
-   State.CurFontSize = oldsize;
-   return CONTINUE;
+   return RTplPara(1, transform, tofind);
 }
 
 /*
@@ -1722,10 +1910,7 @@ int RSection(char *command, int transform, int tofind)
  */
 int RSubSection(char *command, int transform, int tofind)
 {
-   fputs("{\\b\\ql ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(2, transform, tofind);
 }
 
 /*
@@ -1735,10 +1920,7 @@ int RSubSection(char *command, int transform, int tofind)
  */
 int RParagraph(char *command, int transform, int tofind)
 {
-   fputs("{\\i\\ql ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(3, transform, tofind);
 }
 
 /*
@@ -1748,10 +1930,7 @@ int RParagraph(char *command, int transform, int tofind)
  */
 int RCaption(char *command, int transform, int tofind)
 {
-   fputs("{\\b\\qc ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(4, transform, tofind);
 }
 
 /*
@@ -1761,10 +1940,7 @@ int RCaption(char *command, int transform, int tofind)
  */
 int RQuotation(char *command, int transform, int tofind)
 {
-   fputs("{\\i\\li720\\ri720 ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(5, transform, tofind);
 }
 
 /*
@@ -1774,10 +1950,7 @@ int RQuotation(char *command, int transform, int tofind)
  */
 int RDescription(char *command, int transform, int tofind)
 {
-   fputs("{\\fi-720\\li720 ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(6, transform, tofind);
 }
 
 /*
@@ -1787,10 +1960,7 @@ int RDescription(char *command, int transform, int tofind)
  */
 int RExample(char *command, int transform, int tofind)
 {
-   fprintf(fout, "{\\ql\\li720\\f%d ", MONACO);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(7, transform, tofind);
 }
 
 /*
@@ -1800,10 +1970,7 @@ int RExample(char *command, int transform, int tofind)
  */
 int RDisplay(char *command, int transform, int tofind)
 {
-   fputs("{\\ql\\li720\\ri720 ", fout);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(8, transform, tofind);
 }
 
 /*
@@ -1813,8 +1980,5 @@ int RDisplay(char *command, int transform, int tofind)
  */
 int RVerbatim(char *command, int transform, int tofind)
 {
-   fprintf(fout, "{\\ql\\f%d ", MONACO);
-   ParseText(tofind, transform, PRINTTOFILE);
-   fputs("}\n", fout);
-   return CONTINUE;
+   return RTplPara(9, transform, tofind);
 }

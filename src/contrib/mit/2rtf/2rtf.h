@@ -123,6 +123,11 @@
 #define HEADING1_STYLE 241
 #define HEADING2_STYLE 242
 
+/* Style sheet number of the first of the template paragraph styles
+ * (chapter, section, ...; see TplStyles in 2RFunctions.c); the others
+ * follow it. */
+#define TPL_STYLE_BASE 250
+
 #define STATES 10
 
 struct TableStruct
@@ -238,7 +243,9 @@ int ReplaceText(char *instruction, int mode, int transform, char tofind);
 FP AssignFunc(char *rtfword);
 void StdStyleEntries(void);
 void StartBody(void);
+void ScanTemplateStyles(void);
 extern int StdStylesWritten, BodyPending;
+extern char ParaStart[];
 int RStyleApply(struct StyleStackStruct *tmp);
 
 extern int ULstrcmp(const char *a, const char *b);

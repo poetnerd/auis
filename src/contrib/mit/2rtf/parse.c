@@ -173,6 +173,7 @@ void ParseMain(char *Filein, char *Fileout)
    * document that defines styles gets it from them (RStyleMain);
    * any other gets the standard entries now. */
   BodyPending = 1;
+  ScanTemplateStyles();
   if(!StartsWithDefine())
     {
       fputs("{\\stylesheet", fout);

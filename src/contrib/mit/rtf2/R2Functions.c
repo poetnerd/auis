@@ -962,9 +962,33 @@ int R2Redundant(char *word, int hasnum, int num)
 
 /*
  *
+ *  The paragraph styles of ez's default template that rtf2 does not
+ *  define (the template has them), besides the three headings that
+ *  Word's names stand for.  NAME is lowercase.  Returns the name, or
+ *  NULL.
+ *
+ */
+static char *TemplateStyleName(char *name)
+{
+  static char *names[] = {"majorheading", "heading", "subheading", "chapter",
+			  "section", "subsection", "paragraph", "caption",
+			  "quotation", "description", "example", "display",
+			  "verbatim"};
+  int i;
+
+  for(i = 0; i < (int) (sizeof(names) / sizeof(names[0])); i++)
+    if(!strcmp(name, names[i]))
+      return names[i];
+  return NULL;
+}
+
+/*
+ *
  *  The ez style for one of Word's built-in style names, or NULL.
  *
  */
+/* The name of a template style itself also counts, in any case: that is
+ * what a save by Word leaves of the names 2rtf writes. */
 static char *WordStyleName(char *name)
 {
   char low[TMP_SIZE];
@@ -976,6 +1000,8 @@ static char *WordStyleName(char *name)
   makelower(low);
   if(!strcmp(low, "title"))
     return "majorheading";
+  if((p = TemplateStyleName(low)) != NULL)
+    return p;
   if(strncmp(low, "heading", 7))
     return NULL;
   p = low + 7;
@@ -1213,8 +1239,7 @@ static void R2StyleEntry(char *e)
   if(atk[0] != '\0')
   {
     strcpy(ezname, atk);
-    builtin = !strcmp(atk, "majorheading") || !strcmp(atk, "heading")
-	      || !strcmp(atk, "subheading");
+    builtin = TemplateStyleName(atk) != NULL;
   }
   else if((mapped_name = WordStyleName(name)) != NULL)
   {

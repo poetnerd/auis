@@ -284,8 +284,14 @@ void Newlines()
    if(n>0)
       paragraph = 1;
 
+   k = n;
    for(; n>0; n--)
       fputs("\\par\n", fout);
+
+   /* Inside a paragraph style the next paragraph starts in that style
+    * again, unless the style ends here. */
+   if(k>0 && ParaStart[0] != '\0' && ch != '}' && !feof(fin))
+      fputs(ParaStart, fout);
 }
 
 /*

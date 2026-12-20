@@ -168,7 +168,12 @@ one semantic feature.
 with a style becomes that ez style.  Word's built-in names map to the ez 
 headings: \bold{Title} becomes \bold{majorheading}, \bold{heading 1} 
 becomes \bold{heading}, and \bold{heading 2} or deeper becomes 
-\bold{subheading}.  \bold{Normal} adds no style.  Any other name becomes an 
+\bold{subheading}.  A style named after a paragraph style of the default
+template (\bold{chapter}, \bold{section}, \bold{subsection},
+\bold{paragraph}, \bold{caption}, \bold{quotation}, \bold{description},
+\bold{example}, \bold{display} or \bold{verbatim}, in any case, with or
+without the 2rtf note) becomes that ez style, and is not defined, since
+the template has it.  \bold{Normal} adds no style.  Any other name becomes an
 ez style of the same name, in lower case with spaces and punctuation 
 removed (\italic{Block Quote} becomes \italic{blockquote}), and is defined 
 in the document.  Formatting inside a styled paragraph that only repeats 

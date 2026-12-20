@@ -193,8 +193,23 @@ Since the 2026 revival, 2rtf writes RTF that today's programs read
 \bold{Headings}: \bold{majorheading}, \bold{heading} and \bold{subheading} 
 are written as Word's built-in styles \bold{Title}, \bold{heading 1} and 
 \bold{heading 2}, so they appear in Word's navigation pane and 
-LibreOffice's Navigator.  Other ez styles are written under their own 
+LibreOffice's Navigator.  Other ez styles are written under their own
 names.
+
+
+\bold{Template styles}: \bold{chapter}, \bold{section}, \bold{subsection},
+\bold{paragraph}, \bold{caption}, \bold{quotation}, \bold{description},
+\bold{example}, \bold{display} and \bold{verbatim} are paragraph styles in
+the RTF style sheet under the ez name itself, and their paragraphs are
+written in that style (with the formatting repeated in each paragraph, as
+Word does).  Only the ones a document uses get an entry, which keeps Word's
+style list short.  \bold{chapter}, \bold{section}, \bold{subsection} and
+\bold{paragraph} have outline levels 0 to 3, so Word's navigation pane and
+LibreOffice's Navigator list them; the headings use levels 0 and 1, so a
+document should use the chapter family or the headings, not both.  Because
+the RTF name is the ez name, a program that drops the notes when it saves
+the file still returns the names to rtf2.  Character styles (\bold{bold},
+\bold{italic}, \bold{typewriter} and the rest) stay direct formatting.
 
 
 \bold{Notes}: what RTF cannot say (the template, the ez style names, the 
