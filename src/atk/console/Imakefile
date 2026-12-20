@@ -4,6 +4,11 @@
 \* ********************************************************************** */
 #define	IHaveSubdirs
 
+#if (defined(MK_CONSOLE) || defined(MK_BASIC_UTILS))
 SUBDIRS = lib stats cmd consoles fonts doc
 
 MkdirTarget($(DESTDIR)/lib/ $(DESTDIR)/lib/consoles)
+#else
+/* Console itself is off; only the fonts (used by the fad inset) are built. */
+SUBDIRS = fonts
+#endif

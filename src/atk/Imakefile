@@ -130,9 +130,9 @@ PREVIEW = preview
 
 #else /* MK_BASIC_UTILS */
 
-#ifdef MK_CONSOLE
+/* console is always visited: without MK_CONSOLE its Imakefile builds only
+   the con10/con12 fonts, which the fad inset draws icons from. */
 CONSOLE = console
-#endif
 
 #ifdef MK_EZPRINT
 EZPRINT = ezprint
