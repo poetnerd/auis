@@ -684,13 +684,27 @@ the independent RTF reader and writer. It skips with a message when
    and a file that is not RTF end cleanly.
 3. **Round trip**: ez to RTF to ez keeps the words in order, and the
    bold, italic and indent.
+4. **Semantic styles and notes**: a hand-written Word-style RTF (a style
+   sheet with Normal, Title, heading 1, heading 2 and a custom name with
+   spaces, paragraphs that repeat the style's own formatting) becomes
+   `\majorheading{`, `\heading{`, `\subheading{` and a defined, applied
+   custom style, with no `\bold{\bigger` inside a heading and a balanced
+   datastream. `2rtf` writes its template, style and stylesheet notes as
+   `{\*\atk...}` ignorable destinations, so `textutil` shows none of
+   them, and an ez document with headings and custom styles keeps every
+   word and the ez style names through ez to RTF to ez. Files with the
+   older hidden-text notes (`{\v STYLE: x}`) still read. The word
+   retention of `build/doc/FAQ.ez`, `build/doc/atk/table.doc` and
+   `build/help/ez.help` through the round trip is printed as an `INFO`
+   line, and counts as a check only when it reaches 100%.
 
 ```
 revival/tests/rtf-tests
 ```
 
 Known losses the suite does not hide: an embedded inset's datastream
-comes out as plain text, `rtf2` turns on/off toggles such as `\b0` into
+comes out as plain text (so words inside a table or similar inset are
+lost in the retention figures), `rtf2` turns on/off toggles such as `\b0` into
 "close everything", and Windows punctuation outside Latin-1 becomes
 ASCII (`--`, quotes). The GUI side (opening the `rtf2` output in `ez`,
 the `2rtf` output in TextEdit and Word) is checked by hand; see

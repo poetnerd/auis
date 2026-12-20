@@ -20,6 +20,17 @@
 #     defined first, the text and its styles present; a truncated file and a
 #     file that is not RTF end cleanly.
 #   - ez -> RTF -> ez keeps the words, in order, and the styles.
+#   - Semantic styles: Word-style RTF (named paragraph styles Title,
+#     heading 1, heading 2 and a custom name, with the style's formatting
+#     repeated in each paragraph) becomes \majorheading, \heading,
+#     \subheading and a defined custom style, without a second \bold or
+#     \bigger inside a heading. 2rtf writes its template, style and
+#     stylesheet notes as {\*\atk...} ignorable destinations, which
+#     textutil does not show; headings are paragraphs in the Title, heading
+#     1 and heading 2 styles; an ez document with headings and custom styles
+#     keeps every word and the ez style names round trip. Files with the old
+#     hidden-text notes still read. The word retention of installed
+#     documents is printed as INFO lines.
 #
 # The suite skips with a message when textutil is missing. It does not start
 # any GUI program; opening the converted files in ez, TextEdit and Word is a
@@ -235,6 +246,166 @@ check "round trip: same words in the same order" cmp -s "$TMP/doc.words" "$TMP/r
 check "round trip: bold kept" has "$TMP/rt.ez" '\bold{bold words}'
 check "round trip: italic kept" has "$TMP/rt.ez" '\italic{italic words}'
 check "round trip: indent kept" has "$TMP/rt.ez" '\leftindent{'
+
+#------------------------------------------------- semantic styles and notes
+
+# RTF as Word writes it: a style sheet with Normal, Title, heading 1 and
+# heading 2 and a custom name with spaces and punctuation, and paragraphs
+# that repeat the style's own formatting directly.
+cat >"$TMP/word.rtf" <<'EOF'
+{\rtf1\ansi\ansicpg1252\deff0\deflang1033{\fonttbl{\f0\froman\fcharset0 Times New Roman;}{\f1\fswiss\fcharset0 Arial;}}
+{\colortbl;\red0\green0\blue0;}
+{\stylesheet{\widctlpar\adjustright \fs20\cgrid \snext0 Normal;}
+{\s1\keepn\widctlpar\outlinelevel0\adjustright \b\f1\fs32\kerning32 \sbasedon0\snext0 heading 1;}
+{\s2\keepn\widctlpar\outlinelevel1\adjustright \b\i\f1\fs28 \sbasedon0\snext0 heading 2;}
+{\s15\qc\widctlpar\adjustright \b\f1\fs40 \sbasedon0\snext0 Title;}
+{\s20\li720\widctlpar\adjustright \i\fs22 \sbasedon0\snext0 Block Quote-Note!;}
+{\*\cs10 \additive Default Paragraph Font;}}
+\pard\plain \s15\qc\widctlpar\adjustright \b\f1\fs40 Word Style Title\par
+\pard\plain \widctlpar\adjustright \fs20 Plain opening paragraph with {\b bold words} inside.\par
+\pard\plain \s1\keepn\widctlpar\outlinelevel0\adjustright \b\f1\fs32\kerning32 First Heading\par
+\pard\plain \widctlpar\adjustright \fs20 Body under the first heading.\par
+\pard\plain \s2\keepn\widctlpar\outlinelevel1\adjustright \b\i\f1\fs28 Second Heading\par
+\pard\plain \s20\li720\widctlpar\adjustright \i\fs22 Custom styled paragraph \b with extra bold\b0  and more.\par
+\pard\plain \widctlpar\adjustright \fs20 Final paragraph.\par
+}
+EOF
+run_conv rtf2 "$TMP/word.rtf" "$TMP/word.ez"
+check "rtf2 converts Word-style RTF" test $RC -eq 0
+check "word: braces are balanced" balanced "$TMP/word.ez"
+check "word: styles are built in or defined first" styles_defined "$TMP/word.ez"
+check "word: names the default template" has "$TMP/word.ez" '\template{default}'
+check "word: Title is majorheading" has "$TMP/word.ez" '\majorheading{Word Style Title}'
+check "word: heading 1 is heading" has "$TMP/word.ez" '\heading{First Heading}'
+check "word: heading 2 is subheading" has "$TMP/word.ez" '\subheading{Second Heading}'
+check "word: custom style is defined" has "$TMP/word.ez" '\define{blockquotenote'
+check "word: custom style is applied" has "$TMP/word.ez" '\blockquotenote{Custom styled paragraph'
+check "word: character style entry is not a paragraph style" \
+    sh -c "! grep -a -q -i 'defaultparagraphfont' '$TMP/word.ez'"
+check "word: direct formatting that repeats a heading is dropped" \
+    perl -0777 -ne 'exit(/\\(?:majorheading|heading|subheading)\{\\(?:bold|italic|bigger|smaller)\{/ ? 1 : 0)' "$TMP/word.ez"
+check "word: formatting that differs from the style is kept" has "$TMP/word.ez" '\bold{with extra bold}'
+ez_words "$TMP/word.ez" >"$TMP/word.words"
+printf '%s\n' Word Style Title Plain opening paragraph with bold words inside First Heading \
+    Body under the first heading Second Heading Custom styled paragraph with extra bold \
+    and more Final paragraph >"$TMP/word.expect"
+check "word: every word, in order" cmp -s "$TMP/word.expect" "$TMP/word.words"
+
+# A Word file cut off inside its style sheet.
+head -c 300 "$TMP/word.rtf" >"$TMP/wordcut.rtf"
+run_conv rtf2 "$TMP/wordcut.rtf" "$TMP/wordcut.ez"
+check "word: cut inside the style sheet does not hang" test $RC -ne 142 -a $RC -lt 128
+check "word: cut inside the style sheet is balanced" balanced "$TMP/wordcut.ez"
+
+# 2rtf's notes were once hidden text; files written that way still read.
+cat >"$TMP/oldform.rtf" <<'EOF'
+{\rtf1\ansi\ansicpg1252\deff2 {\fonttbl{\f2\froman New York;}}\pard\plain {\v TEMPLATE: default}{\stylesheet{\sbasedon222\snext0 Normal;}}
+{\v STYLESHEET:
+|define(oldstyle
+menu:[Style,Old]
+attr:[FontFace Italic Int Set]
+)
+}Before {{\v STYLE: oldstyle}\i old words} after.\par
+{{\v STYLE: section}\fs28\b\ql Old Section}
+\par
+Last words.}
+EOF
+run_conv rtf2 "$TMP/oldform.rtf" "$TMP/oldform.ez"
+check "rtf2 reads the old hidden-text notes" test $RC -eq 0
+check "old form: balanced" balanced "$TMP/oldform.ez"
+check "old form: style from the note" has "$TMP/oldform.ez" '\oldstyle{old words}'
+check "old form: section style" has "$TMP/oldform.ez" '\section{Old Section}'
+check "old form: stylesheet note defined the style" has "$TMP/oldform.ez" '\define{oldstyle'
+
+# An ez document with styles of its own, the three template headings, and
+# a region in each of the custom styles.
+cat >"$TMP/styled.ez" <<'EOF'
+\begindata{text,300}
+\textdsversion{12}
+\template{default}
+\define{custom
+menu:[Style,Custom]
+attr:[FontFace Italic Int Set]}
+\define{boxnote
+menu:[Style,Boxnote]
+attr:[LeftMargin LeftMargin Point 20]
+attr:[FontFace Bold Int Set]}
+\majorheading{Styled Title}
+
+Opening words.
+
+\heading{Part One}
+
+Words with \custom{custom styled words} inside and \boxnote{boxed words}.
+
+\subheading{Part Two}
+
+Closing words.
+\enddata{text,300}
+EOF
+run_conv 2rtf "$TMP/styled.ez" "$TMP/styled.rtf"
+check "2rtf converts a document with styles" test $RC -eq 0
+check "2rtf styled: balanced braces" balanced "$TMP/styled.rtf"
+check "2rtf styled: style note is an ignorable destination" has "$TMP/styled.rtf" '{\*\atkstyle custom}'
+check "2rtf styled: template note" has "$TMP/styled.rtf" '{\*\atktemplate default}'
+check "2rtf styled: stylesheet note" has "$TMP/styled.rtf" '{\*\atkstylesheet'
+check "2rtf styled: no hidden-text notes" sh -c "! grep -a -q 'v STYLE\|v TEMPLATE' '$TMP/styled.rtf'"
+check "2rtf styled: Title in the stylesheet" has "$TMP/styled.rtf" 'Title;}'
+check "2rtf styled: heading 1 in the stylesheet" has "$TMP/styled.rtf" 'heading 1;}'
+check "2rtf styled: heading 2 in the stylesheet" has "$TMP/styled.rtf" 'heading 2;}'
+check "2rtf styled: stylesheet precedes the text" \
+    perl -0777 -ne 'exit(!(index($_, "{\\stylesheet") >= 0 && index($_, "{\\stylesheet") < index($_, "\\pard")))' "$TMP/styled.rtf"
+check "2rtf styled: heading is a paragraph in the style" has "$TMP/styled.rtf" '{\s241'
+
+textutil -convert txt -stdout "$TMP/styled.rtf" >"$TMP/styled.txt" 2>/dev/null
+check "textutil reads the styled text" has "$TMP/styled.txt" "custom styled words"
+for w in TEMPLATE STYLE STYLESHEET atkstyle atktemplate; do
+    check "textutil shows no $w note" sh -c "! grep -a -q '$w' '$TMP/styled.txt'"
+done
+check "textutil shows no note in the plain document" \
+    sh -c "! grep -a -q 'TEMPLATE\|STYLE\|atkstyle' '$TMP/doc.txt'"
+if [ -f "$ROOT/build/help/ez.help" ]; then
+    run_conv 2rtf "$ROOT/build/help/ez.help" "$TMP/ezhelp.rtf"
+    textutil -convert txt -stdout "$TMP/ezhelp.rtf" >"$TMP/ezhelp.txt" 2>/dev/null
+    check "ez.help: textutil shows no note" \
+        sh -c "! grep -a -q 'TEMPLATE\|STYLE\|atkstyle' '$TMP/ezhelp.txt'"
+fi
+
+run_conv rtf2 "$TMP/styled.rtf" "$TMP/styled2.ez"
+check "styled round trip converts" test $RC -eq 0
+check "styled round trip: balanced" balanced "$TMP/styled2.ez"
+check "styled round trip: styles are built in or defined first" styles_defined "$TMP/styled2.ez"
+ez_words "$TMP/styled.ez" >"$TMP/styled.words"
+ez_words "$TMP/styled2.ez" >"$TMP/styled2.words"
+check "styled round trip: same words in the same order" cmp -s "$TMP/styled.words" "$TMP/styled2.words"
+check "styled round trip: majorheading restored" has "$TMP/styled2.ez" '\majorheading{Styled Title}'
+check "styled round trip: heading restored" has "$TMP/styled2.ez" '\heading{Part One}'
+check "styled round trip: subheading restored" has "$TMP/styled2.ez" '\subheading{Part Two}'
+check "styled round trip: custom style restored" has "$TMP/styled2.ez" '\custom{custom styled words}'
+check "styled round trip: second custom style restored" has "$TMP/styled2.ez" '\boxnote{'
+check "styled round trip: custom style defined" has "$TMP/styled2.ez" '\define{custom'
+
+# Word retention of whole installed documents is reported, not checked
+# (the contents of an inset such as a table do not come through), unless
+# it is complete.
+retention() {
+    local name=$1 src=$2 total kept
+    [ -f "$src" ] || return 0
+    run_conv 2rtf "$src" "$TMP/$name.rtf"
+    run_conv rtf2 "$TMP/$name.rtf" "$TMP/$name.ez"
+    ez_words "$src" | sort >"$TMP/$name.in"
+    ez_words "$TMP/$name.ez" | sort >"$TMP/$name.out"
+    total=$(wc -l <"$TMP/$name.in" | tr -d ' ')
+    kept=$(comm -12 "$TMP/$name.in" "$TMP/$name.out" | wc -l | tr -d ' ')
+    echo "INFO: round trip keeps $kept of $total words of $name ($((100 * kept / total))%)"
+    if [ "$kept" -eq "$total" ]; then
+        PASS=$((PASS + 1))
+        echo "PASS: round trip keeps every word of $name"
+    fi
+}
+retention FAQ.ez "$ROOT/build/doc/FAQ.ez"
+retention table.doc "$ROOT/build/doc/atk/table.doc"
+retention ez.help "$ROOT/build/help/ez.help"
 
 echo "$PASS passed, $FAIL failed"
 [ "$FAIL" -eq 0 ]
