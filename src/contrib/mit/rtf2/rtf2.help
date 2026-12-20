@@ -197,7 +197,16 @@ and template.  Files written by earlier versions of 2rtf, with the notes
 as hidden text, still convert.
 
 
-rtf2 will not overwrite an existing \italic{outfile}.
+\bold{Turning styles off}: \\b0, \\i0, \\ul0 and the like end only that
+style.  Bold inside italic, then \\b0, leaves the text italic.  A \\b0 with
+no bold open does nothing.
+
+
+\bold{File names}: a file name may be up to 254 characters; a longer one
+is refused with a message.  Names with spaces and punctuation are fine.
+rtf2 will not overwrite an existing \italic{outfile}; when it makes the
+output name itself and a file of that name exists, the old file is kept
+under the same name with a ~ added.
 
 }
 

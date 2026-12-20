@@ -111,7 +111,7 @@ int main(int argc, char *argv[])
       if(strcmp(argv[i], "-t") == 0)
 	{
 	  if(i+1 < argc && argv[i+1][0] != '-')
-	    strcpy(filetrans, argv[++i]);
+	    CopyName(filetrans, argv[++i]);
 	  else
 	    {
 	      fprintf(stderr, "%s: Filename must follow -t option.\n", me);
@@ -121,7 +121,7 @@ int main(int argc, char *argv[])
       else if(strcmp(argv[i], "-e") == 0)
 	{
 	  if(i+1 < argc && argv[i+1][0] != '-')
-	    strcpy(fileerr, argv[++i]);
+	    CopyName(fileerr, argv[++i]);
 	  else
 	    {
 	      fprintf(stderr, "* Error:\n* %s: Filename must follow -e option.\n", me);
@@ -133,9 +133,9 @@ int main(int argc, char *argv[])
 	  if(argv[i][0] != '-')
 	    {
 	      if(strcmp(filein, "") == 0)
-		strcpy(filein, argv[i]);
+		CopyName(filein, argv[i]);
 	      else if(strcmp(fileout,  "") == 0)
-		strcpy(fileout, argv[i]);
+		CopyName(fileout, argv[i]);
 	      else
 		{
 		  if(CommandErr == FALSE)
@@ -211,8 +211,7 @@ FILE * FileProcess(char *prompt, char *filename, char *mode)
 {
   int accessible, readable, len;
   FILE *fpt;
-  char *filename2, *fullspec, number[20],
-  instruction[TMP_SIZE];
+  char *filename2, *fullspec, number[20], *backup;
 
   if(!strcmp(filename, "") && !strcmp(mode, "t"))
   {
@@ -237,22 +236,33 @@ FILE * FileProcess(char *prompt, char *filename, char *mode)
 	  if(!ULstrcmp(rindex(filename, '.'), ".ez"))
 	    {
 	      len = roffset(filename, '.');
-	      filename2 = (char *) malloc ((len + 8) * sizeof(char));
 	      filename[len] = '\0';
-	    }	 
+	    }
 	}
-      else
-	filename2 = (char *) malloc ((strlen(filename) + 8) * sizeof(char));
 
+      /* filename is the TMP_SIZE buffer the name was read into */
+      if(strlen(filename) + strlen(".rtf") >= TMP_SIZE)
+	{
+	  fprintf(stderr, "* Error!\n* %s: File name too long for the output name: %.40s...\n",
+		  me, filename);
+	  exit(1);
+	}
       filename2 = strcat(filename, ".rtf");
-      filename = (char *) malloc((strlen(filename2) + 1) * sizeof(char));
       filename = filename2;
 
       accessible = access(filename, F_OK);
       if(!accessible)
 	{
-	  sprintf(instruction, "mv %s %s~", filename, filename);
-	  system(instruction);
+	  /* keep the old output under the same name with a ~ added */
+	  backup = (char *) malloc((strlen(filename) + 2) * sizeof(char));
+	  sprintf(backup, "%s~", filename);
+	  if(MoveFile(filename, backup) != 0)
+	    {
+	      fprintf(stderr, "* Error!\n* %s: Unable to move %s to %s: %s\n",
+		      me, filename, backup, strerror(errno));
+	      exit(1);
+	    }
+	  free(backup);
 	}
     }
 
@@ -345,7 +355,12 @@ void MakeTable()
       if(ch == '#' || ch == '\n' || ch == '\r' || ch == ' ' || ch == '\t')
 	{
 	  while(ch != '\n' && ch != '\r')
-	    ch = (char) fgetc(ftrans);
+	    {
+	      in = fgetc(ftrans);
+	      if(in == EOF)
+		break;
+	      ch = (char) in;
+	    }
 	  continue;
 	}
       else
@@ -454,7 +469,7 @@ void MakeTable()
 void SetupEnvironment(char *rootfile)
 {
   void AddValue();
-  char *username, *wd, *trimroot, *fullman;
+  char *username, *wd, *trimroot, *fullman, *slash;
 
   /*  Go through all predefined string fields and define them
       and add them to the transtable   */
@@ -481,12 +496,17 @@ void SetupEnvironment(char *rootfile)
   username=getlogin();
   wd = getwd(wd);
 
-  if(rootfile[0]=='/')
+  if(rootfile[0]=='/' || wd == NULL)
     fullman = rootfile;
   else
-    fullman = strcat(wd, rootfile);
+    {
+      fullman = (char *) malloc((strlen(wd) + strlen(rootfile) + 2) * sizeof(char));
+      sprintf(fullman, "%s/%s", wd, rootfile);
+    }
 
-  trimroot = &rootfile[roffset(rootfile, '/')];
+  /* the name without its directory; a name with no / is its own root */
+  slash = rindex(rootfile, '/');
+  trimroot = slash ? slash + 1 : rootfile;
 
   AddValue("username", username);
   AddValue("fullmanuscript", fullman);

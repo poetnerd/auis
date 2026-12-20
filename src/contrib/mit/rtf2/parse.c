@@ -528,12 +528,12 @@ int Execute(char *instruction)
     }
 
   /* An environment word given an explicit zero, as in \b0, switches that
-   * attribute off.  ez environments nest rather than toggle, so the best
-   * available approximation is to close the open ones. */
+   * attribute off.  ez environments nest rather than toggle, so that one
+   * style is closed, and the ones opened inside it are opened again. */
   if(!(tmp->mode & (COMMAND | NAKED | QUOTEDCHAR)) && numdelstring[0] == '0'
      && numdelstring[1] == '\0')
     {
-      CloseBraces();
+      CloseStyle(tmp->ez.word);
       Skipped = 1;
       return CONTINUE;
     }
@@ -580,8 +580,7 @@ int ReplaceText(char *instruction, int mode, char tofind)
     }
   else
     {
-      Levels++;
-      fprintf(fout, "\\%s{", instruction);
+      OpenStyle(instruction);
 
       ParseText(tofind, NORMAL, PRINTTOFILE);
       

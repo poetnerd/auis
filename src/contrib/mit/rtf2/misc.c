@@ -91,6 +91,7 @@ static char rcsid[]="$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/contrib/
 
 #include <stdio.h>
 #include <ctype.h>
+#include <unistd.h>
 #include "rtf2.h"
 #include "input.h"
 
@@ -155,7 +156,65 @@ void usage()
   fprintf(stderr, "\nUsage:  %s %s\n\n", me,
 	 "[rtffile [ezfile]] [-t transtable] [-e stderrfile]");
   exit(1);
-}  
+}
+
+
+/* Copy a file name into a buffer of TMP_SIZE bytes.  A name that does not
+ * fit ends the program with a message instead of overflowing the buffer. */
+void CopyName(char *dest, char *src)
+{
+  if(strlen(src) >= TMP_SIZE)
+    {
+      fprintf(stderr, "* Error!\n* %s: File name too long (%d characters, the limit is %d): %.40s...\n",
+	      me, (int) strlen(src), TMP_SIZE - 1, src);
+      exit(1);
+    }
+  strcpy(dest, src);
+}
+
+
+/* Move a file to a new name without a shell.  rename(2) is used; only when
+ * the two names are on different file systems is the file copied and the old
+ * name removed.  Returns 0 on success. */
+int MoveFile(char *from, char *to)
+{
+  FILE *in, *out;
+  char buf[4096];
+  size_t n;
+  int bad = 0;
+
+  if(rename(from, to) == 0)
+    return(0);
+  if(errno != EXDEV)
+    return(-1);
+
+  in = fopen(from, "r");
+  if(in == NULL)
+    return(-1);
+  out = fopen(to, "w");
+  if(out == NULL)
+    {
+      fclose(in);
+      return(-1);
+    }
+  while((n = fread(buf, 1, sizeof(buf), in)) > 0)
+    if(fwrite(buf, 1, n, out) != n)
+      {
+	bad = 1;
+	break;
+      }
+  if(ferror(in))
+    bad = 1;
+  fclose(in);
+  if(fclose(out) != 0)
+    bad = 1;
+  if(bad)
+    {
+      unlink(to);
+      return(-1);
+    }
+  return(unlink(from));
+}
 
 
 /* The RTF input is not always grouped the way the translation expects (for
@@ -324,11 +383,82 @@ int itoa(int n, char s[])
     return 0;
 }
 
+/* The names of the ez styles open in the output, outermost first; Levels of
+ * them are in use.  The names are not copied, so they must stay valid. */
+static char **OpenNames = NULL;
+static int MaxNames = 0;
+
+/*
+ *
+ *  Write the start of an ez style and remember that it is open.
+ *
+ */
+void OpenStyle(char *name)
+{
+   if(Levels >= MaxNames)
+   {
+      MaxNames = MaxNames ? MaxNames * 2 : 16;
+      OpenNames = (char **) realloc(OpenNames, MaxNames * sizeof(char *));
+      if(OpenNames == NULL)
+      {
+	 fprintf(stderr, "%s: out of memory\n", me);
+	 exit(1);
+      }
+   }
+   fprintf(fout, "\\%s{", name);
+   OpenNames[Levels++] = name;
+}
+
+/*
+ *
+ *  Close open styles, innermost first, until LEVEL of them are left.
+ *
+ */
+void CloseTo(int level)
+{
+   for(; Levels>level; Levels--)
+      fputc('}', fout);
+}
+
 void CloseBraces()
 {
-   for(; Levels>0; Levels--)
-      fputc('}', fout);
+   CloseTo(0);
    FontSize = 24;
+}
+
+/*
+ *
+ *  Turn off one open style, as RTF's \b0 or \i0 does: the styles opened
+ *  after it are closed, it is closed, and they are opened again, so the
+ *  output stays balanced and the others stay on.  Nothing happens when
+ *  the style is not open.
+ *
+ */
+void CloseStyle(char *name)
+{
+   int i, k, n;
+   char **above;
+
+   for(i = Levels - 1; i >= 0; i--)
+      if(!strcmp(OpenNames[i], name))
+	 break;
+   if(i < 0)
+      return;
+
+   n = Levels - i - 1;
+   above = (char **) malloc((n + 1) * sizeof(char *));
+   if(above == NULL)
+   {
+      fprintf(stderr, "%s: out of memory\n", me);
+      exit(1);
+   }
+   for(k = 0; k < n; k++)
+      above[k] = OpenNames[i + 1 + k];
+
+   CloseTo(i);
+   for(k = 0; k < n; k++)
+      OpenStyle(above[k]);
+   free(above);
 }
 
 /*

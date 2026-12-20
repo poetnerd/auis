@@ -191,6 +191,8 @@ void TempPrintList(void);
 int offset(char *string, char character);
 int roffset(char *string, char character);
 void usage(void);
+void CopyName(char *dest, char *src);
+int MoveFile(char *from, char *to);
 void CloseFiles(void);
 void AbsorbSpace(void);
 void AbsorbNewlines(void);
@@ -198,6 +200,9 @@ void AbsorbWhiteSpace(void);
 int reverse(char s[]);
 int itoa(int n, char s[]);
 void CloseBraces(void);
+void OpenStyle(char *name);
+void CloseTo(int level);
+void CloseStyle(char *name);
 
 /* parse.c */
 void ParseMain(char *Filein, char *Fileout);

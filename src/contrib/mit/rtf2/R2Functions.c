@@ -1466,16 +1466,14 @@ int R2Size(char *command, int numdel, int tofind)
 
    for(i=0; i<n; i++)
    {
-      fputs(((change>0) ? "\\bigger{" : "\\smaller{"), fout);
-      Levels++;
+      OpenStyle((change>0) ? "bigger" : "smaller");
    }
 
    ParseText('}', NORMAL, PRINTTOFILE);
 
    if(Levels>save)
       FontSize -= change;
-   for(; Levels>save; Levels--)
-      fputc('}', fout);
+   CloseTo(save);
 
    return(tofind);
 }

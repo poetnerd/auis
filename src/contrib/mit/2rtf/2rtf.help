@@ -208,12 +208,19 @@ wrote them as hidden text, which TextEdit shows.
 \\'xx escapes in the Windows (ANSI) character set.
 
 
-\bold{Insets}: embedded objects (tables, equations, rasters, buttons and 
-others) are not converted; their datastream comes out as text.
+\bold{Insets}: embedded objects (tables, equations, rasters, buttons and
+others) are not converted.  Each one comes out as a short placeholder in
+italic, such as [table], [equation], [raster image] or [drawing], or
+[\italic{name} inset] for any other kind, and its contents, including any
+objects inside it, are left out.
 
 
-Each style 2rtf does not recognize is reported once.  2rtf will not 
-overwrite an existing \italic{outfile}.
+\bold{File names}: a file name may be up to 254 characters; a longer one
+is refused with a message.  Names with spaces and punctuation are fine.
+Each style 2rtf does not recognize is reported once.  2rtf will not
+overwrite an existing \italic{outfile}; when it makes the output name
+itself and a file of that name exists, the old file is kept under the same
+name with a ~ added.
 
 }
 

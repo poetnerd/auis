@@ -219,6 +219,8 @@ void TempPrintList(void);
 int offset(char *string, char character);
 int roffset(char *string, char character);
 void usage(void);
+void CopyName(char *dest, char *src);
+int MoveFile(char *from, char *to);
 void CloseFiles(void);
 void AbsorbSpace(void);
 void AbsorbNewlines(void);

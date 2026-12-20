@@ -231,12 +231,99 @@ int RError(char *command, int transform, int tofind)
 
 /*
  *
+ *  The words a placeholder uses for an object of data stream type TYPE:
+ *  a friendly name for the common ones, "TYPE inset" for the others.
+ *
+ */
+static char *InsetName(char *type)
+{
+   static char generic[TMP_SIZE + 8];
+   static struct { char *type; char *name; } names[] = {
+      {"table", "table"},
+      {"eq", "equation"},
+      {"raster", "raster image"},
+      {"image", "image"},
+      {"zip", "drawing"},
+      {"figure", "drawing"},
+      {"fad", "animation"},
+      {"chart", "chart"},
+      {"music", "music"},
+      {"layout", "layout"},
+      {NULL, NULL}
+   };
+   int i;
+
+   for(i = 0; names[i].type != NULL; i++)
+      if(!ULstrcmp(type, names[i].type))
+         return(names[i].name);
+
+   /* the name goes into RTF text: keep it to plain characters */
+   sprintf(generic, "%.*s inset", TMP_SIZE - 1, type);
+   for(i = 0; generic[i] != '\0'; i++)
+      if(!isalnum((unsigned char) generic[i]) && generic[i] != ' ' && generic[i] != '_')
+         generic[i] = '?';
+   return(generic);
+}
+
+/*
+ *
+ *  Pass over the data of an object whose \begindata has just been read,
+ *  through its matching \enddata line, including any objects inside it.
+ *
+ */
+static void SkipInset(void)
+{
+   int depth = 1;
+   int in, n;
+   char word[16];
+
+   while(depth > 0 && (in = fgetc(fin)) != EOF)
+   {
+      if(in == '\n')
+         CurrLine++;
+      if(in != '\\')
+         continue;
+
+      in = fgetc(fin);
+      if(in == EOF)
+         break;
+      if(in == '\n')
+         CurrLine++;
+      if(!isalpha(in))
+         continue;
+
+      n = 0;
+      do
+      {
+         if(n < sizeof(word) - 1)
+            word[n++] = (char) in;
+         in = fgetc(fin);
+      } while(in != EOF && isalpha(in));
+      word[n] = '\0';
+      if(in == EOF)
+         break;
+      ungetc(in, fin);
+
+      if(in == '{' && !strcmp(word, "begindata"))
+         depth++;
+      else if(in == '{' && !strcmp(word, "enddata"))
+         depth--;
+   }
+
+   /* the rest of the \enddata{type,id} line */
+   while((in = fgetc(fin)) != EOF && in != '}')
+      ;
+}
+
+/*
+ *
  *  On encountering a \begindata in the ez document, set up
  *  an entry on the IdStack to keep track of the new recursion.
  *  Pass POP_JOB as tofind, which is an identifier that
  *  will be used by enddata to finish the recursion.
  *  Look up the data object to see if there is a function
- *  to handle it, if not, process the text normally.
+ *  to handle it, if not, write a placeholder such as [table] in
+ *  italic and skip the object's data.
  *
  */
 int RBegin(char *command, int transform, int tofind)
@@ -267,14 +354,21 @@ int RBegin(char *command, int transform, int tofind)
          break;
       }
 
+   /* An object RTF has no place for: say what it was, and pass over its
+    * data up to its own \enddata. */
+   if(function == RNOP)
+   {
+      fprintf(fout, "{\\i [%s]}", InsetName(type));
+      paragraph = 0;
+      SkipInset();
+      return CONTINUE;
+   }
+
    tmp = (struct IdStackStruct *) malloc(sizeof(struct IdStackStruct));
    tmp->idnum = id;
    tmp->next = IdStack;
    IdStack = tmp;
-   if(function == RNOP)
-      ParseText(POP_JOB, transform, PRINTTOFILE);
-   else
-      function(type, transform, POP_JOB);
+   function(type, transform, POP_JOB);
    return CONTINUE;
 }
 

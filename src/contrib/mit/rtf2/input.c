@@ -218,7 +218,7 @@ int input_read_up_to_whitespace(char *s, int n, FILE *fp)
     if (c == EOF)
 	return EOF;
 
-    while (c != EOF && n-- >= 1 && !isspace(c)) {
+    while (c != EOF && n-- > 1 && !isspace(c)) {
 	*s++ = c;
 	c = input_getc(fp);
     }
@@ -238,7 +238,7 @@ int input_read_up_to_one_of(char *s, int n, char *markers, FILE *fp)
     if (c == EOF)
 	return EOF;
 
-    while (c != EOF && n-- >= 1 && !strchr(markers, c)) {
+    while (c != EOF && n-- > 1 && !strchr(markers, c)) {
 	*s++ = c;
 	c = input_getc(fp);
     }
