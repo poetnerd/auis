@@ -176,6 +176,12 @@ ran was never `ansify`-converted.
    `.ch` is never used: `classpp` emits their prototypes from the class
    name (`overhead/class/pp/class.c:1119`). A wrong one there is
    cosmetic; what matters is the type the `.c` definition declares.
+8. Adding or removing fields (or methods) in a `.ch` changes the class's
+   version number, which every user of its `.ih` compiles in. Rebuild
+   every directory that includes the `.ih` (grep for it tree-wide), not
+   only the class's own directory and its subclasses: otherwise loading
+   fails with "Could not find the class methods for X version ..." and
+   a crash (`help` and `rofftext`, 2026-12-23).
    (All such header typos were tidied on 2026-12-20,
    `claude-history/self-types-REPORT.md`.)
 

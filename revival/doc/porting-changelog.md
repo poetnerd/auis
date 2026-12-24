@@ -3348,3 +3348,22 @@ separately.
   name bash's builtin `help` does not shadow. CMU's 6.3/7.5 binary
   releases shipped the same one-liner.
 
+### 2026-12-23 — man pages through `rofftext` (`toez`, `mantext`, `help`)
+
+- New self-contained man(7) macro package `atk/rofftext/tmac.an`
+  (replacing a stub that sourced the system's), installed to
+  `lib/tmac`. `MacroPath()` (`rofftext.c`) looks for every macro file
+  under `$ANDREWDIR/lib/tmac` first. mdoc input is converted with
+  `mandoc -T man` (fork/exec, no shell; falls back with a warning). 23
+  troff special characters added (they printed as "X"). `.ce N`
+  implemented. `toez` accepts options after the input file. Word
+  retention against `mandoc -T utf8`: `yes.1` 97%, `ls.1` 99.9%,
+  `qsort.3` 99.6%. Delegated: `claude-history/man-macros-REPORT.md`.
+- `.TP`/`.IP`: tag, tab and text in one hanging paragraph (the tag had
+  been put on a line of its own).
+- `help` crashed (`Could not find the class methods for rofftext`):
+  `rofftext.ch` gained fields, changing the class version that
+  `help.do` compiled in; rebuilt. See `activating-new-subtree.md`
+  step 5.8.
+- New test `revival/tests/rofftext-tests` (58 checks).
+
