@@ -1560,21 +1560,21 @@ being front-loaded here.
   - One **runtime** package. Anyone who wants the source, or wants to
     build insets of their own, clones the repository (`fossil clone` or
     the GitHub mirror) and builds it as `quickstart.md` describes.
-  - Install location `/usr/local/andrew`, built in place there rather
-    than staged.
+  - Install location `/usr/local/andrew` only, built in place there
+    rather than staged, and documented in `INSTALL`. To keep AUIS on
+    another disk, make `/usr/local/andrew` a symlink to it, as at MIT
+    Athena, where fixing the build-time copies of ANDREWDIR was too
+    hard.
   - macOS arm64 only, to start; XQuartz required; OpenSSL bundled.
   - Signed ad hoc, with no hardened runtime. A free developer account
     cannot notarize, so users clear the quarantine mark. A trial showed
     that the hardened runtime rejects XQuartz's libraries unless the
     program has `disable-library-validation`, so a future notarized
     release would need it on six programs.
-- **Next step:** Close the gaps below, starting with the install paths,
-  then write the manifest and the `mkdist` script.
+- **Next step:** A delegated session builds the manifest, `mkdist`,
+  the post-install script and `INSTALL` (`binary-dist-prompt.md`); then
+  the gaps below.
 - **Open gaps** (detail in the design doc, section 5):
-  - Install paths are written into text files (link targets in
-    `linkins.help` and `doc/atk/linkinset`, `amsdemo`, `arb`,
-    `shownonascii`, `mailto-hebrew`): fix them or support only
-    `/usr/local/andrew`.
   - `bin/sendmail` opens a `messages` window, and shadows the system
     `sendmail` if `$ANDREWDIR/bin` comes first on `PATH`.
   - SunOS-era metamail audio helpers: check or exclude.

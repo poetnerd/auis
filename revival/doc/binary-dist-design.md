@@ -116,9 +116,16 @@ and revival-tooling files:
      `mandoc` (`toez` on mdoc man pages).
    - Optional: Ghostscript (PostScript figures in printing) and ispell
      (spelling).
-3. **Install location: `/usr/local/andrew`**, the 7.5 default, so
-   `PATH` is the only setting a user must change. The distribution build
-   sets `DEFAULT_ANDREWDIR_ENV` to it in `site.h`, on a clean rebuild.
+3. **Install location: `/usr/local/andrew`, and only there**
+   (decided 2026-12-23). It is the 7.5 default, so `PATH` is the only
+   setting a user must change. The distribution build sets
+   `DEFAULT_ANDREWDIR_ENV` to it in `site.h`, on a clean rebuild.
+   `INSTALL` says that no other location is supported (section 5
+   explains why). To keep AUIS on another disk, make `/usr/local/andrew`
+   a symlink to it. This is how MIT Athena ran AUIS, where fixing every
+   build-time copy of ANDREWDIR was too hard; on macOS `/usr/local` is
+   not protected by System Integrity Protection, so no system image
+   needs changing.
 4. **Build in place, not into a staging folder.** The install rules
    write the install location into the tree as plain text, not only into
    binaries (section 5), and no script after unpacking can fix compiled
@@ -135,6 +142,8 @@ and revival-tooling files:
    - `include/`, `lib/lib*.a`, `config/`, `build/`, `desc/`;
    - `lib/genstatl`, `lib/null` (the `createinset` template), and
      `etc/bison.simple`/`bison.hairy`;
+   - `etc/AndrewSetup`, which in a build tree holds the builder's own
+     mail domain; the post-install script writes the customer's;
    - the inset-building tools in `bin/`: `class`, `cregister`,
      `createcon`, `createinset`, `genmake`, `genstatl`, `gentlex`,
      `makedo`, `mkparser`, `bison-split`, `chtest`, `fdbbdf`.
@@ -147,11 +156,12 @@ and revival-tooling files:
    builder's source path.
 6. **Post-install script.** A short POSIX `sh` script, run once:
    - check that XQuartz is installed;
-   - write `etc/AndrewSetup` with `write-andrewsetup` (without it, mail
-     defaults to `AMS_OnlyMail: Yes`);
-   - if `ANDREWDIR` is not `/usr/local/andrew`, rebuild the class index
-     (`doindex`, run inside `dlib/atk` with bare file names) and
-     `lib/help.index`.
+   - check that it is running from `/usr/local/andrew` (or a symlink
+     there), since no other location is supported;
+   - write `etc/AndrewSetup` if there is none, with the user's mail
+     domain and `AMS_OnlyMail: No` (without it, mail defaults to
+     `AMS_OnlyMail: Yes`). `revival/tools/write-andrewsetup` works only
+     inside a checkout, so the script carries its own version.
 
    Because the indexes ship correct, the 1995 `runapp.faker` guard is
    no longer needed.
@@ -178,9 +188,10 @@ and revival-tooling files:
 10. **Verification.** Install on a machine or account with no checkout
     and no Homebrew. Run `ez`, `help`, `messages` (local mailbox and
     IMAP), `ez2pdf` against the golden PDFs, `launch` and the tour, and
-    a Ness demo. Load a user-built `.do` through `CLASSPATH`. Scan every
-    file in the package for the builder's home directory or any path
-    other than `/usr/local/andrew`.
+    a Ness demo. Load a user-built `.do` through `CLASSPATH`. Repeat
+    the smoke test with `/usr/local/andrew` as a symlink to another
+    disk. Scan every file in the package for the builder's home
+    directory or any path other than `/usr/local/andrew`.
 
 ---
 
@@ -277,9 +288,9 @@ Which of these are still open is tracked in `roadmap.md`.
 
   Building in place (section 3, step 4) makes these right for
   `/usr/local/andrew`. Installed anywhere else, with `ANDREWDIR` set,
-  they still point to `/usr/local/andrew`. Either change those files to
-  work the path out from `$ANDREWDIR` at run time, or support only
-  `/usr/local/andrew` and say so in `INSTALL`. The same issue affects
+  they would still point to `/usr/local/andrew`. Decided 2026-12-23:
+  support only `/usr/local/andrew` (or a symlink there) and say so in
+  `INSTALL`, rather than change those files. The same issue affects
   anyone who moves a self-built tree.
 - **`bin/sendmail` shadows the system one.** It is a 1990s script that
   opens a `messages` compose window (and writes to `/dev/console`). If
