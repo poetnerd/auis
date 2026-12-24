@@ -1,6 +1,6 @@
 # AUIS Revival Roadmap
 
-Last updated: 2026-12-13
+Last updated: 2026-12-23
 
 This document is intended primarily for AUIS revival participants,
 with a summary of what's running, what's active, what's next, and the
@@ -1554,165 +1554,46 @@ being front-loaded here.
 
 - **Description:** A customer has asked for a binary distribution: an
   installable ANDREWDIR they can unpack and run without building from
-  source. The Andrew Consortium shipped these for 6.3 (1994–95) and 7.5
-  (1996), so there is precedent, but no tooling for it survives.
-- **Next step:** Decide the open questions under "Proposed design"
-  below, then write the manifests and the `mkdist` script.
-
-**What the old releases did.** The archive (`bin-dist/` and
-`dist-6.3.1/` beside this checkout, not in the repository) records how
-to *install* the binary packages, but nothing records how they were
-*made*. No script, Imakefile target or document builds them, and
-`dist-6.3.1/` holds only the six source tarballs. The 6.3 and 7.5
-packages themselves show the method:
-
-1. Build normally into `DESTDIR`. The 95Spring newsletter calls the 6.3
-   "full" package "the full ~40MB /usr/andrew tree that results when
-   building Andrew." Its binaries are dated Sep 1994.
-2. Add files written by hand, dated Mar–Apr 1995, that no build makes:
-   - `etc/complete-setup`, a csh script run after unpacking. It runs
-     `doindex` over `dlib/atk`, rebuilds `lib/help.index` with
-     `mkindex`, merges the per-package `lib/help.{overviews,programs}.<pkg>`
-     lists, and sets the mail domain in `AndrewSetup`.
-   - `bin/runapp.faker`, which refuses to run until `complete-setup`
-     has been run.
-   - `sample.preferences`, `README.install`, `bin/auishelp` (one line:
-     `$ANDREWDIR/bin/help $*`), and the `lib/global.*init` files for
-     bush, help, messages and typescript.
-3. Tar subsets of the tree from hand-kept lists. The 6.3 packages
-   (`wp`, `src`, `mail`, `doc`, `full`) each repeat the `wp` core. The
-   7.5 packages (`w`, `h`, `i`, `m`, `d`, `a`) don't overlap, are rooted
-   at ANDREWDIR itself, and assume `/usr/local/andrew` as the default
-   install location.
-
-The hand-kept lists drifted. The 6.3 SunOS package left out
-`lib/arbiters`, which had to be shipped separately afterwards, and the
-packages shipped help files for programs they didn't include (`champ`,
-`chimp`, `alink`, `play`).
-
-`config/loginstall` was meant for exactly this kind of record: it wraps
-`install` and logs each file's source and destination to
-`$DESTDIR/doc/InstallLog`. It gets installed, but no rule in 6.3.1, 6.4,
-8.0 or trunk ever calls it.
-
-**trunk/build compared with the 6.3 "full" package** (SunOS,
-`auis63S3-full.tgz`, compared 2026-12-13):
-
-| | 6.3 full | trunk/build |
-|---|---|---|
-| Files | 1,137 | 3,152 |
-| Size | 34 MB | 63 MB |
-
-- **What trunk has that 6.3 didn't ship.** About 2,000 build and
-  developer files:
-  - `include/` (856 files), 16 static `lib/lib*.a` libraries, and
-    `config/` (20 files).
-  - `build/` (1,113 `.lls`/`.ols`/`.ref` class-registration records
-    that `register.csh` writes for `genstatl`). 6.3.1 wrote the same
-    files and left them out of the packages.
-  - 165 more `.do` files. In 6.3, core classes such as `text`, `view`,
-    `im` and `lpair` lived only inside `runapp`; trunk also installs
-    them as `.do` files. The rest are new insets: zip, `calc`, `sched`,
-    `png`, the print devices, and the HTML viewer classes.
-  - 32 more programs, among them `ez2pdf`, `imapsync`, ADEW and the
-    inset-building tools.
-  - Fonts are compiled `.pcf` (47) rather than `.bdf` source (43).
-- **What 6.3 had that trunk lacks.**
-  - The programs that CMU's build turned on beyond the default
-    `allsys.h` settings. See "Programs not yet built" below.
-  - The hand-written files from step 2 above.
-  - A pre-generated `.MESSAGES/demo` folder (24 messages, from
-    `gendemo`).
-
-**Proposed design.**
-
-1. **Platform and dependencies.** Start with macOS on arm64 only.
-   Runtime needs:
-   - XQuartz: `libX11` and `libXft` from `/opt/X11`.
-   - OpenSSL 3 from Homebrew, for `cuin`, `imapsync` and `amsn.do`.
-     Copy the two OpenSSL libraries into `$ANDREWDIR/lib`, point the
-     binaries at them with `install_name_tool` (`@loader_path`), and
-     re-sign ad hoc, so the customer doesn't need Homebrew. JPEG is
-     already linked in statically.
-   - Optional: Ghostscript (PostScript figures in printing) and ispell.
-2. **Install location.** Build with `DEFAULT_ANDREWDIR_ENV` set to
-   `/usr/local/andrew`, the 7.5 default, so `PATH` is the only setting a
-   user must change; `ANDREWDIR` still overrides it. Today's builds have
-   the checkout path compiled into them (`strings runapp` shows
-   `/Users/…/trunk/build`), so a distribution build needs its own
-   `site.h` value and a clean rebuild.
-3. **Staging.** `make World` into a staging `DESTDIR` while the compiled
-   default stays `/usr/local/andrew`. Anything that records absolute
-   paths at install time — the `doindex` class index and
-   `lib/help.index` — will contain staging paths, so it is rebuilt after
-   installation (step 6). That is the reason `complete-setup` existed.
-   Before release, scan every staged binary for leftover `/Users/` or
-   staging paths.
-4. **Manifest-driven packaging, not hand-kept lists.** A new script,
-   `revival/dist/mkdist`, reads one manifest per package (path
-   patterns) and tars from the staged tree. It fails if any staged file
-   belongs to no package and is not on an explicit exclude list. That
-   check prevents both 1990s failures: a forgotten directory, and help
-   shipped for programs that aren't in the package. Calling
-   `loginstall` from the install rules would show which source
-   directory produces each installed file, which helps when writing the
-   manifests.
-5. **Packages.** Start with two:
-   - `runtime`: everything a user needs.
-   - `dev`: `include/`, the static libraries, `config/` and `build/`,
-     for customers who build their own insets with `genmake` or
-     `genstatl`.
-
-   At 63 MB, disk space no longer justifies the 7.5 six-way split; it
-   can come back if a customer asks for a smaller install.
-6. **Post-install script.** A POSIX `sh` successor to `complete-setup`:
-   - check XQuartz is present;
-   - run `doindex` over `dlib/atk` (from inside the directory, with bare
-     file names — `doindex` fails on absolute paths);
-   - rebuild `lib/help.index`;
-   - write `etc/AndrewSetup` with `write-andrewsetup` (without it, mail
-     defaults to `AMS_OnlyMail: Yes`).
-
-   Keep the `runapp.faker` idea: until the script has run, `runapp`
-   should print what to do rather than fail obscurely.
-7. **Hand-written files to recreate.** A customer `README`/`INSTALL`,
-   `sample.preferences`, and any `lib/global.*init` files still needed:
-   `bushinit`, `helpinit` and `messagesinit` probably; `typescriptinit`
-   not, since typescript is out of scope. `bin/auishelp` is built
-   (2026-12-20, `atk/help/src/auishelp`): it runs `help` under a name
-   bash's builtin `help` cannot shadow. Also consider a pre-generated
-   demo mail folder.
-8. **Fonts.** The package must include `con10`/`con12`; the build
-   installs them since 2026-12-19 (`atk/console` visits only `fonts`
-   when console is off).
-   Check whether a user still needs `xset fp+`: `xim.c` adds
-   `$ANDREWDIR/X11fonts` to the server's font path at startup, but
-   `quickstart.md` still says to run `xset` by hand.
-9. **Format and signing.** A `.tar.gz` plus the post-install script
-   first; a macOS `.pkg` (`pkgbuild`, running the script as a
-   `postinstall` step) later if needed. The binaries are signed ad hoc.
-   A browser download marks them as quarantined, and Gatekeeper will
-   block them unless the user clears that mark
-   (`xattr -dr com.apple.quarantine`) or the release is signed with a
-   Developer ID and notarized, which needs an Apple developer account.
-   **Open question:** which of these to offer.
-10. **Verification.** Install into `/usr/local/andrew` on a machine or
-    account with no checkout and no Homebrew development tools. Run
-    `ez`, `help`, `messages` (local mailbox and IMAP) and `ez2pdf`
-    against the golden PDFs.
+  source. The Andrew Consortium shipped these for 6.3 and 7.5, but no
+  tooling for making them survives.
+- **Decisions (2026-12-23):**
+  - One **runtime** package. Anyone who wants the source, or wants to
+    build insets of their own, clones the repository (`fossil clone` or
+    the GitHub mirror) and builds it as `quickstart.md` describes.
+  - Install location `/usr/local/andrew`, built in place there rather
+    than staged.
+  - macOS arm64 only, to start; XQuartz required; OpenSSL bundled.
+  - Signed ad hoc, with no hardened runtime. A free developer account
+    cannot notarize, so users clear the quarantine mark. A trial showed
+    that the hardened runtime rejects XQuartz's libraries unless the
+    program has `disable-library-validation`, so a future notarized
+    release would need it on six programs.
+- **Next step:** Close the gaps below, starting with the install paths,
+  then write the manifest and the `mkdist` script.
+- **Open gaps** (detail in the design doc, section 5):
+  - Install paths are written into text files (link targets in
+    `linkins.help` and `doc/atk/linkinset`, `amsdemo`, `arb`,
+    `shownonascii`, `mailto-hebrew`): fix them or support only
+    `/usr/local/andrew`.
+  - `bin/sendmail` opens a `messages` window, and shadows the system
+    `sendmail` if `$ANDREWDIR/bin` comes first on `PATH`.
+  - SunOS-era metamail audio helpers: check or exclude.
+  - The tour's console button promises a window that never appears.
+  - `arb`/`runadew` need a check without headers.
+  - Re-run `quickstart.md` from a fresh clone as an outsider.
+  - No release name, number or build record yet.
+- **Design doc:** `binary-dist-design.md`.
 
 ### Programs not yet built
 
 - **Description:** The programs the 6.3 binary release included that
-  trunk doesn't build, and what each needs. CMU's binary build turned on
-  more than the default `allsys.h` build levels (`MK_AUTHORING`,
-  `MK_AUX_UTILS`, `MK_BASIC_UTILS` and `MK_EXAMPLES` are all off by
-  default, in 6.3.1 and in trunk). trunk's `site.h` and
-  `darwin/system.h` add only AMS, CUI, contrib, zip, calc, ezprint and
-  createinset. None of the directories below has ever been built in
-  trunk: no Makefile, no object files, and no ANSI conversion. Each one
-  is a fresh K&R-to-ANSI conversion on the M2/M3 pattern, done one
-  directory at a time.
+  trunk did not build as of 2026-12-13, and what became of each. CMU's
+  binary build turned on more than the default `allsys.h` build levels
+  (`MK_AUTHORING`, `MK_AUX_UTILS`, `MK_BASIC_UTILS` and `MK_EXAMPLES`
+  are all off by default, in 6.3.1 and in trunk), and trunk's `site.h`
+  and `darwin/system.h` then added only AMS, CUI, contrib, zip, calc,
+  ezprint and createinset. Each program brought back was a fresh
+  K&R-to-ANSI conversion on the M2/M3 pattern, one directory at a time.
 - **Next step:** every program in the original "Bring back" list is
   built (`helpcon`, `play`, `ness`, `prefed`, `datacat`, `toez`,
   `launch`, `2rtf`, `rtf2` and the `con10`/`con12` fonts, 2026-12-17/19);
