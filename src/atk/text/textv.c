@@ -776,6 +776,7 @@ static void DoUpdate(struct textview *self, boolean reformat)
     int curx, cury, height, force, cStart, cEnd, mStart, mLength, csx;
     int csy, csh, csb, cex, cey, ceh, ceb, ysleft, xs, ys, t,stopline,redrawline;
     boolean cursorVisible = 0;
+    boolean fullyVisible;	/* whole logical rect on screen */
     boolean changed;
     int cont;		/* force continuation of redraw */
     /* set to v->scroll if this is a scrolling update */
@@ -841,9 +842,22 @@ calls in this function are being RETURNED state vector information in info.sv, b
     mark_SetLength(lob,0);	/* ignore the length part, which can grow at random */
     force = self->force;
 
+    /* The scroll shortcut below copies pixels within this view's
+       logical rectangle.  When the view is only partly visible (an
+       inset scrolled partly out of its parent), part of that rectangle
+       is someone else's pixels: the copy brought the menu bar or blank
+       space into the inset (calc.d, 2026-12-23).  Then redraw instead. */
+    textview_GetVisualBounds(self, &tempSrcRect);
+    fullyVisible = rectangle_Left(&tempSrcRect) <= 0
+	&& rectangle_Top(&tempSrcRect) <= 0
+	&& rectangle_Left(&tempSrcRect) + rectangle_Width(&tempSrcRect)
+		>= textview_GetLogicalWidth(self)
+	&& rectangle_Top(&tempSrcRect) + rectangle_Height(&tempSrcRect)
+		>= textview_GetLogicalHeight(self);
+
     if (self->scroll == textview_ScrollForward || self->scroll == textview_ScrollBackward)  {
 	for (line = 0; line < self->nLines && ! mark_GetModified(self->lines[line].data); line++);
-	if (line == self->nLines && line >= 1
+	if (fullyVisible && line == self->nLines && line >= 1
 	    && !(self->scroll == textview_ScrollForward && self->nLines == 1
 		 && self->lines[0].height > self->lines[0].textheight))  { /* was > */
 	    /* At this point we know that only scrolling has occurred and we can just do the bit blt and continue formatting */
