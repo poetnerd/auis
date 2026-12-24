@@ -1732,7 +1732,14 @@ packages shipped help files for programs they didn't include (`champ`,
 | `bdffont` | Already excluded (see Key tradeoffs) |
 | `preview` (ditroff previewer) | Superseded by PDF printing; 7.5 had already dropped it in favour of Ghostscript |
 | `alink` | SunOS-only audio. 6.3 shipped help only |
-| `champ`/`chimp`/`chump` calendar (`contrib/champ`, `MK_CHAMP`) | 6.3 shipped help only; 7.5 listed it as no longer supported. Optional if a customer asks |
+| `champ`/`chimp`/`chump` calendar (`contrib/champ`, `MK_CHAMP`) | The 6.3 SunOS 4 package shipped help only, though the Solaris and AIX "full" packages include `champ.do`/`chimp.do`/`chimpv.do`; 7.5 listed it as no longer supported. Optional if a customer asks |
+| `gestures` (`contrib/gestures`, `MK_GESTURES`) | Maybe later, not left out: Dean Rubine's 1991 gesture recognizer and a `gtext` inset that takes drawn gestures. Not in CMU's 6.3 packages. A project to choose (it sits near Pie menus), not a gap |
+| `scribetext` (`contrib/mit/scribetext`, `SCRIBETEXT_ENV`) | MIT's Scribe-to-ez converter; `toez -scribe` already does this |
+| `thesis` (`contrib/mit/thesis`) | MIT ez thesis templates with a user makefile and no install rule; could be installed as sample documents if wanted |
+| `eos` (`contrib/mit/neos`, `NEOS_ENV`), with `fxlib` and `com_err` | Athena's homework-exchange editor; needs Athena's FX file-exchange server (RPC), a service that no longer exists |
+| `pobbconf`, `snap2`, `wpedit` (`AMS_DELIVERY_ENV`, `WHITEPAGES_ENV`) | AMS post-office and bboard configuration, the SNAP client–server protocol, and the white-pages editor: AMS delivery infrastructure, outside the revival (see Key tradeoffs) |
+| `parsec` (`contrib/parsec`, `MK_PARSEC`) | A library for parsing C source; nothing in the tree uses it |
+| `atkbook` (`contrib/atkbook`) | Example programs from the ATK book, with hand-written Makefiles; reference source, never installed |
 
 ---
 
