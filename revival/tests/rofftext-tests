@@ -1,0 +1,402 @@
+#!/bin/bash
+# rofftext-tests -- regression suite for man-page conversion in rofftext,
+# run through toez (src/atk/toez), which needs no display.
+#
+# Usage:
+#     revival/tests/rofftext-tests
+#
+# Everything runs from the tree root as build/bin/toez, with MallocScribble
+# and MallocGuardEdges set and every run under a 30 second alarm (a hang is
+# a failure).
+#
+#   - A hand-written man(7) page that uses every macro of
+#     src/atk/rofftext/tmac.an converts to a balanced datastream: .SH, .SS
+#     and .TH become heading styles, .B and .I become bold and italic, no
+#     macro name is left in the text, and every word of the page is
+#     present, in order.
+#   - Three real macOS pages (yes.1, ls.1 and a section 3 page, all mdoc)
+#     go through mandoc: balanced output, section headings, and the words
+#     of `mandoc -T utf8` for the same page kept (the fraction is printed
+#     as an INFO line).  The section 3 page is looked for in the system
+#     and in the Xcode and Command Line Tools SDKs; the check is skipped
+#     when none exists.
+#   - With mandoc hidden from PATH an mdoc page still converts (without its
+#     macros) and says so on stderr.
+#   - `.ce N` centres exactly N input lines, `.ce` one, `.ce 0` none.
+#   - Options after the input file: `toez in -o out` writes out.
+#   - Macro files are found under $ANDREWDIR/lib/tmac: `-m an` and a .so
+#     of the system name both read build/lib/tmac/tmac.an.
+#
+# The suite skips with a message when mandoc is missing.  It does not start
+# any GUI program; opening the converted files in ez and help is a check
+# for a person (see revival/doc/claude-history/man-macros-REPORT.md).
+
+ROOT=$(cd "$(dirname "$0")/../.." && pwd)
+cd "$ROOT" || exit 2
+TOEZ=build/bin/toez
+
+if ! command -v mandoc >/dev/null 2>&1; then
+    echo "SKIP: rofftext-tests need mandoc"
+    exit 0
+fi
+if [ ! -x "$TOEZ" ]; then
+    echo "rofftext-tests: $TOEZ is missing; build src/atk/toez first (MK_TOEZ must be on)" >&2
+    exit 2
+fi
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/rofftext-tests.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT
+
+export ANDREWDIR=$ROOT/build
+export MallocScribble=1 MallocGuardEdges=1
+
+PASS=0
+FAIL=0
+SKIP=0
+
+check() {
+    # check NAME COMMAND...   passes when COMMAND succeeds
+    local name=$1
+    shift
+    if "$@" >/dev/null 2>&1; then
+        PASS=$((PASS + 1))
+        echo "PASS: $name"
+    else
+        FAIL=$((FAIL + 1))
+        echo "FAIL: $name"
+    fi
+}
+
+# conv ARGS...: runs toez under an alarm; leaves its exit status in RC and
+# its messages in $TMP/err.
+PERL=$(command -v perl)
+conv() {
+    "$PERL" -e 'alarm 30; exec @ARGV' "$TOEZ" "$@" </dev/null 2>"$TMP/err"
+    RC=$?
+}
+
+# Balanced braces, not counting backslash-escaped ones; one begindata for
+# each enddata.
+balanced() {
+    perl -0777 -ne '$d = 0; $bad = 0;
+        while (/\\.|[{}]/gs) { $d++ if $& eq "{"; $d-- if $& eq "}"; $bad = 1 if $d < 0 }
+        $b = () = /^\\begindata\{/mg; $e = () = /^\\enddata\{/mg;
+        exit(($d == 0 && !$bad && $b == $e && $b > 0) ? 0 : 1)' "$1"
+}
+
+has() { grep -q -a -F -- "$2" "$1"; }
+
+# The words of an ez file, lower case, one to a line: the stylesheet, the
+# datastream lines and the style commands are removed.
+ez_words() {
+    perl -0777 -ne '
+        s/^\\(?:begindata|enddata|textdsversion|template)\{[^}]*\}\s*$//mg;
+        s/\\define\{.*?\}\n(?=\\|\w)//sg;
+        s/\\[a-z0-9]+\{//g; s/[{}]//g; s/\\\n//g; s/\\\\/ /g;
+        print join("\n", map { lc } /[A-Za-z0-9]+/g), "\n"' "$1"
+}
+
+# The words of a formatted page (mandoc -T utf8), without its header and
+# footer lines.
+ref_words() {
+    mandoc -T utf8 "$1" 2>/dev/null | col -bx | perl -ne '
+        push @l, $_ if /\S/;
+        END { shift @l; pop @l; print join("\n", map { lc } map { /[A-Za-z0-9]+/g } @l), "\n" }'
+}
+
+# in_order EXPECTED ACTUAL: every word of EXPECTED is in ACTUAL, in order.
+in_order() {
+    perl -e '
+        open E, $ARGV[0]; chomp(@e = <E>); open A, $ARGV[1]; chomp(@a = <A>);
+        $i = 0;
+        for $w (@a) { $i++ if $i < @e && $w eq $e[$i] }
+        exit($i == @e ? 0 : 1)' "$1" "$2"
+}
+
+# fraction EXPECTED ACTUAL: share of the words of EXPECTED (counted with
+# repeats) that ACTUAL has.
+fraction() {
+    perl -e '
+        open E, $ARGV[0]; chomp(@e = <E>); open A, $ARGV[1]; chomp(@a = <A>);
+        $c{$_}++ for @a; $k = 0;
+        for (@e) { if ($c{$_} > 0) { $c{$_}--; $k++ } }
+        printf "%.3f %d %d\n", @e ? $k / @e : 0, $k, scalar @e' "$1" "$2"
+}
+
+# just the text of an ez file after its stylesheet
+body() { perl -0777 -pe 's/\\define\{.*?\}\n(?=\\|\w)//sg' "$1"; }
+
+# lacks FILE EGREP-PATTERN: no line of FILE matches
+lacks() { ! grep -a -E -- "$2" "$1"; }
+
+#-------------------------------------------------------------- man(7)
+
+cat >"$TMP/man.1" <<'EOF'
+.\" fixture for rofftext-tests
+.TH FIXT 1 "June 4, 2014" "Fixture 1.0" "Fixture Manual"
+.SH NAME
+fixt \- test page
+.SH SYNOPSIS
+.B fixt
+[\fB\-v\fR] \fIfile\fR
+.SS Options
+.PP
+First paragraph with \fBbold\fR and \fIitalic\fR words.
+.LP
+Second paragraph.
+.P
+Third one.
+.IP "-v" 8
+Verbose flag text.
+.IP "tagged" 4
+Item with tag.
+.TP
+.B \-q
+Quiet flag text.
+.HP 6
+Hanging paragraph text.
+.RS
+Indented block.
+.RS 3
+Nested block.
+.RE
+Back one level.
+.RE
+Back at margin.
+.sp
+Text after space.
+.B bolded
+.I italicised
+.SM small
+.SB smallbold
+.BI bi1 it1 bi2
+.BR br1 ro1 br2
+.IB ib1 bo1 ib2
+.IR ir1 ro2
+.RB rb1 bo2
+.RI ri1 it2
+.EX
+code line one
+  code line two
+.EE
+.UR http://example.com
+link text
+.UE .
+.MT me@example.com
+Mailer
+.ME .
+.nf
+nofill a
+nofill b
+.fi
+Last line.
+EOF
+cat >"$TMP/man.words" <<'EOF'
+fixt
+1
+fixture
+manual
+fixt
+1
+name
+fixt
+test
+page
+synopsis
+fixt
+v
+file
+options
+first
+paragraph
+with
+bold
+and
+italic
+words
+second
+paragraph
+third
+one
+v
+verbose
+flag
+text
+tagged
+item
+with
+tag
+q
+quiet
+flag
+text
+hanging
+paragraph
+text
+indented
+block
+nested
+block
+back
+one
+level
+back
+at
+margin
+text
+after
+space
+bolded
+italicised
+small
+smallbold
+bi1it1bi2
+br1ro1br2
+ib1bo1ib2
+ir1ro2
+rb1bo2
+ri1it2
+code
+line
+one
+code
+line
+two
+link
+text
+http
+example
+com
+mailer
+me
+example
+com
+nofill
+a
+nofill
+b
+last
+line
+EOF
+
+conv "$TMP/man.1" -o "$TMP/man.d" >/dev/null
+check "man(7) fixture converts" test $RC -eq 0
+check "man(7) fixture: balanced datastream" balanced "$TMP/man.d"
+check "man(7) fixture: .TH is a major heading" has "$TMP/man.d" '\majorheading{FIXT(1)'
+check "man(7) fixture: .SH is a section heading" has "$TMP/man.d" '\section{SYNOPSIS}'
+check "man(7) fixture: .SS is a subsection heading" has "$TMP/man.d" '\subsection{Options}'
+check "man(7) fixture: .B is bold" has "$TMP/man.d" '\bold{bolded}'
+check "man(7) fixture: \\fB is bold" has "$TMP/man.d" '\bold{bold}'
+check "man(7) fixture: .I is italic" has "$TMP/man.d" '\italic{italicised}'
+check "man(7) fixture: \\fI is italic" has "$TMP/man.d" '\italic{italic}'
+
+# .TP and .IP: the tag and its text share a hanging paragraph (tag, tab,
+# text on one line), as troff sets them; they used to be split by a break.
+printf '.TH HANG 1\n.SH OPTIONS\n.TP\n.B \\-x\nexplains x.\n.IP \\-y 4\nexplains y.\n.PP\nThe end.\n' >"$TMP/hang.1"
+conv "$TMP/hang.1" -o "$TMP/hang.d" >/dev/null
+TAB=$(printf '\t')
+check ".TP: tag, tab and text on one line" grep -q -a -E "bold\\{-x\\} ?${TAB}explains x" "$TMP/hang.d"
+check ".IP: tag, tab and text on one line" grep -q -a -E -- "-y ?${TAB}explains y" "$TMP/hang.d"
+check ".TP/.IP output is balanced" balanced "$TMP/hang.d"
+check "man(7) fixture: .BI alternates bold and italic" has "$TMP/man.d" '\bold{bi1}\italic{it1}\bold{bi2}'
+check "man(7) fixture: .EX is typewriter" has "$TMP/man.d" '\typewriter{code line one'
+check "man(7) fixture: .IP, .TP, .HP and .RS indent" has "$TMP/man.d" '\indent1{'
+body "$TMP/man.d" >"$TMP/man.body"
+check "man(7) fixture: no macro name left in the text" \
+    lacks "$TMP/man.body" '(^|[^A-Za-z])(SH|SS|PP|LP|IP|TP|HP|RS|RE|EX|EE|UR|UE|MT|ME|BI|BR|IB|IR|RB|RI|SM|SB|TH)([^A-Za-z]|$)'
+check "man(7) fixture: no request line left in the text" lacks "$TMP/man.body" "^[.']"
+ez_words "$TMP/man.d" >"$TMP/man.out"
+check "man(7) fixture: every word present, in order" in_order "$TMP/man.words" "$TMP/man.out"
+echo "INFO: man(7) fixture words: $(wc -l <"$TMP/man.words" | tr -d ' ') expected, $(wc -l <"$TMP/man.out" | tr -d ' ') in the output"
+
+#-------------------------------------------------------------- mdoc pages
+
+SEC3=""
+for d in /usr/share/man/man3 \
+         /Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk/usr/share/man/man3 \
+         /Library/Developer/CommandLineTools/SDKs/MacOSX.sdk/usr/share/man/man3 \
+         /Library/Developer/CommandLineTools/SDKs/MacOSX10.15.sdk/usr/share/man/man3; do
+    if [ -f "$d/qsort.3" ]; then SEC3=$d/qsort.3; break; fi
+done
+
+for page in /usr/share/man/man1/yes.1 /usr/share/man/man1/ls.1 "$SEC3"; do
+    if [ -z "$page" ]; then
+        SKIP=$((SKIP + 1))
+        echo "SKIP: no section 3 page found"
+        continue
+    fi
+    name=$(basename "$page")
+    conv "$page" -o "$TMP/$name.d" >/dev/null
+    check "$name converts" test $RC -eq 0
+    check "$name: balanced datastream" balanced "$TMP/$name.d"
+    check "$name: no mandoc warning" lacks "$TMP/err" 'mandoc'
+
+    check "$name: NAME is a section heading" has "$TMP/$name.d" '\section{NAME}'
+    check "$name: DESCRIPTION is a section heading" has "$TMP/$name.d" '\section{DESCRIPTION}'
+    check "$name: title line is a major heading" has "$TMP/$name.d" '\majorheading{'
+    check "$name: has bold text" has "$TMP/$name.d" '\bold{'
+    ref_words "$page" >"$TMP/$name.ref"
+    ez_words "$TMP/$name.d" >"$TMP/$name.out"
+    set -- $(fraction "$TMP/$name.ref" "$TMP/$name.out")
+    echo "INFO: $name keeps $1 of the words of mandoc -T utf8 ($2 of $3)"
+    check "$name: at least 90% of the words kept" perl -e 'exit($ARGV[0] >= 0.90 ? 0 : 1)' "$1"
+done
+
+#-------------------------------------------------------------- no mandoc
+
+PATH=/nonexistent "$PERL" -e 'alarm 30; exec @ARGV' "$TOEZ" /usr/share/man/man1/yes.1 </dev/null >"$TMP/nomandoc.d" 2>"$TMP/err"
+RC=$?
+check "no mandoc: toez finishes" test $RC -eq 0
+check "no mandoc: output is balanced" balanced "$TMP/nomandoc.d"
+check "no mandoc: one warning line" test "$(grep -c -a 'mandoc is missing or failed' "$TMP/err")" = 1
+check "no mandoc: the page text is still there" has "$TMP/nomandoc.d" 'utility'
+
+#-------------------------------------------------------------- .ce
+
+cat >"$TMP/ce.1" <<'EOF'
+.TH CE 1
+Before text.
+.ce 2
+Centre one
+Centre two
+After two.
+.ce
+Single line
+After single.
+.ce 3
+.ce 0
+After zero.
+EOF
+conv "$TMP/ce.1" >"$TMP/ce.d"
+check ".ce: output is balanced" balanced "$TMP/ce.d"
+body "$TMP/ce.d" | perl -0777 -ne 'print join("|", map { join(" ", /[A-Za-z0-9]+/g) } /\\center\{(.*?)\}/gs), "\n"' >"$TMP/ce.regions"
+check ".ce 2 centres exactly two lines" test "$(sed -n 1p "$TMP/ce.regions" | cut -d'|' -f1)" = "Centre one Centre two"
+check ".ce centres exactly one line" test "$(sed -n 1p "$TMP/ce.regions" | cut -d'|' -f2)" = "Single line"
+check ".ce 0 centres nothing" test "$(sed -n 1p "$TMP/ce.regions" | tr '|' '\n' | wc -l | tr -d ' ')" = 2
+
+#-------------------------------------------------------------- options
+
+"$PERL" -e 'alarm 30; exec @ARGV' "$TOEZ" "$TMP/man.1" -o "$TMP/opt.d" </dev/null >"$TMP/opt.stdout" 2>/dev/null
+check "toez file -o out writes out" test -s "$TMP/opt.d"
+check "toez file -o out writes nothing to stdout" test ! -s "$TMP/opt.stdout"
+"$PERL" -e 'alarm 30; exec @ARGV' "$TOEZ" -o "$TMP/opt2.d" "$TMP/man.1" </dev/null >/dev/null 2>&1
+check "toez -o out file still works" test -s "$TMP/opt2.d"
+"$PERL" -e 'alarm 30; exec @ARGV' "$TOEZ" "$TMP/man.1" -nroff -o "$TMP/opt3.d" </dev/null >/dev/null 2>&1
+check "toez file -nroff -o out works" test -s "$TMP/opt3.d"
+ez_words "$TMP/opt.d" >"$TMP/opt.w"
+ez_words "$TMP/opt2.d" >"$TMP/opt2.w"
+check "the output of both forms is the same text" cmp -s "$TMP/opt.w" "$TMP/opt2.w"
+
+#-------------------------------------------------------------- macro files
+
+conv -nroff -m an "$TMP/man.1" >"$TMP/m.d"
+check "-m an finds build/lib/tmac/tmac.an" has "$TMP/m.d" '\section{SYNOPSIS}'
+printf '.so /usr/lib/tmac/tmac.an\n.SH NAME\nsoname \\- test\n' >"$TMP/so.1"
+conv -nroff "$TMP/so.1" >"$TMP/so.d"
+check ".so of the system name finds build/lib/tmac/tmac.an" has "$TMP/so.d" '\section{NAME}'
+conv -nroff -m nosuchpackage "$TMP/man.1" >"$TMP/none.d"
+check "-m with a missing package finishes" balanced "$TMP/none.d"
+
+echo
+echo "rofftext-tests: $PASS passed, $FAIL failed, $SKIP skipped"
+[ "$FAIL" = 0 ]
