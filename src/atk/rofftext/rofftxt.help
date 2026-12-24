@@ -29,8 +29,10 @@ blank space.
 
 \bold{-w}		Print warning messages about badly-formed numbers.
 
-\bold{-m}\italic{XX}	Read macro file \bold{/usr/lib/tmac/tmac.}\italic{XX} 
-before all input files.  (\bold{-man} reads the man macro file)
+\bold{-m}\italic{XX}	Read macro file \bold{tmac.}\italic{XX} before all input
+files.  The file is looked for in \bold{$ANDREWDIR/lib/tmac} first and then in
+\bold{/usr/lib/tmac}.  (\bold{-man} reads the man macro file; \bold{-m an}
+reads the man macros that come with Andrew, \bold{lib/tmac/tmac.an})
 
 \bold{-o} \italic{file}	Write output to \italic{file}.  If this switch is not 
 used, output will go to the standard output.
@@ -40,8 +42,19 @@ used, output will go to the standard output.
 \bold{-t}		Pretend to be troff.
 
 
-Rofftext reads the given input files in order and translates nroff/troff 
+Rofftext reads the given input files in order and translates nroff/troff
 formatting commands into ATK text styles.
+
+
+When the input is a manual page and no macro file is named, rofftext reads
+the man macros itself: \bold{tmac.an}, found in \bold{$ANDREWDIR/lib/tmac}
+first.  The macros make the title line a major heading and each \bold{.SH} and
+\bold{.SS} a section or subsection heading, and they handle the paragraph,
+indent, font, example and link macros of the man package.  A page written
+with the mdoc macros (its first request is \bold{.Dd}, \bold{.Dt} or
+\bold{.Os}), as most pages on macOS are, is first converted to man macros
+with \bold{mandoc -T man}, which must be on the search path; if it is not,
+rofftext prints a one-line warning and reads the page unconverted.
 
 }
 \section{Differences between rofftext and nroff/troff
@@ -67,7 +80,8 @@ don't are listed below.
 
 .na	No output line adjusting.
 
-.ce	Center lines.
+.ce	Center the next N input lines (one if N is omitted); .ce 0 stops
+centering.
 
 .as	Append to string.
 

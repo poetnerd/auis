@@ -1222,10 +1222,46 @@ int rs_cmd(struct rofftext *self, Trickle t, boolean br, int argc, char *argv[])
 
 
 /* center text */
+/* centre the next N input lines (default 1) in the center style;
+ * .ce 0 stops centring.  Each centred line ends with a break, and the
+ * input trap, armed again after every line, ends the style after the
+ * last one.
+ */
 int ce_cmd(struct rofftext *self, Trickle t, boolean br, int argc, char *argv[])
 {
+    int result = 1;
+
     if (br)
         DoBreak(self);
+    if (argc > 1)
+        EvalString(self,argv[1],&result,scale_u,NULL,NULL);
+    if (self->ceStyle) {
+        EndStyle(self, self->ceStyle);
+        self->ceStyle = 0;
+    }
+    self->ceLines = 0;
+    if (result > 0) {
+        self->ceStyle = BeginStyle(self, "center");
+        self->ceLines = result;
+        if (self->CurrentEnviron->InputTrapCmd)
+            free(self->CurrentEnviron->InputTrapCmd);
+        self->CurrentEnviron->InputTrapCmd = StrDup(CE_TRAP);
+        self->CurrentEnviron->NextInputTrap = self->v_InputLineCount + 1;
+    }
+}
+
+/* input trap set by ce_cmd: runs after each centred input line */
+int ce_trap_cmd(struct rofftext *self, Trickle t, boolean br, int argc, char *argv[])
+{
+    DoBreak(self);
+    if (--self->ceLines > 0) {
+        self->CurrentEnviron->NextInputTrap = self->v_InputLineCount + 1;
+        return;
+    }
+    if (self->ceStyle) {
+        EndStyle(self, self->ceStyle);
+        self->ceStyle = 0;
+    }
 }
 
 /* center text */

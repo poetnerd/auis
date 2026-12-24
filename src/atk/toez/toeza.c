@@ -102,7 +102,7 @@ static void show_usage(struct toezapp *self)
 	-H: format for use with the ATK Help system.  Crush initial blank space\n\
 	-o file: send output file to 'file'.  (default is .d)\n\
 	-: use standard input as the file input\n\
-	file: read in this files\n\
+	file: read in this files (options may come before or after it)\n\
 ", TMACPREFIX);
 }
 
@@ -134,8 +134,17 @@ boolean toezapp__ParseArgs(struct toezapp *self, int argc, char **argv)
 	}\
 }
 
-	while(*++argv != NULL && **argv == '-') {
-		boolean stop = FALSE;
+	/* options and the input file may come in any order */
+	while(*++argv != NULL) {
+		if (**argv != '-') {
+			/* are there input filenames? */
+			if (self->inputfile == NULL)
+				self->inputfile = *argv;
+			else
+				fprintf(stderr, "%s: extra file name %s ignored\n",
+					toezapp_GetName(self), *argv);
+			continue;
+		}
 		switch((*argv)[1]){
 				char *temp;
 			case 's':
@@ -168,7 +177,7 @@ boolean toezapp__ParseArgs(struct toezapp *self, int argc, char **argv)
 				self->BeCompletelyBogus = TRUE;
 				break;
 			case '\0':
-				stop = TRUE;
+				self->inputfile = NULL;
 				break;	/* for stdin, use '-' */
 			default:
 				fprintf(stderr,"%s: unrecognized switch: %s\n",
@@ -176,15 +185,8 @@ boolean toezapp__ParseArgs(struct toezapp *self, int argc, char **argv)
 				show_usage(self);
 				return FALSE;
 		}
-		if (stop)
-			break;
 		argc--;
 	}
-
-	/* are there input filenames? */
-
-	if (*argv != NULL)
-		self->inputfile = *argv;
 
 	return TRUE;
 }
@@ -240,6 +242,7 @@ static void AnalyzeInput(struct toezapp *self)
 	case '@':   self->inputtype = "scribe";  return;
 	case '#':    self->inputtype = "nroff";  return;
 	case '.':    self->inputtype = "nroff";  return;
+	case '\'':   self->inputtype = "nroff";  return;
 	}
 	if (self->inputtype != NULL) {
 		fprintf(stderr, "Assuming -%s because of first character %c\n",
@@ -292,10 +295,8 @@ static void rofftext(struct toezapp *self)
 		text_Write(t, self->outf, (long)t, 0);
 	}
 	else {
-		if (self->macrofile == NULL) 
-			fprintf(stderr, 
-				"Warning: no macro file specified.  %s\n",
-				"Valid options include -ms, -me, and -man.");
+		/* with no macro file, rofftext picks the man macros for a
+		   man or mdoc page and reads other input without macros */
 		r->macrofile = self->macrofile;
 		r->RoffType = (*self->inputtype == 't');
 		r->HelpMode = self->HelpMode;

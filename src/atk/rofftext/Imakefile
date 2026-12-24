@@ -54,6 +54,7 @@ InstallFile(mmtext.tpl, ${INSTINCFLAGS}, ${DESTDIR}/lib/tpls)
 InstallFile(mantext.tpl, ${INSTINCFLAGS}, ${DESTDIR}/lib/tpls)
 
 InstallFile(tmac.m, ${INSTINCFLAGS}, ${DESTDIR}/lib/tmac)
+InstallFile(tmac.an, ${INSTINCFLAGS}, ${DESTDIR}/lib/tmac)
 
 DependTarget()
 MkdirTarget(${DESTDIR}/doc/atk/rofftext)

@@ -71,6 +71,31 @@ int InitChars(struct rofftext *self)
     Mangle(self,"ci","O");
     Mangle(self,"fm","'");
 
+    /* quotes, dashes and symbols that man pages use */
+    Mangle(self,"lq","\"");
+    Mangle(self,"rq","\"");
+    Mangle(self,"oq","`");
+    Mangle(self,"cq","'");
+    Mangle(self,"aq","'");
+    Mangle(self,"dq","\"");
+    Mangle(self,"en","-");
+    Mangle(self,"ha","^");
+    Mangle(self,"ti","~");
+    Mangle(self,"co","(C)");
+    Mangle(self,"rg","(R)");
+    Mangle(self,"tm","(TM)");
+    Mangle(self,"de","deg");
+    Mangle(self,"lB","[");
+    Mangle(self,"rB","]");
+    Mangle(self,"lC","{");
+    Mangle(self,"rC","}");
+    Mangle(self,"ba","|");
+    Mangle(self,"Fo","<<");
+    Mangle(self,"Fc",">>");
+    Mangle(self,"ru","_");
+    Mangle(self,"ob","[");
+    Mangle(self,"cb","]");
+
     /* greek letters */
     Mangle(self,"*a","A");
     Mangle(self,"*b","B");

@@ -1,25 +1,260 @@
+.\" tmac.an -- man(7) page macros for rofftext
 .\"
-.\" 5799-WZQ (C) COPYRIGHT = NONE
-.\" LICENSED MATERIALS - PROPERTY OF IBM
+.\" This is a self-contained definition of the macros used by manual
+.\" pages: the title line, section and subsection headings, the
+.\" paragraph forms, the font macros and the display and link macros.
+.\" It uses only requests that rofftext implements.  Headings use the
+.\" Hd request, so they become ez heading styles.  The header is printed
+.\" by the macro }H, which a site may replace after this file is read
+.\" (the help system does: helpmac.an redefines }H and }F).
 .\"
-.\" $Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/rofftext/RCS/tmac.an,v 1.1 1991/02/05 17:32:40 gk5g R6tape $ 
-.\" $ACIS:tmac.an 9.1$ 
-.\" $Source: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/rofftext/RCS/tmac.an,v $ 
+.\" Registers:  IP  default indent of IP and TP, in n (7)
+.\"             RI  indent set by the open RS requests, in n
+.\"             RC  number of open RS requests
+.\"             Ra..Rf  the amount each open RS added
+.\" Strings:    ]H  NAME(section)    ]D  manual title    ]W  date
+.\"             ]S  source
+.nr IP 7n
+.nr RI 0
+.nr RC 0
+.nr Ra 0
+.nr Rb 0
+.nr Rc 0
+.nr Rd 0
+.nr Re 0
+.nr Rf 0
+.nr Rx 0
+.ds ]H
+.ds ]D
+.ds ]W
+.ds ]S
+.ds ]U
 .\"
-.\" Copyright (c) 1980 Regents of the University of California.
-.\" All rights reserved.  The Berkeley software License Agreement
-.\" specifies the terms and conditions for redistribution.
-.\"
-.\"	@(#)tmac.an	6.1 (Berkeley) 5/28/85
-.\"
-.de th
-.if t .so /usr/lib/tmac/tmac.an6t
-.if n .so /usr/lib/tmac/tmac.an6n
-.t1 "\\$1" "\\$2" "\\$3"
-..
+.\" Title line.  .TH name section [date [source [manual]]]
 .de TH
-.rn TH xx
-.so /usr/lib/tmac/tmac.an.new
-.TH "\\$1" "\\$2" "\\$3" "\\$4" "\\$5"
-.rm xx
+.ds ]H \\$1(\\$2)
+.ds ]W \\$3
+.ds ]S \\$4
+.ds ]D \\$5
+.if '\\$5'' .ds ]D \\$3
+.}H
+..
+.\" Header and footer.  The footer prints nothing.
+.de }H
+.}C
+.tl @\\*(]H@\\*(]D@\\*(]H@
+.br
+..
+.de }F
+..
+.\" Hook that a site may define to set up the page before the header.
+.de }C
+..
+.\" Return to the indent of the enclosing RS (none at the top level).
+.de }R
+.in \\n(RIu
+..
+.\" Start a paragraph: break, a blank line, and the current indent.
+.de }P
+.br
+.sp
+.}R
+..
+.\"
+.\" Join the nine arguments of a macro into the string ]T, separated by
+.\" single spaces, leaving out the empty ones.
+.de }J
+.ds ]T \\$1
+.if !'\\$2'' .as ]T " \\$2
+.if !'\\$3'' .as ]T " \\$3
+.if !'\\$4'' .as ]T " \\$4
+.if !'\\$5'' .as ]T " \\$5
+.if !'\\$6'' .as ]T " \\$6
+.if !'\\$7'' .as ]T " \\$7
+.if !'\\$8'' .as ]T " \\$8
+.if !'\\$9'' .as ]T " \\$9
+..
+.\" Section headings.  The heading text is the macro's arguments.
+.de SH
+.br
+.sp
+.nr RC 0
+.nr RI 0
+.in 0
+.}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.Hd 2 "\\*(]T"
+.br
+..
+.de SS
+.br
+.sp
+.nr RC 0
+.nr RI 0
+.in 0
+.}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.Hd 3 "\\*(]T"
+.br
+..
+.\"
+.\" Paragraphs.
+.de PP
+.}P
+..
+.de LP
+.}P
+..
+.de P
+.}P
+..
+.\" Indented paragraph with a tag.  .IP [tag [indent]]
+.de IP
+.br
+.sp
+.}R
+.if \\n(.$-1 .nr IP \\$2n
+.in +\\n(IPu
+.ti -\\n(IPu
+.\" The tag hangs in the margin; a tab takes the text to the indent on
+.\" the same line, as an ez description paragraph is written.
+.if \\n(.$ \\$1\\t\\c
+..
+.\" Tagged paragraph.  The next input line is the tag.  .TP [indent]
+.de TP
+.br
+.sp
+.}R
+.if \\n(.$ .nr IP \\$1n
+.in +\\n(IPu
+.ti -\\n(IPu
+.it 1 }T
+..
+.\" After the tag line: a tab, so the text starts on the tag's line at
+.\" the indent (troff does this when the tag is narrower than the indent).
+.\" (\& first: rofftext mishandles a line that begins with an escape.)
+.de }T
+\\&\\t\\c
+..
+.\" Hanging paragraph: the first line is outdented.  .HP [indent]
+.de HP
+.br
+.sp
+.}R
+.if \\n(.$ .nr IP \\$1n
+.in +\\n(IPu
+.ti -\\n(IPu
+..
+.\" Relative indent.  .RS [amount] ... .RE [level]
+.\" Rx is the amount of the request being opened or closed; the amounts
+.\" of the open requests are kept in Ra (first level) to Rf (sixth).
+.de RS
+.br
+.nr Rx \\n(IP
+.if \\n(.$ .nr Rx \\$1n
+.nr RC +1
+.if \\n(RC=1 .nr Ra \\n(Rx
+.if \\n(RC=2 .nr Rb \\n(Rx
+.if \\n(RC=3 .nr Rc \\n(Rx
+.if \\n(RC=4 .nr Rd \\n(Rx
+.if \\n(RC=5 .nr Re \\n(Rx
+.if \\n(RC=6 .nr Rf \\n(Rx
+.nr RI +\\n(Rx
+.in \\n(RIu
+..
+.de RE
+.br
+.nr Rx 0
+.if \\n(RC=1 .nr Rx \\n(Ra
+.if \\n(RC=2 .nr Rx \\n(Rb
+.if \\n(RC=3 .nr Rx \\n(Rc
+.if \\n(RC=4 .nr Rx \\n(Rd
+.if \\n(RC=5 .nr Rx \\n(Re
+.if \\n(RC=6 .nr Rx \\n(Rf
+.if \\n(RC>0 .nr RI -\\n(Rx
+.if \\n(RC>0 .nr RC -1
+.if \\n(RI<0 .nr RI 0
+.in \\n(RIu
+.if \\n(.$ .if \\n(RC>\\$1 .RE \\$1
+..
+.\"
+.\" Fonts.  With no argument a font macro applies to the next input line.
+.de B
+.ie \\n(.$ .}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.el .ft B
+.if \\n(.$ \\fB\\*(]T\\fP
+.if !\\n(.$ .it 1 }f
+..
+.de I
+.ie \\n(.$ .}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.el .ft I
+.if \\n(.$ \\fI\\*(]T\\fP
+.if !\\n(.$ .it 1 }f
+..
+.de SM
+.ie \\n(.$ .}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.el .ds ]T
+.if \\n(.$ \\s-1\\*(]T\\s0
+..
+.de SB
+.ie \\n(.$ .}J "\\$1" "\\$2" "\\$3" "\\$4" "\\$5" "\\$6" "\\$7" "\\$8" "\\$9"
+.el .ft B
+.if \\n(.$ \\fB\\s-1\\*(]T\\s0\\fP
+.if !\\n(.$ .it 1 }f
+..
+.de }f
+.ft P
+..
+.\" Alternating fonts, the arguments joined with no space between them.
+.de BI
+\\fB\\$1\\fI\\$2\\fB\\$3\\fI\\$4\\fB\\$5\\fI\\$6\\fP
+..
+.de BR
+\\fB\\$1\\fR\\$2\\fB\\$3\\fR\\$4\\fB\\$5\\fR\\$6\\fP
+..
+.de IB
+\\fI\\$1\\fB\\$2\\fI\\$3\\fB\\$4\\fI\\$5\\fB\\$6\\fP
+..
+.de IR
+\\fI\\$1\\fR\\$2\\fI\\$3\\fR\\$4\\fI\\$5\\fR\\$6\\fP
+..
+.de RB
+\\fR\\$1\\fB\\$2\\fR\\$3\\fB\\$4\\fR\\$5\\fB\\$6\\fP
+..
+.de RI
+\\fR\\$1\\fI\\$2\\fR\\$3\\fI\\$4\\fR\\$5\\fI\\$6\\fP
+..
+.\"
+.\" Examples are typeset in the typewriter font without filling.
+.de EX
+.br
+.nf
+.ft L
+..
+.de EE
+.br
+.ft P
+.fi
+..
+.\"
+.\" Links.  The text between the pair is followed by the target in <>.
+.de UR
+.ds ]U \\$1
+..
+.de UE
+<\\*(]U>\\$1
+..
+.de MT
+.ds ]U \\$1
+..
+.de ME
+<\\*(]U>\\$1
+..
+.\"
+.\" Requests that only set tab stops, spacing or hyphenation.
+.de DT
+..
+.de PD
+..
+.de AT
+..
+.de UC
 ..

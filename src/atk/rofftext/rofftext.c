@@ -53,6 +53,11 @@ static char rcsid[] = "$Header: /afs/cs.cmu.edu/project/atk-dist/auis-6.3/atk/ro
 #include <mmtext.ih>
 #include <mantext.ih>
 #include <stdlib.h>
+#include <unistd.h>
+#include <fcntl.h>
+#include <errno.h>
+#include <sys/wait.h>
+#include <sys/stat.h>
 
 #include <rofftext.eh>
 /*#include "rofftext.h"*/
@@ -336,12 +341,54 @@ int ung(struct rofftext *self, char c, Trickle t)
  * f is TRUE if we should pop the macro stack on EOF or end-of-string
  */
 
+/* Macro packages are looked for in $ANDREWDIR/lib/tmac first.  A name
+ * in the system macro directory (the directory part of TMACPREFIX, which
+ * is what -m, TMACMANFILE and a .so of a system macro file give) is
+ * replaced by the file of the same name in $ANDREWDIR/lib/tmac when that
+ * file exists; a name without the "tmac." prefix is tried with it too.
+ * Any other name, or a name with no such file, is returned unchanged.
+ * buf receives the new name and must hold MacroPathSize bytes.
+ */
+#define MacroPathSize 1024
+
+static char * MacroPath(char *name, char *buf)
+{
+    char *prefix = TMACPREFIX;
+    char *slash = (char *)rindex(prefix, '/');
+    char *base, *rest;
+    int dirlen;
+
+    if (name == NULL || slash == NULL)
+	return name;
+    dirlen = slash - prefix + 1;
+    if (strncmp(name, prefix, dirlen) != 0)
+	return name;
+    rest = name + dirlen;
+    base = environ_AndrewDir("/lib/tmac/");
+    if (base == NULL || strlen(base) + strlen(rest) + 6 > MacroPathSize)
+	return name;
+    strcpy(buf, base);
+    strcat(buf, rest);
+    if (access(buf, R_OK) == 0)
+	return buf;
+    if (strncmp(rest, "tmac.", 5) != 0) {
+	strcpy(buf, base);
+	strcat(buf, "tmac.");
+	strcat(buf, rest);
+	if (access(buf, R_OK) == 0)
+	    return buf;
+    }
+    return name;
+}
+
 int tpush(struct rofftext *self, Trickle t, char *filename, FILE *f, char *s, boolean push, int argc, char *argv[])
 {
     struct _trickle *temp = (struct _trickle *)malloc(sizeof(struct _trickle));
     static char fn[512] = "/usr/man/";
+    char macrobuf[MacroPathSize];
     DEBUG(1, (stderr,"filename: %s  t->t->filename:%s\n",filename,t->t->filename));
     if (filename != NULL) {
+	filename = MacroPath(filename, macrobuf);
 
 #if 0
 	strcpy(fn, t->t->filename);
@@ -1135,6 +1182,7 @@ static int CreateDefaultCommands(struct rofftext *self)
     CMD(ns,ns_cmd);
     CMD(rs,rs_cmd);
     CMD(ce,ce_cmd);
+    hash_Store(self->Commands,CE_TRAP,ce_trap_cmd);
     CMD(sv,sv_cmd);
     CMD(ig,ig_cmd);
     CMD(ev,ev_cmd);
@@ -1286,6 +1334,8 @@ boolean rofftext__InitializeObject(struct classheader *classID, struct rofftext 
     self->v_TempIndentTrap = 0;
     self->v_BlankLine = TRUE;
     self->v_DiversionLevel = 0;
+    self->ceLines = 0;
+    self->ceStyle = 0;
     self->current = '\n';
     for(i=0;i<8;i++) {
         self->ScaleFactor[i] = SCALE[i];
@@ -1460,9 +1510,10 @@ int Scan(struct rofftext *self, Trickle t, char *cmd)
                          && (self->v_InputLineCount >= self->CurrentEnviron->NextInputTrap)) {
                         procedure cmd2 = (procedure)(long)hash_Lookup(self->Commands, self->CurrentEnviron->InputTrapCmd);
                         self->Nullarg[0] = self->CurrentEnviron->InputTrapCmd;
+                        /* disarm first, so the command can arm it again */
+                        self->CurrentEnviron->NextInputTrap = 0;
                         if (cmd2)
                             (*cmd2)(self,t,0,1,self->Nullarg);
-                        self->CurrentEnviron->NextInputTrap = 0;
                         self->Nullarg[0] = "";
                     }
 
@@ -1598,10 +1649,130 @@ static boolean istroff(FILE *fp)
 }
 
 
+#define PAGE_OTHER 0
+#define PAGE_MAN 1
+#define PAGE_MDOC 2
+
+/* Tell a man(7) page from an mdoc(7) page by its first requests.  Blank
+ * lines and comments are skipped; a page is mdoc when the first request
+ * is .Dd, .Dt or .Os, and man when a .TH comes before any text.  The
+ * stream is left where it was.  Streams that cannot seek are PAGE_OTHER.
+ */
+static int PageKind(FILE *fp)
+{
+    long pos;
+    int i, kind = PAGE_OTHER;
+    boolean first = TRUE;
+    char line[250];
+
+    if (fp == NULL) return PAGE_OTHER;
+    pos = ftell(fp);
+    if (pos < 0) return PAGE_OTHER;
+    for (i = 0; i < 100; i++) {
+	if (fgets(line, sizeof(line), fp) == NULL) break;
+	if (line[0] == '\n' || line[0] == '\\' || strncmp(line, ".\\\"", 3) == 0
+	     || strncmp(line, "'\\\"", 3) == 0 || strncmp(line, ". #", 3) == 0)
+	    continue;
+	if (line[0] != '.' && line[0] != '\'')
+	    break;
+	if ((strncmp(line, ".Dd", 3) == 0 || strncmp(line, ".Dt", 3) == 0
+	      || strncmp(line, ".Os", 3) == 0)
+	     && (line[3] == ' ' || line[3] == '\t' || line[3] == '\n')) {
+	    if (first) kind = PAGE_MDOC;
+	    break;
+	}
+	if (strncmp(line, ".TH", 3) == 0 && (line[3] == ' ' || line[3] == '\t')) {
+	    kind = PAGE_MAN;
+	    break;
+	}
+	first = FALSE;
+    }
+    fseek(fp, pos, 0);
+    return kind;
+}
+
+/* Run mandoc -T man over the rest of fp and return a stream of its
+ * output, or NULL if mandoc is not installed or fails.  The input and
+ * the output go through temporary files that are removed at once, and
+ * mandoc is started with an argument vector, never through a shell.
+ */
+static FILE * ConvertMdoc(FILE *fp)
+{
+    char inname[1100], outname[1100];
+    char buf[8192];
+    char *tmpdir = getenv("TMPDIR");
+    char *argv[4];
+    int infd, outfd, status = -1;
+    size_t n;
+    pid_t pid, r;
+    FILE *result = NULL;
+    long startpos = ftell(fp);
+    struct stat st;
+
+    if (tmpdir == NULL || *tmpdir == '\0' || strlen(tmpdir) > 1000)
+	tmpdir = "/tmp";
+    sprintf(inname, "%s/rofftext.XXXXXX", tmpdir);
+    sprintf(outname, "%s/rofftext.XXXXXX", tmpdir);
+    infd = mkstemp(inname);
+    if (infd < 0) return NULL;
+    outfd = mkstemp(outname);
+    if (outfd < 0) {
+	close(infd);
+	unlink(inname);
+	return NULL;
+    }
+    while ((n = fread(buf, 1, sizeof(buf), fp)) > 0) {
+	if (write(infd, buf, n) != (ssize_t)n) {
+	    n = 0;
+	    status = -2;
+	    break;
+	}
+    }
+    if (status == -1 && lseek(infd, 0L, SEEK_SET) == 0) {
+	fflush(stdout);
+	fflush(stderr);
+	argv[0] = "mandoc";
+	argv[1] = "-T";
+	argv[2] = "man";
+	argv[3] = NULL;
+	pid = fork();
+	if (pid == 0) {
+	    int nullfd = open("/dev/null", O_WRONLY);
+	    dup2(infd, 0);
+	    dup2(outfd, 1);
+	    if (nullfd >= 0) dup2(nullfd, 2);
+	    execvp(argv[0], argv);
+	    _exit(127);
+	}
+	if (pid > 0) {
+	    while ((r = waitpid(pid, &status, 0)) < 0 && errno == EINTR)
+		;
+	    if (r < 0) status = -2;
+	}
+	else
+	    status = -2;
+    }
+    if (status == 0 && fstat(outfd, &st) == 0 && st.st_size > 0
+	 && lseek(outfd, 0L, SEEK_SET) == 0) {
+	result = fdopen(outfd, "r");
+	if (result != NULL)
+	    outfd = -1;
+    }
+    close(infd);
+    if (outfd >= 0) close(outfd);
+    unlink(inname);
+    unlink(outname);
+    if (result == NULL && startpos >= 0)
+	fseek(fp, startpos, 0);	/* give the page back unread */
+    return result;
+}
+
 long rofftext__Read(struct rofftext *self, FILE *file, long id)
 {
     procedure cmd;
     char **begin,**ptr;
+    FILE *converted = NULL;
+    int kind;
 
     if (file == NULL) {
         if ((self->filename != NULL) && (strcmp(self->filename,"-")==0))
@@ -1611,6 +1782,21 @@ long rofftext__Read(struct rofftext *self, FILE *file, long id)
     }
 
     if (! istroff(file)) return ReadFormatted(self, file, id);
+
+    /* A man or mdoc page needs the man macros if nothing else was asked
+       for (the help system names its own macro files); an mdoc page is
+       first turned into man(7) by mandoc. */
+    kind = PageKind(file);
+    if (kind == PAGE_MDOC) {
+	converted = ConvertMdoc(file);
+	if (converted != NULL)
+	    file = converted;
+	else
+	    fprintf(stderr, "rofftext: mandoc is missing or failed; reading the mdoc page without converting it\n");
+    }
+    if (kind != PAGE_OTHER && self->macrofile == NULL
+	 && (self->inputfiles == NULL || *self->inputfiles == NULL))
+	self->macrofile = TMACMANFILE;
 
     self->Input = topen(self,NULL,file,NULL);
 
@@ -1656,6 +1842,8 @@ long rofftext__Read(struct rofftext *self, FILE *file, long id)
     Tag_fixup(self);
 #endif /* TROFF_TAGS_ENV */
     
+    if (converted != NULL)
+	fclose(converted);
     return dataobject_NOREADERROR;
 }
 

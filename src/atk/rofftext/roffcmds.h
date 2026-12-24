@@ -67,6 +67,8 @@ int nf_cmd();
 int ns_cmd();
 int rs_cmd();
 int ce_cmd();
+int ce_trap_cmd();
+#define CE_TRAP "}ce"	/* command name of the input trap that ends .ce */
 int sv_cmd();
 int ig_cmd();
 int tr_cmd();

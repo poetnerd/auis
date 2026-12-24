@@ -310,4 +310,6 @@ data:
     char *filename;
     boolean PrintWarnings;
     struct text *text;  /* text to use for actually inserting chars and etc */
+    int ceLines;        /* input lines still to be centred by .ce */
+    int ceStyle;        /* style ID of the open centring, 0 if none */
 };

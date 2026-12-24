@@ -97,6 +97,19 @@ If no input file is given, input is from stdin.
 If no output file is given, stdout is assumed.
 
 
+The options may come before or after the input file:  \bold{toez}
+\italic{filename} \bold{-o} \italic{EZfilename} works as well as \bold{toez
+-o} \italic{EZfilename filename}.
+
+
+Manual pages convert with their macros: a page that begins with the man
+macros (\bold{.TH}) or the mdoc macros (\bold{.Dd}, \bold{.Dt}, \bold{.Os})
+needs no \bold{-m} switch.  The title line becomes a major heading, and each
+section and subsection heading becomes an EZ heading.  An mdoc page is first
+converted with \bold{mandoc -T man}, so \bold{mandoc} must be installed;
+without it toez warns and converts the page without its macros.
+
+
 }\section{Options}
 
 
@@ -122,7 +135,8 @@ Switches for nroff/troff:
 
 -H	special mode for help system
 
--m MAC	/usr/lib/tmac/tmac.MAC
+-m MAC	macro file tmac.MAC, looked for in $ANDREWDIR/lib/tmac and then in
+/usr/lib/tmac  (-m an reads the man macros that come with Andrew)
 
 
 
