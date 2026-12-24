@@ -1,0 +1,42 @@
+AUIS, the Andrew User Interface System
+======================================
+
+AUIS is a compound-document system from Carnegie Mellon University's
+Andrew Consortium.  Its editor, ez, holds text with other objects
+embedded in it: tables, drawings, equations, rasters, animations, charts,
+hypertext links and a scripting language called Ness.  Every embedded
+object, called an inset, can contain others, and a document can use an
+inset that was written years after the editor was.  AUIS also has a
+message system for mail and bulletin boards, and an on-line help system.
+
+It was written in C in the late 1980s and 1990s for Unix workstations and
+X11.  This package is a revival of it for macOS on Apple silicon, running
+on XQuartz.  The revival's source, with its history and notes, is at
+https://poetnerd.com/wdc/auis (Fossil) and https://github.com/poetnerd/auis
+(Git).
+
+What is in this package
+-----------------------
+
+It installs as /usr/local/andrew and holds what is needed to run:
+
+  bin/      the programs.  ez, help, messages and most others are links
+            to one program, runapp, which loads the classes it needs.
+  dlib/     the loadable classes (about 400 of them) and their index.
+  help/     the help documents.
+  doc/      the documentation, including the programmer's references.
+  lib/      data files: templates, style and preference defaults, Ness
+            examples and demos, fonts for printing.
+  X11fonts/ the screen fonts.
+  etc/      mail utilities and the setup file.
+  VERSION   the source revision this package was built from.
+
+It does not contain headers, static libraries or the tools for building
+new insets.  Those need the source tree.
+
+Starting
+--------
+
+Read INSTALL.  In short: install XQuartz (and Homebrew's openssl@3 if you
+want mail), unpack into /usr/local, run etc/postinstall, put
+/usr/local/andrew/bin at the end of your PATH, and run ez.

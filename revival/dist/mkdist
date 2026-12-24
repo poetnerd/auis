@@ -1,0 +1,436 @@
+#!/bin/sh
+# mkdist -- build or check the AUIS binary distribution.
+#
+#   mkdist --check <tree>
+#       Classify every file (regular file or symlink) under <tree>
+#       against runtime.manifest.  Print counts of included, excluded and
+#       unclassified files and the size of the included files, then list
+#       the unclassified ones.  Exit non-zero if any is unclassified.
+#       Read-only: <tree> is never modified.
+#
+#   mkdist <tree> <outdir>
+#       Run the check (stop on any unclassified file), copy the included
+#       files into <outdir>/andrew, adjust the copy (help.aliases,
+#       mailcap, VERSION, INSTALL/README/postinstall), check the
+#       libraries the programs link
+#       and write <outdir>/auis-<release>-macos-arm64.tar.gz.  <tree> is
+#       only read.  <outdir> must not already contain "andrew".
+#
+#   mkdist --scan <dir> <expected-prefix>
+#       Report absolute paths and personal details found in <dir>.
+#
+# Environment: MKDIST_RELEASE overrides the release name placeholder;
+# MKDIST_MANIFEST overrides the manifest file.
+#
+# See runtime.manifest for the pattern format.
+
+PROG=mkdist
+HERE=`dirname "$0"`
+MANIFEST=${MKDIST_MANIFEST:-$HERE/runtime.manifest}
+
+usage() {
+	echo "usage: $PROG --check <tree> | $PROG --scan <dir> <expected-prefix> | $PROG <tree> <outdir>" >&2
+	exit 2
+}
+
+die() {
+	echo "$PROG: $*" >&2
+	exit 2
+}
+
+WORK=`mktemp -d "${TMPDIR:-/tmp}/mkdist.XXXXXX"` || die "cannot make a work directory"
+trap 'rm -rf "$WORK"' 0 1 2 15
+
+# classify <tree> <outfile>
+# Writes one line per file:  <class> <TAB> <size> <TAB> <path>
+# where <class> is I (included), E (excluded) or U (unclassified).
+# Pattern-use counts go to $WORK/used.
+classify() {
+	tree=$1
+	out=$2
+	[ -d "$tree" ] || die "$tree is not a directory"
+	[ -f "$MANIFEST" ] || die "cannot read manifest $MANIFEST"
+
+	( cd "$tree" &&
+	  find . \( -type f -o -type l \) -exec stat -f '%z	%N' {} + ) |
+	sed 's|	\./|	|' | LC_ALL=C sort -t '	' -k2 > "$WORK/files" ||
+		die "cannot list $tree"
+
+	awk -v used="$WORK/used" '
+	function toregex(p,    i, c, r, n) {
+		n = length(p)
+		if (substr(p, n, 1) == "/") {
+			p = substr(p, 1, n - 1)
+			dir = 1
+		} else dir = 0
+		r = "^"
+		for (i = 1; i <= length(p); i++) {
+			c = substr(p, i, 1)
+			if (c == "*") r = r ".*"
+			else if (c == "?") r = r "."
+			else if (index("\\.[](){}+|^$", c)) r = r "\\" c
+			else r = r c
+		}
+		return dir ? r "/" : r "$"
+	}
+	FILENAME == ARGV[1] {
+		sub(/^[ \t]+/, "")
+		if ($0 == "" || substr($0, 1, 1) == "#") next
+		kind = $1
+		pat = $2
+		if ((kind != "include" && kind != "exclude") || pat == "" || NF != 2) {
+			printf "mkdist: bad manifest line %d: %s\n", FNR, $0 > "/dev/stderr"
+			bad = 1
+			next
+		}
+		nrule++
+		rkind[nrule] = kind
+		rpat[nrule] = pat
+		rre[nrule] = toregex(pat)
+		next
+	}
+	{
+		tab = index($0, "\t")
+		size = substr($0, 1, tab - 1)
+		path = substr($0, tab + 1)
+		cls = "U"
+		for (i = 1; i <= nrule; i++)
+			if (rkind[i] == "exclude" && path ~ rre[i]) { cls = "E"; hit[i]++; break }
+		if (cls == "U")
+			for (i = 1; i <= nrule; i++)
+				if (rkind[i] == "include" && path ~ rre[i]) { cls = "I"; hit[i]++; break }
+		printf "%s\t%s\t%s\n", cls, size, path
+	}
+	END {
+		for (i = 1; i <= nrule; i++)
+			printf "%s\t%s\t%d\n", rkind[i], rpat[i], hit[i] + 0 > used
+		close(used)
+		if (bad) exit 2
+	}' "$MANIFEST" "$WORK/files" > "$out" || die "manifest error"
+}
+
+do_check() {
+	tree=$1
+	classify "$tree" "$WORK/classes" || exit 2
+	awk -F '\t' '
+		{ n[$1]++; sz[$1] += $2 }
+		END {
+			printf "included:     %6d files  %12d bytes (%.1f MB)\n", n["I"], sz["I"], sz["I"] / 1048576
+			printf "excluded:     %6d files  %12d bytes (%.1f MB)\n", n["E"], sz["E"], sz["E"] / 1048576
+			printf "unclassified: %6d files  %12d bytes\n", n["U"], sz["U"]
+		}' "$WORK/classes"
+	# Rules that matched nothing: the tree and the manifest have drifted.
+	awk -F '\t' '$3 == 0 { printf "note: no file matches  %s %s\n", $1, $2 }' "$WORK/used"
+	nun=`awk -F '\t' '$1 == "U"' "$WORK/classes" | wc -l`
+	if [ "$nun" -gt 0 ]; then
+		echo "unclassified files:"
+		awk -F '\t' '$1 == "U" { print "  " $3 }' "$WORK/classes"
+		exit 1
+	fi
+	exit 0
+}
+
+# ------------------------------------------------------------------
+# Building the package
+# ------------------------------------------------------------------
+
+say() {
+	echo "mkdist: $*"
+}
+
+# rewrite <file> <newcontent>: replace a file in the copy, keeping its mode.
+rewrite() {
+	rmode=`stat -f %Lp "$1"`
+	chmod u+w "$1" || die "cannot make $1 writable"
+	cat "$2" > "$1" || die "cannot write $1"
+	chmod "$rmode" "$1"
+}
+
+# editmacho <file> <command...>: run a command that modifies a file in
+# the copy, with the file temporarily owner-writable.
+editmacho() {
+	ef=$1
+	shift
+	emode=`stat -f %Lp "$ef"`
+	chmod u+w "$ef" || die "cannot make $ef writable"
+	"$@" || die "failed: $*"
+	chmod "$emode" "$ef"
+}
+
+# up_path <relative file path>: the path from that file's directory up
+# to the top of the tree, e.g. bin/cuin -> .., dlib/atk/a.do -> ../..
+up_path() {
+	d=`dirname "$1"`
+	if [ "$d" = . ]; then
+		echo .
+		return
+	fi
+	echo "$d" | awk -F/ '{ for (i = 1; i <= NF; i++) printf "%s..", (i > 1 ? "/" : "") ; printf "\n" }'
+}
+
+do_build() {
+	tree=$1
+	outdir=$2
+	release=${MKDIST_RELEASE:-RELEASE-NAME-TBD}
+
+	do_check_quiet "$tree" || exit 1
+	[ -d "$outdir" ] || mkdir -p "$outdir" || die "cannot create $outdir"
+	[ ! -e "$outdir/andrew" ] || die "$outdir/andrew already exists; remove it or use another outdir"
+	pkg=$outdir/andrew
+	mkdir "$pkg" || die "cannot create $pkg"
+	umask 022
+
+	# --- 2. copy the included files, links stay links, modes kept ---
+	awk -F '\t' '$1 == "I" { print $3 }' "$WORK/classes" > "$WORK/included"
+	say "copying `wc -l < "$WORK/included" | tr -d ' '` files"
+	( cd "$tree" && COPYFILE_DISABLE=1 tar -cf - -T "$WORK/included" ) |
+		( cd "$pkg" && COPYFILE_DISABLE=1 tar -xpf - ) || die "copy failed"
+
+	# --- 3a. help.aliases: drop the source directory, drop dead aliases ---
+	ha=$pkg/help/help.aliases
+	[ -f "$ha" ] || die "no help/help.aliases in the copy"
+	# Base names of the help files that are in the package.
+	( cd "$pkg/help" && ls ) | sed 's/\.[^.]*$//' | LC_ALL=C sort -u > "$WORK/helpbases"
+	awk -v bases="$WORK/helpbases" -v dropped="$WORK/aliasdrop" '
+		BEGIN { while ((getline b < bases) > 0) have[b] = 1 }
+		/^[#!]/ || /^[ \t]*$/ { print; next }
+		{
+			line = $0
+			sub(/[ \t]*!.*$/, "", line)
+			n = split(line, f, /[ \t]+/)
+			orig = f[2]
+			if (n < 2 || !(orig in have)) { print line > dropped; next }
+			print line
+		}' "$ha" > "$WORK/help.aliases" || die "help.aliases rewrite failed"
+	rewrite "$ha" "$WORK/help.aliases"
+	[ -f "$WORK/aliasdrop" ] || : > "$WORK/aliasdrop"
+	say "help.aliases: `wc -l < "$WORK/aliasdrop" | tr -d ' '` aliases dropped (target help file not in package)"
+	cp "$WORK/aliasdrop" "$outdir/help.aliases.dropped"
+	if grep -q '!/' "$ha"; then die "help.aliases still names a source directory"; fi
+
+	# --- 3b. mailcap: remove entries that run excluded programs ---
+	mc=$pkg/etc/mailcap
+	if [ -f "$mc" ]; then
+		awk '$1 == "exclude" && $2 ~ /^bin\/[^*?\/]+$/ { sub(/^bin\//, "", $2); print $2 }' "$MANIFEST" > "$WORK/exprogs"
+		awk -v progs="$WORK/exprogs" -v dropped="$WORK/mcdrop" '
+			function flush(   i, n, k, parts, w, kv, bad) {
+				if (nl == 0) return
+				bad = 0
+				if (ent !~ /^[ \t]*#/ && ent !~ /^[ \t]*$/) {
+					n = split(ent, parts, ";")
+					for (i = 2; i <= n; i++) {
+						w = parts[i]
+						sub(/^[ \t]+/, "", w)
+						if (i > 2) {
+							if (w !~ /^(compose|composetyped|edit|print|test)[ \t]*=/) continue
+							sub(/^[^=]*=[ \t]*/, "", w)
+							gsub(/^["\x27 \t]+/, "", w)
+						}
+						sub(/[ \t\\"\x27].*$/, "", w)
+						sub(/^.*\//, "", w)
+						if (w in ex) bad = 1
+					}
+				}
+				for (i = 1; i <= nl; i++) {
+					if (bad) print buf[i] > dropped
+					else print buf[i]
+				}
+				nl = 0; ent = ""
+			}
+			BEGIN { while ((getline p < progs) > 0) ex[p] = 1 }
+			{
+				buf[++nl] = $0
+				line = $0
+				cont = (line ~ /\\[ \t]*$/)
+				sub(/\\[ \t]*$/, "", line)
+				ent = ent line
+				if (!cont) flush()
+			}
+			END { flush() }' "$mc" > "$WORK/mailcap" || die "mailcap rewrite failed"
+		[ -f "$WORK/mcdrop" ] || : > "$WORK/mcdrop"
+		rewrite "$mc" "$WORK/mailcap"
+		cp "$WORK/mcdrop" "$outdir/mailcap.dropped"
+		say "mailcap: `grep -c . "$WORK/mcdrop"` lines removed"
+	fi
+
+	# --- 3c. check what the Mach-O files link (OpenSSL is not bundled) ---
+	check_links "$pkg"
+
+	# --- 3d. VERSION, INSTALL, README, postinstall ---
+	srcinfo=`cd "$HERE" && fossil info 2>/dev/null | awk '/^checkout:/ { print $2, $3, $4 }'`
+	[ -n "$srcinfo" ] || srcinfo="unknown (fossil info failed)"
+	{
+		echo "AUIS binary distribution"
+		echo "Release name:   $release   (placeholder: not yet decided)"
+		echo "Release number: NUMBER-TBD   (placeholder: not yet decided)"
+		echo "Source:         trunk check-in $srcinfo"
+		echo "Built:          `date -u '+%Y-%m-%d %H:%M UTC'`"
+		echo "Platform:       macOS arm64, installs at /usr/local/andrew"
+	} > "$pkg/VERSION"
+	for f in INSTALL README; do
+		[ -f "$HERE/$f" ] || die "missing $HERE/$f"
+		install -m 644 "$HERE/$f" "$pkg/$f" || die "cannot install $f"
+	done
+	[ -f "$HERE/postinstall" ] || die "missing $HERE/postinstall"
+	install -m 755 "$HERE/postinstall" "$pkg/etc/postinstall" || die "cannot install postinstall"
+
+	# --- 4. the archive ---
+	tarball=$outdir/auis-$release-macos-arm64.tar.gz
+	( cd "$outdir" && COPYFILE_DISABLE=1 tar --uid 0 --gid 0 --numeric-owner -czf "$tarball" andrew ) ||
+		die "tar failed"
+	say "wrote $tarball"
+	ls -l "$tarball"
+	du -sk "$pkg" | awk '{ printf "unpacked size: %.1f MB\n", $1 / 1024 }'
+}
+
+do_check_quiet() {
+	classify "$1" "$WORK/classes" || return 1
+	if awk -F '\t' '$1 == "U" { found = 1 } END { exit !found }' "$WORK/classes"; then
+		echo "$PROG: unclassified files; run --check" >&2
+		awk -F '\t' '$1 == "U" { print "  " $3 }' "$WORK/classes" >&2
+		return 1
+	fi
+	return 0
+}
+
+# check_links <pkg>: every Mach-O file in the copy may reference only
+# system libraries, /opt/X11 and Homebrew's openssl@3 (libssl.3, libcrypto.3).
+# OpenSSL is not bundled; the customer installs it with Homebrew.
+check_links() {
+	pkg=$1
+	: > "$WORK/sslusers"
+	: > "$WORK/badlinks"
+	( cd "$pkg" && find . -type f | sed 's|^\./||' ) > "$WORK/pkgfiles"
+	nmacho=0
+	while read f; do
+		file -b "$pkg/$f" | grep -q Mach-O || continue
+		nmacho=`expr $nmacho + 1`
+		otool -L "$pkg/$f" | sed 1d | awk '{ print $1 }' > "$WORK/deps"
+		own=`basename "$f"`
+		while read dep; do
+			case $dep in
+			"$own") ;;	# a .do file lists its own name as its install name
+			/usr/lib/*|/System/*|/opt/X11/*) ;;
+			/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib|/opt/homebrew/opt/openssl@3/lib/libcrypto.3.dylib)
+				echo "$f" >> "$WORK/sslusers" ;;
+			*)
+				echo "$f: $dep" >> "$WORK/badlinks" ;;
+			esac
+		done < "$WORK/deps"
+	done < "$WORK/pkgfiles"
+	if [ -s "$WORK/badlinks" ]; then
+		echo "$PROG: unexpected library references:" >&2
+		sed 's/^/  /' "$WORK/badlinks" >&2
+		die "a file links a library that the package neither contains nor requires"
+	fi
+	LC_ALL=C sort -u "$WORK/sslusers" > "$WORK/sslusers.u"
+	say "link check: $nmacho Mach-O files; OpenSSL (Homebrew) users:"
+	sed 's/^/  /' "$WORK/sslusers.u"
+	cp "$WORK/sslusers.u" "$pkg/../openssl-users.txt"
+}
+
+# ------------------------------------------------------------------
+# --scan <dir> <expected-prefix>
+# ------------------------------------------------------------------
+# Search every file in <dir> (strings, so Mach-O files too) for absolute
+# paths under /Users/, /private/, /tmp/ or /opt/homebrew (except
+# /opt/homebrew/opt/openssl@3), for paths with an "andrew*" component
+# that do not start with <expected-prefix>, and for the builder's login
+# name, mail domain and address.  Paths that start with <expected-prefix>
+# are counted per file, not listed.
+do_scan() {
+	dir=$1
+	prefix=$2
+	[ -d "$dir" ] || die "$dir is not a directory"
+	terms=`id -un`
+	[ -z "$LOGNAME" ] || terms="$terms $LOGNAME"
+	fu=`cd "$HERE" && fossil user default 2>/dev/null | head -1`
+	[ -z "$fu" ] || terms="$terms $fu"
+	for addr in "$EMAIL" "$AUIS_TEST_ADDRESS"; do
+		[ -n "$addr" ] || continue
+		terms="$terms $addr"
+		case $addr in
+		*@*) terms="$terms ${addr#*@}" ;;
+		esac
+	done
+	terms="$terms $MKDIST_SCAN_TERMS"
+	say "scan of $dir; expected prefix $prefix"
+	say "personal terms searched: `echo $terms | wc -w | tr -d ' '` (login name, fossil user, mail address and domain from the environment)"
+	: > "$WORK/scanout"
+	( cd "$dir" && find . \( -type f -o -type l \) | sed 's|^\./||' | LC_ALL=C sort ) > "$WORK/scanfiles"
+	while read f; do
+		[ -L "$dir/$f" ] && continue
+		strings -a -n 4 "$dir/$f" | awk -v F="$f" -v prefix="$prefix" -v terms="$terms" '
+			function isword(c) { return c ~ /[A-Za-z0-9_]/ }
+			function addhit(cat, what,   k) {
+				k = cat "\t" what
+				if (!(k in seen)) { seen[k] = 1; print cat "\t" F "\t" what }
+			}
+			BEGIN { nt = split(terms, tl, " ") }
+			{
+				line = $0
+				tmp = line
+				if (prefix != "")
+					while ((i = index(tmp, prefix)) > 0)
+						tmp = substr(tmp, 1, i - 1) " " substr(tmp, i + length(prefix))
+				for (t = 1; t <= nt; t++) {
+					term = tl[t]
+					if (length(term) < 3) continue
+					rest = tmp; off = 0
+					while ((i = index(rest, term)) > 0) {
+						b = (i + off > 1) ? substr(tmp, i + off - 1, 1) : " "
+						a = substr(rest, i + length(term), 1)
+						if (!isword(b) && !isword(a)) { addhit("PERSONAL", term); break }
+						off += i + length(term) - 1
+						rest = substr(rest, i + length(term))
+					}
+				}
+				s = line
+				while (match(s, /\/[A-Za-z0-9_.@+~%-]+(\/[A-Za-z0-9_.@+~%-]+)*/)) {
+					tok = substr(s, RSTART, RLENGTH)
+					s = substr(s, RSTART + RLENGTH)
+					inpre = (prefix != "" && (tok == prefix || index(tok, prefix "/") == 1))
+					if (inpre) { expected++; next_ = 1; continue }
+					if (index(tok, "/opt/homebrew/opt/openssl@3") == 1) continue
+					cat = ""
+					if (tok ~ /^\/(Users|private)\// || tok ~ /^\/tmp(\/|$)/ || tok ~ /^\/opt\/homebrew/) cat = "PATH"
+					else {
+						n = split(tok, comp, "/")
+						for (c = 2; c <= n; c++)
+							if (comp[c] ~ /^andrew([.-]|$)/) cat = "ANDREWDIR"
+					}
+					if (cat != "") addhit(cat, tok)
+				}
+			}
+			END { if (expected) print "EXPECTED\t" F "\t" expected }'
+	done < "$WORK/scanfiles" > "$WORK/scanout"
+	for cat in PATH ANDREWDIR PERSONAL; do
+		echo "== $cat hits (file: value)"
+		awk -F '\t' -v c=$cat '$1 == c { print "  " $2 ": " $3 }' "$WORK/scanout"
+	done
+	echo "== references under the expected prefix (file: count)"
+	awk -F '\t' '$1 == "EXPECTED" { n++; t += $3; print "  " $2 ": " $3 } END { printf "  (%d files, %d references)\n", n, t }' "$WORK/scanout"
+	nf=`awk -F '\t' '$1 != "EXPECTED"' "$WORK/scanout" | wc -l`
+	echo "findings: $nf"
+	[ "$nf" -eq 0 ]
+}
+
+[ $# -ge 1 ] || usage
+case $1 in
+--check)
+	[ $# -eq 2 ] || usage
+	do_check "$2"
+	;;
+--scan)
+	[ $# -eq 3 ] || usage
+	do_scan "$2" "$3"
+	exit $?
+	;;
+-*)
+	usage
+	;;
+*)
+	[ $# -eq 2 ] || usage
+	do_build "$1" "$2"
+	;;
+esac

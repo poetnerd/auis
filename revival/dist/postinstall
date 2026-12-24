@@ -1,0 +1,132 @@
+#!/bin/sh
+# postinstall -- one-time setup after unpacking the AUIS binary package.
+#
+#   /usr/local/andrew/etc/postinstall [mail-domain]
+#
+# Checks that this is /usr/local/andrew (or a symlink to the folder it is
+# in), that XQuartz is installed, and whether Homebrew's OpenSSL is
+# present (needed for mail only).  Writes etc/AndrewSetup if there is
+# none, and never overwrites an existing one.  Safe to run twice.
+#
+# For testing against a copy somewhere else, set
+# AUIS_POSTINSTALL_SKIP_LOCATION=1; that skips only the location check.
+
+XQUARTZ_LIB=/opt/X11/lib/libX11.6.dylib
+OPENSSL_LIB=/opt/homebrew/opt/openssl@3/lib/libssl.3.dylib
+HOME_DIR=/usr/local/andrew
+
+say() { echo "postinstall: $*"; }
+fail() { echo "postinstall: $*" >&2; exit 1; }
+
+# The folder this script lives in, with symlinks resolved.
+here=`dirname "$0"`
+root=`cd "$here/.." 2>/dev/null && pwd -P` || fail "cannot find the folder this script is in"
+
+# --- 1. location ---
+if [ "$AUIS_POSTINSTALL_SKIP_LOCATION" = 1 ]; then
+	say "location check skipped (AUIS_POSTINSTALL_SKIP_LOCATION=1); testing only"
+else
+	target=`cd "$HOME_DIR" 2>/dev/null && pwd -P`
+	if [ -z "$target" ] || [ "$target" != "$root" ]; then
+		cat >&2 <<EOF
+postinstall: this AUIS package is in
+    $root
+but only $HOME_DIR is supported: some installed files contain that path.
+
+To keep AUIS on another disk, move the andrew folder there and make
+$HOME_DIR a symbolic link to it:
+
+    sudo mv "$root" /Volumes/Other/andrew
+    sudo ln -s /Volumes/Other/andrew $HOME_DIR
+
+then run $HOME_DIR/etc/postinstall again.
+EOF
+		exit 1
+	fi
+fi
+
+# --- 2. XQuartz (required) ---
+if [ ! -f "$XQUARTZ_LIB" ]; then
+	cat >&2 <<EOF
+postinstall: XQuartz is not installed ($XQUARTZ_LIB not found).
+AUIS needs it to open any window.  Install it with
+
+    brew install --cask xquartz
+
+or download it from https://www.xquartz.org/ , then log out and in again
+and run this script again.
+EOF
+	exit 1
+fi
+say "XQuartz found"
+
+# --- 3. OpenSSL (needed for mail only) ---
+if [ -f "$OPENSSL_LIB" ]; then
+	say "Homebrew OpenSSL found"
+else
+	cat >&2 <<EOF
+postinstall: warning: Homebrew's OpenSSL 3 was not found ($OPENSSL_LIB).
+The mail programs (messages, cui, imapsync) need it; install it with
+
+    brew install openssl@3
+
+Everything else in AUIS works without it, so setup continues.
+EOF
+fi
+
+# --- 4. etc/AndrewSetup ---
+setup=$root/etc/AndrewSetup
+if [ -e "$setup" ]; then
+	say "$setup already exists; leaving it alone"
+else
+	domain=$1
+	if [ -z "$domain" ] && [ -t 0 ]; then
+		printf 'Your mail domain (the part after @ in your address), or Enter to skip: '
+		read domain
+	fi
+	case $domain in
+	*[!A-Za-z0-9.-]*) fail "'$domain' does not look like a mail domain" ;;
+	esac
+	placeholder=0
+	if [ -z "$domain" ]; then
+		domain=SET-YOUR-MAIL-DOMAIN-HERE
+		placeholder=1
+	fi
+	tmp=$setup.new.$$
+	cat > "$tmp" <<EOF || fail "cannot write $tmp (try running this script with sudo)"
+# AUIS local configuration, written by etc/postinstall.
+
+# The domain AMS puts in outgoing From: addresses (<your login>@<ThisDomain>).
+# Without it, mail goes out as you@your-machine.lan and real mail
+# providers refuse to relay it.
+ThisDomain: $domain
+
+# Without this, only mail in \$HOME/.MESSAGES is shown at start-up and
+# every other mail folder root is hidden, subscribed or not.
+AMS_OnlyMail: No
+EOF
+	mv "$tmp" "$setup" || fail "cannot create $setup"
+	say "wrote $setup"
+	if [ $placeholder = 1 ]; then
+		say "ThisDomain is a placeholder; edit $setup before sending mail"
+	fi
+fi
+
+# --- 5. what to do next ---
+cat <<EOF
+
+Next:
+
+  1. Add AUIS to the END of your PATH (see INSTALL for why the end), in
+     ~/.zprofile or ~/.zshrc:
+
+         export PATH="\$PATH:$HOME_DIR/bin"
+
+  2. If you downloaded the package with a browser, clear the quarantine
+     mark (once; may need sudo):
+
+         sudo xattr -dr com.apple.quarantine $HOME_DIR
+
+  3. Start XQuartz, open a new Terminal window, and run:  ez
+EOF
+exit 0

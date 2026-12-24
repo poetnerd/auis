@@ -1565,23 +1565,42 @@ being front-loaded here.
     another disk, make `/usr/local/andrew` a symlink to it, as at MIT
     Athena, where fixing the build-time copies of ANDREWDIR was too
     hard.
-  - macOS arm64 only, to start; XQuartz required; OpenSSL bundled.
+  - macOS arm64 only, to start. Requires XQuartz, and Homebrew's
+    `openssl@3` for mail (not bundled, so Homebrew keeps it patched;
+    it also brings the certificate store).
   - Signed ad hoc, with no hardened runtime. A free developer account
     cannot notarize, so users clear the quarantine mark. A trial showed
     that the hardened runtime rejects XQuartz's libraries unless the
     program has `disable-library-validation`, so a future notarized
-    release would need it on six programs.
-- **Next step:** A delegated session builds the manifest, `mkdist`,
-  the post-install script and `INSTALL` (`binary-dist-prompt.md`); then
-  the gaps below.
+    release would need it on nine programs (six that link XQuartz,
+    three that link Homebrew's OpenSSL).
+- **Status (2026-12-24):** the tooling is written and tested on a copy
+  of `trunk/build`: `revival/dist/` holds the manifest, `mkdist` (with
+  `--check` and `--scan`), `postinstall`, `INSTALL` and `README`. The
+  test package is 11 MB compressed, 44 MB unpacked; its 436 programs and
+  `.do` files all verify, and its `ez2pdf` output matches `build`'s.
+  `bin/sendmail`, `typescript`, the developer tools and the SunOS-era
+  audio helpers are left out. Report:
+  `claude-history/binary-dist-REPORT.md`.
+- **Next step:** wdc's GUI smoke test of an unpacked test package (`ez`,
+  `help`, `messages`, `launch`; commands in the report), then the real
+  release build into `/usr/local/andrew`, including the symlink case.
 - **Open gaps** (detail in the design doc, section 5):
-  - `bin/sendmail` opens a `messages` window, and shadows the system
-    `sendmail` if `$ANDREWDIR/bin` comes first on `PATH`.
-  - SunOS-era metamail audio helpers: check or exclude.
+  - Release name and number: under discussion (ATK 6.4, or 9.0 for a
+    beta series and 9.1 once stable; build date in the package name).
+    `lib/atkvers.num` still says 6.3.1, and `atkvers.doc` still ties the
+    first number to the X tape release. `VERSION` records the check-in
+    and build date.
+  - No customer mail guide: `INSTALL` points to `mail-quickstart.md` in
+    the source, which is written for a checkout (`build/bin` paths,
+    `write-andrewsetup`).
+  - `src/ams/demo/Imakefile` skips making the demo folder (`#if 0`),
+    citing a `gendemo` hang that `porting-assessment.md` records as fixed
+    for checkouts after 2026-07-11. Re-enable, then decide whether to
+    ship a pre-generated demo folder.
   - The tour's console button promises a window that never appears.
   - `arb`/`runadew` need a check without headers.
   - Re-run `quickstart.md` from a fresh clone as an outsider.
-  - No release name, number or build record yet.
 - **Design doc:** `binary-dist-design.md`.
 
 ### Programs not yet built

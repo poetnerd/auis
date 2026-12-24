@@ -106,12 +106,19 @@ and revival-tooling files:
    are not supported against a binary install.
 2. **Platform and dependencies.** macOS on arm64 only, to start.
    - Required: XQuartz (`libX11` and `libXft` from `/opt/X11`).
-   - Bundled: OpenSSL 3, which Homebrew provides at build time, used by
-     `cuin`, `imapsync`, `amsn.do` and `etc/nns`. Copy `libssl` and
-     `libcrypto` into `$ANDREWDIR/lib`, point the four files at them
-     with `install_name_tool` (`@loader_path`), and re-sign ad hoc, so
-     the customer needs no Homebrew. JPEG is already linked in
-     statically.
+   - Required for mail: Homebrew's `openssl@3`, used by `cuin`,
+     `imapsync`, `amsn.do` and `etc/nns`, which link
+     `/opt/homebrew/opt/openssl@3/lib`. Decided 2026-12-24, instead of
+     bundling a copy: Homebrew keeps OpenSSL patched (a bundled copy
+     would be frozen at build time), and its `ca-certificates`
+     dependency provides the certificate store that `tlscon.c` loads
+     with `SSL_CTX_set_default_verify_paths`. (A bundled Homebrew build
+     would have looked for certificates under `/opt/homebrew` and found
+     none on a Mac without Homebrew.) Users install both requirements
+     with `brew install --cask xquartz` and `brew install openssl@3`.
+     Without OpenSSL, `ez`, `help` and the other non-mail programs
+     still work. MacPorts' OpenSSL lives in `/opt/local` and is not
+     supported. JPEG is linked in statically.
    - System, nothing to install: zlib, AudioToolbox (`play`), and
      `mandoc` (`toez` on mdoc man pages).
    - Optional: Ghostscript (PostScript figures in printing) and ispell
@@ -186,7 +193,8 @@ and revival-tooling files:
    explains why this also keeps user-built extensions working, and what
    a notarized release would need.
 10. **Verification.** Install on a machine or account with no checkout
-    and no Homebrew. Run `ez`, `help`, `messages` (local mailbox and
+    and Homebrew holding only `xquartz` and `openssl@3` (no development
+    tools). Run `ez`, `help`, `messages` (local mailbox and
     IMAP), `ez2pdf` against the golden PDFs, `launch` and the tour, and
     a Ness demo. Load a user-built `.do` through `CLASSPATH`. Repeat
     the smoke test with `/usr/local/andrew` as a symlink to another
@@ -263,9 +271,10 @@ ones with the program's own Team ID, so it rejects them before any
   `convertraster`, `ppm2atkimage`, `xwd2atkimage` and `atkatoms`.
   Entitlements apply only to programs, not to the `.do` files they
   load. That entitlement also lets user-built `.do` files load, so
-  supporting extensions costs nothing extra. Sign every `.do` and the
-  bundled OpenSSL with the Developer ID. `cuin`, `imapsync` and `nns`
-  link no XQuartz library and need no entitlement. The trial was ad hoc
+  supporting extensions costs nothing extra. Sign every `.do` with the
+  Developer ID. Homebrew's OpenSSL is not signed with our Team ID, so
+  `cuin`, `imapsync` and `nns`, which link it but not XQuartz, need the
+  same entitlement. The trial was ad hoc
   (no Team ID); confirm with the real Developer ID before such a
   release.
 

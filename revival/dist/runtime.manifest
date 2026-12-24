@@ -1,0 +1,227 @@
+# runtime.manifest -- what the AUIS binary distribution contains.
+#
+# Format: one rule per line.  Blank lines and lines starting with '#'
+# are ignored.  Each rule is
+#
+#	include <pattern>
+#	exclude <pattern>
+#
+# A pattern is a path relative to ANDREWDIR (the installed tree).
+#   *      matches any run of characters, including '/'
+#   ?      matches any one character
+#   a pattern ending in '/' matches everything beneath that directory
+#   anything else must match the whole path
+#
+# Classification of a file (regular file or symlink; directories are
+# implied by the files in them):
+#   1. if it matches any exclude pattern, it is excluded;
+#   2. otherwise, if it matches any include pattern, it is included;
+#   3. otherwise it is UNCLASSIFIED, and that is an error.
+# There is deliberately no catch-all include: a new file that nobody
+# has classified must stop the build of the package.
+#
+# This is a runtime package.  It has no headers, static libraries,
+# Imake configuration or build records; developers clone the source.
+
+# ---------------------------------------------------------------
+# Excluded: developer and build material
+# ---------------------------------------------------------------
+exclude include/
+exclude config/
+exclude build/
+exclude desc/
+exclude lib/*.a
+exclude lib/genstatl/
+exclude lib/null/
+exclude etc/bison.simple
+exclude etc/bison.hairy
+
+# Inset-building tools: they need headers and the source tree.
+exclude bin/class
+exclude bin/cregister
+exclude bin/createcon
+exclude bin/createinset
+exclude bin/genmake
+exclude bin/genstatl
+exclude bin/gentlex
+exclude bin/makedo
+exclude bin/mkparser
+exclude bin/bison-split
+exclude bin/chtest
+exclude bin/fdbbdf
+exclude help/class.help
+exclude help/cres8et.help
+exclude help/genmake.help
+exclude help/genstatl.help
+exclude help/null.help
+
+# ---------------------------------------------------------------
+# Excluded: site-specific or shadowing files
+# ---------------------------------------------------------------
+# Holds the builder's own mail settings; postinstall writes the
+# customer's.
+exclude etc/AndrewSetup
+# A 1990s script that opens a messages compose window; it would shadow
+# the system sendmail.
+exclude bin/sendmail
+
+# Mail folders: the build and test runs write here.  The Imakefile
+# installs only the empty directories .MESSAGES and .MESSAGES/demo, so
+# nothing under .MESSAGES belongs in the package.
+exclude .MESSAGES/
+
+# The typescript terminal is out of scope (its dynamic classes stay).
+exclude bin/typescript
+
+# Files that a test run wrote into the installed tree.
+exclude *.CKP
+
+# ---------------------------------------------------------------
+# Excluded: Sun/Bellcore-era mail helpers with no use on macOS
+# ---------------------------------------------------------------
+exclude bin/showaudio
+exclude bin/audiocompose
+exclude bin/audiosend
+exclude bin/sun-audio-file.csh
+exclude bin/sun-to-mime.csh
+exclude bin/mailserver
+exclude bin/patch-metamail
+exclude help/showaudio.help
+exclude help/audiocompose.help
+exclude help/audiosend.help
+exclude help/patch-metamail.help
+
+# ---------------------------------------------------------------
+# Included: bin/  (every file named; ez, help, ... are symlinks to runapp)
+# ---------------------------------------------------------------
+include bin/2rtf
+include bin/arb
+include bin/atkatoms
+include bin/auishelp
+include bin/be1be2
+include bin/bglisp
+include bin/bush
+include bin/chart
+include bin/convertraster
+include bin/cui
+include bin/cuin
+include bin/datacat
+include bin/doindex
+include bin/eatmail
+include bin/eq
+include bin/extcompose
+include bin/ez
+include bin/ez2ascii
+include bin/ez2pdf
+include bin/ez2ps
+include bin/ezpostprocess
+include bin/ezprint
+include bin/ezscan
+include bin/fad
+include bin/figure
+include bin/getfilename
+include bin/help
+include bin/imapsync
+include bin/indexpro
+include bin/launch
+include bin/layout
+include bin/mailto
+include bin/mailto-hebrew
+include bin/messages
+include bin/messagesn
+include bin/metamail
+include bin/metasend
+include bin/mkbrowse
+include bin/mmencode
+include bin/ness
+include bin/nessrun
+include bin/org
+include bin/pipescript
+include bin/ppm2atkimage
+include bin/pref
+include bin/prefed
+include bin/printscribe
+include bin/raster
+include bin/readmail
+include bin/receiveAppleSingle
+include bin/richtext
+include bin/richtoatk
+include bin/rofftext
+include bin/rtf2
+include bin/runadew
+include bin/runapp
+include bin/sched
+include bin/sendAppleSingle
+include bin/sendmessage
+include bin/sendmessagen
+include bin/sendnews
+include bin/showexternal
+include bin/shownonascii
+include bin/showpartial
+include bin/showpicture
+include bin/splitmail
+include bin/sys
+include bin/table
+include bin/toez
+include bin/whichdo
+include bin/xwd2atkimage
+include bin/zip
+
+# ---------------------------------------------------------------
+# Included: etc/
+# ---------------------------------------------------------------
+include etc/addalias
+include etc/ams_genid
+include etc/amsdemo
+include etc/arpadate
+include etc/decode_id
+include etc/gendemo
+include etc/mailcap
+include etc/mkindex
+include etc/nns
+
+# ---------------------------------------------------------------
+# Included: lib/  (every top-level entry named)
+# ---------------------------------------------------------------
+include lib/2rtf.trans
+include lib/Hello
+include lib/afm/
+include lib/arbiters/
+include lib/atkvers.num
+include lib/compchar/
+include lib/eli/
+include lib/flames/
+include lib/global.atkinit
+include lib/global.ezinit
+include lib/global.prf
+include lib/gnu.atkinit
+include lib/gnu.prf
+include lib/help.index/
+include lib/help.overviews
+include lib/help.programs
+include lib/html.init
+include lib/htmlmagic
+include lib/ness/
+include lib/prefs.def
+include lib/printfonts/
+include lib/prs/
+include lib/rasters/
+include lib/rtf2.trans
+include lib/samples/
+include lib/shmenu
+include lib/specials.ezinit
+include lib/templates
+include lib/tmac/
+include lib/tpls/
+include lib/xicons/
+include lib/zip/
+
+# ---------------------------------------------------------------
+# Included: the other top-level directories
+# ---------------------------------------------------------------
+# The class index and every dynamically loaded class.
+include dlib/atk/
+# Documents; help files link into doc/ (help/linkins.help).
+include doc/
+include help/
+include X11fonts/

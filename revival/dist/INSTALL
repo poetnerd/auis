@@ -1,0 +1,128 @@
+Installing the AUIS binary package
+==================================
+
+This package is a ready-to-run copy of AUIS, the Andrew User Interface
+System, for macOS on Apple silicon (arm64).  It installs in one place,
+/usr/local/andrew.  The file VERSION says which source revision it was
+built from.
+
+1. Requirements
+---------------
+
+  - A Mac with Apple silicon, running macOS.
+  - Homebrew (https://brew.sh/).
+  - XQuartz, the X11 server.  AUIS opens no window without it:
+
+        brew install --cask xquartz
+
+    (or download it from https://www.xquartz.org/).  Log out and in again
+    after installing it.
+  - Homebrew's OpenSSL 3, needed for mail only (messages, cui and
+    imapsync).  The rest of AUIS works without it:
+
+        brew install openssl@3
+
+    OpenSSL from MacPorts or elsewhere is not supported.
+  - Optional: Ghostscript (to print PostScript figures) and ispell (for
+    spelling checks), both available from Homebrew.
+
+2. Unpacking
+------------
+
+Only /usr/local/andrew is supported.  Some installed files, such as the
+help documents' links, contain that path, and no setting changes it.
+
+    sudo tar -xzf auis-<release>-macos-arm64.tar.gz -C /usr/local
+
+This creates /usr/local/andrew.  If the file came from a web browser,
+macOS has marked it as downloaded, and it will refuse to run the
+programs.  Clear the mark:
+
+    sudo xattr -dr com.apple.quarantine /usr/local/andrew
+
+The programs are signed ad hoc, not notarized, so this step is needed.
+
+To keep AUIS on another disk, unpack it there, and make
+/usr/local/andrew a symbolic link to the folder:
+
+    sudo mkdir -p /usr/local
+    sudo tar -xzf auis-<release>-macos-arm64.tar.gz -C /Volumes/Other
+    sudo ln -s /Volumes/Other/andrew /usr/local/andrew
+
+3. Setting up
+-------------
+
+Run the setup script once:
+
+    sudo /usr/local/andrew/etc/postinstall your-mail-domain.example
+
+It checks that AUIS is in /usr/local/andrew and that XQuartz is
+installed, warns if OpenSSL is missing, and writes
+/usr/local/andrew/etc/AndrewSetup.  The mail domain is the part of your
+e-mail address after the @, and AUIS puts it in the From: line of mail
+you send.  If you leave it out, the script asks, and if you give none it
+writes a placeholder that you must edit before sending mail.  An
+existing AndrewSetup is never overwritten, and the script is safe to run
+again.
+
+4. PATH
+-------
+
+Add AUIS to the END of your PATH, for example in ~/.zprofile:
+
+    export PATH="$PATH:/usr/local/andrew/bin"
+
+Put it at the end, not the beginning.  AUIS includes programs from the
+1990s whose names are also names of programs or files elsewhere on a
+modern system, and at the front of the PATH they would be run instead of
+the system's own.
+
+5. First commands
+-----------------
+
+Start XQuartz (or let the first AUIS program start it), open a new
+Terminal window, and try:
+
+    ez          the editor for compound documents: text with tables,
+                drawings, equations, rasters, animations and more
+                embedded in it
+    help        the help system, with documents on every program
+    messages    the mail and bulletin-board reader (needs OpenSSL and a
+                mail account; see "AUIS mail" below)
+    launch      a guided tour
+
+Other programs are in /usr/local/andrew/bin.  ez2pdf, for example,
+turns an AUIS document into a PDF file:
+
+    ez2pdf document.ez document.pdf
+
+AUIS mail
+---------
+
+messages and cui read mail from a local copy of your IMAP folders, which
+imapsync keeps under ~/.IMAP/<account>/, and send mail over SMTP.
+Setting this up takes an account, an app password and a few lines in
+~/.netrc and ~/preferences, described in revival/doc/mail-quickstart.md
+in the source (see below).  The mail domain from step 3 is what AUIS puts in the From:
+line of your messages.
+
+6. The source
+-------------
+
+This package contains only what is needed to run AUIS.  It has no
+headers or libraries and cannot build new insets (AUIS's embeddable
+objects).  To do that, or to read or change the code, clone the source:
+
+    fossil clone https://poetnerd.com/wdc/auis auis.fossil
+    git clone https://github.com/poetnerd/auis.git
+
+and build it as described in revival/doc/quickstart.md in the clone.
+
+7. Removing AUIS
+----------------
+
+    sudo rm -r /usr/local/andrew
+
+If /usr/local/andrew is a symbolic link, remove the link and the folder
+it points to.  Your own settings live in your home folder (~/preferences
+and ~/.MESSAGES, for example) and are not touched.
