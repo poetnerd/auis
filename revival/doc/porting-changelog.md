@@ -3367,3 +3367,14 @@ separately.
   step 5.8.
 - New test `revival/tests/rofftext-tests` (58 checks).
 
+### 2026-12-23 — `textview`: scrolling a partly visible text inset
+
+- A text view scrolls by copying its own pixels and redrawing the
+  strip that comes into view. The copy was clipped only to the view's
+  own rectangle, so in an inset partly scrolled out of its parent it
+  copied whatever lay under the hidden part: menu-bar fragments or
+  blank strips. In `ness/demos/calc.d` this made the warning's Scan,
+  Author and Empower buttons look like thin bars and unreachable. Now
+  `DoUpdate` (`textv.c`) copies only when the view is entirely
+  visible and otherwise redraws it.
+

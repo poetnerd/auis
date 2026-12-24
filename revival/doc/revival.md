@@ -1509,6 +1509,17 @@ the problem: the system bison accepts it, but Ness's parse engine
 needed the old bison's split output, which a new script,
 `bison-split`, now recreates.
 
+**Buttons that were there all along (2026-12-23).** In the Ness
+calculator demo the buttons under the script's warning text looked
+like thin bars and could not be clicked, while the same warning
+worked in the other demos. The warning was never wrong. A text view
+scrolls by copying the pixels it already shows and drawing only the
+new strip, and that copy assumed the whole view was on screen. The
+calculator's script is long enough that its inset is usually partly
+scrolled out of the document, so the copy picked up what lay over the
+hidden part: the menu bar, or nothing. Copying only a fully visible
+view, and redrawing otherwise, fixed it.
+
 ## Word size issues
 
 The largest, most systemic category of defect came from a single
