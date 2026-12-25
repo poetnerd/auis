@@ -90,21 +90,29 @@ static void DoExit(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoTypescript(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoBush(struct launchapp *self, struct pushbutton *b, long rock);
 
+/* prog is the program in $ANDREWDIR/bin that the button starts; a button
+   whose program is not installed is not shown.  NULL: always shown. */
 static struct buttoninfo {
     char *label, *text;
     void (*fn)();
     int pid;
+    char *prog;
 } Buttons[] = {
-    {"tour", "Tour of the Andrew Toolkit", DoTour, 0},
-    {"ez", "Multimedia editor", DoEz, 0},
-    {"help", "On-line documentation reader", DoHelp, 0},
-    {"messages", "Mail, bboard, and news reader", DoMessages, 0},
-    {"typescript", "Unix shell interface", DoTypescript, 0},
-    {"console", "Machine performance monitor", DoConsole, 0},
-    {"bush", "Filesystem browser", DoBush, 0},
-    {"Exit", "Leave this demo", DoExit, 0},
-    {NULL, NULL, (void (*) ()) 0, 0}
+    {"tour", "Tour of the Andrew Toolkit", DoTour, 0, "ez"},
+    {"ez", "Multimedia editor", DoEz, 0, "ez"},
+    {"help", "On-line documentation reader", DoHelp, 0, "help"},
+    {"messages", "Mail, bboard, and news reader", DoMessages, 0, "messages"},
+    {"typescript", "Unix shell interface", DoTypescript, 0, "typescript"},
+    {"console", "Machine performance monitor", DoConsole, 0, "console"},
+    {"bush", "Filesystem browser", DoBush, 0, "bush"},
+    {"Exit", "Leave this demo", DoExit, 0, NULL},
+    {NULL, NULL, (void (*) ()) 0, 0, NULL}
 };
+#define NBUTTONINFO ((sizeof (Buttons)) / (sizeof (struct buttoninfo)))
+
+/* Indexes into Buttons[] of the buttons shown, in order.  The index, not
+   the position on screen, is the rock passed to each button's function. */
+static int Shown[NBUTTONINFO];
 
 static struct lpair *lpair_AddSplit(struct lpair *lp, struct view *v, enum lpair_side side, enum lpair_dir splitdir, enum lpair_type splittype, long splitval, boolean movable)
 {
@@ -196,6 +204,11 @@ static char * Bin(char *str)
     return buf;
 }
 
+static boolean Installed(char *prog)
+{
+    return (prog == NULL || access(Bin(prog), X_OK) == 0);
+}
+
 static void DoHelp(struct launchapp *self, struct pushbutton *b, long rock)
 {
     static char *args[] = {"help", "-d", "-new", NULL};
@@ -266,14 +279,11 @@ static void DoExit(struct launchapp *self, struct pushbutton *b, long rock)
 boolean launchapp__InitializeObject(struct classheader *c, struct launchapp *self)
 {
     char *tourFile = (char *) environ_AndrewDir(TOURFILENAME);
+    int k;
 
-    self->numbuttons = ((sizeof (Buttons)) / (sizeof (struct buttoninfo))) - 1;
-    if (!(self->buttons = (struct pushbutton **)
-	  malloc(self->numbuttons * (sizeof (struct pushbutton *)))))
-	return (FALSE);
-    if (!(self->buttontext = (struct text **)
-	  malloc(self->numbuttons * (sizeof (struct text *)))))
-	return (FALSE);
+    /* environ_AndrewDir returns a static buffer, which Installed() (through
+       Bin()) overwrites: copy the tour file name before the buttons are
+       checked. */
     if(tourFile) {
 	if((self->TourFile = (char *) malloc(strlen(tourFile) + 1)) != NULL)
 	    strcpy(self->TourFile, tourFile);
@@ -286,6 +296,17 @@ boolean launchapp__InitializeObject(struct classheader *c, struct launchapp *sel
 	printf("Can't find tour file; exiting.");
 	return(FALSE);
     }
+
+    self->numbuttons = 0;
+    for (k = 0; Buttons[k].label != NULL; k++)
+	if (Installed(Buttons[k].prog))
+	    Shown[self->numbuttons++] = k;
+    if (!(self->buttons = (struct pushbutton **)
+	  malloc(self->numbuttons * (sizeof (struct pushbutton *)))))
+	return (FALSE);
+    if (!(self->buttontext = (struct text **)
+	  malloc(self->numbuttons * (sizeof (struct text *)))))
+	return (FALSE);
 
     launchapp_SetMajorVersion(self, MAJORVERSION);
     launchapp_SetMinorVersion(self, MINORVERSION);
@@ -418,20 +439,22 @@ boolean launchapp__Start(struct launchapp *self)
     tmp = lpair_AddSplit(tmp, (struct view *) top2, lpair_TopLeft, lpair_AboveAndBelow,
 			 lpair_Percent, 40, FALSE);
     for (i = 0; i < self->numbuttons; ++i) {
+	int k = Shown[i];
+
 	self->buttons[i] = pushbutton_New();
 	self->buttontext[i] = text_New();
 	pbv = pushbuttonview_New();
 	tvtmp = textview_New();
 	pushbuttonview_SetDataObject(pbv, self->buttons[i]);
 	textview_SetDataObject(tvtmp, self->buttontext[i]);
-	pushbutton_SetText(self->buttons[i], Buttons[i].label);
+	pushbutton_SetText(self->buttons[i], Buttons[k].label);
 	pushbutton_SetStyle(self->buttons[i], pushbutton_MOTIF);
 	text_AlwaysInsertCharacters(self->buttontext[i], 0,
-				    Buttons[i].text,
-				    strlen(Buttons[i].text));
+				    Buttons[k].text,
+				    strlen(Buttons[k].text));
 	text_SetReadOnly(self->buttontext[i], TRUE);
 	pushbuttonview_AddRecipient(pbv, atom_Intern("buttonpushed"),
-				    self, Buttons[i].fn, (long) i);
+				    self, Buttons[k].fn, (long) k);
 	buttonlp = lpair_New();
 	lpair_HSplit(buttonlp, pbv, tvtmp, 70, FALSE);
 	if (i < (self->numbuttons - 1)) {

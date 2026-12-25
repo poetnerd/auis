@@ -3435,3 +3435,16 @@ separately.
   one after another are spaced by their length plus the tail, while
   `play_Sequence` spaces notes by their length alone.
 
+
+### 2026-12-24 — `launch`: buttons only for installed programs
+
+- The launcher's button table is fixed, so it offered `console`, which
+  is not built: pressing it said "Starting Console. Window should
+  appear soon." and nothing appeared. In the binary package the same
+  would happen for `typescript`, which the package leaves out.
+- `launchapp.c`: each button names the program it starts, and a button
+  is shown only if that program is executable in `$ANDREWDIR/bin`
+  (`access(..., X_OK)`). The index into the table, not the position on
+  screen, stays the button's rock, so the running-program tracking is
+  unchanged. In a build tree the typescript button remains, since
+  `bin/typescript` exists there (out of scope; it crashes on launch).
