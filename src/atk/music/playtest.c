@@ -104,21 +104,21 @@ static void chords(boolean strike)
 }
 
 /* a pcontrol score: the same conversions as pcontrol.c's Replay
-	(length 1/128 s to ms, volume 0...3 to 0...9, Speed 0) */
+	(length 1/80 s to ms, volume 0...3 to 0...9, Speed 0) */
 static void score(FILE *f)
 {
 	static double freqs[1000];
 	static long durs[1000], vols[1000];
 	char line[256];
-	long n = 0, vol, len128;
+	long n = 0, vol, len80;
 	double hz;
 
 	while (n < 1000 && fgets(line, sizeof(line), f) != NULL)
-		if (sscanf(line, "%ld,%ld,%lf", &vol, &len128, &hz) == 3) {
+		if (sscanf(line, "%ld,%ld,%lf", &vol, &len80, &hz) == 3) {
 			if (vol < 0) vol = 0;
 			if (vol > 3) vol = 3;
 			freqs[n] = hz;
-			durs[n] = len128 * 1000 / 128;
+			durs[n] = len80 * 1000 / 80;
 			vols[n] = vol * 3;
 			n++;
 		}

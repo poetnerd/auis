@@ -82,14 +82,21 @@ static void volumeCallBack(struct pcontrol *self, struct value *val, long r1, lo
 
    Score lines keep the 1988 RT units, so songs saved then still replay:
 	volume,length,frequency name
-   volume is 0...3 (off, low, med, high), length is in 1/128 seconds,
-   frequency is in Hz (0.0 for a rest). */
+   volume is 0...3 (off, low, med, high), length is in 1/80 seconds,
+   frequency is in Hz (0.0 for a rest).
 
-/* score length (1/128 s) and Speed slider (-35...35) to milliseconds */
-static long scoreMs(long len128, long speed)
+   The length unit was chosen by ear (2026-12-24): the RT driver's real
+   unit is not documented anywhere that survives. At 1/128 s, the unit
+   of play.c's RT code, the AMS demo's piano played eight notes a
+   second, far too fast; at 1/32 s, which the note values (whole 64,
+   quarter 16) suggest, it was too slow. 1/80 s, about 200 ms for the
+   demo's notes, sounded right. */
+
+/* score length (1/80 s) and Speed slider to milliseconds */
+static long scoreMs(long len80, long speed)
 {
-    long d = len128 + len128 * speed / 50;
-    return d * 1000 / 128;
+    long d = len80 + len80 * speed / 50;
+    return d * 1000 / 80;
 }
 
 /* score volume 0...3 to play's 0...9 */
@@ -181,20 +188,20 @@ static void kbCallBack(struct pcontrol *self, struct value *val, long r1, long r
        earlier notes; in Record mode each is also added to the score */
     char buf[64];
     double freqs[12];
-    long w,i,n,vol,len128;
+    long w,i,n,vol,len80;
     long Speed = valueOr(self->speed, 0);
     if(self->score == NULL) return;
     w = value_GetValue(val);
     if(w == 0) return;
     vol = valueOr(self->volume, 2);
-    len128 = getspeed(self);
+    len80 = getspeed(self);
     n = 0;
     for(i = 1; i < 13; i++){
 	if(masks[i] & w){
 	    /* keyboard r1's C is play note 37 + 12 * r1 (kb-0 is middle C) */
 	    freqs[n] = play_NoteFreq(i + 36 + (r1 * 12));
 	    if(valueOr(self->mode, 0)){
-		sprintf(buf,"%ld,%ld,%f %s\n",vol,len128,freqs[n],names[i]);
+		sprintf(buf,"%ld,%ld,%f %s\n",vol,len80,freqs[n],names[i]);
 		self->lastlen = text_GetLength(self->score);
 		text_InsertCharacters(self->score,self->lastlen,buf,strlen(buf));
 		text_NotifyObservers(self->score,0);
@@ -203,7 +210,7 @@ static void kbCallBack(struct pcontrol *self, struct value *val, long r1, long r
 	}
     }
     if (n > 0)
-	play_Strike(freqs, n, scoreMs(len128, Speed), scoreVol(vol));
+	play_Strike(freqs, n, scoreMs(len80, Speed), scoreVol(vol));
     value_SetValue(val,0);
 /* user code ends here for kbCallBack */
 }
