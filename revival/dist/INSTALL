@@ -86,10 +86,16 @@ Terminal window, and try:
     ez          the editor for compound documents: text with tables,
                 drawings, equations, rasters, animations and more
                 embedded in it
-    help        the help system, with documents on every program
+    auishelp    the help system, with documents on every program
+                ("auishelp ez", for example).  The program is also
+                installed as help, but bash has a builtin command of
+                that name, which runs instead.
     messages    the mail and bulletin-board reader (needs OpenSSL and a
                 mail account; see "AUIS mail" below)
     launch      a guided tour
+
+The first program you run creates ~/preferences, your AUIS settings
+file, and says so.
 
 Other programs are in /usr/local/andrew/bin.  ez2pdf, for example,
 turns an AUIS document into a PDF file:

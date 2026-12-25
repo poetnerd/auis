@@ -130,6 +130,21 @@ static int used[256];
 int HeaderPrinted = 0;
 int minChar;
 
+/* Glyphs with an empty box (zero width or height) are written before all
+   the others.  An empty glyph has no bitmap rows, so if one came last its
+   bitmap offset in the compiled font would equal the size of the bitmap
+   data, and current X font libraries reject the whole font (the server
+   reports BadAlloc on OpenFont).  Encodings are unchanged; only the order
+   of the glyphs in the file differs.  fontcount() records which glyphs
+   are empty, by their order in the input; fontcvt() then runs twice. */
+#define MAXGLYPHS 1024
+static char glyphempty[MAXGLYPHS];
+#define PASS_ALL 0	/* one pass, input order (stdin, or too many glyphs) */
+#define PASS_EMPTY 1	/* header and the empty glyphs */
+#define PASS_INKED 2	/* the other glyphs and ENDFONT */
+static int pass = PASS_ALL;
+static FILE *nullout = NULL;
+
 int usage(char *s)
 {
 	fprintf(stderr,"usage: %s [-mask] [-Soffset] [filename]  \n",s);
@@ -184,7 +199,18 @@ int main(int argc, char *argv[])
 	else if((f = fopen(argv[i],"r")) != NULL){
 	    count = fontcount(f);
 	    rewind(f);
-	    fontcvt(f,stdout,count);
+	    if (count <= MAXGLYPHS && (nullout = fopen("/dev/null", "w")) != NULL) {
+		pass = PASS_EMPTY;
+		fontcvt(f,stdout,count);
+		rewind(f);
+		pass = PASS_INKED;
+		fontcvt(f,stdout,count);
+		fclose(nullout);
+	    }
+	    else {
+		pass = PASS_ALL;
+		fontcvt(f,stdout,count);
+	    }
 	    fclose(f);
 	    exit(0);
 	}
@@ -288,6 +314,8 @@ int fontcount(FILE *f)
     int cvt;
     char *ss;
 
+    int bx, by;
+
     minChar = 256;
     while((fgets(buf,256,f)) != NULL){
 	if(*buf != '$'){
@@ -295,11 +323,19 @@ int fontcount(FILE *f)
 	}
 	ss = lookup(buf+1,&result);
 	if(result == character)   {
+	    /* a glyph with no box line has an empty box */
+	    if (count < MAXGLYPHS)
+		glyphempty[count] = 1;
 	    count++;
 	    sscanf(ss,"%d",&cvt);
 	    if (minChar != 32 && (cvt < minChar || cvt == 32))  {
 		minChar = cvt;
 	    }
+	}
+	else if (result == box && count > 0 && count <= MAXGLYPHS) {
+	    bx = by = 0;
+	    sscanf(ss,"%d,%d",&bx,&by);
+	    glyphempty[count - 1] = (bx == 0 || by == 0);
 	}
 
     }
@@ -316,33 +352,41 @@ int fontcvt(FILE *fin, FILE *fout, int count)
 	   have real character data pass this writable stand-in instead
 	   of "". */
 	char emptybuf[1];
+	/* where the current glyph goes: fout, or nullout when this pass
+	   skips it */
+	FILE *gout = fout;
+	int glyphno = 0;
 
 	emptybuf[0] = '\0';
-	fprintf(fout,"STARTFONT 2.1\nCOMMENT Created by fdbbdf\n");
-	
+	memset(used, 0, sizeof(used));
+	if (pass != PASS_INKED)
+		fprintf(fout,"STARTFONT 2.1\nCOMMENT Created by fdbbdf\n");
+
 	while((fgets(buf,256,fin)) != NULL){
 		if(*buf != '$'){
 		    if (foundchar == 2)
-			hexout(buf,fout);
+			hexout(buf,gout);
 		    continue;
 		}
 		ss = lookup(buf+1,&result);
 		switch(result){
 		case -1:
-			fprintf(stderr,"??? %s",buf);
+			if (pass != PASS_INKED)
+				fprintf(stderr,"??? %s",buf);
 			break;
 		case magic:
 		case familyname:
 		case rotation:
 		case facecodes:
 		case  FontRepresentationType:
-			/* This information (except magic) 
+			/* This information (except magic)
 			should probably be saved as
 			PROPERTIES, but I have no documentation
 			or examples to show me the correct format */
 			break;
 		case fontname:
-			fprintf(fout,"FONT %s",ss);
+			if (pass != PASS_INKED)
+				fprintf(fout,"FONT %s",ss);
 		otherwise  pointsize :
 			sscanf(ss,"%d",&psize);
 		otherwise  MaxNWtoOrigin :
@@ -358,7 +402,9 @@ int fontcvt(FILE *fin, FILE *fout, int count)
 		otherwise Comment:
 			{
 			char *c;
-			for(c = ss; *c != '\0'; c++) 
+			if (pass == PASS_INKED)
+				break;
+			for(c = ss; *c != '\0'; c++)
 				if(*c == '\n') *c = ' ';
 			strcat(comments,ss);
 			}
@@ -370,28 +416,35 @@ int fontcvt(FILE *fin, FILE *fout, int count)
 		        if(!HeaderPrinted) PrintHeader(fout,count);
 			switch(foundchar){
 			case 1:
-				writechar(fout);
-				fprintf(fout,"ENDCHAR\n");
+				writechar(gout);
+				fprintf(gout,"ENDCHAR\n");
 				break;
 			case 2:
 				if(padflag)
-					while(ypad--) hexout(emptybuf,fout);
-				fprintf(fout,"ENDCHAR\n");
+					while(ypad--) hexout(emptybuf,gout);
+				fprintf(gout,"ENDCHAR\n");
 			case 0:
 				break;
 			}
+			if (pass == PASS_ALL)
+				gout = fout;
+			else
+				gout = ((pass == PASS_EMPTY) == (glyphempty[glyphno] != 0)) ? fout : nullout;
+			glyphno++;
 			spx=spy=orx=ory=bx=by = 0;
 			sscanf(ss,"%d %s",&cvt,cc);
 			if (used[cvt] == 0)  {
-			    if(isprint(cvt + Coffset)) 
-				fprintf(fout,"STARTCHAR %s\nENCODING -1 %d\n",cc,cvt + Coffset);
-			    else fprintf(fout,"STARTCHAR ch-%d\nENCODING -1 %d\n",cvt + Coffset,cvt + Coffset);
+			    if(isprint(cvt + Coffset))
+				fprintf(gout,"STARTCHAR %s\nENCODING -1 %d\n",cc,cvt + Coffset);
+			    else fprintf(gout,"STARTCHAR ch-%d\nENCODING -1 %d\n",cvt + Coffset,cvt + Coffset);
 			    used[cvt] = 1;
 			    foundchar = 1;
 			}
 			else  {
-			    fprintf(stderr, "Duplicate Entry %d\n", cvt);
-			    fflush(stderr);
+			    if (pass != PASS_INKED) {
+				fprintf(stderr, "Duplicate Entry %d\n", cvt);
+				fflush(stderr);
+			    }
 			    foundchar = 0;
 			}
 		otherwise  box :
@@ -402,24 +455,26 @@ int fontcvt(FILE *fin, FILE *fout, int count)
 			sscanf(ss,"%d,%d",&spx,&spy);
 		otherwise  raster :
 		        if (foundchar == 1)  {
-		             writechar(fout);
+		             writechar(gout);
 		             foundchar = 2;
 		        }
 		otherwise  end :
 			switch(foundchar){
 			case 1:
-				writechar(fout);
-				fprintf(fout,"ENDCHAR\n");
+				writechar(gout);
+				fprintf(gout,"ENDCHAR\n");
 				break;
 			case 2:
 				if(padflag)
-					while(ypad--) hexout(emptybuf,fout);
-				fprintf(fout,"ENDCHAR\n");
+					while(ypad--) hexout(emptybuf,gout);
+				fprintf(gout,"ENDCHAR\n");
 			case 0:
 				break;
 			}
+			foundchar = 0;
 /*			printdummys(nicons,fout); */
-			fprintf(fout,"ENDFONT\n");
+			if (pass != PASS_EMPTY)
+				fprintf(fout,"ENDFONT\n");
 		}
 	}
 }

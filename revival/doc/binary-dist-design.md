@@ -192,9 +192,11 @@ and revival-tooling files:
    sets: `xattr -dr com.apple.quarantine /usr/local/andrew`. Section 4
    explains why this also keeps user-built extensions working, and what
    a notarized release would need.
-10. **Verification.** Install on a machine or account with no checkout
-    and Homebrew holding only `xquartz` and `openssl@3` (no development
-    tools). Run `ez`, `help`, `messages` (local mailbox and
+10. **Verification.** Install on another machine, or in a separate
+    macOS account (a scratch `HOME` is not enough: the mail system finds
+    the home folder from the account database, not `$HOME`), with no
+    checkout and Homebrew holding only `xquartz` and `openssl@3` (no
+    development tools). Run `ez`, `auishelp`, `messages` (local mailbox and
     IMAP), `ez2pdf` against the golden PDFs, `launch` and the tour, and
     a Ness demo. Load a user-built `.do` through `CLASSPATH`. Repeat
     the smoke test with `/usr/local/andrew` as a symlink to another

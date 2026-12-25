@@ -1601,6 +1601,16 @@ being front-loaded here.
   - The tour's console button promises a window that never appears.
   - `arb`/`runadew` need a check without headers.
   - Re-run `quickstart.md` from a fresh clone as an outsider.
+  - The tour's `Menu` links to `doc/AtkTour/dict.n`, a file that exists
+    in no codeline (not 6.3.1, 8.0 or CMU's 6.3 package), so the button
+    opens an empty document. The Dict program is inline in the `Dict`
+    chapter; extract it into an installed `dict.n`.
+  - A scratch `HOME` does not isolate a mail test: preferences follow
+    `$HOME` (`gethome.c`), but the mail store's home comes from the
+    account database (`cawp.c` `getpwuid`, `ams/libs/ms/init.c`), so
+    `messages` opens the real `~/.MESSAGES`. Found 2026-12-24 in the
+    GUI smoke test. Customers are unaffected; isolated tests need a
+    separate macOS account.
 - **Design doc:** `binary-dist-design.md`.
 
 ### Programs not yet built

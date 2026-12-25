@@ -3378,3 +3378,27 @@ separately.
   `DoUpdate` (`textv.c`) copies only when the view is entirely
   visible and otherwise redraws it.
 
+
+### 2026-12-24 — `fdbbdf`: 7 fonts refused by XQuartz (`BadAlloc` on OpenFont)
+
+- Starting `ez` printed `X error 11-BadAlloc ... operation 45:0`
+  (`X_OpenFont`). 12 font names failed to open: `symbol12`/`16`/`22`
+  (`andysymbol*`), `msgs10`/`14` (`messages*`), `mailft12`, `zipicn20`.
+  In each of those 7 files one or more empty glyphs (zero width or
+  height, so no bitmap rows) came last, so their bitmap offset equalled
+  the size of the bitmap data. Current X font libraries reject such a
+  font and report it as BadAlloc; older servers accepted it. Found in
+  the binary-distribution GUI smoke test; the build tree has the same
+  fonts.
+- `fdbbdf` (`overhead/fonts/cmd/fdbbdf.c`) now writes empty glyphs
+  before the others: the counting pass records which glyphs are empty,
+  and the conversion runs twice. Encodings and glyph data are unchanged
+  (checked by comparing sorted BDF output, old and new, for 8 fonts).
+  Reading from stdin keeps the old single pass.
+- Rebuilt all 47 fonts and installed them in `build/X11fonts` (18
+  changed, 29 identical). Opening every name in `fonts.dir` and
+  `fonts.alias` against XQuartz: 117 of 119 open, no X errors. The 2
+  that don't, `andy120` (alias to `times120`) and `heb8x13B`, are
+  aliases to fonts that don't exist, as before the fix. `heb6x13`/`8x13`
+  open only because XQuartz's own fonts come earlier in the font path:
+  their AUIS aliases name `-yossi-` fonts that don't exist either.
