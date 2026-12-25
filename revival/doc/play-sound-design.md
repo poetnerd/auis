@@ -65,7 +65,8 @@ There are two separate sound paths. The piano does not use `play`.
   factor is exactly an equal-tempered semitone, so `arr[n]` equals
   `play`'s `freq[n + 34]`: keyboard `kb-0`'s C (`arr[3]`) is middle C
   (play note 37), and its A (`arr[12]`) is 440 Hz.
-- Score lines carry RT units: volume 0–3 and duration in 1/128 s.
+- Score lines carry volume 0–3 and a duration in RT units, whose size
+  no surviving document gives; section 2.7 reads it as 1/80 s.
 
 ### 1.3 Why nothing sounds now
 
@@ -269,7 +270,9 @@ Notes on the others:
   kept rather than changed.
 - **Score format unchanged.** Recorded lines keep their RT units, so
   songs saved in 1990 still read and replay. On playback the duration
-  converts from 1/128 s to milliseconds, the volume from 0–3 to 0–9
+  converts from 1/80 s to milliseconds (chosen by ear 2026-12-24:
+  1/128 s, the unit of `play.c`'s RT code, played the AMS demo's piano
+  far too fast, and 1/32 s too slow), the volume from 0–3 to 0–9
   (0, 3, 6, 9), and the frequency is used as written.
 - **Replay** reads every score line (including a last line with no
   newline, which 1988 skipped; and no longer overflowing its 256-byte

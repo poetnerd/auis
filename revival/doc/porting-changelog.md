@@ -3420,3 +3420,18 @@ separately.
   `\origin` stamp dropped, `\textdsversion{12}` added). Installed by the
   tour's Imakefile. `ez2ascii` reads it cleanly; the program text and
   styles are unchanged.
+
+### 2026-12-24 — piano tempo
+
+- The piano (`pcontrol.c` `scoreMs`) converted score lengths from
+  1/128 s, the unit of `play.c`'s RT speaker code, so the AMS demo's
+  Part 7 piano played eight notes a second. The RT driver's real unit
+  is not documented anywhere that survives; 1/32 s, which the piano's
+  note values suggest, was too slow. The unit is now 1/80 s, chosen by
+  ear (about 200 ms for the demo's notes). Saved scores are unchanged;
+  `playtest`'s score mode matches.
+- A comparison trap found on the way: `play_Tone` queues each note
+  with its release tail (80 ms for the piano voice), so tones played
+  one after another are spaced by their length plus the tail, while
+  `play_Sequence` spaces notes by their length alone.
+
