@@ -3449,3 +3449,15 @@ separately.
   unchanged.
 - The typescript button is removed from the table: typescript is out of
   scope and crashes on launch, and a build tree does install it.
+
+### 2026-12-24 — `ams/demo`: the build makes the demo folder again
+
+- `src/ams/demo/Imakefile` had the `gendemo` step under `#if 0`, citing
+  a `cui recon` hang that `porting-assessment.md` records as fixed for
+  checkouts after 2026-07-11. Re-enabled: `make install` there now
+  writes the 23-message AMS demo into `$DESTDIR/.MESSAGES/demo`.
+- Checked by hand on a scratch folder, then by the install: both runs
+  finish on their own ("Reconstructed folder ... with twenty-three
+  entries"), and nothing under the real `~/.MESSAGES` changes, although
+  AMS takes its home from the account database (see the roadmap's
+  binary distribution gaps).

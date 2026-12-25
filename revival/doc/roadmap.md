@@ -1594,10 +1594,9 @@ being front-loaded here.
   - No customer mail guide: `INSTALL` points to `mail-quickstart.md` in
     the source, which is written for a checkout (`build/bin` paths,
     `write-andrewsetup`).
-  - `src/ams/demo/Imakefile` skips making the demo folder (`#if 0`),
-    citing a `gendemo` hang that `porting-assessment.md` records as fixed
-    for checkouts after 2026-07-11. Re-enable, then decide whether to
-    ship a pre-generated demo folder.
+  - Whether to ship the pre-generated demo folder: the build makes
+    `$ANDREWDIR/.MESSAGES/demo` again since 2026-12-24, but the manifest
+    excludes `.MESSAGES/`; users can make their own with `gendemo`.
   - `arb`/`runadew` need a check without headers.
   - Re-run `quickstart.md` from a fresh clone as an outsider.
   - A scratch `HOME` does not isolate a mail test: preferences follow
