@@ -1,5 +1,5 @@
 TOURFILES = Adew Birth Class Datastream Focus Insets \
-		Layout Media Menu Ness Text Tour Volume Dict
+		Layout Media Menu Ness Text Tour Volume Dict dict.n
 
 MkdirTarget($(DESTDIR)/doc $(DESTDIR)/doc/AtkTour)
 

@@ -3402,3 +3402,16 @@ separately.
   aliases to fonts that don't exist, as before the fix. `heb6x13`/`8x13`
   open only because XQuartz's own fonts come earlier in the font path:
   their AUIS aliases name `-yossi-` fonts that don't exist either.
+
+### 2026-12-24 — AtkTour: the `dict.n` button opened an empty document
+
+- The tour's `Menu` document links to `$(ANDREWDIR)/doc/AtkTour/dict.n`,
+  but no such file exists in any codeline (trunk, 6.3.1, 8.0, or CMU's
+  6.3 binary package), so `ez` opened a new, empty document of that
+  name. The Dict program lives inline in the `Dict` chapter, as a Ness
+  inset whose text begins `-- dict.n`.
+- New `atk/launchapp/text/dict.n`: that inset's text as a text document,
+  the same form as `ness/demos/happybday.n` beside `happybday.d` (the
+  `\origin` stamp dropped, `\textdsversion{12}` added). Installed by the
+  tour's Imakefile. `ez2ascii` reads it cleanly; the program text and
+  styles are unchanged.
