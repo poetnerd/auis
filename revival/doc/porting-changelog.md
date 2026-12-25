@@ -3386,10 +3386,15 @@ separately.
   (`andysymbol*`), `msgs10`/`14` (`messages*`), `mailft12`, `zipicn20`.
   In each of those 7 files one or more empty glyphs (zero width or
   height, so no bitmap rows) came last, so their bitmap offset equalled
-  the size of the bitmap data. Current X font libraries reject such a
-  font and report it as BadAlloc; older servers accepted it. Found in
-  the binary-distribution GUI smoke test; the build tree has the same
-  fonts.
+  the size of the bitmap data. XQuartz 2.8.7 rejects such a font and
+  reports it as BadAlloc. `fdbbdf` had written glyphs this way since
+  1992, and the icons drew under 2.8.5 and 2.8.6; they broke when 2.8.7
+  (its `libXfont2` dated 2026-12-07) was installed here on 2026-12-17,
+  with the font files unchanged since the 12-13 rebuild. Not confirmed
+  by running an older XQuartz. The visible symptom: `messages` showed
+  letters (`B`, `C`, `f`) in place of its folder and caption icons,
+  which use the `msgs` font family. Found in the binary-distribution
+  GUI smoke test; the build tree had the same fonts.
 - `fdbbdf` (`overhead/fonts/cmd/fdbbdf.c`) now writes empty glyphs
   before the others: the counting pass records which glyphs are empty,
   and the conversion runs twice. Encodings and glyph data are unchanged
