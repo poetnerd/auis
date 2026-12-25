@@ -315,8 +315,8 @@ Which of these are still open is tracked in `roadmap.md`.
 - **The tour's console button.** In `launch`, the button promises a
   console window that never appears, since console is not built.
   Customers would see this. Handled in `launchapp.c`: a button is shown
-  only if its program is installed in `$ANDREWDIR/bin`, which also
-  hides the typescript button in the package.
+  only if its program is installed in `$ANDREWDIR/bin`. The typescript
+  button was removed, since typescript is out of scope.
 - **ADEW without headers.** With headers excluded, `createcon` (which
   generates C) and the other inset-building tools cannot work, so the
   manifest leaves them out. `arb` and `runadew` stay, and need a check

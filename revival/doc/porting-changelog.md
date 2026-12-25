@@ -3446,5 +3446,6 @@ separately.
   is shown only if that program is executable in `$ANDREWDIR/bin`
   (`access(..., X_OK)`). The index into the table, not the position on
   screen, stays the button's rock, so the running-program tracking is
-  unchanged. In a build tree the typescript button remains, since
-  `bin/typescript` exists there (out of scope; it crashes on launch).
+  unchanged.
+- The typescript button is removed from the table: typescript is out of
+  scope and crashes on launch, and a build tree does install it.

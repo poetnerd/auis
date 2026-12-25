@@ -87,7 +87,6 @@ static void DoEz(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoConsole(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoMessages(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoExit(struct launchapp *self, struct pushbutton *b, long rock);
-static void DoTypescript(struct launchapp *self, struct pushbutton *b, long rock);
 static void DoBush(struct launchapp *self, struct pushbutton *b, long rock);
 
 /* prog is the program in $ANDREWDIR/bin that the button starts; a button
@@ -102,7 +101,6 @@ static struct buttoninfo {
     {"ez", "Multimedia editor", DoEz, 0, "ez"},
     {"help", "On-line documentation reader", DoHelp, 0, "help"},
     {"messages", "Mail, bboard, and news reader", DoMessages, 0, "messages"},
-    {"typescript", "Unix shell interface", DoTypescript, 0, "typescript"},
     {"console", "Machine performance monitor", DoConsole, 0, "console"},
     {"bush", "Filesystem browser", DoBush, 0, "bush"},
     {"Exit", "Leave this demo", DoExit, 0, NULL},
@@ -253,14 +251,6 @@ static void DoMessages(struct launchapp *self, struct pushbutton *b, long rock)
 
     args[0]=Bin("messages");
     Do("Messages", self->frame, rock, args);
-}
-
-static void DoTypescript(struct launchapp *self, struct pushbutton *b, long rock)
-{
-    static char *args[] = {"typescript", "-d", NULL};
-
-    args[0]=Bin("typescript");
-    Do("Typescript", self->frame, rock, args);
 }
 
 static void DoBush(struct launchapp *self, struct pushbutton *b, long rock)
