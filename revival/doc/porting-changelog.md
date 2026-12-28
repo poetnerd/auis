@@ -3491,3 +3491,19 @@ separately.
   a scratch git repository (clean and with changes), and a directory
   under neither.
 - `revival/dist/runtime.manifest` includes `lib/buildstamp`.
+
+### 2026-12-28 — start-up line names the AUIS release
+
+- `application__PrintVersionNumber` (`atk/basics/common/app.c`) now
+  prints `Starting ez (Version 7.0, AUIS <release>, ATK 9.0); please
+  wait...`. `<release>` is the first line of `$ANDREWDIR/lib/release.num`
+  in a binary release (for example `2026.12.0`), otherwise `development`
+  and the first line of `lib/buildstamp` (the source of the last full
+  build), otherwise `development, unknown source`.
+- Static helpers in `app.c` only (`ReadLibLine`, `AUISRelease`), not a
+  new class procedure in `app.ch`: a `.ch` change would change the
+  class version and need every subclass rebuilt.
+- `runapp` links `atk/basics` statically: installed through
+  `atk/basics/common` and `atk/basics/lib` (`libbasics.a`), then `runapp`
+  relinked with `(cd src/atk/apps && make dependInstall)`. Seen working
+  in `ez` (wdc).

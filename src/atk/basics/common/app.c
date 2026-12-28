@@ -68,6 +68,48 @@ boolean application__InitializeObject(struct classheader *classID, struct applic
 void application__FinalizeObject(struct classheader *classID, struct application *self)
 {
 }
+/* Read the first line of $ANDREWDIR/lib/<name> into buf, without its
+   newline.  Returns FALSE if the file is missing or empty. */
+static boolean ReadLibLine(char *name, char *buf, int size)
+{
+    char fname[1200], *s;
+    FILE *fp;
+
+    sprintf(fname, "%s/lib/%s", environ_AndrewDir(NULL), name);
+    if ((fp = fopen(fname, "r")) == NULL)
+	return FALSE;
+    if (fgets(buf, size, fp) == NULL) {
+	fclose(fp);
+	return FALSE;
+    }
+    fclose(fp);
+    if ((s = index(buf, '\n')) != NULL)
+	*s = '\0';
+    return (*buf != '\0');
+}
+
+/* Which AUIS this is: a binary release names itself in lib/release.num
+   (for example "2026.12.0"); a tree built from source has lib/buildstamp,
+   the source revision of its last full build (for example
+   "2026-12-24 04:13 UTC d03f620b0c+"). */
+static char *AUISRelease(void)
+{
+    static char release[200];
+    static boolean HasChecked = FALSE;
+    char line[150];
+
+    if (!HasChecked) {
+	if (ReadLibLine("release.num", line, sizeof(line)))
+	    sprintf(release, "%s", line);
+	else if (ReadLibLine("buildstamp", line, sizeof(line)))
+	    sprintf(release, "development %s", line);
+	else
+	    strcpy(release, "development, unknown source");
+	HasChecked = TRUE;
+    }
+    return release;
+}
+
 void application__PrintVersionNumber(struct application *self)
 {
     if (!environ_GetProfileSwitch("PrintVersionNumber", TRUE))
@@ -75,15 +117,17 @@ void application__PrintVersionNumber(struct application *self)
     switch(application_GetMajorVersion(self)){
 	case -42:
 	    fprintf(stderr,
-		    "Starting %s (Version Unknown, ATK %s); please wait...\n",
-		    application_GetName(self), application_GetATKVersion());
+		    "Starting %s (Version Unknown, AUIS %s, ATK %s); please wait...\n",
+		    application_GetName(self), AUISRelease(),
+		    application_GetATKVersion());
 	    break;
 	default:
 	    fprintf(stderr,
-		    "Starting %s (Version %ld.%ld, ATK %s); please wait...\n",
+		    "Starting %s (Version %ld.%ld, AUIS %s, ATK %s); please wait...\n",
 		    application_GetName(self),
 		    application_GetMajorVersion(self),
 		    application_GetMinorVersion(self),
+		    AUISRelease(),
 		    application_GetATKVersion());
     }
     fflush(stderr);
