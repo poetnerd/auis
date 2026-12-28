@@ -17,22 +17,54 @@ attr:[FontSize PreviousFontSize Point -2]}
 
 
 
-Atkvers is the AUIS version number.  The strategy behind the version 
-numbering is: 
+AUIS uses three numbers.  Each application's start-up line shows all
+three, for example
 
 
-\leftindent{First Number:  Number coinciding with MIT's X tape release 
-
-
-Second Number:  Number of Consortium releases 
-
-	\italic{Note:}  0 indicates a beta release.  
-
-
-Third Number:  Internal Releases
+\leftindent{Starting ez (Version 7.0, AUIS 2026.12.0, ATK 9.0); please
+wait...
 
 }
-Bug reports should reference the ATK version number (as well as an 
-application version number, if any).  
+Bug reports should quote that line.
+
+
+\section{ATK version}
+
+
+The ATK version, in $ANDREWDIR/lib/atkvers.num, names the line of AUIS
+and how stable it is.  It changes rarely.
+
+
+\leftindent{First Number:  The code line.  9 is the revived C line on
+modern systems, which continues the 6.x C releases.  (7.x and 8.0 were
+a separate C++ line.)  Before 9, this number followed MIT's X tape
+release.
+
+
+Second Number:  Stable releases of that line.
+
+	\italic{Note:}  0 indicates that the line is not yet stable.
+
+}
+
+\section{Release identifier}
+
+
+The release identifier names one distributed release.  It is the year,
+the month and a counter, with the month unpadded: 2026.12.0, then
+2026.12.1 for a second release that month, then 2027.1.0.  A binary
+release records it in $ANDREWDIR/lib/release.num and in
+$ANDREWDIR/VERSION.  A tree built from the source instead shows
+"development" and the source revision it was built from.
+
+
+\section{Application versions}
+
+
+Each application also has its own version, shown as "Version" on its
+start-up line.  At each release, the minor number of an application
+goes up when that release changes it in a way a user would notice, and
+the major number goes up for a large change.  Bug fixes alone do not
+change it; the release identifier covers them.
 
 \enddata{text,537652456}

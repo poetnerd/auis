@@ -3461,3 +3461,15 @@ separately.
   entries"), and nothing under the real `~/.MESSAGES` changes, although
   AMS takes its home from the account database (see the roadmap's
   binary distribution gaps).
+
+### 2026-12-27 — ATK version 9.0
+
+- `atk/atkvers/atkvers.num`: 6.3.1 → 9.0. Every application's start-up
+  line now says "ATK 9.0". Only `application__GetATKVersion`
+  (`atk/basics/common/app.c`) reads the file.
+- `atkvers.doc` rewritten for the new numbering: the ATK version (9 =
+  the revived C line; second number 0 = not yet stable), the release
+  identifier (`2026.12.0`), and application versions. The first number
+  no longer follows MIT's X tape release. Design:
+  `binary-dist-design.md` section 6; the start-up line itself changes in
+  a later step.
