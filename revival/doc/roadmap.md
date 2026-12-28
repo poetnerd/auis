@@ -1586,11 +1586,10 @@ being front-loaded here.
   `help`, `messages`, `launch`; commands in the report), then the real
   release build into `/usr/local/andrew`, including the symlink case.
 - **Open gaps** (detail in the design doc, section 5):
-  - Release name and number: under discussion (ATK 6.4, or 9.0 for a
-    beta series and 9.1 once stable; build date in the package name).
-    `lib/atkvers.num` still says 6.3.1, and `atkvers.doc` still ties the
-    first number to the X tape release. `VERSION` records the check-in
-    and build date.
+  - Versioning, decided 2026-12-27 (design doc section 6): ATK 9.0
+    (9.1 when stable), release identifiers like 2026.12.0, application
+    versions kept with a release-time check and a one-time catch-up.
+    Not yet implemented; the work list is section 6.6.
   - No customer mail guide: `INSTALL` points to `mail-quickstart.md` in
     the source, which is written for a checkout (`build/bin` paths,
     `write-andrewsetup`).

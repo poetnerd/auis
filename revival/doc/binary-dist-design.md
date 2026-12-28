@@ -326,6 +326,146 @@ Which of these are still open is tracked in `roadmap.md`.
   packages, the `site.h` path (`DEFAULT_ANDREWDIR_ENV`), and the
   `config/Makefile` `BASEDIR` caveat.
 - **Versioning.** The package needs a release name and number, and a
-  record of the trunk check-in it was built from (for example a
-  `VERSION` file at the top of ANDREWDIR). There is no release
-  numbering for the revival yet.
+  record of the trunk check-in it was built from. Section 6 is the
+  design (decided 2026-12-27).
+
+---
+
+## 6. Version numbers
+
+Decided 2026-12-27. Three numbers, each with one job.
+
+| Number | Example | Job | Changes |
+|---|---|---|---|
+| ATK version | `9.0` | Lineage and stability | Rarely |
+| Release identifier | `2026.12.0` | Which customer drop | At each release |
+| Application version | `messages 8.5` | What changed in one application | At a release, when that application changed visibly |
+
+### 6.1 ATK version
+
+- Stored in `lib/atkvers.num` (source `src/atk/atkvers/atkvers.num`);
+  every application prints it at start-up, and bug reports quote it.
+- **9**: the revived C line. It continues the 6.x C code line; CMU's 7.x
+  and 8.0 were a separate C++ effort, and 9 orders after everything an
+  Andrew user knew without implying descent from 8.0.
+- **Second number**: as in the old `atkvers.doc`, 0 means not yet
+  stable. ATK stays **9.0** while the planned volatile projects run
+  (asynchronous HTML image manager, per-message IMAP, mouse dragging and
+  scroll wheel, gestures); **9.1** is the first release called stable.
+- The old rules go: the first number no longer follows the MIT X tape
+  release, and the old third number ("internal releases") is replaced by
+  the release identifier. `atkvers.doc` is rewritten to say so.
+
+### 6.2 Release identifier
+
+- Form `YYYY.M.N`, month unpadded: `2026.12.0`, a second drop that month
+  `2026.12.1`, then `2027.1.0`. `sort -V` and package tools compare it
+  numerically.
+- Assigned when a release is cut, not kept in a file in trunk (it would
+  go stale between releases): `mkdist --release 2026.12.0 <tree> <outdir>`.
+- `mkdist` writes it into `lib/release.num` (one line, read at
+  start-up), `VERSION` (with the ATK version, the check-in and the build
+  date), and the package name `auis-2026.12.0-macos-arm64.tar.gz`.
+- The release check-in is tagged `auis-2026.12.0` in fossil, matching
+  the existing `auis-6.3.1` tag.
+
+### 6.3 Development builds
+
+A tree that is not a release has no `lib/release.num`. Instead the end
+of every full build records the source it came from:
+
+- A last `dependInstall::` rule in the top-level `src/Imakefile`, after
+  the recursion through every folder, so only `make World` and a
+  top-level `make dependInstall` run it. It writes `lib/buildstamp`.
+- The stamp is the **check-in**, not the build time: the check-in's
+  timestamp (readable, and the same in the GitHub mirror, whose commit
+  hashes differ from fossil's) and its short fossil ID, with `+` if
+  there were uncommitted changes (`fossil changes`; from a git clone,
+  `git log -1` and `git status --porcelain`). Neither available (a
+  tarball): `unknown source`.
+- It names the last full build's source. A later partial rebuild, for
+  example after `fossil update`, does not refresh it, so after one the
+  stamp can name an older check-in than some binaries.
+- A failed full build still writes it (the folder loop carries on past
+  failures); it means "last full build attempt".
+
+### 6.4 The start-up line
+
+`application__PrintVersionNumber` (`atk/basics/common/app.c`) prints:
+
+- Release: `Starting ez (Version 7.0, AUIS 2026.12.0, ATK 9.0); please wait...`
+- Development: `Starting ez (Version 7.0, AUIS development 2026-12-24 04:13 d03f620b0c+, ATK 9.0); please wait...`
+- Neither file: `AUIS development, unknown source`.
+
+`lib/release.num` wins over `lib/buildstamp`. `app.c` is in
+`atk/basics`, which `runapp` links statically: the change needs a
+`runapp` relink.
+
+### 6.5 Application versions
+
+Kept, and made meaningful from now on.
+
+**Current values** (shipped applications):
+
+| Application | Version | Set in |
+|---|---|---|
+| `ez` | 7.0 | `atk/ez/eza.c` |
+| `ezprint` | 7.0 | `atk/ezprint/ezprinta.c` |
+| `help` | 7.2 | `atk/help/src/helpsys.h` |
+| `messages` | 8.5 | `atkams/messages/lib/msgsvers.h` |
+| `toez` | 7.0 | `atk/toez/toeza.c` |
+| `rofftext` | 7.0 | `atk/rofftext/rofftxta.c` |
+| `runadew` | 7.0 | `atk/adew/runadewa.c` |
+| `pipescript` | 7.2 | `atk/typescript/pscripta.c` |
+| `launch` | 1.0 | `atk/launchapp/launchapp.c` |
+| `bush` | 1.0 | `atk/bush/bushapp.c` |
+| `chart` | 1.0 | `atk/chart/chartapp.c` |
+| `org` | 1.0 | `atk/org/orga.c` |
+| `lt` (zip) | 1.0 | `contrib/zip/utility/ltapp.c` |
+| `datacat` | 1.1 | `atk/datacat/datacata.c` |
+
+`nessrun` reports the Ness syntax level (`CURRENTSYNTAXLEVEL`,
+`CURRENTMODIFICATIONLEVEL` in `ness.ch`), which follows the language;
+it is not bumped by these rules.
+
+**Where `messages`' version shows besides the start-up line**: the
+"Messages 8.5" heading of the folders window, the `sendmessage` window
+title, and every message sent, as `Received: from Messages 8.5-N via
+MS...` (`ams/libs/ms/submsg.c`), passed in by `msgsa.c`
+(`ams_CUI_SetClientVersion`). Bumping it shows in sent mail, which is
+intended.
+
+**Rules.** Minor number: a change a user would notice. Major number: a
+big change. Bug fixes alone: no bump; the release identifier covers
+them.
+
+**Release-time check.** Part of cutting a release: a script lists the
+applications whose source folders changed since the previous release
+tag (`fossil diff` between tags, mapped through the table above), and
+for each one the release manager decides whether to bump. The script
+does the remembering; nothing relies on remembering to bump during
+development.
+
+**One-time catch-up at the first release.** The numbers have not moved
+since the early 1990s. Candidates, to be confirmed against the
+script's list then:
+
+- `messages`: HTML mail, IMAP and SMTP, PDF printing, the header display
+  options. A major bump (9.0).
+- `ez`: PDF and PostScript printing, Xft text, many fixes.
+- `help`: man pages through `rofftext`.
+- `toez`: man pages, `.ce N`, options after the input file.
+- `launch`: buttons only for installed programs, the tour's `dict.n`.
+- `ezprint`: the new printing.
+
+### 6.6 Work to do
+
+1. `atkvers.num` to `9.0`; rewrite `atkvers.doc`.
+2. The top-level build-stamp rule (6.3).
+3. `app.c` start-up line (6.4), and the `runapp` relink.
+4. `mkdist --release` writing `lib/release.num`, `VERSION` and the
+   package name (6.2).
+5. The release-time check script (6.5), and the catch-up at the first
+   release.
+6. A release checklist: run the check, bump, commit, tag, full build
+   into `/usr/local/andrew`, `mkdist --release`.
