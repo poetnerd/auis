@@ -3473,3 +3473,21 @@ separately.
   no longer follows MIT's X tape release. Design:
   `binary-dist-design.md` section 6; the start-up line itself changes in
   a later step.
+
+### 2026-12-27 — build stamp: the source of the last full build
+
+- New directory `src/buildstamp`, last in the top-level `SUBDIRS`, so
+  its install step runs at the end of `make World` or a top-level
+  `make dependInstall` and in no other rebuild. Its `mkbuildstamp`
+  writes `$DESTDIR/lib/buildstamp`: the check-in's time and short id
+  from fossil, or from git in a clone of the mirror, with `+` for
+  uncommitted changes, or `unknown source`. Example:
+  `2026-12-28 04:01 UTC 81c89bf2a9+`. Applications will show it on their
+  start-up line (a later step). A rule in the top-level Imakefile could
+  not do this: the template appends the folder recursion after the
+  Imakefile's own rules.
+- `fossil info` exits 0 outside a checkout, so the script looks for its
+  `checkout:` line. Tested: fossil checkout (clean and with changes),
+  a scratch git repository (clean and with changes), and a directory
+  under neither.
+- `revival/dist/runtime.manifest` includes `lib/buildstamp`.

@@ -374,15 +374,21 @@ Decided 2026-12-27. Three numbers, each with one job.
 A tree that is not a release has no `lib/release.num`. Instead the end
 of every full build records the source it came from:
 
-- A last `dependInstall::` rule in the top-level `src/Imakefile`, after
-  the recursion through every folder, so only `make World` and a
-  top-level `make dependInstall` run it. It writes `lib/buildstamp`.
+- A folder of its own, `src/buildstamp`, listed last in the top-level
+  `SUBDIRS`, so it is visited at the end of `make World` and of a
+  top-level `make dependInstall`, and by no rebuild of another folder.
+  Its install step runs `mkbuildstamp`, which writes `lib/buildstamp`.
+  (A rule in the top-level Imakefile cannot do it: the template appends
+  the folder recursion after the Imakefile's own rules, so any such
+  rule runs first.)
 - The stamp is the **check-in**, not the build time: the check-in's
   timestamp (readable, and the same in the GitHub mirror, whose commit
-  hashes differ from fossil's) and its short fossil ID, with `+` if
-  there were uncommitted changes (`fossil changes`; from a git clone,
-  `git log -1` and `git status --porcelain`). Neither available (a
-  tarball): `unknown source`.
+  hashes differ from fossil's) and its short ID, with `+` if there were
+  uncommitted changes (`fossil changes`; from a git clone, `git log -1`
+  and `git status --porcelain`). For example `2026-12-24 04:13 UTC
+  d03f620b0c+`. Neither available (a tarball): `unknown source`.
+  `fossil info` succeeds outside a checkout too, so the script tests for
+  its `checkout:` line rather than its exit status.
 - It names the last full build's source. A later partial rebuild, for
   example after `fossil update`, does not refresh it, so after one the
   stamp can name an older check-in than some binaries.
@@ -394,7 +400,7 @@ of every full build records the source it came from:
 `application__PrintVersionNumber` (`atk/basics/common/app.c`) prints:
 
 - Release: `Starting ez (Version 7.0, AUIS 2026.12.0, ATK 9.0); please wait...`
-- Development: `Starting ez (Version 7.0, AUIS development 2026-12-24 04:13 d03f620b0c+, ATK 9.0); please wait...`
+- Development: `Starting ez (Version 7.0, AUIS development 2026-12-24 04:13 UTC d03f620b0c+, ATK 9.0); please wait...`
 - Neither file: `AUIS development, unknown source`.
 
 `lib/release.num` wins over `lib/buildstamp`. `app.c` is in

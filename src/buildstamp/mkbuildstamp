@@ -1,0 +1,62 @@
+#!/bin/sh
+# mkbuildstamp -- record which source revision a full build came from.
+#
+# Usage: mkbuildstamp output-file
+#
+# Writes one line, read by applications for their start-up line:
+#
+#	2026-12-24 04:13 UTC d03f620b0c+
+#
+# the check-in's time (UTC) and its short id, from fossil or, in a git
+# clone, from git; "+" means the tree had uncommitted changes.  With
+# neither available (a tree unpacked from a tarball) the line is
+# "unknown source".
+#
+# This directory is the last entry of SUBDIRS in the top-level Imakefile,
+# so the stamp is written at the end of "make World" or a top-level
+# "make dependInstall", and not by a rebuild of any other directory.  It
+# therefore names the source of the last full build.
+
+out=$1
+if [ -z "$out" ]; then
+	echo "usage: $0 output-file" >&2
+	exit 2
+fi
+
+# the top of the checkout: this script lives in src/buildstamp
+top=`cd \`dirname "$0"\`/../.. && pwd`
+stamp=
+
+# fossil: "fossil info" succeeds even outside a checkout, so the test is
+# whether it reports a "checkout:" line,
+#	checkout:     d03f620b0c... 2026-12-24 04:13:24 UTC
+if command -v fossil >/dev/null 2>&1; then
+	line=`cd "$top" && fossil info 2>/dev/null | awk '$1 == "checkout:" { print $2, $3, $4; exit }'`
+	set -- $line
+	if [ $# -ge 3 ]; then
+		id=`echo "$1" | cut -c1-10`
+		hm=`echo "$3" | cut -c1-5`
+		stamp="$2 $hm UTC $id"
+		if [ -n "`cd \"$top\" && fossil changes 2>/dev/null`" ]; then
+			stamp="$stamp+"
+		fi
+	fi
+fi
+
+# git, for a clone of the git mirror
+if [ -z "$stamp" ] && command -v git >/dev/null 2>&1 && (cd "$top" && git rev-parse --git-dir) >/dev/null 2>&1; then
+	stamp=`cd "$top" && TZ=UTC git --no-pager log -1 --date=format-local:'%Y-%m-%d %H:%M' --format='%cd UTC %h' 2>/dev/null`
+	if [ -n "$stamp" ] && [ -n "`cd \"$top\" && git status --porcelain --untracked-files=no 2>/dev/null`" ]; then
+		stamp="$stamp+"
+	fi
+fi
+
+if [ -z "$stamp" ]; then
+	stamp="unknown source"
+fi
+
+tmp="$out.new.$$"
+echo "$stamp" > "$tmp" || exit 1
+chmod 644 "$tmp"
+mv -f "$tmp" "$out" || exit 1
+echo "build stamp: $stamp"

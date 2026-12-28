@@ -72,7 +72,8 @@ DIRS = $(DESTDIR)  \
 	$(DESTDIR)/dlib \
 	$(DESTDIR)/examples
 
-SUBDIRS = $(OSSUPPORT) inst config overhead atk $(AMS) $(CONTRIB) $(SITE) $(MKFONTDIR) $(HELP) $(DOC)
+/* buildstamp must stay last: it records the source of a full build. */
+SUBDIRS = $(OSSUPPORT) inst config overhead atk $(AMS) $(CONTRIB) $(SITE) $(MKFONTDIR) $(HELP) $(DOC) buildstamp
 
 makedirs::
 	-chmod +x ./config/mkdirs

@@ -1,0 +1,12 @@
+/* ********************************************************************** *\
+ *         Copyright IBM Corporation 1988,1991 - All Rights Reserved      *
+ *        For full copyright information see:'andrew/config/COPYRITE'     *
+\* ********************************************************************** */
+
+/* Record the source revision of a full build in ${DESTDIR}/lib/buildstamp,
+   which applications show on their start-up line (see mkbuildstamp).
+   This directory must stay the last entry of SUBDIRS in the top-level
+   Imakefile, so that the stamp is written at the end of a full build. */
+
+install.time::
+	sh ./mkbuildstamp $(DESTDIR)/lib/buildstamp

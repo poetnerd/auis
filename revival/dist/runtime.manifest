@@ -188,6 +188,7 @@ include lib/Hello
 include lib/afm/
 include lib/arbiters/
 include lib/atkvers.num
+include lib/buildstamp
 include lib/compchar/
 include lib/eli/
 include lib/flames/
