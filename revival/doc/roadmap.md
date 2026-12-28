@@ -1,6 +1,6 @@
 # AUIS Revival Roadmap
 
-Last updated: 2026-12-23
+Last updated: 2026-12-28
 
 This document is intended primarily for AUIS revival participants,
 with a summary of what's running, what's active, what's next, and the
@@ -1582,14 +1582,25 @@ being front-loaded here.
   `bin/sendmail`, `typescript`, the developer tools and the SunOS-era
   audio helpers are left out. Report:
   `claude-history/binary-dist-REPORT.md`.
-- **Next step:** wdc's GUI smoke test of an unpacked test package (`ez`,
-  `help`, `messages`, `launch`; commands in the report), then the real
-  release build into `/usr/local/andrew`, including the symlink case.
+- **Status (2026-12-28):** wdc's GUI smoke test of the test package
+  passed (`ez`, `auishelp`, `messages`, `launch` and the tour,
+  `pipescript`, the demo's piano). It found four problems, all fixed:
+  7 fonts refused by XQuartz 2.8.7 (`fdbbdf`, 1314b4a8b9), the tour's
+  missing `dict.n` (e9c02bc173), the launcher's console and typescript
+  buttons (a9720a9126, d673f2d2c5), and bash's builtin `help`, so
+  `INSTALL` names `auishelp`. Versioning steps 1–3 are done: ATK 9.0
+  (81c89bf2a9), the build stamp (ed11774ba2), and the start-up line
+  naming the release or the build stamp (c4bdbc4d6a).
+- **Next step:** versioning steps 4–6 (`mkdist --release`, the
+  release-time check of application versions, a release checklist;
+  design doc section 6.6), then the real release build into
+  `/usr/local/andrew`, including the symlink case, and a test in a
+  separate macOS account.
 - **Open gaps** (detail in the design doc, section 5):
   - Versioning, decided 2026-12-27 (design doc section 6): ATK 9.0
     (9.1 when stable), release identifiers like 2026.12.0, application
     versions kept with a release-time check and a one-time catch-up.
-    Not yet implemented; the work list is section 6.6.
+    Steps 1–3 of the work list (section 6.6) done; 4–6 left.
   - No customer mail guide: `INSTALL` points to `mail-quickstart.md` in
     the source, which is written for a checkout (`build/bin` paths,
     `write-andrewsetup`).
