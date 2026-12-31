@@ -2953,6 +2953,69 @@ address; `genid.c`, `dropoff.c`, `btw.c`, `locname.c`, `image.c` and
 `prefs.help`). See `revival.md`, "Old bugs never found till now".
 
 
+### 2026-12-03 — PDF printing phases 0-2 (`postscript` branch): job control, `printdev`, the view API
+
+The plan is `pdf-printing-design.md`; each phase ran as a gated session
+with a report in `claude-history/print-phase<n>-REPORT.md`.
+- Phase 0, groundwork (`927897a3e1`, `0b7ce68656`): `print.c`'s job
+  control was fixed: a bare `0` `execlp` sentinel, a `wait()` loop that
+  reaped every child of the process, user command strings used as
+  `sprintf` formats into fixed buffers, and guessable `/tmp` names opened
+  after a `stat()` race (now `mkstemps`, with cleanup).
+  `ezprint` built on darwin for the first time (`MK_EZPRINT`), and
+  `hlptext.do` was installed (missing from `DOBJS` since 6.3).
+- Phase 1 (`83828e58f5`): new `atk/printdev/`, with `printfont` (AFM
+  metrics, the Adobe Core 14 set shipped unmodified), the abstract
+  `printdev`, and `pdfdev` and `psdev`. `printdevtest` draws every
+  primitive, and Ghostscript accepts both outputs.
+- Phase 2 (`8fa8ef37cc`, `eb6692d785`): eight print methods were added
+  at the end of `view.ch`, so no existing dispatch slot moved. Defaults
+  are in `view.c`. matte and scroll delegate. The print job has paper
+  size, landscape, scale, the `PrintMethod` preference and a
+  zero-pages check. File > Print and Preview report the real result.
+  rasterview is the first inset that prints.
+
+### 2026-12-03 to 2026-12-04 — PDF printing phase 3: text
+
+- `txtvps.c` (`20a78e5bbf`, `f153a74a07`, `6b45018b94`) is 8.0's
+  3,800-line `txtvps.C` ported to C on `printdev`. It covers
+  paragraphs, styles and colour, pagination, `bp` breaks, footnotes
+  and endnotes, headers and footers, embedded insets through
+  `PrintDevRect` with tall insets sliced over pages, and contents and
+  index.
+- Inset views can be created with no X display, so printing runs
+  headless (`printtexttest`) and shares the screen's view cache.
+- `bp` writes its 8.0 page-number body only when a page number is set,
+  so re-saved documents do not change. `headrtv` honours
+  `SOURCE_DATE_EPOCH`, so test output is reproducible. Formatnote
+  (PassThru) text is hidden, as troff does.
+
+### 2026-12-07 to 2026-12-12 — PDF printing phase 4: insets
+
+- One session per inset or family, each with its own fixture and
+  report (`claude-history/print-phase4-*-REPORT.md`):
+  - eq, image, table, fig and zip on 12-07;
+  - calc and the aptv family (tree, org, chart) on 12-07 and 12-08;
+  - note, clock, timeoday and writestamp, pushbutton and link on 12-08
+    and 12-09;
+  - fad on 12-10;
+  - the lset, cel and page containers, then layout, box and filler,
+    sbutton and compress, stroffet and psview, on 12-11;
+  - the value family on 12-12.
+- The value family prints through `printgraphic`, a print drawable that
+  runs each view's own screen drawing code, so those views needed no
+  separate print routine. Font metrics come without an X connection.
+- `noprint` (`056164b698`) is a test inset that never prints, so the
+  placeholder path is always tested. It took over that role from fad,
+  which had taken it from calc, as each gained print support.
+- Golden PDFs, with `--compare` and `--bless` in `run-printtexttest`
+  (`1458d12e41`), from 12-08. There were 155 at the merge.
+- Inline insets lay out as the screen does (`5213da0e58`). The
+  per-inset print choices are `pdf-printing-design.md` section 7.5.
+- The bugs found along the way in existing inset code were fixed on
+  trunk as well (the 2026-12-08 to 2026-12-11 entries). They included
+  overflows in calc, timeoday and fad, and errors in tree and chart.
+
 ### 2026-12-07 — zip symbols crashed `ez`
 
 `contrib/zip/lib/ziposym.c` declared `Draw_Symbol` untyped (`static int
@@ -3184,6 +3247,22 @@ separately.
   `lpr`). Now `MAXPATHLEN + 1`, copied only when it fits; otherwise
   read from the environment each call. Tested with a 151-character
   HOME. Found by the `postscript` branch's phase 5 (mail printing).
+
+### 2026-12-13 to 2026-12-14 — PDF printing phase 5: mail (`postscript` branch)
+
+- Sessions A to J (`claude-history/print-phase5-*-REPORT.md`), with
+  their decisions in `pdf-printing-design.md` section 8:
+  - `ezprint` prints PDF;
+  - Print All is one job;
+  - messages Preview and sendmessage's formatted Preview;
+  - key headers only, by default;
+  - HTML mail's rounded corners, borders, wide and shrink-to-fit tables
+    print as on screen (`printdev_Clip`).
+- 2026-12-13 (wdc): troff stays for good, so phase 6 is out of scope.
+  The remaining small differences are accepted (design doc decisions 1
+  and 7).
+- 2026-12-14 (`eb5fd8078c`): a wide lset with a minimum width wraps in
+  print.
 
 ### 2026-12-13 — Mail printing merged from `postscript` (phase 5)
 
