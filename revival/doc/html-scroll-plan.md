@@ -195,7 +195,7 @@ live-test in `messages` against `national-grid.html`, `LinkedIn`, and
 - `revival/doc/porting-assessment.md`: new lettered item recording the
   root-cause chain, the rejected textview-wide approach and why, and the
   three-fixture evidence trail from this session — **deferred until the
-  national-grid whitespace bug (roadmap.md item 1) is also resolved**,
+  national-grid whitespace bug (item 1 of the old roadmap, `claude-history/roadmap-2026-12-28.md`) is also resolved**,
   so this doesn't need a follow-up rewrite.
 - `revival/doc/porting-changelog.md`: dated entry — same deferral.
 - New memory file (per this session's own auto-memory convention): a

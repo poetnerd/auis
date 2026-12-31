@@ -4,6 +4,14 @@ Design doc for the project tracked in `roadmap.md` under "HTML mail
 rendering". Developed on the `html` branch, merged into `trunk`
 2026-12-01 (`925ac8161d`); the work now lives in trunk.
 
+**Implementation status.** The core is built and in daily use. Unlike
+PDF printing, which followed its plan closely, this project was a
+process of discovery: each real message exposed something the plan had
+not foreseen, and the design changed to meet it. So the status of each
+decision is recorded where the decision is, through this document,
+rather than gathered here. Open work is in `roadmap.md`; the dated
+history is in `porting-changelog.md` (2026-09-13 to 2026-12-01).
+
 Not calling this "html5" — nothing here targets HTML5 conformance.
 It's a deliberately small, explicit allowlist subset aimed at what
 real mail actually contains, closer in spirit to how `mimepart.c` is
@@ -423,12 +431,12 @@ rows. Percentage-width tables still embed each row separately, as
 above. One consequence: a newsletter built as a single pixel-width
 table, like bookrack.html, renders as one embedded view in a
 one-character document, so scrolling depends on the pixel-weighted
-elevator described in `roadmap.md` item 1, not on the peeling heuristic
+elevator described in `porting-changelog.md` (2026-09-25, elevator drag), not on the peeling heuristic
 below.
 The wrapper and its content child must agree on the table's width:
 both use `minwidth` plus `lsetscrollcontent_MINWIDTH_SAFETY_PAD`
 (`lsetscrlc.ch`), for layout, the reported `DesiredSize` width, and the
-scroll-or-not decision (`roadmap.md` item 9).
+scroll-or-not decision (`porting-changelog.md`, 2026-09-27).
 
 **Two core ATK toolkit gaps, not specific to this renderer, found and
 fixed along the way** (both in `src/atk/adew/lsetv.c`/`.ch`, additive,

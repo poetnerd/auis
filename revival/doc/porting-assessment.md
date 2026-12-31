@@ -3432,7 +3432,7 @@ earlier, narrower size. Not investigated further yet — logged here to
 pick up next session. Also not yet addressed: `<td style=
 "background-color:...">` isn't honored at all (noticed via a
 Thunderbird comparison of the gas-meter icon's cell background).
-**RESOLVED 2026-09-25** — see `roadmap.md` item 2 for the fix and its
+**RESOLVED 2026-09-25** — see item 2 of the old roadmap (`claude-history/roadmap-2026-12-28.md`) for the fix and its
 two follow-ups.
 
 #### r. Forward paging through a long HTML message stops short of the true end; backward paging reaches it fine
@@ -3730,7 +3730,7 @@ wordmark) and all nine of its image-wrapped links, both buttons.
 
 #### u. `cid:` embedded-image resolution: no Content-ID parsing existed at all, plus finding the right sibling-part scope for a hand-rolled (non-tree) MIME parser
 
-`roadmap.md`'s HTML-mail-rendering item 1, requested 2026-09-17 right
+HTML-mail-rendering item 1 of the old roadmap (`claude-history/roadmap-2026-12-28.md`), requested 2026-09-17 right
 after the link-hover-cursor work above. `<img src="cid:...">` is the
 standard way a sender embeds an image as its own MIME sibling part
 instead of linking to a URL — no network fetch needed, the bytes are

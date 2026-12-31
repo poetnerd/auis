@@ -10,6 +10,11 @@ they produced.
 
 ## Retired top-level docs
 
+- `roadmap-2026-12-28.md` (snapshot 2026-12-28) — the 1,826-line
+  `roadmap.md` as it stood before its rewrite into a short status
+  guide. Holds the per-item write-ups of finished HTML mail rendering
+  and PDF printing work that the new roadmap only summarizes.
+  `roadmap-rewrite-inventory.md` lists where each item went.
 - `roadmap-old.md` (retired 2026-08-07, moved here 2026-08-12) — the
   full pre-2026-08-07 `roadmap.md`, before that document was rewritten
   down to a current-status summary. Kept as the single most detailed
@@ -25,8 +30,9 @@ they produced.
 
 **Placement policy (decided 2026-07-19):** active prompts live
 directly in `revival/doc/` so a fresh instance finds its task where
-the roadmap's Delegated work queue and `sonnet-playbook.md` say it
-is. Moving a prompt here (`fossil mv`, then repoint any references)
+`sonnet-playbook.md` and wdc's launch instruction say it is (the
+queue itself now lives only in `roadmap-old.md`, "Delegated work
+queue"). Moving a prompt here (`fossil mv`, then repoint any references)
 is part of retiring it, done during the close-out doc update.
 
 **Subdirectory extension (decided 2026-07-25):** a milestone whose

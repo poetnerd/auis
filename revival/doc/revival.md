@@ -1651,7 +1651,7 @@ long as the process runs. A real fix — releasing a message's colors when
 its content is torn down, the way an already-existing (if
 narrowly-called) helper function already does for the one case that
 currently invokes it — is a separate, still-open piece of work; see
-`roadmap.md`, item 1(g).
+the HTML mail rendering entry in `roadmap.md`.
 
 The stack-spill problem is not confined to class dispatch. Any plain C
 function declared without a prototype (`static int Draw_Symbol();`) and
@@ -1790,7 +1790,7 @@ of text, a case the original 1988 design never had reason to consider.
 Both the new table rendering and the underlying scrollbar math needed
 several rounds of live-testing fixes against a genuinely nested,
 multi-table message to get right; the individual defects found along
-the way are tracked in `roadmap.md`, item 1.
+the way are recorded in `porting-changelog.md` (2026-09-13 to 2026-09-28).
 
 Printing works again, and no longer through troff. The 1994 code
 printed by writing troff, which nothing on a modern Mac can run. `ez`

@@ -2,6 +2,8 @@
 
 Compact record of changes made porting AUIS 6.3.1 to macOS/Darwin arm64.
 See `porting-assessment.md` for bug-class analysis and strategy; `roadmap.md` for current status and open work.
+"Old roadmap item N" means an item of the roadmap as it stood before its
+2026-12-28 rewrite, kept in `claude-history/roadmap-2026-12-28.md`.
 
 ---
 
@@ -2426,7 +2428,7 @@ Docs updated: `revival.md` (bullet moved from Open issues into "Old bugs
 never found till now," resolved), `porting-assessment.md` item r.
 (resolution + superseded trace kept in a collapsed `<details>` block).
 
-### 2026-09-15–09-16 — Link clicks wired up (roadmap.md item 1): table-cell links, then image-wrapped links, three real bugs found live along the way
+### 2026-09-15–09-16 — Link clicks wired up (old roadmap item 1): table-cell links, then image-wrapped links, three real bugs found live along the way
 
 Design doc's Links section had `htmlatk_LinkAt`/`htmlatk_LaunchURL`
 built and tested but no `Hit()`-override wiring at all — clicking a
@@ -2505,7 +2507,7 @@ affordance request), design doc (Links section's status note,
 item t., full mechanism for all three sub-bugs plus the `lldb`
 trace).
 
-### 2026-09-16 — Link-hover cursor (roadmap.md item 6, requested right after item 1 above): table-cell links now post a distinctive cursor, gated to avoid over-applying to non-link cells
+### 2026-09-16 — Link-hover cursor (old roadmap item 6, requested right after item 1 above): table-cell links now post a distinctive cursor, gated to avoid over-applying to non-link cells
 
 `htmllinkview` (`htmllinkv.ch`/`.c`) gained a `struct cursor *`,
 following the same idiom `imagev.c`/`pshbttnv.c` already use: post it
@@ -2527,7 +2529,7 @@ links (one `struct cursor` per line-segment) — bigger scope than this
 change, logged in `roadmap.md` item 5 (renumbered from 6 once item 1
 below closed) rather than done now.
 
-### 2026-09-17 — `cid:` embedded-image resolution implemented (roadmap.md item 1): Content-ID parsing added to `mimepart.c`, plus scoping the right sibling-part search space in `text822.c`'s hand-rolled (non-tree) MIME handling
+### 2026-09-17 — `cid:` embedded-image resolution implemented (old roadmap item 1): Content-ID parsing added to `mimepart.c`, plus scoping the right sibling-part search space in `text822.c`'s hand-rolled (non-tree) MIME handling
 
 `mimepart.c` never parsed Content-ID at all before this; `struct
 mimepart` gained a `contentid` field and `mimepart_FindByContentID()`
@@ -2563,6 +2565,113 @@ Docs updated: `roadmap.md` (item 1 removed, folded into the project's
 status narrative; remaining items renumbered), design doc (`cid:`
 mentions in the Images section and "Known issues and planned work"
 #3), `porting-assessment.md` (new item u.).
+
+### 2026-09-13 to 2026-09-28 — HTML mail: scrolling, tableaux, table layout
+
+Condensed from the retired "Open items" list of `roadmap.md` (full text
+in `claude-history/roadmap-2026-12-28.md`). Design: `html-scroll-plan.md`
+and `html-mail-rendering-design.md`.
+
+- **2026-09-16, link clicks.** `htmlatk_HandleLinkHit` (`htmlatk.c`),
+  shared by `t822view` and the new `htmllinkview` class
+  (`htmllinkv.ch`/`.c`): left-click launches the URL, right-click
+  copies it to the X cut buffer; `<a href><img></a>` works too. Core
+  `imagev` requests input focus on click, which swallows the matching
+  button-release, so that path acts on mouse-down. Hover cursor
+  (`Cursor_Gunsight`, via `im_PostCursor`/`RetractCursor`) for
+  table-cell links only; the whole cell gets it.
+- **2026-09-17, `cid:` images.** `mimepart.c` parses `Content-ID` and
+  offers `mimepart_FindByContentID()`; `text822.c`'s `ResolveImage()`
+  tries `cid:` first (no opt-in, the bytes are in the message), then
+  `http(s)://` only when remote loading is on. Fixture:
+  `revival/tests/cid-image-test.eml`.
+- **2026-09-22, pixel-width tables scroll.** A `<table width=N>`
+  (pixels) keeps its width and is wrapped in `lsetscrollview` /
+  `lsetscrollcontent` (`lsetscrlv.c`, `lsetscrlc.c`); `100%` or unset
+  still reflows. `lset.minwidth` carries the bottom-up natural width.
+  `scroll.ch` gained `SetDrawBorder`/`GetDrawBorder` and a
+  `drawborderoverridden` flag so `InitPrefs` cannot clobber a
+  per-instance override. Fixed on the way: bookrack's crash paging
+  forward (`DesiredSize` recursing into an unlinked nested table),
+  a two-frame chrome flicker, and National Grid's large blank space
+  (`CellMinwidth` folded the icon-only `fixedpx` hint into the
+  tableau-floor signal; now excluded).
+- **2026-09-25, elevator drag.** `textv.c` `getinfo()`/`position()`
+  treated scrollbar position as proportional to character count, which
+  fails when one "character" (an embedded table) is thousands of
+  pixels tall; also true of a big raster in plain `.ez`. Oversized
+  `containsView` lines now get a proportional weight in the position
+  encoding (`html-scroll-plan.md`, Step 3). Five bugs found live: a
+  `dictionary_*` string-literal key that never matched; a flat weight
+  addition leaving an unreachable dead zone; an `int`/`long`
+  truncation in `scroll.c` `set_frame()`; an out-of-bounds
+  `self->lines[-1]` in `textv.c` `DoUpdate`; and `setframe()`'s
+  `off` revalidation never running when a drag decoded exactly to the
+  end (the endzone mis-landing).
+- **2026-09-25, bookrack tableau bugs.** (a) First-click crash:
+  `textview__LinkTree`/`FinalizeObject` dispatched on the elevator
+  weight blob stored under a sentinel key; skipped. (b) Nested tables
+  each wrapped themselves, giving two scrollbars; a `nested` flag now
+  limits it to the outermost row. (c) `matte.c` `DesiredSize` recursed
+  into an unlinked child (`view_GetIM` NULL), reaching colour
+  allocation; guarded. (d) Horizontal scrollbar did not respond and
+  endzone-left drew stale content: `lsetview__FullUpdate` forwarded a
+  0x0 `view_FullRedraw` rectangle (as `lpair.c` already guarded), and
+  `lsetscrollcontent` never cleared before repainting a pan. (e) The
+  `messages` captions scrollbar collapsed after one scroll-back:
+  `textv.ch`'s `EncodePosition`/`DecodePosition` macromethods kept the
+  old literal 7 after `FINESCROLL` went to 14; now one shared
+  `textview_FINESCROLL`. classpp inlines an inherited macromethod from
+  the ancestor's installed `.ch`, which only `make install` in the
+  ancestor's directory refreshes. (f) `lsetview__DesiredSize` leaf
+  case had the (c) hazard; guarded (`lsetv.c`). (g) `observable`'s
+  `nObservers`/`maxObservers` were `short` since 1988; `xcolormap`
+  (one per display connection, colours never released) overflowed it
+  after 32767 distinct colours, which one photo can reach. Widened to
+  `int`, with `malloc`/`realloc` checks in `AddObserver`
+  (`observe.c`); full `make Clean; make World`. Releasing a message's
+  colours is still undone. (h) `DecodeWeight` rescaled click offsets
+  with drag-only interpolation, zeroing them, so a click inside a tall
+  view landed at its top; offsets at or below the line's `realOffMax`
+  now skip the rescale (`textv.c`).
+- **2026-09-25, cell backgrounds.** `<td bgcolor>` and
+  `background-color` paint: cascaded td, tr, table; stored in
+  `lset.ch`'s `bgcolor` (`\V6`); `lsetv.c` `makeview()` sets it after
+  `view_LinkTree` (earlier crashed in `xgraphic_ApproximateColor`, the
+  lazy-linking hazard; see the design doc, "Context across the build
+  paths"). The "missing content" in the Book Rack newsletter was white
+  text on an unpainted background. Later: `lpair_NOSEAM` and a matte
+  `noborder` option removed the 1px seam and 2px border; `lset` gained
+  `noseam` (`\V7`).
+- **2026-09-27, three table-layout bugs** (`9e9ff1ce73`,
+  `5d9b7447e7`, bookrack): `rowspan` ignored when counting columns
+  (now `ComputeTableGrid`); empty width-less cells took an equal share
+  (now 1px); fixed cells at a row's right end got 0px (new
+  `lsetview_MakeHorzFixedRight`). Also (`99fd1423e0`):
+  `lsetscrollview` and `lsetscrollcontent` disagreed on the safety pad
+  (8 against 12), clipping 4px; now one constant,
+  `lsetscrollcontent_MINWIDTH_SAFETY_PAD`.
+- **2026-09-28, bookrack against Thunderbird** (`a232e8403c`,
+  `ee0de0a0af`, `36b73f69ce`): cells get the full row height and place
+  content by `valign`; `height=` is a minimum and `cellpadding` insets
+  every cell; cell text left-justified (a `text` with no global style
+  defaults to fully justified); `<div>` breaks lines, not paragraphs;
+  edge `rowspan` cells become side columns; consecutive floated tables
+  form one run; centered pixel-width tables; a paragraph opening with
+  a floated image becomes a row. New `lset` fields `valign`,
+  `minheight`, `halign`, `contentwidth`, `padding` (`\V 8`).
+
+### 2026-10-25 — HTML mail: The Economist "Insider"
+
+Preheader `?` rows (zero-width and narrow-space characters,
+`max-height:0`); flattened wrapper tables and `<div>`s pass background
+and `max-width` down (coloured bands, centered 600px column); text and
+link colours checked for contrast against the painted background;
+zero-margin paragraphs get no blank line; empty spacer cells take
+their column's width; `!important` stripped. Gmail's U+202F maps to a
+plain space. A first try at the stripe between row views put each view
+on its baseline, which broke `<space>` paging; reverted, and a 1pt row
+line shrinks the stripe instead.
 
 ### 2026-11-14 — JPEG codec moved to the system libjpeg-turbo; new build prerequisite
 
@@ -2612,6 +2721,105 @@ On Linux the same library is the distribution's `libjpeg-turbo`
 package (`libjpeg-dev` on Debian/Ubuntu, which installs libjpeg-turbo;
 `libjpeg-turbo-devel` on Fedora). Its headers and API are identical, so only a platform
 `system.mcr` needs `JPEGINCLUDES`/`JPEGLIB`.
+
+### 2026-11-14 to 2026-11-16 — HTML mail: Economist, LinkedIn, Kohl's, Amazon
+
+- **Fonts and CSS.** `font-family` lists go through whole, escaped
+  (`xfontd.c` passed fontconfig an unescaped name, where the `-` in
+  `ui-serif` starts a point size). Numeric `font-weight` 600 or more,
+  and `bolder`, are bold. The parser reads simple top-level `<style>`
+  rules (`a`, `.x`, `a.x`) into inline styles (tag, then class, then
+  `style=`) and drops `.class{display:none}` elements; `@media`,
+  descendant selectors, ids and Outlook-only comments are ignored.
+  `rgba(...,0)` is no colour, partial alpha blends onto white. Custom
+  properties `var(--x)` use their fallback (they left Amazon's cells
+  black through "couldn't parse color name"); other CSS functions give
+  no colour; a one-colour gradient paints that colour
+  (`solid_gradient_color`). Direction controls (U+202A-202E,
+  U+2066-2069, U+061C) are dropped; soft hyphens are dropped;
+  `<sup>`/`<sub>` are supported.
+- **Borders, padding, rules.** Table and cell `border-top`/`-bottom`
+  draw as rules (`StackRule`), left and right as 1px columns
+  (`StackSideRule`); `border` shorthand and longhands are read; CSS
+  `padding` honoured per side (`lset` `\V 9`, `fixedheight`); `<hr>`
+  is a 2px gray rule with 8px margins; table CSS padding goes inside
+  the borders (`TablePadRow`, none with `border-collapse: collapse`);
+  CSS `height` is a minimum and a blank row with a pixel height is a
+  spacer (`RowSpacerHeight`); a `<div>` margin of 8px or more gives a
+  blank line (`DivMarginsBlank`, 2026-11-30).
+- **Links styled as buttons** become a small `lset` box
+  (`RenderLinkButton`); width estimated at first, then measured by
+  `lsetview` from `LineRedraw` for boxes flagged `shrinkwidth`.
+  `border-radius` rounds cells, buttons, images (`RoundImageCorners`)
+  and tables (`RoundTable`, `JoinTableRows`), antialiased by 4x4
+  supersampling; corners paint after content. `lsetview__Update`
+  uses logical bounds so a first draw is not clipped. A 1px white
+  box around inline images on dark bands: `matte` drops its border
+  for an image marked `image_SetNoBorder`.
+- **Layout fixes.** 1-2px white seam between row views: `lset`
+  `toporigin` (half the view's height, up to 8px). National Grid
+  squished: an `AUTOHEIGHT` stacked pair with overflowing content fell
+  back to 50/50; now it gets the whole pair (`lpair.c`);
+  `LSETSCROLLVIEW_BAR_HEIGHT` was 20, not 24. Rows weighted by
+  `CellDeclaredPixelWidth` when all proportional cells declare pixel
+  widths; cell text views keep no 2px side margin (`htmllinkview`
+  sets `EBX` 0); fixed cells include `cellpadding`; flattened wrapper
+  cells keep side padding. Images sit on the baseline
+  (`SettleViewLines`, a 1pt font on each line of views alone).
+  A style-hidden cell (`display:none`) is not built (`NodeIsCell`).
+  Percentage-width images become an `htmlimage` (`htmlimg.ch`).
+  `<body>` background reaches the tables; top-level
+  `<table width=N align=center>` centers; the family open where a
+  cell sits is its outermost style.
+- **Context review (2026-11-14, steps 1-3 done 2026-11-14/15).**
+  Shortcut build paths each rebuilt the surrounding context by hand
+  and lost borders, background or font. Now an inherited-context
+  record (`SetNextRenderContext`/`InheritsIntoCell`; with no doctype
+  only colour and family cross into a table; `<tr>` styles apply
+  between table and cell; `<th>` bold and centered), one helper for
+  both sole-table splices (`SpliceSoleTable`), and floated tables
+  draw their own borders. Audit: design doc, "Context across the build
+  paths".
+- **Images.** Transparent PNGs blend onto the colour painted behind
+  the image (`png_SetAlphaBackground`, default white). `jpeg.c` uses
+  libjpeg-turbo, static, for progressive JPEGs (see the 2026-11-14
+  entry above). `gif__Load` closes only a file it opened (the double
+  `fclose` was a real double free for mislabeled JPEGs tried as GIF;
+  `jpeg.c` had it too). JPEG Exif orientation (tag 0x0112) is applied.
+  `imgtest` refuses a class that is not an `image` subclass.
+  `httpimg.c` percent-encodes URLs (`-g` keeps `[ ]`/`{ }`); and
+  refuses loopback, private, link-local, CGNAT, multicast and
+  reserved addresses (IPv4 and IPv6) after resolving, pins curl to the
+  checked address, follows redirects itself, refuses `user:pass@`.
+  Remaining security items: design doc, Images. 2026-11-30: size cap
+  raised from 4MB to 16MB (`HTTPIMG_MAX_BYTES`), which was why
+  Kohl's 6MB animated hero did not load.
+- **RFC 2047 subjects.** `mimepart_DecodeHeader` (tested by
+  `mimeparttest header`) for the displayed header lines; `bldcapt.c`
+  decodes the subject before its 30-character cut; `prettyn.c`
+  `FindPrettiestFromString` decodes the sender name. `imapsync
+  -recaption -folders <list>` rebuilds stored captions containing
+  `=?` or ending `@???`, or whose sender starts with `@` (local only,
+  no login, journal suppressed).
+- **Address lexer (original 1994 bugs).** `parsel.flex` (and
+  `parsel.lex`) had no rule for CR, so a From header folded with CRLF
+  gave `name@???`; CR is now whitespace. Affects every address parse of
+  IMAP mail (`cui`, `imapsync`, `nns`, `eatmail`, `amsn.do`). A
+  trailing comment in `addr (Name)` overran the flex buffer
+  (`yytext` is a pointer there); `parsel.flex` declares `%array`, and
+  `prettyn.c`'s `if (*RealFrom = '(')` is now `==`.
+- **Forwarding explored and set aside** (2026-11-15, wdc's call). See
+  the roadmap's HTML entry and `patches/forwarding-mime-wip.patch`.
+
+### 2026-11-15 — HTML mail: quote indent, paging
+
+`<blockquote>` carries `htmlatk-quote`, a quarter inch of relative left
+margin (`style_LeftMargin`); the bar is `style_QuoteBar` (2026-11-30
+entry below). A second double count in `MoveForward`, in the branch
+for a tall line that is not the last, made `<space>` skip whole blocks
+on every press after the first inside a tall table row; fixed with
+`pixelsComingOffTop = units - i`, as in the last-line branch (1994
+code).
 
 ### 2026-11-16: `txtvinfo.h` installed
 
@@ -2666,6 +2874,19 @@ itself when it holds no CRLF, else an anonymous `tmpfile()` with the
 normalized text; both are ordinary seekable, descriptor-backed
 streams. Rebuild `src/atk/support` and relink `runapp`.
 
+### 2026-11-30 — HTML mail: closing out the open list
+
+Checked against Thunderbird by wdc: the National Grid header cosmetics
+and bookrack's remaining differences (title size, `border-bottom`
+rules, floated-image wrap) were fixed by the layout work above.
+`html-render-tests` cases 1-4 and 9 lock in coloured cells, spacer
+rows, `<div>` margins and quote bars. Closed at wdc's call: the
+Economist quote mark (32x24 from `width="32"`; Thunderbird follows
+inline style, 28x20); the last 4px of LinkedIn's logo offset (36px
+against Thunderbird's 32); the stylesheet not being parsed beyond the
+rules above. `htmlview` stays a separate HTML editor (the mail
+renderer is one-way and display-only).
+
 ### 2026-12-01 — `html` merged into `trunk`, branch closed
 
 The HTML-mail-rendering project, developed on the `html` branch since
@@ -2693,6 +2914,18 @@ per-checkout build paths differ between the two trees:
 `src/config/site.h`'s `DEFAULT_ANDREWDIR_ENV` and the generated
 `BASEDIR` in `src/overhead/class/machdep`'s Makefiles. The `html`
 branch is closed; `trunk` is again the one canonical tree.
+
+### 2026-12-01 — `<space>` at the end of an HTML message
+
+Space showed more, or went to the next message, only if the last page
+had scrolled past the end; a page landing exactly at the bottom took
+one more blank press. `textview_Visible(len)` fails on an HTML body
+(it ends in a newline whose line is laid out only if there is room;
+and a body that is one tall table stops with its bottom below the
+border margin). `captions_ShowMore` now measures how far the line
+holding the last non-newline character extends below the window
+(`BodyPixelsBelow`): 0 goes on, less scrolls exactly that far, more
+pages as before. Messages only; `ez` keeps ATK's paging.
 
 ### 2026-12-03 — `hlptext` installed
 

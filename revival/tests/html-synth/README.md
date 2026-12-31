@@ -20,7 +20,8 @@ gathered from that harvest (body sizes, nesting depth, how common
 `<font>`, `cid:` images and mismatched table tags are) are kept at the
 end of this file.
 
-Real messages that particular roadmap items were fixed against live in
+Real messages that particular items of the old roadmap
+(`../../doc/claude-history/roadmap-2026-12-28.md`) were fixed against live in
 `revival/tests` itself (`amazon.html`, `economist.html`,
 `linkedin-*.html`, `LinkedIn`, `national-grid.html`, `bookrack.html`),
 with the recipient's details and tracking links scrubbed.
@@ -50,14 +51,14 @@ rule of `htmlatk.c` each:
 | Fixture | Exercises |
 |---|---|
 | `r01-colored-band-row.html` | A textless 4px colored row is a band, not an empty row |
-| `r02-empty-colored-cells.html` | Empty colored cells beside text, with and without a width (roadmap item 7) |
+| `r02-empty-colored-cells.html` | Empty colored cells beside text, with and without a width (old roadmap item 7) |
 | `r03-colored-spacer-row.html` | A `height` + `bgcolor` spacer row |
-| `r04-div-paragraph-spacing.html` | `<div>` vs `<p>` spacing, and `<div>` margins (roadmap item 12) |
+| `r04-div-paragraph-spacing.html` | `<div>` vs `<p>` spacing, and `<div>` margins (old roadmap item 12) |
 | `r05-divider-rule.html` | An empty bordered `<p>` alone in a cell is a rule |
 | `r06-spacer-div.html` | A pixel-height `&nbsp;` `<div>` is a gap |
 | `r07-inline-block-columns.html` | Inline-block percentage columns side by side |
 | `r08-background-colors.html` | `background` shorthand, one-color gradients, real-gradient fallback |
-| `r09-blockquote-bars.html` | Nested `<blockquote>` levels, one quote bar each (roadmap item 13) |
+| `r09-blockquote-bars.html` | Nested `<blockquote>` levels, one quote bar each (old roadmap item 13) |
 | `r10-rounded-borders.html` | `border-radius` and uniform borders on cells and a table: several radii, widths and colours, a rounded background, a square border, a nested rounded cell (printed by `run-printtexttest`) |
 | `r11-wide-pixel-tables.html` | A 900px table wider than the window and a 300px table that fits, both in the horizontally scrollable inset (`lsetscrollview`); on paper the wide one is scaled to the column, the narrow one is not (printed by `run-printtexttest`) |
 | `r12-shrink-buttons.html` | Shrink-to-fit boxes measured from their labels (`shrinkwidth`): button-styled links with short, medium and long labels, and bordered one-cell label tables at the left, centre and right; then two coloured rows that touch, each at the top of its line (`toporigin`) (printed by `run-printtexttest`) |

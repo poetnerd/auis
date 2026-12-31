@@ -13,9 +13,34 @@ Background inventories:
 - [postscript-printing-model.md](postscript-printing-model.md): how 8.0
   prints to PostScript (cited below as **P§n**).
 
-Project status lives in `roadmap.md`, not here (see the "Doc status
-tracking" convention). This document describes the design and the order
-of work.
+Open work lives in `roadmap.md`, not here (see the "Doc status
+tracking" convention). This document describes the design, the order
+of work, and what was built.
+
+## Implementation status
+
+The design is implemented. Phases 0-4 were merged into trunk as
+`c69a306418` and phase 5 (mail) as `2e2e65dc14`, both by 2026-12-14,
+from the closed `postscript` branch.
+
+- **Built:** `printdev` with the `pdfdev` and `psdev` backends and AFM
+  fonts (phase 1); the view API and print job, with File > Print and
+  Preview (phase 2); text layout ported from 8.0's `txtvps.C`, with
+  pagination, footnotes, headers, contents and index (phase 3); every
+  inset in sections 7.1 and 7.2 (phase 4); mail printing from
+  `messages` (Print and Print All) and sendmessage preview (phase 5).
+- **What each inset prints**, where the choice is not obvious, is in
+  section 7.5. The differences accepted as they are, not open work, are
+  decision 7.
+- **Not done, by decision:** phase 6. troff printing stays, frozen
+  (decision 1). The generic fallback of section 7.4 was not needed: an
+  inset without print support prints a labelled placeholder and is
+  reported as not printed.
+- **Tests:** 192 golden PDFs (`quickstart.md`, "Print tests"). Per-phase
+  reports are `claude-history/print-*-REPORT.md`.
+- **Open items** (a table taller than a page, clickable PDF links, the
+  remaining value-family details and others) are in `roadmap.md`,
+  Projects → PDF printing.
 
 ---
 
@@ -264,9 +289,10 @@ Do not print to fixed `/tmp` names; use `mkstemp`.
 | nullview | example inset | useful as the first test inset |
 | psview | passthrough | section 7.3 |
 
-### 7.2 Insets 8.0 never handled, which print today through troff
+### 7.2 Insets 8.0 never handled (troff only in 6.3.1; now ported)
 
-These would regress if we followed 8.0. Each needs a new `PrintDevRect`.
+These would have regressed had we followed 8.0; all are now ported
+(phase 4). The table is the plan as written. Each needs a new `PrintDevRect`.
 Their current troff/PS code (T§3) is the specification.
 
 | Inset | Today's output (T§3) | Approach |
@@ -294,7 +320,11 @@ Their current troff/PS code (T§3) is the specification.
   anchor (`textview_TextTag`) and is not counted as an inset that could
   not be printed.
 
-### 7.4 A generic fallback (to evaluate, not committed to)
+### 7.4 A generic fallback (evaluated; not needed)
+
+*Outcome (phase 4):* hand ports covered every built inset, so neither
+option below was built. An inset with no print support prints a labelled
+placeholder and is counted as not printed.
 
 For any inset with no `PrintDevRect`, one of these could be used instead of
 dropping it:
@@ -310,6 +340,41 @@ dropping it:
 
 Decide after phase 4, when the remaining list is known. It may be short
 enough that hand ports are cheaper.
+
+### 7.5 What individual insets print (phase 4, 2026-12-07 to 12-11)
+
+Choices that are not obvious from "print what the screen shows".
+`stroffetview` is in 7.3; scroll positions and scroll bars are decision
+6.
+
+- **compress** prints its "n compressed lines" box, never the hidden
+  text. A document that is only a compress prints its text, though the
+  screen shows a box (wdc).
+- **lset** as a whole document prints at its content height, sliced over
+  pages when taller (wdc).
+- **page** stacks print every page, as troff did.
+- **tree, org** print the open part as the window shows it, folding
+  sibling groups into the space the page offers by the window's own
+  rule.
+- **charts** print gray bars, 6.3.1's own print choice.
+- **note** prints as a footnote (or endnote) numbered with `fnote`s:
+  bold title, then its text. A non-text note prints a stand-in line and
+  counts as not printed.
+- **clock, timeoday** show the print time (`SOURCE_DATE_EPOCH` when
+  set); **writestamp** shows its stored time. Printing leaves the data
+  untouched.
+- **link** prints as its button. A clickable PDF link is a later
+  feature.
+- **fad** prints its first frame, clipped to the picture frame as on
+  screen; a frame wider than the column is scaled whole.
+- **image, table, layout** are scaled down when too big to fit; images
+  at 1 px = 1 pt.
+- **psview** that cannot be rendered prints a placeholder saying why
+  (Ghostscript not installed, or could not render).
+- **figure:** the format has no arrow or dash attributes, so
+  zip-imported arrowheads become polylines.
+- **value family:** `entrstrV`, `mentstrV` and `clicklistV` opt out of
+  the common routine, since child text views draw their text.
 
 ---
 
