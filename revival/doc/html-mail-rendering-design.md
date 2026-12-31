@@ -323,10 +323,10 @@ that way). `lset`/`lpair` (`src/atk/adew/lset.ch`, `src/atk/
 supportviews/lpair.ch`) is percentage-based instead —
 `objcvt[i] = objsize[i]*totalsize/100`, recomputed on every real
 `DesiredSize` call (`lpair.c:385`) — genuinely resize-aware, which
-`table`/`spread` structurally is not. `border`/`GHOST`/`SUPPRESSED`
-boundary-color handling has no `lset` equivalent (see "Known
-imperfections" below) — that capability was lost in the switch, not
-carried forward.
+`table`/`spread` structurally is not. `table`'s per-edge boundary
+colors (`GHOST`/`SUPPRESSED`) have no `lset` equivalent; `lset` has
+since gained cell backgrounds and borders of its own (see "How lset
+grew to carry HTML layout" below).
 
 ### Current approach: one `lset` tree per row, inserted into the
 ### surrounding text's own line flow
@@ -564,19 +564,17 @@ breakage above) — this is the best fit available within `lset`/
 `lpair`'s actual capabilities, not a claim that it's correct HTML
 rendering.
 
-One capability `table`/`spread` had that `lset` genuinely doesn't, not
-recovered by this switch: **no border/background rendering at all**
-(`table`/`spread`'s `JOINED`/`GHOST`/`SUPPRESSED` boundary-color model
-has no `lset` equivalent). Accepted, known gap, not fixed here.
+`lset` also has no counterpart to `table`/`spread`'s per-edge
+`JOINED`/`GHOST`/`SUPPRESSED` boundary colors. Backgrounds and borders
+are drawn another way (see "How lset grew to carry HTML layout").
 
 The other capability gap noted here originally — every `lset` split
 rendering a visible resize-divider bar, with no way to suppress it —
 is now fixed (2026-08-20): `lpair.ch` gained an `lpair_NOBAR` bit
 (packed onto the existing `movable` parameter/field, not a new struct
-field — see the National Grid open-bugs entry below for why that
-distinction mattered live) and `lset.ch` a persisted `nobar` field;
-`BuildLsetChain` sets it on every split it builds, since a real browser
-never shows one here regardless of table shape.
+field) and `lset.ch` a persisted `nobar` field; `BuildLsetChain` sets
+it on every split it builds, since a real browser never shows one here
+regardless of table shape.
 
 The scrollbar-elevator inaccuracy itself (`getinfo()`'s character-count
 model) is *mitigated*, not fixed, by peeling — spreading real content
@@ -900,6 +898,122 @@ text out at an unlimited width) are answered by an aligned
 `lsetview` leaf with its content width; echoing the offer, as it does
 for real layout, made a shrink-to-fit box around one infinitely
 wide.
+
+## How lset grew to carry HTML layout
+
+`lset` is ADEW's split-pane inset. As imported, it was a dataobject
+holding either two child `lset`s, divided side by side or top and
+bottom at a percentage (`type`, `pct`), or one named inset (`dobj`,
+`dataname`, `viewname`). Its view, `lsetview`, is a subclass of
+`lpair`. People built panel layouts with it from menus ("Set Cel",
+"Set application"), and the documents under `src/` that use it, such
+as `atk/adew/Arb` and `atk/launchapp/text/Layout`, are panels of that
+kind.
+
+An HTML table needs more from a split than a panel does. The additions
+are listed below; "Table strategy" above has the reasoning for each.
+Some are new saved fields, some are settings held only in memory, and
+some are only view code.
+
+### What HTML needed
+
+- **Size that follows content.** A pane takes the size its window
+  gives it; a table row has to report how tall its text is. `lsetview`
+  gained a `DesiredSize` that asks a leaf's child, and its
+  `WantNewSize` now passes the request on to its parent. Stacked
+  splits sum their children's heights (a change in `lpair`). No saved
+  data changed.
+- **Fixed and natural widths.** Spacer and icon cells take a pixel
+  width, using three new values of `type` (`lsetview_MakeHorzFixed`,
+  `MakeVertFixed`, `MakeHorzFixedRight`). A table with a pixel width
+  keeps it: `minwidth` carries the width up the splits, and the
+  outermost row is inserted into the text with the view name
+  `lsetscrollview`, a `scroll` subclass that scrolls it sideways. The
+  dataobject is the same; only the view asked for differs.
+- **Cell appearance.** No divider bar (`nobar`), no 1px seam between
+  cells (`noseam`), and a background color (`bgcolor`), which
+  `lsetview` sets on the leaf's child view so that the child's
+  ordinary erasing paints it. `matte`, which wraps any inset in text,
+  drops its frame around an `lset`.
+- **Cell placement.** Side-by-side splits give every cell the full row
+  height, and the leaf places its content by `valign`, `halign` and
+  `contentwidth`, inside `padding` (from `cellpadding`) and the CSS
+  per-side padding. `minheight` carries `height="N"`; `fixedheight`
+  makes a rule out of a thin colored leaf. `autoheight` sizes the
+  stacked rows of a floated table by their content. `vcenter`, an
+  earlier way to do `valign=middle`, is still read and honored but the
+  renderer no longer sets it.
+
+### Settings held only in memory
+
+`lset.ch` has fields that `lset__Write` does not write:
+
+| Fields | Use |
+|---|---|
+| `radius`, `borderwidth`, `bordercolor` | rounded corners and the border along them |
+| `shrinkwidth` | measure a button or label box from its text once it is linked |
+| `toporigin` | report a small `GetOrigin` offset so a row's top meets the top of its text line |
+
+This does not matter today: an HTML message is rendered again from the
+message each time it is shown. It would matter if a rendering were
+saved as a document, which would lose these settings on the way back
+in. Persisting them would be a `\V 10`.
+
+### Format versions
+
+An `lset` writes a `\V` line at the start of its data. `lset__Read`
+reads the number, scans the fields that version wrote, and gives the
+later fields their original behavior as defaults.
+
+| `\V` | Fields added | Enabled | Date | Commit |
+|---|---|---|---|---|
+| 1 | `type`, `pct`, `application`, child ids, inset names | split panes | original | `b28115fb2e` (import) |
+| 2 | `nobar` | no divider bar | 2026-08-19 | `e641a29205` |
+| 3 | `vcenter` | middle alignment (superseded by `valign`) | 2026-08-20 | `566ffcacc8` |
+| 4 | `autoheight` | floated-table rows | 2026-08-20 | `06dd42f9c8` |
+| 5 | `minwidth` | pixel-width tables | 2026-09-20 | `4d9de95d28` |
+| 6 | `bgcolor`, on a new `>BGC<` line | cell background | 2026-09-25 | `abf89473c8` |
+| 7 | `noseam` | cells that touch | 2026-09-26 | `82ea99e0e0` |
+| 8 | `valign`, `minheight`, `halign`, `contentwidth`, `padding` | cell alignment, height, `cellpadding` | 2026-09-27 | `a232e8403c` |
+| 9 | `padtop`, `padright`, `padbottom`, `padleft`, `fixedheight` | CSS padding, rules | 2026-11-14 | `65f31fee3e` |
+
+Dates are those recorded in `lset.ch`; commit timestamps are UTC and
+can be later. The new `type` values came in without a version change
+(`c5f535ca9b`, `9e9ff1ce73`).
+
+Old documents still read. The nine `lset` documents under `src/` are
+all `\V 1`. Two limits apply:
+
+- Compatibility runs one way. The original reader always scans the
+  `\V 1` fields, so an older build misreads a newer file.
+- Reading a file is not the same as laying it out as before. When
+  stacked splits began summing their children's heights
+  (`b38e9fda90`), the 1988 piano panel in the AMS demo came out far
+  too tall. The fix took a change in `lpair` for empty leaves and a
+  one-field edit to the demo's data (`porting-changelog.md`,
+  entries of 2026-08-31 and 2026-09-02).
+
+### What in ATK made this cheap
+
+- **Each inset owns its datastream.** A new field is a change to
+  `lset__Read` and `lset__Write`. The document format around it, and
+  the other insets, are untouched.
+- **Data and view are separate classes.** Layout behavior went into
+  `lsetview`; printing was later added as further view methods. A
+  different view of the same data, `lsetscrollview`, gave scrolling
+  without a new dataobject.
+- **Insets compose.** A cell is an ordinary `text` object, so styles,
+  links, images and nested tables work inside it through the same code
+  that handles them anywhere else.
+- **Classes extend by subclass and override.** `DesiredSize`,
+  `WantNewSize` and `GetOrigin` are methods every view already has, so
+  the text view lays out the new rows without knowing about HTML.
+
+It was not all local. `lpair` gained flag bits and a fixed-size form
+and had its stacked sizing changed, `matte` learned to drop its frame,
+and `textview` needed work on scrolling and paging once a single
+embedded view could be several screens tall. Those are shared by every
+ATK application.
 
 ## Images: the `image` inset, capability-checked
 
