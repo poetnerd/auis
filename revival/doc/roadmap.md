@@ -1,6 +1,6 @@
 # AUIS Revival Roadmap
 
-Last updated: 2026-12-29
+Last updated: 2026-12-31
 
 This document is intended primarily for AUIS revival participants,
 with a summary of what's running, what's active, what's next, and the
@@ -287,6 +287,12 @@ long-hidden ones are told in `revival.md`.
 - `image`: GIF import shares the render path fixed 2026-08-08 but was not retested.
 - A zip drawing that holds an inset of a class trunk cannot load shows no objects at all instead of skipping that one (the `postscript` branch's `zipoimbd.c` handles it).
 - A tree/org node label such as "Node Connector" overflows its box (seen 2026-12-08; not investigated).
+
+**Crashes and failures**
+- A completely empty `build/` fails on the first build (`class.h` is needed before it is installed); the manual step is in `quickstart.md` (`porting-assessment.md`, "`overhead/class/Imakefile` SUBDIRS order").
+- `metamail` raises `SIGTTOU` when it starts a mailcap viewer (`ExecuteMailcapEntry`'s `ioctl`), from the command line or from `messages`.
+- `ez` on a raw `.html` file corrupts the heap in the `html` template class (`contrib/srctext/html`; `porting-assessment.md` item s.).
+- An embedded image swallows its own button-release in any ATK application (`imagev` takes input focus on click); mail image links work around it (`porting-assessment.md` item t.).
 
 **Little annoyances**
 - Arrow keys and a "Meta" key aren't bound yet.

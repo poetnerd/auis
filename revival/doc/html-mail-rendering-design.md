@@ -760,8 +760,10 @@ nothing tracks what lies behind an embedded `imagev`. Instead
 scaled to its declared size: each pixel outside the curve is blended,
 4x4 supersampled, into `st->paintedBg`, the background PNG
 transparency is already flattened onto. Only true-color pixels can be
-blended, so a palette or bitmap image is first replaced by its
-`image_Expand` copy. The radius is clamped to half the shorter side,
+blended, so a palette or bitmap image is first converted with
+`image_Expand`, which converts in place and returns the same image; the
+first version of the rounding took that for failure and left such
+images square. The radius is clamped to half the shorter side,
 so `50%` and LinkedIn's `9999px` both give a circle on a square image.
 The cost is that the corner color is fixed at load time; an image on a
 background the renderer doesn't track would show light corners.
@@ -1088,8 +1090,7 @@ Fixing the second of these also surfaced (and fixed) a genuine,
 decades-latent core `image__Zoom()` bug — an uninitialized pointer read
 for truecolor (PNG) images, never triggered before because nothing had
 called `Zoom()` on a plain truecolor image until this renderer did. See
-`revival.md`'s "Old bugs never found till now" for the full writeup of
-all three.
+`revival.md`, "Zooming a truecolor image used an unset pointer".
 
 **Percentage widths are sized at layout time (2026-11-15).** An image
 declared `width="100%"` (or CSS `width: N%`) means "as wide as my
@@ -1289,8 +1290,7 @@ Status snapshot of what's actually built and fixed — an inventory,
 distinct from the architecture/rationale sections above. Full
 bug-by-bug technical detail (root causes, code, live-verification
 steps) lives in `revival/doc/porting-assessment.md` (§24 for the
-`lset`/`lpair`/`textview` fixes below) and `revival/doc/revival.md`'s
-"Old bugs never found till now" section — this section is a pointer
+`lset`/`lpair`/`textview` fixes below) and `porting-changelog.md` — this section is a pointer
 and summary, not a duplicate.
 
 **Stage 1 — Parser library:** done, committed (`756e137a`).

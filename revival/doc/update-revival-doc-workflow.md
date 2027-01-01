@@ -14,8 +14,8 @@ it. Neither segment wants breezy or folksy prose — write it as a measured
 technical retrospective, not a blog post. Concretely: no rhetorical
 asides ("here's the fun part"), no false suspense/reveal structure, no
 exclamation-adjacent enthusiasm. State what happened and why it mattered,
-directly. It should still be readable in about ten minutes and should not
-turn into a changelog, reference manual, or exhaustive bug list. It
+directly. The narrative sections should be quick to read, and the document
+should not turn into a changelog or reference manual. It
 deliberately omits file:line references, exact grep commands, commit
 hashes, and blow-by-blow debugging narration; all of that stays in the
 detailed docs it summarizes:
@@ -29,7 +29,7 @@ detailed docs it summarizes:
 - `quickstart.md`, `version-comparison.md`, `runtime-debugging-guide.md`
 - Any standalone investigation write-ups (e.g. `claude-history/zip-black-render-investigation.md`, `claude-history/calc-text-rendering-investigation.md`)
 
-`revival.md` has eight fixed sections, in this order, and should keep this
+`revival.md` has seven fixed sections, in this order, and should keep this
 shape rather than growing new top-level structure casually:
 
 1. **What AUIS is** — what AUIS/ATK are, why 6.3.1, target platform, and a
@@ -68,50 +68,42 @@ shape rather than growing new top-level structure casually:
      add a sibling subsection, following the same pattern: what the old
      approach was, why it still worked, why the change was made anyway, and
      what it cost to get right.
-3. **Old bugs never found till now** — a curated set of *confirmed, closed*
-   old bugs (not this year's new mistakes, not new code written during the
+3. **Old bugs never found till now** — every *confirmed, closed*
+   old bug (not this year's new mistakes, not new code written during the
    revival, not anything still under investigation — see "Open issues"
-   below for that) that modernization work exposed, that are NOT primarily
-   word-size/sign-extension defects (those belong in "Word size issues" —
-   see the classification note below). Each entry is 2-5 sentences: what
-   broke, why it had never surfaced before, what the mechanism was, and
-   that it's fixed — stated plainly, not as a story with a twist.
-4. **Word size issues** — the ILP32→LP64 conceptual explanation, the
-   bug-variant taxonomy, AND any concrete bug whose root cause is a
-   width/sign-extension/data-corruption mismatch (scanf `%d` into a 64-bit
-   variable, a corrupted `-1` sentinel, a signed/unsigned declaration
-   mismatch, a pointer truncated into a narrower field, etc.), even if the
-   *symptom* was a rendering glitch or crash in some inset. Classify by
-   mechanism, not by which application showed the symptom. Update the
-   taxonomy itself only when a genuinely new variant or mechanism appears
-   (not for every new instance of an existing variant), but do add new
-   concrete examples here as they're found.
+   below for that) that was in the original source and went unnoticed
+   until the revival. Entries are grouped by kind (currently: declarations
+   nothing ever checked; memory and pointers; word size; files and data
+   formats; screen layout and scrolling; printing; mail and messages; the
+   build), each group with a one-sentence lead. Every entry has one format:
+   a plain descriptive title in bold, the date found in parentheses, then
+   about 5-12 lines (15 at most) saying what was wrong, why it stayed
+   hidden, how it surfaced and, in a clause, how it was fixed. No vignette
+   titles. Mechanics belong in `porting-changelog.md`.
+4. **Word size issues** — the ILP32→LP64 conceptual explanation and the
+   bug-variant taxonomy. Individual width, sign-extension and similar bugs
+   go in the "Word size" group of "Old bugs", even if the *symptom* was a
+   rendering glitch or crash; classify by mechanism, not by application.
+   Update the taxonomy only when a genuinely new variant or mechanism
+   appears.
 5. **Migrating to ANSI C** — the M1–M4 plan and current progress.
-6. **Where things stand today** — a short, current-as-of-dated status
-   paragraph on what runs. This is also where deliberate *scope*
-   decisions belong (a subsystem intentionally left out of the build, and
-   why) — a scope decision is not a bug, old or new, and doesn't belong in
-   any bug section even when it produces a bug-shaped symptom elsewhere
-   (e.g. a font that's silently missing because the subsystem that builds
-   it was left out on purpose).
-7. **Open issues** — problems that are still unresolved: either the root
-   cause isn't confirmed (a live deadlock nobody has traced to a specific
-   call site) or a workaround is in active use without a real upstream fix
-   (a manual build step whose necessity isn't fully settled). The tell that
-   something belongs here rather than in "Old bugs": if the entry would
-   need to say "probably," "the leading explanation," or "hasn't been
-   determined," it's an open issue, not a closed one. Move an entry from
-   here to "Old bugs" (or "Word size issues"/"Modernizing," per the usual
-   rules) once it's actually root-caused and fixed.
-8. **Further reading** — links to the detailed docs. Add a new link only if
+6. **Where things stand today** — one short paragraph pointing to
+   `roadmap.md`. Status lives only there, including open issues and
+   deliberate scope decisions (which are not bugs and do not belong in any
+   bug section).
+7. **Further reading** — links to the detailed docs. Add a new link only if
    a genuinely new detailed doc appears in `revival/doc/`.
+
+There is no "Open issues" section: unresolved problems go in
+`roadmap.md`. A problem belongs there, not in "Old bugs", if its entry
+would need to say "probably" or "hasn't been determined".
 
 ## Procedure
 
-1. Read `revival.md`'s "Last distilled: DATE" line at the top.
+1. Read `revival.md`'s "Last updated: DATE" line at the top.
 2. Read `roadmap.md` in full (it's the living status doc and links out to
    the rest) and skim `porting-changelog.md`'s chronological log for
-   entries **dated after** the "Last distilled" date. Also check for any
+   entries **dated after** the "Last updated" date. Also check for any
    new standalone investigation docs in `revival/doc/` that didn't exist
    last time.
 3. For each new item found, ask: **does this illuminate something real about
@@ -120,16 +112,12 @@ shape rather than growing new top-level structure casually:
    no new mechanism) do not clear this bar and should not be added. For
    anything that does, classify it before drafting — in this order, since
    each check pre-empts the ones after it:
-   1. **Is this a deliberate scope decision** (a subsystem intentionally
-      left out of the build) rather than a defect at all, even if it
-      produces a bug-shaped symptom elsewhere? → a brief note in "Where
-      things stand today," never a bug section, regardless of how
-      interesting the downstream symptom is.
+   1. **Is this a deliberate scope decision** rather than a defect, even
+      if it produces a bug-shaped symptom elsewhere? → not `revival.md`;
+      it belongs in `roadmap.md`.
    2. **Is the root cause still unconfirmed, or is a workaround in place
-      without a real fix?** → "Open issues," not "Old bugs" — "Old bugs"
-      is for closed cases only. Re-classify into "Old bugs,"
-      "Word size issues," or "Modernizing" once it's actually root-caused
-      and fixed.
+      without a real fix?** → `roadmap.md`'s Open issues. It moves to "Old
+      bugs" or "Modernizing" once root-caused and fixed.
    3. **Did this bug surface specifically because of a deliberate
       tool/infrastructure swap documented under "Modernizing"** — a
       parser-generator version swap, a new rendering path, a hardened
@@ -146,8 +134,8 @@ shape rather than growing new top-level structure casually:
    4. Otherwise, **is the root cause a word-size, sign-extension, or
       similar data-corruption mismatch** (`int`/`long` confusion, a
       corrupted `-1` sentinel, a signed/unsigned declaration mismatch, a
-      pointer truncated into a narrower field)? → "Word size issues,"
-      regardless of which application showed the symptom. This is the
+      pointer truncated into a narrower field)? → the "Word size"
+      group of "Old bugs," regardless of which application showed the symptom. This is the
       check most likely to be missed, since the *symptom* (a rendering
       glitch, a crash, a scroll position) often reads like a generic
       old-bug story when the *cause* is squarely a width/sign bug.
@@ -159,13 +147,11 @@ shape rather than growing new top-level structure casually:
       just as a bullet with no accompanying defect narrative.
    7. Progress on M1–M4 (a stage completing, a stage starting) → update
       "Migrating to ANSI C" and the status paragraph.
-4. **Prefer replacing over appending.** If a newer bug is a clearer or more
-   illustrative example of a mechanism already in the document, swap it in
-   and drop the older one rather than listing both — the document should
-   stay roughly its current length, not grow monotonically. Use judgment:
-   the goal is the best ~10-13 stories, not the most.
-5. Update "Where things stand today" to reflect current reality (what runs,
-   what's still open) and bump the "Last distilled" date at the top.
+4. **Keep every genuine old bug; control depth, not number.** A new entry
+   goes in its group in the standard format. If the document grows past
+   about 900 lines, shorten long entries rather than dropping bugs.
+5. Check that the "Where things stand today" paragraph is still true and
+   bump the "Last updated" date at the top.
 6. Write in the same voice as the existing document: measured, declarative
    technical prose — present tense for current state, past tense for what
    happened — not chatty or blog-style. No rhetorical asides, no
@@ -176,15 +162,14 @@ shape rather than growing new top-level structure casually:
    the codebase. No tables, no code blocks except the rare short
    illustrative snippet, no bullet list deeper than one level.
 7. Re-read the whole document once after editing for tone consistency and
-   length (it should stay in the same ballpark — a 10-minute read, not a
-   reference manual).
+   length (about 700-900 lines; not a reference manual).
 
 ## Scope and constraints
 
 - Edit only `revival/doc/revival.md`. Never edit the detailed source docs
   as part of this task.
 - Do not add new top-level sections without a clear reason — if something
-  doesn't fit the existing five sections, it probably belongs in the
+  doesn't fit the existing sections, it probably belongs in the
   detailed docs instead, or the fit needs more thought before inventing a
   new section.
 - If asked to commit, follow this project's Fossil convention: one terse

@@ -10,6 +10,9 @@ they produced.
 
 ## Retired top-level docs
 
+- `revival-2026-12-28.md` (snapshot 2026-12-28) — `revival.md` as it
+  stood before its rewrite to a readable length.
+  `revival-rewrite-inventory.md` lists where each item went.
 - `roadmap-2026-12-28.md` (snapshot 2026-12-28) — the 1,826-line
   `roadmap.md` as it stood before its rewrite into a short status
   guide. Holds the per-item write-ups of finished HTML mail rendering

@@ -1245,7 +1245,7 @@ incompatible-function-pointer-types, implicit-function-declaration, and
 truncating a `long` id via `%d`, §21) format — turned on directory by
 directory, then flipped to the tree-wide compiler default. Every batch
 surfaced at least one genuine decades-old bug beyond ordinary compiler
-noise; full catalog in `revival.md`.
+noise; full catalog in `porting-changelog.md`.
 
 #### Why the June mass conversion failed
 
@@ -3159,8 +3159,8 @@ blank screen.
 
 #### i. Scrollbar bottom-endzone click blanked the screen on a held click, via a `BackSpace` fast-path applied outside its own stated precondition
 
-Found chasing the scrollbar endzone-click bug logged in `revival.md`'s
-Open issues (itself found live-testing f./g./h.'s fixes). A single
+Found chasing the scrollbar endzone-click bug then listed as open in
+`revival.md` (itself found live-testing f./g./h.'s fixes). A single
 discrete click already worked; a click held past one auto-repeat tick
 (~100ms, `scroll.c`'s default `ButtonRepeatTime`) reproduced a blank
 white window. Confirmed live with targeted `write(2)` tracing in both

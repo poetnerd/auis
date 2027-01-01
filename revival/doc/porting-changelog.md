@@ -493,14 +493,14 @@ closed tree-wide.
 
 Full batch-by-batch detail: `porting-assessment.md` §14.
 
-### 2026-07-11 — Overlapping-`strcpy` crashes: nine call sites, plus a Y2K caption bug
+### 2026-07-11 — Overlapping-`strcpy` crashes: fifteen call sites, plus a Y2K caption bug
 
 `htmlview`'s crash from the point-10 runtime check and `bush`'s
 already-logged `InitTree` crash turned out to share one root cause:
 `strcpy` called with overlapping source and destination ranges (self-
 referential buffer touch-ups), undefined behavior 1994-era libc
 tolerated but Apple's fortified `strcpy` on arm64 does not. Found and
-fixed nine sites total — `bush`, `org`, `htmlview`, `strtbl`, `label`,
+fixed fifteen sites in eight files — `bush`, `org`, `htmlview`, `strtbl`, `label`,
 `readtlx`, `calcv`, `commands` — each replaced with `memmove`. (`org`'s
 crash had been mis-attributed in an earlier log entry; corrected here.)
 
@@ -671,8 +671,8 @@ store's own code, via one additive MS entry point
 message ids are deterministic, `f(UIDVALIDITY,UID)`, encoded in
 base32hex rather than mixed-case base64 — plain base64 encoding collided
 as filenames on APFS's case-insensitive filesystem (two live pairs hit
-during testing, e.g. `...GvA`/`...Gva`; see `revival.md`'s "message
-store's id scheme assumed case-sensitive filenames" entry). The native
+during testing, e.g. `...GvA`/`...Gva`; see `revival.md`, "Message ids
+assume case-sensitive filenames"). The native
 store's own `ams_genid()` ids are mixed-case base64 too, so they carry
 the same, much rarer, collision risk on this platform — not fixed, left
 as a documented hazard, revisit if a native-store collision is ever
@@ -690,8 +690,8 @@ fixed same day:
   failure.** Under `O_CREAT|O_EXCL`, an `EEXIST` collision therefore
   deleted an *existing* message's body file instead of the (nonexistent)
   partial write the cleanup was written for — a 35-year data-loss bug
-  (see `revival.md`, "An error-cleanup path deleted the wrong file on a
-  name collision"). Also freed the in-memory `Msg` on the other
+  (see `revival.md`, "A name collision deleted an
+  existing message"). Also freed the in-memory `Msg` on the other
   duplicate-append exit paths that had been leaking it.
 - **RFC 3501's `UID n:*` range always includes the highest existing
   UID**, so an idempotent re-run could re-present the top
@@ -810,9 +810,8 @@ freed memory and crashed. The function held the folder's name strings as
 raw pointers straight out of the directory cache across the (non-modal)
 dialog wait; if anything freed that cache entry in the meantime — the
 IMAP mirror's refresh traffic makes this the normal case rather than a
-rare one — the pointers went stale in place (see `revival.md`, "A
-folder-action dialog held pointers into a cache that could be freed
-while it waited"). A sibling path in the same function, reached by "see
+rare one — the pointers went stale in place (see `revival.md`, "Subscribe crashed
+on freed folder names"). A sibling path in the same function, reached by "see
 the messages," already duplicated its strings first; the fix extends the
 same heap-copy discipline to subscribe/unsubscribe and "alter
 subscription status." Subscribing alone did not yet fix default folder
@@ -1067,6 +1066,17 @@ the `class.c` codegen source all cross-checked) against two instances
 message shape and are almost certainly the same mechanism. See
 `porting-assessment.md` #20. Same day, M3's directory batch plan
 (`overhead/util/lib`, 58 files) started separately as O1.
+
+### 2026-07-26 — mail filters called libc's `regcomp` and `regexec`
+
+`overhead/eli/lib/prmtives.c`: three ELI/FLAMES primitives called
+`regcomp(pat)` and `regexec(rptr, ref)`. No such functions exist in the
+tree; the bundled engine (`librxp.a`, linked by every consumer of
+`libeli.a`) provides `reg_comp` and `reg_exec`. Undeclared, the calls
+bound to libSystem's POSIX `regcomp`/`regexec`, which take a `regex_t *`
+first. All three sites now call `reg_comp`/`reg_exec` (`72397d237a`).
+Original 1994 code; found during M3 batch O3
+(`claude-history/m3/m3-o3-mail-eli-bison-REPORT.md`).
 
 ### 2026-07-30 — M3 Waves 1-2: `ansify` K&R→ANSI conversion resumes; classpp `FinalizeObject` `-pe` self-inconsistency
 
@@ -1869,8 +1879,7 @@ Rebuilt clean; `nm -u build/dlib/atk/messages.do` shows zero undefined
 imports for any of this afterward (confirms it now resolves via
 `class_Lookup`'s runtime name-string lookup, not link-time/load-time
 symbol binding), and the crash was confirmed gone live. See
-`revival.md`'s "Old bugs never found till now" for the narrative
-writeup, and `revival/doc/html-mail-rendering-design.md` for the
+`revival/doc/html-mail-rendering-design.md` for the
 feature this was building (per-sender trusted images, deliberately kept
 independent of the existing tracking-pixel-blocking preference).
 
@@ -1967,8 +1976,8 @@ percentage split, not in what's queried). Root cause not yet isolated;
 current best evidence points at a first-paint-vs-resize timing gap in
 `lpair_ComputeSizes` (`lpair_GetLogicalHeight`, not the `DesiredSize`
 result, drives the real pixel split, and only gets updated to the bad
-33,000px total sometime after first paint, not immediately) — see
-`revival.md`'s "Open issues" for the current state and a self-contained
+33,000px total sometime after first paint, not immediately) — resolved
+in the 2026-09-02 entry below; there is a self-contained
 repro fixture (`revival/piano_isolated.ez`, the same arb/piano tree lifted
 out of the full demo message with the surrounding text stripped, so it's
 the very first and only thing laid out).
@@ -2079,8 +2088,8 @@ total that split divides:
    branch on 2026-08-18 — this is a second, distinct instance of it, in
    the childless-leaf catch-all rather than a real split branch.
 
-Neither fixed yet — see `revival.md` → "Open issues" for the current
-writeup and candidate fix directions. All temporary tracing reverted;
+Neither fixed at the time; see the 2026-08-31 and 2026-09-02 entries
+below. All temporary tracing reverted;
 `fossil status`/`fossil diff` confirmed clean before this commit.
 `revival/piano_isolated.ez` (added the same day, unaffected) remains
 the standalone repro — a fresh, guaranteed-not-reusing-a-stale-window
@@ -2722,6 +2731,19 @@ package (`libjpeg-dev` on Debian/Ubuntu, which installs libjpeg-turbo;
 `libjpeg-turbo-devel` on Fedora). Its headers and API are identical, so only a platform
 `system.mcr` needs `JPEGINCLUDES`/`JPEGLIB`.
 
+### 2026-11-14 — Xlib display-lock hang
+
+Every open ATK window could freeze at once, idle, in
+`_XLockDisplay` under `XRefreshKeyboardMapping` (first seen and logged
+above as not fixed). On a modifier `MappingNotify`, libX11 takes the
+display lock and recomputes keys rebound with `XRebindKeysym`, which
+`xim.c` does for Caps Lock and Num Lock variants; that recomputation
+fetches the modifier map and takes the lock again. libX11 1.8 enables
+thread locking by default, which made the lock real. `xim.c` now skips
+the call for modifier changes when XKB is active (`bb191f6ea9`). An
+`xmodmap` command that clears and restores the Lock modifier reproduced
+the hang every time on the old code.
+
 ### 2026-11-14 to 2026-11-16 — HTML mail: Economist, LinkedIn, Kohl's, Amazon
 
 - **Fonts and CSS.** `font-family` lists go through whole, escaped
@@ -2785,7 +2807,10 @@ package (`libjpeg-dev` on Debian/Ubuntu, which installs libjpeg-turbo;
   libjpeg-turbo, static, for progressive JPEGs (see the 2026-11-14
   entry above). `gif__Load` closes only a file it opened (the double
   `fclose` was a real double free for mislabeled JPEGs tried as GIF;
-  `jpeg.c` had it too). JPEG Exif orientation (tag 0x0112) is applied.
+  `jpeg.c` had it too). The GIF decoder copied the global colormap a
+  second time on reading a local one, so such GIFs drew in the wrong
+  colours (original 1994 code). JPEG Exif orientation (tag 0x0112) is
+  applied.
   `imgtest` refuses a class that is not an `image` subclass.
   `httpimg.c` percent-encodes URLs (`-g` keeps `[ ]`/`{ }`); and
   refuses loopback, private, link-local, CGNAT, multicast and
@@ -2989,6 +3014,10 @@ with a report in `claude-history/print-phase<n>-REPORT.md`.
   so re-saved documents do not change. `headrtv` honours
   `SOURCE_DATE_EPOCH`, so test output is reproducible. Formatnote
   (PassThru) text is hidden, as troff does.
+- A full line could come out unjustified: the line breaker asked whether
+  the next word was an inset before reading it, testing whatever `malloc`
+  had left in the buffer. The code came from 8.0. `MallocScribble` made
+  it repeatable.
 
 ### 2026-12-07 to 2026-12-12 — PDF printing phase 4: insets
 
