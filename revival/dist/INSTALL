@@ -97,6 +97,17 @@ Terminal window, and try:
 The first program you run creates ~/preferences, your AUIS settings
 file, and says so.
 
+If the text cursor shows as a letter (such as "a"), or icons and
+symbols are missing, the program lost its fonts while XQuartz was
+starting.  This can happen the first time XQuartz starts after it has
+been updated.  Quit the program and start it again.
+
+For a Meta key, tick "Option keys send Alt_L and Alt_R" in XQuartz
+Settings, Input, and restart XQuartz.  Option then acts as Meta
+(Option-f moves forward a word) but no longer types accented
+characters in X programs.  ESC followed by a key works as Meta either
+way.
+
 Other programs are in /usr/local/andrew/bin.  ez2pdf, for example,
 turns an AUIS document into a PDF file:
 

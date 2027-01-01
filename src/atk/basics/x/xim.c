@@ -3133,7 +3133,10 @@ static void HandleWindowEvent(Display *display)
 		length = XLookupString(keyEvent, str, KEYEXPANSIONSIZE, 
 				       /* keysym*/ NULL, /* status = XComposeStatus */ NULL);
 		if (length == 1 && keyEvent->state & Mod1Mask)
-		    enQuserKey(self, IM_METAESC); /* changed from '\033'--bobg */
+		    /* (long): enQuserKey is an untyped pointer to userKey(im, long);
+		       an int -22 reaches it as 0xFFFFFFEA on arm64, never equals
+		       IM_METAESC, and is inserted as a Latin-1 e-circumflex. */
+		    enQuserKey(self, (long)IM_METAESC); /* changed from '\033'--bobg */
 		while (length-- > 0)
 		    enQuserKey(self, (unsigned char)*strp++);
 	        break;

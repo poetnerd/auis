@@ -180,9 +180,15 @@ and revival-tooling files:
      not `global.typescriptinit`, since typescript is out of scope.
    - Perhaps a pre-generated demo mail folder.
 8. **Fonts.** `con10`/`con12` are installed by the build (2026-12-19).
-   Check whether users still need `xset fp+`: `xim.c` adds
-   `$ANDREWDIR/X11fonts` to the server's font path at startup, but
-   `quickstart.md` still says to run `xset` by hand.
+   Users do not need `xset fp+`: `xim.c` adds `$ANDREWDIR/X11fonts`
+   to the server's font path at startup. *Found 2026-12-31:* when an
+   AUIS program starts XQuartz, XQuartz's `10-fontdir.sh` resets the
+   path during startup, and on the first start after an XQuartz update
+   the reset can come after the program's addition. Three later cold
+   starts were correct, so this is documented (INSTALL, `quickstart.md`
+   "Font path setup": quit and restart) rather than fixed. Considered
+   and set aside: a `~/.xinitrc.d` script (one per user) and re-checking
+   the path before each font lookup (three places in the code).
 9. **Format and signing.** A `.tar.gz` that unpacks into
    `/usr/local/andrew`, plus the post-install script; a macOS `.pkg`
    (`pkgbuild`, with the script as its `postinstall` step) later if

@@ -281,22 +281,38 @@ by `lldb`. See `porting-changelog.md` 2026-06-30 for the full diagnosis.
 ## Font path setup
 
 AUIS needs its compiled fonts to be visible to the X server. The build
-places 40 PCF font files in `build/X11fonts/`. Add this directory to
-XQuartz's font path once per XQuartz session (it is lost when XQuartz
-quits):
+places its PCF font files in `build/X11fonts/`, and every AUIS program
+adds that directory to XQuartz's font path when it starts
+(`xim_AddAndrewFontPath` in `xim.c`), so normally there is nothing to do.
+
+**One exception: the first start after an XQuartz update.** When an AUIS
+program is what starts XQuartz, it adds its font directory while
+XQuartz's own startup is still running. XQuartz's startup then resets
+the font path (`/opt/X11/etc/X11/xinit/xinitrc.d/10-fontdir.sh` ends
+with `xset fp= ...`). Normally the reset runs first and the program's
+addition survives. On the first start after updating XQuartz, startup is
+slower, the reset can come second, and the program loses its fonts. The
+sign is a letter (such as `a`) in place of the text cursor, and missing
+icons and symbols. The program keeps the fonts it got, so it stays wrong
+until it quits. Seen once, 2026-12-31, after an XQuartz update; three
+cold starts afterwards were all correct.
+
+The fix is to quit the program and start it again: XQuartz is running
+by then, so nothing resets the path. Or add the directory by hand, then
+restart the program:
 
 ```
-xset fp+ /path/to/your/checkout/build/X11fonts
+xset +fp /path/to/your/checkout/build/X11fonts/
 xset fp rehash
 ```
 
-**Why this is still needed even with Xft text rendering:** the revival
+**Why the X font path still matters with Xft text rendering:** the revival
 uses a hybrid font approach:
 
 | Rendering path | Font mechanism |
 |---|---|
 | Body text | Xft / fontconfig (client-side, no X font path needed) |
-| Menus | Xft (phase 2, in progress as of 2026-07) |
+| Menus | X core fonts (`menubar.c`, `cmenu`), not Xft |
 | Symbol characters (bullets, math marks) | Andy `symba*.pcf` — X font path required |
 | Cursor shapes | Andy cursor PCF — X font path required |
 
@@ -307,22 +323,20 @@ installed. The `symba*.pcf` files (5 sizes: 8, 10, 12, 16, 22 point) are
 custom CMU symbol fonts with no standard substitute — without them,
 bullet characters render as `7` and other symbol characters are wrong.
 
-A future setup step may automate the `xset fp+` call, either via a
-wrapper script or by installing the PCF files into XQuartz's default font
-path (`/opt/X11/share/fonts/`).
+`con10` and `con12`, the console icon fonts, are built and installed
+without building `console` itself (2026-12-19). Other insets use them,
+such as the `fad` animation in `ams/demo/d10`.
 
-**`con10`/`con12` (console-app icon fonts) are not among the 40 PCF
-files `make World` installs**, because `MK_CONSOLE` gates out all of
-`atk/console` (including `console/fonts`) and this revival leaves it
-off intentionally. These two fonts are referenced by things outside
-`console` too — e.g. `ams/demo/d10`'s `fad` (animation) inset (see Test
-documents below) uses `con10` for an icon — so their absence isn't
-just "the console app doesn't work," it silently breaks icon rendering
-elsewhere. Run
-`../revival/tools/install-console-fonts` once per fresh/wiped `build/`
-to build and install just these two fonts, without building the rest
-of `console`. See `porting-assessment.md` → "`MK_CONSOLE` being off
-silently breaks `con10`/`con12`..." for the full story.
+## The Meta key
+
+AUIS treats a key pressed with Alt as Meta (Option-f is "forward word",
+Option-v "previous page"). XQuartz sends Alt for the Option key only if
+"Option keys send Alt_L and Alt_R" is ticked in XQuartz Settings →
+Input (or `defaults write org.xquartz.X11 option_sends_alt -bool true`,
+then restart XQuartz). The cost: Option no longer types accented
+characters in X programs. Without it, ESC followed by the key does the
+same as Meta. The arrow keys, Home, End, Page Up and Page Down work
+either way.
 
 ## Running ez
 

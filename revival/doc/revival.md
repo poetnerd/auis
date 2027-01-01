@@ -483,6 +483,16 @@ real number to C had been disabled, because the method split a double
 into two 32-bit words. And a function's local variables were limited to
 255 bytes, room for only five strings at 64-bit sizes.
 
+**The Meta key typed an accented letter (2026-12-31).** With XQuartz
+set to send Alt for the Option key, Option-f inserted `ê` and then `f`
+instead of moving forward a word. The window code marks a Meta key by
+queuing the value -22 ahead of the character, through a function
+pointer declared with no parameter types. The -22 went as a 32-bit
+`int` to a routine expecting a 64-bit `long`, arrived as 0xFFFFFFEA,
+never matched, and its low byte is `ê` in Latin-1. A cast to `long`
+at the call fixed it. The pointer, and its two siblings for mouse and
+menu events, still have no parameter types.
+
 ### Files and data formats
 
 Readers and writers that lost or mangled part of a document.

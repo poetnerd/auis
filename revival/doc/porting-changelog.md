@@ -3848,3 +3848,22 @@ separately.
   `atk/basics/common` and `atk/basics/lib` (`libbasics.a`), then `runapp`
   relinked with `(cd src/atk/apps && make dependInstall)`. Seen working
   in `ez` (wdc).
+
+### 2026-12-31 — Meta key (Option as Alt) inserted `ê`
+
+- `atk/basics/x/xim.c`: a key pressed with Alt (Mod1) queues
+  `IM_METAESC` (-22) through `enQuserKey`, declared `void (*)()` in
+  `im.ch` and pointing at `userKey(struct im *, long)`. The `int` -22
+  reached it as 0xFFFFFFEA on arm64, never equalled `IM_METAESC`, and
+  was inserted as Latin-1 `ê` before the character. Now passed as
+  `(long)IM_METAESC`. Option-f moves forward a word (wdc).
+- Meta needs XQuartz's "Option keys send Alt_L and Alt_R" (Settings →
+  Input); documented in `INSTALL` and `quickstart.md`. Arrow keys were
+  already bound (`xim.c` keysym table, `txtvcmds.c`); the roadmap item
+  saying otherwise was stale.
+- `runapp` relinked (`atk/basics/lib`, then `atk/apps`,
+  `make dependInstall`).
+- Font path: on the first XQuartz start after an update, an AUIS
+  program that starts XQuartz can lose its fonts to XQuartz's
+  `10-fontdir.sh` reset; documented (quit and restart), not fixed
+  (`binary-dist-design.md` step 8).
