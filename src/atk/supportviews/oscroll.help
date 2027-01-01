@@ -120,7 +120,7 @@ then the repeat scrolling increment is determined by where you first press the
 mouse down in the scroll bar and can not be readjusted.}
 
 
-\bold{ThumbScroll: \italic{no}}
+\bold{ThumbScroll: \italic{yes}}
 
 \leftindent{If this is set to "yes," then the image being scrolled will be 
 updated as the user thumbs in the scroll bar with the left mouse down.  The 

@@ -3867,3 +3867,12 @@ separately.
   program that starts XQuartz can lose its fonts to XQuartz's
   `10-fontdir.sh` reset; documented (quit and restart), not fixed
   (`binary-dist-design.md` step 8).
+
+### 2027-01-01 — scroll bars scroll live while dragging, by default
+
+- `atk/supportviews/scroll.c`, `oscroll.c`: `ThumbScroll` now defaults
+  to yes, so dragging the elevator with the left button scrolls the
+  text as it moves; the right button still thumbs without updating.
+  The code has always been there, off by default since 1991.
+  `oscroll.help` updated to match; `scroll.help` and `scroll.pr`
+  already said yes. `runapp` relinked. Seen working in `ez` (wdc).

@@ -188,7 +188,7 @@ boolean oscroll__InitializeClass(struct classheader *classID)
     minContScrollTime = environ_GetProfileInt("ContScrollTime", 500);
     maxContScrollTime = environ_GetProfileInt("MaxContScrollTime", minContScrollTime);
     adjustScroll = environ_GetProfileSwitch("AdjustScroll", FALSE);
-    thumbScroll = environ_GetProfileSwitch("ThumbScroll", FALSE);
+    thumbScroll = environ_GetProfileSwitch("ThumbScroll", TRUE);
     return TRUE;
 }
 

@@ -302,7 +302,7 @@ boolean scroll__InitializeObject(struct classheader *classID, struct scroll *sel
     self->maxContScrollTime = environ_GetProfileInt("MaxContScrollTime", self->minContScrollTime);
     self->endzonereptime = environ_GetProfileInt("ButtonRepeatTime", 100);
     self->adjustScroll = environ_GetProfileSwitch("AdjustScroll", FALSE);
-    self->thumbScroll = environ_GetProfileSwitch("ThumbScroll", FALSE);
+    self->thumbScroll = environ_GetProfileSwitch("ThumbScroll", TRUE);
 
     self->side=(-1);
     self->lastwidth=(-1);
