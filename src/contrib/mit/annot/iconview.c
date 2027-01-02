@@ -364,6 +364,13 @@ void iconview__FullUpdate(struct iconview *self, enum view_UpdateType type, long
 	    }
 	    break;
 	case view_MoveNoRedraw:
+	    /* Reinsert the child so it gets the new coordinate system, as
+	       lpair does.  Without this, when the enclosing text scrolled,
+	       the child kept its old origin: a note's scroll bar and text
+	       drew where the note used to be, and its caret landed there. */
+	    if (self->child != (struct view *)0 && self->isopen)
+		view_InsertViewSize(self->child, self, self->cx, self->cy, self->cw, self->ch);
+	    /* Intentional fall through. */
 	case view_Remove:
 	    if (self->child != (struct view *)0)	/* a note may have no child */
 		view_FullUpdate(self->child, type, 0, 0, self->cw, self->ch);

@@ -619,6 +619,16 @@ of such buttons lost captions and differed between builds. A lost style
 on saving, a button pushed off a short last row, and black-on-black text
 for an unknown color were fixed with it.
 
+**An annotation's contents stayed behind when the text scrolled
+(2027-01-01).** When text scrolls, it tells each inset it has moved, and
+an inset holding other views must place them again so they learn their
+new position on the screen. The annotation inset's base class passed
+the message on without doing so. Its scroll bar and text kept drawing
+where the annotation had been, a click in its text put the caret there,
+and the stray pieces stayed until a full redraw. Found when scroll-wheel
+support made such scrolling frequent; the elevator drag had always done
+it.
+
 ### Printing
 
 Found while printing was being rebuilt to write PDF.

@@ -295,7 +295,8 @@ long-hidden ones are told in `revival.md`.
 - An embedded image swallows its own button-release in any ATK application (`imagev` takes input focus on click); mail image links work around it (`porting-assessment.md` item t.).
 
 **Scrolling** (found testing the scroll wheel, 2027-01-01; `scroll-wheel-design.md`)
-- A tall line partly off the top of a text view (`pixelsShownOffTop`): after scrolling there, a click near an inset puts the caret below where it was clicked and leaves stale carets; tables go blank while scrolling up and down; HTML mail redraws the whole area on each small step (blinking). All three also happen with the elevator drag; the wheel makes them frequent. Being investigated together (`textv.c`, `drawtxtv.c`).
+- While scrolling, tables in HTML mail go blank, and HTML mail redraws the whole area on each small step (blinking). Both also happen with the elevator drag; the wheel makes them frequent. The caret and stray-drawing part of this was `iconview` (2027-01-01, fixed); the blank tables have another cause, not yet traced (`lpair`, `lsetview`, `scroll`, `lsetscrollcontent` all re-insert their children correctly).
+- Containers that may not re-insert their children on `view_MoveNoRedraw` (the `iconview` bug): only those above, `celview`, `table`, `matte`, `textview` and `iconview` have been checked. Audit the rest.
 - Wheel: combine a burst of queued steps into one move and one redraw.
 - Wide HTML tables (`lsetscrollview`): after a sideways scroll, clicks and the hover cursor hit the wrong link (`lsetscrollcontent__Hit` does not convert coordinates); enlarging the window until the bar goes away keeps the sideways offset, with no way back.
 

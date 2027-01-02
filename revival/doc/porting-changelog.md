@@ -3902,3 +3902,16 @@ separately.
   help, captions, compose, sliders, short documents. Problems it exposed
   are in `roadmap.md`, Open issues, "Scrolling". Design:
   `scroll-wheel-design.md`; report: `claude-history/scroll-wheel-REPORT.md`.
+
+### 2027-01-01 — annotation contents stayed behind when the text scrolled
+
+- `contrib/mit/annot/iconview.c` (base class of the note inset,
+  `noteview`): on `view_MoveNoRedraw` it now re-inserts its child at
+  `cx, cy, cw, ch` before passing the update on, as `lpair` does. It
+  used to pass it on without re-inserting, so the child kept its old
+  origin: after the enclosing text scrolled, the note's scroll bar and
+  text drew where the note had been, a click in its text put the caret
+  there, and stale carets stayed until a full redraw. Found with a
+  temporary trace in `textv.c`/`drawtxtv.c`, which showed the text
+  view placing the note correctly. Tested in `revival/testing.ez`
+  (wdc).
