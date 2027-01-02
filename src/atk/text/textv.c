@@ -1448,6 +1448,18 @@ void textview__Update(struct textview *self)
     DoUpdate(self, TRUE);
 }
 
+/* Only an embedded inset takes a wheel step here; the text itself is
+   scrolled by the enclosing scroll view. */
+boolean textview__Wheel(struct textview *self, enum view_WheelDirection dir, long x, long y)
+{
+    struct view *vptr = NULL;
+
+    if (Text(self) == NULL || self->nLines <= 0) return FALSE;
+    textview_Locate(self, x, y, &vptr);
+    if (vptr == NULL) return FALSE;
+    return view_Wheel(vptr, dir, view_EnclosedXToLocalX(vptr, x), view_EnclosedYToLocalY(vptr, y));
+}
+
 struct view * textview__Hit(struct textview *self, enum view_MouseAction action, long x, long y, long numberOfClicks)
 {
     int newPos, oldPos, oldLen, oldMid;

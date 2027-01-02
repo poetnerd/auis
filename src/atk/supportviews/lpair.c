@@ -308,6 +308,20 @@ struct view * lpair__Hit(struct lpair *self, enum view_MouseAction action, long 
 	return NULL; /* Catches the case where one of the lpair's views is NULL. */
 }
 
+boolean lpair__Wheel(struct lpair *self, enum view_WheelDirection dir, long x, long y)
+{
+	struct view *child;
+
+	if (self->ismoving) return FALSE;
+	if (self->typex == lpair_VERTICAL)
+		child = self->obj[(x < self->objcvt[0]) ? 0 : 1];
+	else
+		child = self->obj[(y < self->objcvt[0]) ? 0 : 1];
+	if (child == NULL) return FALSE;
+	return view_Wheel(child, dir, view_EnclosedXToLocalX(child, x),
+	    view_EnclosedYToLocalY(child, y));
+}
+
 
 /* This routineis special to prevent children from getting updates before a
  * FullUpdate. 

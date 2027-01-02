@@ -3876,3 +3876,29 @@ separately.
   The code has always been there, off by default since 1991.
   `oscroll.help` updated to match; `scroll.help` and `scroll.pr`
   already said yes. `runapp` relinked. Seen working in `ez` (wdc).
+
+### 2027-01-01 — scroll wheel and trackpad scrolling
+
+- A new `view` method, `Wheel(direction, x, y)`, returns TRUE if the
+  view or one inside it used the step; `view__Wheel` ignores it, so no
+  `Hit` method changed. The first plan, new `view_MouseAction` values
+  through `Hit`, was dropped after an audit of 122 `Hit` methods found
+  31 that would take a wheel step as a click or release
+  (`claude-history/wheel-hit-audit-REPORT.md`).
+- `xim.c` turns buttons 4-7 into wheel events before the menu bar and
+  the left/right button state, so a step no longer ends a drag; the
+  drag-and-drop loop ignores them too. `im.c` delivers them to the view
+  under the pointer, outside the mouse-focus and click-count logic.
+- `Wheel` overrides pass the step to the child under the point:
+  `frame`, `matte`, `lpair`, `lsetview`, `textview` (embedded insets),
+  `celview`, `help`, `sendmessage`, `lsetscrollcontent`. `ssliderv`
+  takes the step and ignores it.
+- `scroll__Wheel` asks its child first, then scrolls by the elevator
+  drag's own smallest move (one line in text, 12 pixels inside a tall
+  line); at its end it returns FALSE so the outer view scrolls.
+- `im.ch`: `g_enQuserKey`, `g_enQuserMouse`, `g_enQuserMenu` typed; the
+  `(long)` cast from the Meta fix is gone.
+- Full `make Clean; make World`. Tested by hand (wdc): text, tall tables,
+  help, captions, compose, sliders, short documents. Problems it exposed
+  are in `roadmap.md`, Open issues, "Scrolling". Design:
+  `scroll-wheel-design.md`; report: `claude-history/scroll-wheel-REPORT.md`.

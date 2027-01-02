@@ -463,6 +463,11 @@ struct view * sendmessage__Hit(struct sendmessage *sendmessage, enum view_MouseA
     return(lpair_Hit(sendmessage->SendLpair, action, x, y, NumberOfClicks));
 }
 
+boolean sendmessage__Wheel(struct sendmessage *sendmessage, enum view_WheelDirection dir, long x, long y)
+{
+    return lpair_Wheel(sendmessage->SendLpair, dir, x, y);
+}
+
 void BSSM_FakeBug(struct sendmessage *sm, char *txt)
 {
     ams_ReportError(ams_GetAMS(), txt ? txt : "One of my bits is missing!  Call an ambulance!", ERR_CRITICAL, FALSE, 0);

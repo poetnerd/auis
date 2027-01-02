@@ -95,6 +95,7 @@ class scroll : view {
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
     Update();
     Hit(enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
     WantUpdate(struct view *requestor);
     LinkTree(struct view *parent);
     UnlinkNotification(struct view *unlinkedTree);

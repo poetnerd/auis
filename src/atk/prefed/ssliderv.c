@@ -129,6 +129,13 @@ enum view_DSattributes ssliderv__DesiredSize(struct ssliderv *self, long width, 
   return retval;
 }
 
+/* A slider sets a value, so take the wheel step and change nothing:
+   neither the slider nor the page around it moves. */
+boolean ssliderv__Wheel(struct ssliderv *self, enum view_WheelDirection dir, long x, long y)
+{
+    return TRUE;
+}
+
 void ssliderv__GetOrigin(struct ssliderv *self, long width, long height, long *originX, long *originY)
 {
     *originX=0;

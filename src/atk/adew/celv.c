@@ -1645,6 +1645,14 @@ void celview__ObservedChanged(struct celview *self, struct observable *changed, 
     }
 }
 
+boolean celview__Wheel(struct celview *self, enum view_WheelDirection dir, long x, long y)
+{
+    if (Cel(self) == NULL || self->vismode == cel_INVISIBLE
+	 || self->child == NULL || self->resizing)
+	return FALSE;
+    return view_Wheel(self->child, dir, view_EnclosedXToLocalX(self->child, x), view_EnclosedYToLocalY(self->child, y));
+}
+
 struct view * celview__Hit(struct celview *self, enum view_MouseAction action, long mousex, long mousey, long numberOfClicks)
 {
     struct view *vw;

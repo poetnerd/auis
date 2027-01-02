@@ -1042,6 +1042,18 @@ struct view * frame__Hit(struct frame *self, enum view_MouseAction action, long 
 	ConsiderReturning(self, self->DefaultWildestAnswer);
     return((struct view *) self);
 }
+boolean frame__Wheel(struct frame *self, enum view_WheelDirection dir, long x, long y)
+{
+    /* Not into a dialog box, nor behind one that Hit would keep clicks from. */
+    if (self->hasDialogMessage
+	 && ((self->dialogView && InRectangle(&self->mesrec, x, y))
+	     || (self->DialogBufferView && InRectangle(&self->bufferrec, x, y))))
+	return FALSE;
+    if (!self->UsingDialog && self->IsAsking
+	 && (self->IsBlocking || InRectangle(&self->AnswerBox, x, y)))
+	return FALSE;
+    return super_Wheel(self, dir, x, y);
+}
 static boolean InRectangle(struct rectangle *r, long x, long y)
 {
     if ((x < r->left) || (x > (r->left + r->width)) || (y < r->top) || (y > (r->top + r->height))) {

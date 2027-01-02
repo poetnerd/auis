@@ -412,6 +412,10 @@ struct FILEHandlers {
 
 /* Here is the actual state to be shared among everyone */
 
+struct im;
+struct proctable_Entry;
+struct basicobject;
+
 struct im_GlobalDataType {
     char *g_initialProgramName;
     boolean g_setDimensions;
@@ -433,9 +437,9 @@ struct im_GlobalDataType {
     struct expandstring g_readCutBuffer;
     struct expandstring g_writeCutBuffer;
     char *g_defaultServerHost;
-    void (*g_enQuserKey)();
-    void (*g_enQuserMouse)();
-    void (*g_enQuserMenu)();
+    void (*g_enQuserKey)(struct im *self, long key);
+    void (*g_enQuserMouse)(struct im *self, enum view_MouseAction act, long x, long y, long newButtonState);
+    void (*g_enQuserMenu)(struct im *self, struct proctable_Entry *procTableEntry, struct basicobject *object, long rock);
 };
 
 

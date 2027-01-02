@@ -86,6 +86,7 @@ macromethods:
         PostMenus(struct menulist *menulist);
         ObservedChanged(struct observable *changed, long value);
 	Hit(enum view_MouseAction action, long x, long y, long nclicks) returns struct view *;
+	Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
 	WantUpdate(struct view *v);
 	WantNewSize(struct view *requestor);
 	LinkTree(struct view *parent);

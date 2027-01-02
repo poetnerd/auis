@@ -51,7 +51,22 @@ enum view_MouseAction  {
     /* File drop actions are only available for DRAGDROP_ENV */
     view_LeftFileDrop,
     view_MiddleFileDrop,
-    view_RightFileDrop
+    view_RightFileDrop,
+    /* One scroll-wheel or trackpad step.  The window system queues these
+       and im delivers them through view_Wheel; they are never passed to
+       Hit. */
+    view_WheelUpAction,
+    view_WheelDownAction,
+    view_WheelLeftAction,
+    view_WheelRightAction
+};
+
+/* The direction argument of Wheel, in the order of the wheel actions above. */
+enum view_WheelDirection {
+    view_WheelUp,
+    view_WheelDown,
+    view_WheelLeft,
+    view_WheelRight
 };
 
 enum view_DSpass {
@@ -175,6 +190,10 @@ methods:
     PrintOptions() returns struct view_printoptlist *;
     GetPrintOption(struct atom *opt) returns long;
     SetPrintOption(struct view_printopt *opt, long value);
+
+/* A scroll-wheel step at (x, y) in this view's coordinates.  Returns TRUE
+   if this view or one inside it used the step. */
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
 
 macromethods:
     MoveToPt(Pt) (graphic_MoveToPt((self)->drawable,(Pt)))

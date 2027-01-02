@@ -37,6 +37,7 @@ overrides:
     Update();
     Print(FILE *file, char *processor, char *finalFormat, boolean topLevel);
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
     DesiredSize(long width, long height, enum view_DSpass pass, long *dWidth, long *dheight) returns enum view_DSattributes;
     GetOrigin(long width, long height, long *originX, long *originY);
     WantInputFocus(struct view *requestor);

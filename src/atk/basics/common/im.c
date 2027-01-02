@@ -1229,6 +1229,19 @@ struct im * im__HandleMouse(struct im *self, enum view_MouseAction action, long 
 {
 	register long dest = destroycount;
 
+	/* A wheel step goes by position to the top view and leaves the mouse
+	   focus, button, click-count, key and recording state alone. */
+	if (action >= view_WheelUpAction && action <= view_WheelRightAction) {
+	    if (self->topLevel != NULL)
+		view_Wheel(self->topLevel, (enum view_WheelDirection)(action - view_WheelUpAction), x, y);
+	    if(dest == destroycount || stillexists(self)) {
+		/* keep the next press from counting as a double click */
+		self->lastMouseDown = view_NoMouseEvent;
+		return self;
+	    }
+	    return NULL;
+	}
+
 	if(RECORDING) {
 	    enqAction(&Record, mouseAction(self, action, x, y, newButtonState));
 	    im_SuspendRecording();

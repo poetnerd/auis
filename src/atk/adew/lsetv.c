@@ -471,6 +471,16 @@ void lsetview__SetDataObject(struct lsetview *self, struct dataobject *ls)
    self->mode = lsetview_NeedLink;
 }
 
+boolean lsetview__Wheel(struct lsetview *self, enum view_WheelDirection dir, long x, long y)
+{
+    if (self->mode == lsetview_IsSplit)
+	return super_Wheel(self, dir, x, y);
+    /* A leaf keeps its child in app, not in the lpair. */
+    if (self->mode == lsetview_HasView && self->app != NULL)
+	return view_Wheel(self->app, dir, view_EnclosedXToLocalX(self->app, x), view_EnclosedYToLocalY(self->app, y));
+    return FALSE;
+}
+
 struct view * lsetview__Hit(struct lsetview *self, enum view_MouseAction action, long x, long y, long numberOfClicks)
 {
 long size;

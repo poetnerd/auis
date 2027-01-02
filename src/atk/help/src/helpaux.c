@@ -583,6 +583,14 @@ void help__PostKeyState(struct help *self, struct keystate *keyState)
     super_PostKeyState(self, self->state);
 }
 
+boolean help__Wheel(struct help *self, enum view_WheelDirection dir, long x, long y)
+{
+    if (self->showing) return FALSE;
+    if (self->showPanels)
+	return lpair_Wheel(self->mainLpair, dir, x, y);
+    return scroll_Wheel(self->info->scroll, dir, x, y);
+}
+
 /*
  * mouse action handler
  */

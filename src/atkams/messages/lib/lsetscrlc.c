@@ -253,7 +253,16 @@ struct view *lsetscrollcontent__Hit(struct lsetscrollcontent *self, enum view_Mo
     return (struct view *) self;
 }
 
-/* Scroll interface -- mirrors imagev.c's x_getinfo/x_setframe/
+boolean lsetscrollcontent__Wheel(struct lsetscrollcontent *self, enum view_WheelDirection dir, long x, long y)
+{
+    struct view *inner = (struct view *) self->inner;
+
+    if (inner == NULL || view_GetIM(inner) == NULL) return FALSE;
+    /* inner is shifted left by panx, so the point must be converted */
+    return view_Wheel(inner, dir, view_EnclosedXToLocalX(inner, x), view_EnclosedYToLocalY(inner, y));
+}
+
+/* Scroll interface --mirrors imagev.c's x_getinfo/x_setframe/
    x_whatisat structure (src/atk/image/imagev.c:1520-1587), the
    existing working horizontal-scroll template, but keyed off panx/
    lsetscrollcontent_GetDataObject(self)->minwidth instead of an image buffer's own pixel

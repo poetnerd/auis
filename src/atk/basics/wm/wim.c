@@ -241,7 +241,7 @@ mousetransition (self, operation, x, y)
 			  case view_LeftUp:		newstate = msAllUp;  break;
 			  case view_RightUp:	newstate = msAllUp;  break;
 			}
-			enQuserMouse(self, action, x, y, statetran[newstate]);
+			enQuserMouse((struct im *)self, action, x, y, statetran[newstate]);
 		}
 	}
 	self->buttonState = newstate;
@@ -310,10 +310,10 @@ struct wmim *self; {
             tbuffer[count] = getc(winin);
         rock = (long) cv2long(tbuffer);
 	
-        enQuserMenu(self, procTableEntry, object, rock);
+        enQuserMenu((struct im *)self, procTableEntry, object, rock);
     }
     else if (c != wm_MouseInputToken) 
-	enQuserKey(self, c);
+	enQuserKey((struct im *)self, c);
     else {
 	/* Mouse event has occurred */
 

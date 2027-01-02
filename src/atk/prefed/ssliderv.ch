@@ -39,6 +39,7 @@ overrides:
     GetOrigin(long width, long height, long *originX, long *originY);
 
     GetInterface(char *name) returns char *;
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
 macromethods:
 macros:

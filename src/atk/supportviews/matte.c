@@ -266,6 +266,12 @@ void matte__LoseInputFocus(struct matte *self)
     matte_WantUpdate(self,self);
 }
 
+boolean matte__Wheel(struct matte *self, enum view_WheelDirection dir, long x, long y)
+{
+    if (self->child == NULL) return FALSE;
+    return view_Wheel(self->child, dir, view_EnclosedXToLocalX(self->child, x), view_EnclosedYToLocalY(self->child, y));
+}
+
 struct view * matte__Hit(struct matte *self, enum view_MouseAction action, long mousex, long mousey, long numberOfClicks)
 {
     if((self->child && !self->resizing) || self->ref == NULL)	

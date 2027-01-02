@@ -57,6 +57,7 @@ class help : view {
     Update();
     LinkTree(struct view *parent);
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
     
  methods:
     

@@ -294,8 +294,12 @@ long-hidden ones are told in `revival.md`.
 - `ez` on a raw `.html` file corrupts the heap in the `html` template class (`contrib/srctext/html`; `porting-assessment.md` item s.).
 - An embedded image swallows its own button-release in any ATK application (`imagev` takes input focus on click); mail image links work around it (`porting-assessment.md` item t.).
 
+**Scrolling** (found testing the scroll wheel, 2027-01-01; `scroll-wheel-design.md`)
+- A tall line partly off the top of a text view (`pixelsShownOffTop`): after scrolling there, a click near an inset puts the caret below where it was clicked and leaves stale carets; tables go blank while scrolling up and down; HTML mail redraws the whole area on each small step (blinking). All three also happen with the elevator drag; the wheel makes them frequent. Being investigated together (`textv.c`, `drawtxtv.c`).
+- Wheel: combine a burst of queued steps into one move and one redraw.
+- Wide HTML tables (`lsetscrollview`): after a sideways scroll, clicks and the hover cursor hit the wrong link (`lsetscrollcontent__Hit` does not convert coordinates); enlarging the window until the bar goes away keeps the sideways offset, with no way back.
+
 **Little annoyances**
-- `im.ch`'s `g_enQuserKey`, `g_enQuserMouse` and `g_enQuserMenu` are declared `void (*)()`, so arguments reach `userKey`/`userMouse`/`userMenu` unconverted (the Meta bug, 2026-12-31, was one). Give them their real parameter types at the next full rebuild (with the `view.ch` scroll-wheel change), and drop the `(long)` cast in `xim.c`.
 - `xcmap.c` resolves an unparseable colour name to the colour nearest the RGB the caller passed, so an inset passing 0,0,0 with a bad name gets black. Pushbutton passes white for backgrounds; table cells, figure and HTML `bgcolor` are unchecked. A general fix has the lookup report failure and keep the previous colour.
 - `textview`: scrolling within a paragraph longer than 200 display lines goes wrong (`BackSpace` in `textv.c` keeps line starts in fixed `MAXPARA` arrays) and `ez` stalls on such a paragraph. Fix: grow the arrays.
 - `messages`: intermittent, non-fatal `X_OpenFont BadValue` X errors during folder browsing; not root-caused.

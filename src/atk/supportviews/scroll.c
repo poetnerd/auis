@@ -1853,6 +1853,107 @@ struct view * scroll__Hit(struct scroll *self, enum view_MouseAction action, lon
     return (struct view *)self;
 }
 
+/* ---- scroll wheel ----------------------------------------------------- */
+
+/* The smallest pixel move of one wheel step, and textview's grain for
+   scrolling inside a tall line. */
+#define WHEELSTEP 12
+
+/* Put posn at the top (or left) of the child, redraw, and say whether
+   that moved the scrollee past old.  The redraw matters: the next
+   WhatIsAt reads the scrollee's redrawn layout. */
+static boolean WheelTo(struct scroll *self, int side, long posn, long old)
+{
+    set_frame(self, side, posn, 0);
+    im_ForceUpdate();
+    calc_desired(self);
+    return self->desired.bar[Type[side]].seen.beg > old;
+}
+
+/* Move the scrollee forward by the smallest amount that changes what is
+   seen: one line of text, or WHEELSTEP pixels within a tall inset.
+   WhatIsAt names the position at an offset into the child, so try
+   offsets from WHEELSTEP up until one of those positions makes progress.
+   Returns FALSE if no offset within the view does. */
+static boolean WheelForward(struct scroll *self, int side)
+{
+    struct scrollbar *bar = &self->desired.bar[Type[side]];
+    long old = bar->seen.beg, tried = old;
+    long height = CHILDBARHEIGHT(self, side);
+    long coord, posn, next;
+
+    for (coord = WHEELSTEP; coord < height; coord++) {
+	posn = what_is_at(self, side, coord);
+	if (posn <= tried) continue;
+	next = (coord + WHEELSTEP < height)
+	  ? what_is_at(self, side, coord + WHEELSTEP) : old;
+	if (WheelTo(self, side, posn, old)) return TRUE;
+	if (bar->seen.beg < old) {
+	    /* textview can take a position in the last few pixels of a
+	       tall line to mean the top of that line; go on to the
+	       position after it instead. */
+	    if (next > posn && WheelTo(self, side, next, old)) return TRUE;
+	    WheelTo(self, side, old, old);
+	    return FALSE;
+	}
+	tried = posn;
+    }
+    return FALSE;
+}
+
+boolean scroll__Wheel(struct scroll *self, enum view_WheelDirection dir, long x, long y)
+{
+    struct scrollbar *bar;
+    int side, type;
+    boolean forward;
+
+    /* A wheel step must not disturb a scroll bar drag or repeat. */
+    if (self->mousestate != scroll_NOTHING) return TRUE;
+
+    /* An inner scroll view gets the step first. */
+    if (self->child && PTINRECT(&self->childrect, x, y)
+	 && view_Wheel(self->child, dir, view_EnclosedXToLocalX(self->child, x), view_EnclosedYToLocalY(self->child, y)))
+	return TRUE;
+
+    if (dir == view_WheelUp || dir == view_WheelDown) {
+	if (self->desired.location & scroll_LEFT) side = scroll__LEFT;
+	else if (self->desired.location & scroll_RIGHT) side = scroll__RIGHT;
+	else return FALSE;
+    } else {
+	if (self->desired.location & scroll_TOP) side = scroll__TOP;
+	else if (self->desired.location & scroll_BOTTOM) side = scroll__BOTTOM;
+	else return FALSE;
+    }
+    if (self->scrollee == NULL || CHILDBARHEIGHT(self, side) <= WHEELSTEP)
+	return FALSE;
+    forward = (dir == view_WheelDown || dir == view_WheelRight);
+
+    type = Type[side];
+    calc_desired(self);
+    bar = &self->desired.bar[type];
+    get_interface(self, type);
+    if (self->fns[type] == NULL || self->fns[type]->SetFrame == NULL
+	 || self->fns[type]->WhatIsAt == NULL)
+	return FALSE;
+
+    /* At the end already, FALSE lets an outer scroll view take the step. */
+    if (forward) {
+	if (bar->seen.end >= bar->total.end) return FALSE;
+	return WheelForward(self, side);
+    }
+    if (bar->seen.beg <= bar->total.beg) {
+	/* textview reports the start even when a tall first line of text
+	   is partly off the top, so settle it exactly there. */
+	set_frame(self, side, bar->total.beg, 0);
+	return FALSE;
+    }
+    /* Bring what is at the top down by WHEELSTEP pixels; over ordinary
+       text, textview rounds this up to one line. */
+    set_frame(self, side, bar->seen.beg, WHEELSTEP);
+    im_ForceUpdate();
+    return TRUE;
+}
+
 void scroll__LinkTree(struct scroll *self, struct view *parent)
 {
     super_LinkTree(self, parent);

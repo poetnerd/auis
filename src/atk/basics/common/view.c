@@ -277,6 +277,11 @@ struct view * view__Hit(struct view *self, enum view_MouseAction action, long x,
     return self;
 }
 
+boolean view__Wheel(struct view *self, enum view_WheelDirection dir, long x, long y)
+{
+    return FALSE;
+}
+
 enum view_DSattributes view__DesiredSize(struct view *self, long width, long height, enum view_DSpass pass, long *dWidth, long *dHeight)
 {
     *dWidth = width;

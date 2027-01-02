@@ -425,6 +425,8 @@ static long xWindowCtr = 0;
 #define LEFTBUTTON 1
 #define RIGHTBUTTON 3
 #define MENUBUTTON 2
+/* 4 and 5 are wheel up and down, 6 and 7 wheel left and right. */
+#define IsWheelButton(b) ((b) >= 4 && (b) <= 7)
 
 #define MENUBARHEIGHT(anXIMPtr) (anXIMPtr->menubaron?anXIMPtr->mbi->prefs->menubarheight:0)
 
@@ -2158,7 +2160,7 @@ static void QMenuChoice(struct menubar *mb, char *idata, char *mdata)
 {
     struct xim *im=(struct xim *)mdata;
     struct seldata *sel=(struct seldata *)idata;
-    enQuserMenu(im, sel->proc, sel->object, sel->data);
+    enQuserMenu((struct im *)im, sel->proc, sel->object, sel->data);
 }
 
 static void updateMenus(struct xim *self, struct menulist *ml)
@@ -2911,13 +2913,13 @@ static void ButtonTimerFire(struct mouseStatus *mfacts, long now)
   switch (state) {
       case msLeftDownPending:
 	  mfacts->state = msLeftDown;
-	  enQuserMouse(mfacts->xim, view_LeftDown, 
+	  enQuserMouse((struct im *)mfacts->xim, view_LeftDown,
 		       mfacts->xPending, mfacts->yPending, 
 		       im_LeftDown);
 	  break;
       case msRightDownPending:
 	  mfacts->state = msRightDown;
-	  enQuserMouse(mfacts->xim, view_RightDown, 
+	  enQuserMouse((struct im *)mfacts->xim, view_RightDown,
 		       mfacts->xPending, mfacts->yPending, 
 		       im_RightDown);
 	  break;
@@ -2962,10 +2964,10 @@ static void SendButtonUp(struct mouseStatus *mfacts, long x, long y)
 {
 	switch (mfacts->state) {
 	case msLeftDown:
-		enQuserMouse(mfacts->xim, view_LeftUp, x, y, im_AllUp);
+		enQuserMouse((struct im *)mfacts->xim, view_LeftUp, x, y, im_AllUp);
 		break;
 	case msRightDown:
-		enQuserMouse(mfacts->xim, view_RightUp, x, y, im_AllUp);
+		enQuserMouse((struct im *)mfacts->xim, view_RightUp, x, y, im_AllUp);
 		break;
 	}
 	mfacts->state = msAllUp;
@@ -3133,18 +3135,27 @@ static void HandleWindowEvent(Display *display)
 		length = XLookupString(keyEvent, str, KEYEXPANSIONSIZE, 
 				       /* keysym*/ NULL, /* status = XComposeStatus */ NULL);
 		if (length == 1 && keyEvent->state & Mod1Mask)
-		    /* (long): enQuserKey is an untyped pointer to userKey(im, long);
-		       an int -22 reaches it as 0xFFFFFFEA on arm64, never equals
-		       IM_METAESC, and is inserted as a Latin-1 e-circumflex. */
-		    enQuserKey(self, (long)IM_METAESC); /* changed from '\033'--bobg */
+		    enQuserKey((struct im *)self, IM_METAESC); /* changed from '\033'--bobg */
 		while (length-- > 0)
-		    enQuserKey(self, (unsigned char)*strp++);
+		    enQuserKey((struct im *)self, (unsigned char)*strp++);
 	        break;
 
 	case ButtonPress:
 		if(!self->CurrentlyMapped) break;
 		buttonEvent = (XButtonEvent *) &event;
 		lastEventTime = buttonEvent->time;
+		/* Buttons 4-7 are scroll-wheel steps.  They bypass the menu bar
+		   and the left/right button state, so a step does not end a
+		   drag. */
+		if(IsWheelButton(buttonEvent->button)) {
+		    if(!self->popup_active)
+			enQuserMouse((struct im *)self,
+			    (enum view_MouseAction)(view_WheelUpAction + (buttonEvent->button - Button4)),
+			    buttonEvent->x - point_X(&xim_GetDrawable(self)->physicalOrigin),
+			    buttonEvent->y - point_Y(&xim_GetDrawable(self)->physicalOrigin),
+			    im_AllUp);
+		    continue;
+		}
 		if(self->menubaron && buttonEvent->y<MENUBARHEIGHT(self)) {
 		    mb_Activate(self->menu, buttonEvent->x, buttonEvent->y);
 		    continue; /* goto while(XPending) */
@@ -3223,7 +3234,7 @@ static void HandleWindowEvent(Display *display)
 			    int retVal;
 			    struct seldata *sel;
 			    retVal = cmenu_Activate(self->cmenu, buttonEvent, &sel, cmenu_BackgroundPixel, self->backgroundPixel);
-			    if (retVal == cm_SUCCESS) enQuserMenu(self, sel->proc, sel->object, sel->data);
+			    if (retVal == cm_SUCCESS) enQuserMenu((struct im *)self, sel->proc, sel->object, sel->data);
 
 			} else errprintf(xim2programname(self), ERR_WARNING, 0, 0, "no menus defined. %s", "Maybe some fonts are missing.");
 		    }
@@ -3293,11 +3304,11 @@ static void HandleWindowEvent(Display *display)
 		mouseY = motionEvent->y;
 		switch (mfacts->state)  {
 		case msLeftDown:
-			enQuserMouse(mfacts->xim, view_LeftMovement, 
+			enQuserMouse((struct im *)mfacts->xim, view_LeftMovement,
 				mouseX, mouseY, im_LeftDown);
 			break;
 		case msRightDown:
-			enQuserMouse(mfacts->xim, view_RightMovement, 
+			enQuserMouse((struct im *)mfacts->xim, view_RightMovement,
 				mouseX, mouseY, im_RightDown);
 			break;
 		}
@@ -3315,6 +3326,8 @@ static void HandleWindowEvent(Display *display)
 		if(!self->CurrentlyMapped) break;
 		buttonEvent = (XButtonEvent *)&event;
 		lastEventTime = buttonEvent->time;
+		if(IsWheelButton(buttonEvent->button))
+		    continue;
 		mouseX = buttonEvent->x;
 		mouseY = buttonEvent->y;
 
@@ -5472,7 +5485,7 @@ static void HandleDropin(struct xim *self, XClientMessageEvent *ev)
 	    return;
     }
     im->mouseFocus = NULL;
-    enQuserMouse(self, action, x, y, im->buttonState);
+    enQuserMouse((struct im *)self, action, x, y, im->buttonState);
 }
 
 /*
@@ -5664,7 +5677,7 @@ void xim__DropFiles(struct xim *self, char **pathnames, struct cursor *cursor)
 	/* Process events until they release the button. */
 	while (!done) {
 	    XMaskEvent(dpy, (ButtonPressMask | ButtonReleaseMask), &ev);
-	    if (ev.type == ButtonRelease) {
+	    if (ev.type == ButtonRelease && !IsWheelButton(ev.xbutton.button)) {
 		bev = (XButtonEvent *)&ev;
 		drop_type = find_drop_window(dpy, bev->root, bev->x_root,
 					     bev->y_root, &win);

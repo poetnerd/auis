@@ -127,6 +127,7 @@ overrides:
     FullUpdate(enum view_UpdateType type, long left, long top, long width, long right);
     Update();
     Hit (enum view_MouseAction action, long x, long y, long numberOfClicks) returns struct view *;
+    Wheel(enum view_WheelDirection dir, long x, long y) returns boolean;
     WantUpdate(struct view *requestor);
     LinkTree(struct view *parent);
     DesiredSize(long width, long height, enum view_DSpass pass, long *dWidth, long *dheight) returns enum view_DSattributes;
