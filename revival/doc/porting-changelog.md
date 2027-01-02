@@ -3915,3 +3915,17 @@ separately.
   temporary trace in `textv.c`/`drawtxtv.c`, which showed the text
   view placing the note correctly. Tested in `revival/testing.ez`
   (wdc).
+
+### 2027-01-01 — tables scrolled into view came up blank
+
+- `atk/text/textv.c` `CopyLineInfo`: after the scroll pixel copy, a line
+  holding an inset is marked modified, so the update loop redraws it
+  (the inset gets `view_FullRedraw`) instead of keeping the copied
+  pixels with only a `view_MoveNoRedraw`. HTML mail tables scrolled in
+  from outside the window stayed blank, with the elevator drag as well
+  as the wheel. A temporary trace in `textv.c`, `drawtxtv.c` and
+  `lsetv.c` showed each table drawn correctly one step earlier and then
+  only moved; a temporary switch that redrew inset lines instead made
+  them draw every time, with no added flicker (wdc). Traces removed.
+  Tested: a long copy of `r11-wide-pixel-tables.html` in `htmlprv`,
+  `revival/testing.ez` (wdc).

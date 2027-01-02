@@ -759,6 +759,12 @@ static void CopyLineInfo(struct textview *self, struct linedesc *newline, struct
     if (newline->containsView) {
         /* Put code for moving inset here */
         textview_ViewMove(self, newline, movement);
+        /* Redraw a line holding an inset rather than keep its copied
+           pixels: an inset scrolled into view from outside the window
+           came up blank from the copy (HTML mail tables, 2027-01-01),
+           and tables already redraw on every step while partly off the
+           top. */
+        mark_SetModified(newline->data, TRUE);
     }
 }
 

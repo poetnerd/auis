@@ -629,6 +629,15 @@ and the stray pieces stayed until a full redraw. Found when scroll-wheel
 support made such scrolling frequent; the elevator drag had always done
 it.
 
+**Insets scrolled into view came up blank (2027-01-01).** When text
+scrolls, the text view copies the pixels of the lines that stay on
+screen and moves each inset's position to match, trusting the copied
+picture. In HTML mail, tables scrolled in from outside the window stayed
+blank: the copied picture was empty, and the inset, told only that it
+had moved, never drew again. Lines holding an inset are now redrawn
+after a scroll. The 1988 code already distrusted copying the last line
+when it held an inset, and redrew that one.
+
 ### Printing
 
 Found while printing was being rebuilt to write PDF.

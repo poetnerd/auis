@@ -295,9 +295,8 @@ long-hidden ones are told in `revival.md`.
 - An embedded image swallows its own button-release in any ATK application (`imagev` takes input focus on click); mail image links work around it (`porting-assessment.md` item t.).
 
 **Scrolling** (found testing the scroll wheel, 2027-01-01; `scroll-wheel-design.md`)
-- While scrolling, tables in HTML mail go blank, and HTML mail redraws the whole area on each small step (blinking). Both also happen with the elevator drag; the wheel makes them frequent. The caret and stray-drawing part of this was `iconview` (2027-01-01, fixed); the blank tables have another cause, not yet traced (`lpair`, `lsetview`, `scroll`, `lsetscrollcontent` all re-insert their children correctly).
+- HTML mail flickers while scrolling through a tall table: when the table is the only line on screen, each 12-pixel step erases it and redraws every cell (`textv.c` skips its pixel copy for a lone oversized inset). Also with the elevator drag; the wheel makes it constant. Plan: combine wheel bursts; then copy the still-visible part and redraw only the exposed strip (`view_PartialRedraw`), after checking that `lsetscrollview`, `lsetscrollcontent`, `lsetview`, `lpair` and cell text views honour a partial rectangle; failing that, off-screen drawing in `xgraphic`. (Blank tables and the annotation caret, both 2027-01-01, are fixed.)
 - Containers that may not re-insert their children on `view_MoveNoRedraw` (the `iconview` bug): only those above, `celview`, `table`, `matte`, `textview` and `iconview` have been checked. Audit the rest.
-- Wheel: combine a burst of queued steps into one move and one redraw.
 - Wide HTML tables (`lsetscrollview`): after a sideways scroll, clicks and the hover cursor hit the wrong link (`lsetscrollcontent__Hit` does not convert coordinates); enlarging the window until the bar goes away keeps the sideways offset, with no way back.
 
 **Little annoyances**
