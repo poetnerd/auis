@@ -3929,3 +3929,14 @@ separately.
   them draw every time, with no added flicker (wdc). Traces removed.
   Tested: a long copy of `r11-wide-pixel-tables.html` in `htmlprv`,
   `revival/testing.ez` (wdc).
+
+### 2027-01-01 — wheel bursts folded into one step
+
+- `atk/basics/x/xim.c`: a wheel press takes in the presses and releases
+  for the same button and window already waiting at the head of the X
+  queue (up to 32), and queues one event carrying the count in its
+  button-state argument. `im.c` holds the count in a plain global,
+  `im_WheelSteps`, while `view_Wheel` runs (no `.ch` change, so no full
+  rebuild); `scroll.c` moves 12 pixels per step in one `set_frame` and
+  one redraw. HTML mail flickers less while scrolling, but still does
+  (wdc); the design for removing it is `double-buffer-design.md`.

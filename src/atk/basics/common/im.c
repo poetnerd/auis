@@ -160,6 +160,11 @@ static void FreeInteractionEvents(struct im *self);
 /* Everyone uniformly references this data through a pointer, 
 		declared below and statically allocated in im */
 
+/* Steps in the wheel event being delivered; set around view_Wheel in
+   im__HandleMouse.  A plain global rather than a class procedure, to
+   avoid changing im.ch (and so rebuilding everything) for one number. */
+long im_WheelSteps = 1;
+
 static struct im_GlobalDataType im_GlobalData;
 static struct im_GlobalDataType * gData = &im_GlobalData;
 
@@ -1233,7 +1238,13 @@ struct im * im__HandleMouse(struct im *self, enum view_MouseAction action, long 
 	   focus, button, click-count, key and recording state alone. */
 	if (action >= view_WheelUpAction && action <= view_WheelRightAction) {
 	    if (self->topLevel != NULL)
+	    {
+		/* newButtonState carries the number of steps xim.c folded into
+		   this event (see scroll.c, which reads im_WheelSteps). */
+		im_WheelSteps = (newButtonState > 1) ? newButtonState : 1;
 		view_Wheel(self->topLevel, (enum view_WheelDirection)(action - view_WheelUpAction), x, y);
+		im_WheelSteps = 1;
+	    }
 	    if(dest == destroycount || stillexists(self)) {
 		/* keep the next press from counting as a double click */
 		self->lastMouseDown = view_NoMouseEvent;

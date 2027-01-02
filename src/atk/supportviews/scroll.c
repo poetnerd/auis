@@ -1859,6 +1859,18 @@ struct view * scroll__Hit(struct scroll *self, enum view_MouseAction action, lon
    scrolling inside a tall line. */
 #define WHEELSTEP 12
 
+/* Steps folded into the wheel event being delivered (im.c). */
+extern long im_WheelSteps;
+
+/* The pixel move for this event: WHEELSTEP per step, less than the view. */
+static long WheelAmount(long height)
+{
+    long amount = WHEELSTEP * ((im_WheelSteps > 1) ? im_WheelSteps : 1);
+    if (amount > height - WHEELSTEP) amount = height - WHEELSTEP;
+    if (amount < WHEELSTEP) amount = WHEELSTEP;
+    return amount;
+}
+
 /* Put posn at the top (or left) of the child, redraw, and say whether
    that moved the scrollee past old.  The redraw matters: the next
    WhatIsAt reads the scrollee's redrawn layout. */
@@ -1882,7 +1894,7 @@ static boolean WheelForward(struct scroll *self, int side)
     long height = CHILDBARHEIGHT(self, side);
     long coord, posn, next;
 
-    for (coord = WHEELSTEP; coord < height; coord++) {
+    for (coord = WheelAmount(height); coord < height; coord++) {
 	posn = what_is_at(self, side, coord);
 	if (posn <= tried) continue;
 	next = (coord + WHEELSTEP < height)
@@ -1949,7 +1961,7 @@ boolean scroll__Wheel(struct scroll *self, enum view_WheelDirection dir, long x,
     }
     /* Bring what is at the top down by WHEELSTEP pixels; over ordinary
        text, textview rounds this up to one line. */
-    set_frame(self, side, bar->seen.beg, WHEELSTEP);
+    set_frame(self, side, bar->seen.beg, WheelAmount(CHILDBARHEIGHT(self, side)));
     im_ForceUpdate();
     return TRUE;
 }

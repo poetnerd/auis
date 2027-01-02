@@ -3148,12 +3148,28 @@ static void HandleWindowEvent(Display *display)
 		   and the left/right button state, so a step does not end a
 		   drag. */
 		if(IsWheelButton(buttonEvent->button)) {
+		    /* A trackpad sends bursts of steps.  Fold the steps for the
+		       same button and window already waiting at the head of the
+		       queue into this one, so a slow redraw is done once for
+		       the burst rather than once per step.  The count goes in
+		       the button-state argument, which wheel events don't use. */
+		    long steps = 1;
+		    XEvent next;
+		    while (steps < 32 && XEventsQueued(buttonEvent->display, QueuedAlready) > 0) {
+			XPeekEvent(buttonEvent->display, &next);
+			if ((next.type != ButtonPress && next.type != ButtonRelease)
+			     || next.xbutton.window != buttonEvent->window
+			     || next.xbutton.button != buttonEvent->button)
+			    break;
+			XNextEvent(buttonEvent->display, &next);
+			if (next.type == ButtonPress) steps++;
+		    }
 		    if(!self->popup_active)
 			enQuserMouse((struct im *)self,
 			    (enum view_MouseAction)(view_WheelUpAction + (buttonEvent->button - Button4)),
 			    buttonEvent->x - point_X(&xim_GetDrawable(self)->physicalOrigin),
 			    buttonEvent->y - point_Y(&xim_GetDrawable(self)->physicalOrigin),
-			    im_AllUp);
+			    steps);
 		    continue;
 		}
 		if(self->menubaron && buttonEvent->y<MENUBARHEIGHT(self)) {
